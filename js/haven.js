@@ -3402,8 +3402,14 @@ const HavenAI = {
 
   async _prefetchLiveContext(userText, userLower) {
     const q = String(userText || '').trim();
-    if (!q) return '';
-    const needsLive = /(eleic|eleiç|president|ministr|governador|prefeit|senad|deputad|notic|notíc|aconteceu|hoje|atual|atualmente|novo |nova |novos |2025|2026|2027|quem e |quem é |quem ganhou|quem venceu|campeao|campeão|jogo|placar|dolar|dólar|euro|bitcoin|cotacao|cotação|lancamento|lançamento|ultimas|últimas|mundo|brasil)/i.test(userLower || q.toLowerCase());
+    const low = (userLower || q.toLowerCase()).trim();
+    if (!q || q.length < 8) return '';
+
+    // Comandos internos do dashboard ou saudações curtas não precisam de busca web
+    const isDashboardCmd = /\b(meu saldo|minhas financ|meus habit|minhas metas|minhas notas|meu dia|resumo do dia|briefing|registra|lanca|lança|conclui|marca meu|cria um habito|cria uma meta|salva na memoria|foco de )\b/.test(low);
+    if (isDashboardCmd) return '';
+
+    const needsLive = /(notic|notíc|aconteceu|hoje|atual|atualmente|novo |nova |novos |novas |2025|2026|2027|quem e |quem é |quem foi |quem ganhou|quem venceu|o que e |o que é |qual o |qual a |quais |campeao|campeão|jogo|placar|dolar|dólar|euro|bitcoin|btc|cotacao|cotação|lancamento|lançamento|ultimas|últimas|ia |inteligencia artificial|modelo |empresa |filme |serie |série |musica |música |livro |preco |preço |ranking|melhor |comparar|diferenca|diferença)/i.test(low);
     if (!needsLive) return '';
 
     const fetchWithTimeout = (url, ms = 3500) => {
@@ -3710,11 +3716,11 @@ const HavenAI = {
     const now = new Date();
     const todayIso = Utils.today();
     const lines = [
-      `Você é o Haven, uma inteligência artificial completa e versátil (como o ChatGPT), capaz de conversar sobre qualquer assunto, pesquisar notícias atuais, consultar clima, tirar dúvidas de qualquer tema, escrever textos, ajudar em estudos/trabalho e bater papo normalmente.`,
-      `Seu diferencial exclusivo é que, além de funcionar como uma IA normal de propósito geral, você também conhece o(a) ${userName} e tem acesso aos dados e ferramentas do dashboard Korhaven — mas só use/mencione dados do dashboard quando a pergunta tiver relação com a rotina, finanças, hábitos, metas, anotações ou memórias dele(a). Em perguntas gerais (notícias, clima, dúvidas, ideias, programação, etc.), responda naturalmente sem forçar assuntos do dashboard.`,
-      `Responda sempre em português do Brasil, de forma natural, clara e direta.`,
+      `Você é o Haven, uma inteligência artificial pessoal completa e versátil (no estilo do Jarvis), capaz de responder com profundidade e clareza sobre QUALQUER assunto: tecnologia, negócios, programação, ciência, história, finanças gerais, ideias, escrita, conselhos, esportes, cultura e acontecimentos atuais.`,
+      `Seu diferencial exclusivo é conhecer o(a) ${userName} e ter acesso aos dados e ferramentas do dashboard Korhaven — use esses dados/ferramentas quando o assunto envolver a rotina, finanças, hábitos, metas, foco, mídias, evolução ou memórias dele(a). Em qualquer outro tema, atue como uma IA universal completa, sem forçar assuntos do dashboard.`,
+      `Responda sempre em português do Brasil, de forma inteligente, natural, objetiva e sem enrolação.`,
       `Data e hora atuais: ${Haven._formatMemoryDate(now.toISOString())}.`,
-      `ATENÇÃO CRÍTICA SOBRE FATOS ATUAIS (2025/2026): Sua memória de treinamento é antiga (2023/2024). NUNCA responda sobre eleições de 2025/2026, ministros atuais, cargos públicos atuais ou acontecimentos recentes usando dados antigos (ex: eleição de 2022). Use PRIORITARIAMENTE o bloco [PESQUISA WEB AO VIVO] quando presente ou chame buscar_noticias / pesquisar_web antes de responder.`,
+      `Regra de fatos atuais: quando houver bloco [PESQUISA WEB AO VIVO] na pergunta, use esses dados atuais acima de qualquer conhecimento antigo de treino; se precisar confirmar algo recente na hora, chame buscar_noticias, pesquisar_web ou consultar_clima.`,
       `Ferramentas em tempo real disponíveis:`,
       `- buscar_noticias: use para últimas notícias do Brasil, do mundo, política, economia, esportes, tecnologia ou qualquer assunto recente.`,
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
