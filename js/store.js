@@ -780,6 +780,7 @@ const Store = {
       return {
         provider,
         apiKey: '',
+        tavilyKey: '',
         model: '',
         enabled: false,
         dailyLimit: 50,

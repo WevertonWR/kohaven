@@ -2558,6 +2558,17 @@ const Haven = {
             </div>
           </div>
 
+          <div class="form-group">
+            <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>Pesquisa Web Pro (Tavily · 1.000/mês grátis)</span>
+              <a href="https://app.tavily.com/home" target="_blank" rel="noopener" style="font-size: 0.75rem; color: var(--accent);">Criar chave grátis ↗</a>
+            </label>
+            <input type="password" class="form-input" id="haven-ai-tavily-key" value="${this._escapeHtml(cfg.tavilyKey || '')}" placeholder="Opcional: cole sua chave tvly-..." autocomplete="off">
+            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">
+              🌐 Faz o Haven pesquisar pessoas, notícias e qualquer assunto na web igual ao ChatGPT.
+            </div>
+          </div>
+
           <div id="haven-ai-test-result" style="display: none; margin-top: 4px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 0.82rem;"></div>
         </div>
 
@@ -2943,6 +2954,7 @@ const Haven = {
     const meta = HavenAI.getProviderMeta(provider);
     const enabled = !!document.getElementById('haven-ai-enabled')?.checked;
     const apiKey = (document.getElementById('haven-ai-key')?.value || '').trim();
+    const tavilyKey = (document.getElementById('haven-ai-tavily-key')?.value || '').trim();
     const model = document.getElementById('haven-ai-model')?.value || meta.defaultModels[0];
     const limitRaw = parseInt(document.getElementById('haven-ai-limit')?.value, 10);
     const dailyLimit = isNaN(limitRaw) || limitRaw < 1 ? 50 : limitRaw;
@@ -2952,7 +2964,7 @@ const Haven = {
       return;
     }
 
-    Store.haven.saveAIConfig({ provider, enabled, apiKey, model, dailyLimit });
+    Store.haven.saveAIConfig({ provider, enabled, apiKey, tavilyKey, model, dailyLimit });
     this._refreshAIStatus();
     this.closeAISettings();
     Utils.toast(enabled ? `✨ IA do Haven ativada (${meta.label})!` : 'Configurações salvas (modo local).', 'success');
@@ -3669,7 +3681,7 @@ const HavenAI = {
       `Seu diferencial exclusivo é conhecer o(a) ${userName} e ter acesso aos dados e ferramentas do dashboard Korhaven — use esses dados/ferramentas quando o assunto envolver a rotina, finanças, hábitos, metas, foco, mídias, evolução ou memórias dele(a). Em qualquer outro tema, atue como uma IA universal completa, sem forçar assuntos do dashboard.`,
       `Responda sempre em português do Brasil, de forma inteligente, natural, objetiva e sem enrolação.`,
       `Data e hora atuais: ${Haven._formatMemoryDate(now.toISOString())}.`,
-      `Se a pergunta do usuário tiver erro de ditado por voz (ex: "N Video" = NVIDIA, "Vera Ruben/ruby" = Vera Rubin), entenda o termo real corrigido e, quando precisar de fatos atuais/recentes (2025/2026, lançamentos, eleições, notícias, cotações), chame pesquisar_web ou buscar_noticias passando o termo já corrigido e limpo (ex: "NVIDIA Vera Rubin").`,
+      `Se a pergunta do usuário tiver erro de ditado por voz (ex: "N Video" = NVIDIA, "Vera Ruben/ruby" = Vera Rubin), entenda o termo real corrigido. PROIBIDO dizer "não tenho informações, posso pesquisar na web?": se não souber com 100% de certeza quem é uma pessoa, empresa, assunto ou fato recente, CHAME pesquisar_web ou buscar_noticias IMEDIATAMENTE antes de responder.`,
       `Ferramentas em tempo real disponíveis:`,
       `- buscar_noticias: use para últimas notícias do Brasil, do mundo, política, economia, esportes, tecnologia ou qualquer assunto recente.`,
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
@@ -4005,6 +4017,21 @@ const HavenAI = {
           return [{ titulo: top.title, resumo: text }];
         };
 
+        const tavilyKey = (Store.haven.getAIConfig().tavilyKey || '').trim();
+        const tavilyTask = tavilyKey
+          ? fetch('https://api.tavily.com/search', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                api_key: tavilyKey,
+                query: consulta,
+                search_depth: 'basic',
+                include_answer: true,
+                max_results: 5
+              })
+            }).then(r => r.ok ? r.json() : null).catch(() => null)
+          : Promise.resolve(null);
+
         const workerUrl = (typeof Store !== 'undefined' && Store.pwa && Store.pwa.getConfig)
           ? String(Store.pwa.getConfig().workerUrl || '').replace(/\/+$/, '')
           : '';
@@ -4022,15 +4049,18 @@ const HavenAI = {
           ? fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL').then(r => r.json()).catch(() => null)
           : Promise.resolve(null);
 
-        const [workerRes, wikiPt, wikiEn, hnRes, quotes] = await Promise.all([
-          workerTask, fetchWiki('pt'), fetchWiki('en'), hnTask, currencyTask
+        const [tavilyRes, workerRes, wikiPt, wikiEn, hnRes, quotes] = await Promise.all([
+          tavilyTask, workerTask, fetchWiki('pt'), fetchWiki('en'), hnTask, currencyTask
         ]);
 
         return {
           result: {
             ok: true,
             consulta,
-            web: workerRes?.web?.length ? workerRes.web : undefined,
+            tavily_answer: tavilyRes?.answer || undefined,
+            web: tavilyRes?.results?.length
+              ? tavilyRes.results.map(r => ({ titulo: r.title, resumo: String(r.content || '').slice(0, 350) }))
+              : (workerRes?.web?.length ? workerRes.web : undefined),
             noticias: workerRes?.news?.length ? workerRes.news : undefined,
             artigos_tech: hnRes.length ? hnRes : undefined,
             wikipedia_en: wikiEn.length ? wikiEn : undefined,
