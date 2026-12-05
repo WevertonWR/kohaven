@@ -1556,15 +1556,17 @@ const Haven = {
   },
 
   startVoice() {
+    const aiCfg = Store.haven.getAIConfig();
+    const preferWhisper = (aiCfg.provider || 'groq') === 'groq' && HavenAI.canTranscribeAudio();
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    // Usar reconhecimento nativo primeiro (funciona sem conflito com o áudio no iPhone);
-    // cair para MediaRecorder se SpeechRecognition não existir ou já tiver falhado por rede
+    // No Groq, preferir Whisper (whisper-large-v3) direto — reconhece muito melhor termos técnicos e inglês (ex: NVIDIA, Vera Rubin) no iPhone
+    if ((preferWhisper || !SpeechRecognition || this._speechNetworkFailed) && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && HavenAI.canTranscribeAudio()) {
+      this._startAudioRecording();
+      return;
+    }
+
     if (!SpeechRecognition || this._speechNetworkFailed) {
-      if (HavenAI.canTranscribeAudio() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
-        this._startAudioRecording();
-        return;
-      }
       Utils.toast(
         this._speechNetworkFailed
           ? 'Reconhecimento nativo bloqueado pelo navegador. Configure o Groq em ⚙️ para falar por voz.'
@@ -3126,7 +3128,7 @@ const HavenAI = {
       form.append('model', whisperModel);
       form.append('language', 'pt');
       form.append('temperature', '0');
-      form.append('prompt', 'Conversa em português do Brasil no assistente Haven do Korhaven, incluindo cidades brasileiras como Ouricuri, Pernambuco, hábitos, finanças, metas e notícias.');
+      form.append('prompt', 'Conversa em português do Brasil com termos de tecnologia e atualidades: NVIDIA, Vera Rubin, RTX, Groq, ChatGPT, Gemini, iPhone, Korhaven, Ouricuri, Pernambuco, hábitos, finanças, metas.');
       form.append('response_format', 'json');
 
       const controller = new AbortController();
@@ -3400,121 +3402,13 @@ const HavenAI = {
     }
   },
 
-  async _prefetchLiveContext(userText, userLower) {
-    const q = String(userText || '').trim();
-    const low = (userLower || q.toLowerCase()).trim();
-    if (!q || q.length < 8) return '';
-
-    // Comandos internos do dashboard ou saudações curtas não precisam de busca web
-    const isDashboardCmd = /\b(meu saldo|minhas financ|meus habit|minhas metas|minhas notas|meu dia|resumo do dia|briefing|registra|lanca|lança|conclui|marca meu|cria um habito|cria uma meta|salva na memoria|foco de )\b/.test(low);
-    if (isDashboardCmd) return '';
-
-    const needsLive = /(notic|notíc|aconteceu|hoje|atual|atualmente|novo |nova |novos |novas |2025|2026|2027|quem e |quem é |quem foi |quem ganhou|quem venceu|o que e |o que é |qual o |qual a |quais |campeao|campeão|jogo|placar|dolar|dólar|euro|bitcoin|btc|cotacao|cotação|lancamento|lançamento|ultimas|últimas|ia |inteligencia artificial|modelo |empresa |filme |serie |série |musica |música |livro |preco |preço |ranking|melhor |comparar|diferenca|diferença)/i.test(low);
-    if (!needsLive) return '';
-
-    const fetchWithTimeout = (url, ms = 3500) => {
-      const c = new AbortController();
-      const t = setTimeout(() => c.abort(), ms);
-      return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t));
-    };
-
-    try {
-      const cleanQuery = q
-        .replace(/^(quem ganhou|quem venceu|quem e|quem é|quais sao|quais são|como esta|como está|me fale sobre|fale sobre|qual o|qual a|o que aconteceu)\s+/i, '')
-        .replace(/[?!.]+$/g, '')
-        .trim() || q;
-
-      const workerUrl = (typeof Store !== 'undefined' && Store.pwa && Store.pwa.getConfig)
-        ? String(Store.pwa.getConfig().workerUrl || '').replace(/\/+$/, '')
-        : '';
-
-      const workerPromise = workerUrl
-        ? fetchWithTimeout(`${workerUrl}/search?q=${encodeURIComponent(cleanQuery)}`, 5000)
-            .then(r => r.ok ? r.json() : null)
-            .catch(() => null)
-        : Promise.resolve(null);
-
-      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQuery)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-      const mainRssUrl = 'https://news.google.com/rss?hl=pt-BR&gl=BR&ceid=BR:pt-419';
-      const newsPromise = fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, 4500)
-        .then(r => r.json())
-        .then(async d => {
-          if (d?.status === 'ok' && Array.isArray(d.items) && d.items.length) {
-            return d.items.slice(0, 6).map(it => `- [${(it.pubDate || '').slice(0, 10)}] ${(it.title || '').trim()}`);
-          }
-          const mainD = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(mainRssUrl)}`, 4000).then(r => r.json()).catch(() => null);
-          const words = cleanQuery.toLowerCase().split(/\s+/).filter(w => w.length > 3);
-          const items = (mainD?.items || []).filter(it => words.length && words.some(w => (it.title || '').toLowerCase().includes(w)));
-          return items.slice(0, 5).map(it => `- [${(it.pubDate || '').slice(0, 10)}] ${(it.title || '').trim()}`);
-        })
-        .catch(() => []);
-
-      const asksRecentYear = /\b(2025|2026|2027|atual|atualmente|novo|nova|hoje)\b/i.test(userLower || q.toLowerCase());
-      const fetchWiki = async (langDomain, queryStr) => {
-        const d = await fetchWithTimeout(`https://${langDomain}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(queryStr)}&srlimit=3&utf8=1&format=json&origin=*`, 4000)
-          .then(r => r.json())
-          .catch(() => null);
-        const hits = d?.query?.search || [];
-        const picked = hits.find(h => !(asksRecentYear && /\b(201\d|2020|2021|2022|2023|2024)\b/.test(h.title || ''))) || hits[0];
-        if (!picked) return '';
-        const extRes = await fetchWithTimeout(`https://${langDomain}.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(picked.title)}&format=json&origin=*`, 3500)
-          .then(r => r.json())
-          .catch(() => null);
-        const pages = extRes?.query?.pages || {};
-        const page = Object.values(pages)[0];
-        const extract = String(page?.extract || picked.snippet || '').replace(/<[^>]+>/g, '').trim().slice(0, 850);
-        return extract ? `Wikipedia ${langDomain.toUpperCase()} (${picked.title}): ${extract}` : '';
-      };
-
-      const enQuery = cleanQuery.replace(/\b(o |a |os |as |do |da |dos |das |de |no |na |novo|nova)\b/gi, ' ').replace(/\s+/g, ' ').trim() || cleanQuery;
-      const wikiPtPromise = fetchWiki('pt', cleanQuery);
-      const wikiEnPromise = fetchWiki('en', enQuery);
-
-      const hnPromise = fetchWithTimeout(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(enQuery)}&tags=story&hitsPerPage=4`, 3500)
-        .then(r => r.json())
-        .then(d => (d?.hits || []).filter(h => h.title).map(h => `- [${String(h.created_at || '').slice(0, 10)}] ${h.title}`))
-        .catch(() => []);
-
-      const needCurrency = /(dolar|dólar|euro|bitcoin|btc|cotacao|cotação|cambio|câmbio|moeda)/i.test(userLower || q.toLowerCase());
-      const currencyPromise = needCurrency
-        ? fetchWithTimeout('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL')
-            .then(r => r.json())
-            .then(c => c?.USDBRL ? `Cotações ao vivo: Dólar R$${Number(c.USDBRL.bid).toFixed(2)}, Euro R$${Number(c.EURBRL?.bid || 0).toFixed(2)}, Bitcoin R$${Number(c.BTCBRL?.bid || 0).toLocaleString('pt-BR')}` : '')
-            .catch(() => '')
-        : Promise.resolve('');
-
-      const [workerData, newsLines, wikiPt, wikiEn, hnLines, currencyLine] = await Promise.all([
-        workerPromise, newsPromise, wikiPtPromise, wikiEnPromise, hnPromise, currencyPromise
-      ]);
-      const blocks = [];
-      if (workerData?.web?.length) {
-        blocks.push(`Web ao vivo:\n${workerData.web.map(w => `- ${w.title}: ${w.snippet}`).join('\n')}`);
-      }
-      if (workerData?.news?.length) {
-        blocks.push(`Notícias ao vivo:\n${workerData.news.map(n => `- [${n.pubDate.slice(0, 16)}] ${n.title}`).join('\n')}`);
-      } else if (newsLines.length) {
-        blocks.push(`Notícias recentes:\n${newsLines.join('\n')}`);
-      }
-      if (hnLines.length) blocks.push(`Artigos/Tech recentes:\n${hnLines.join('\n')}`);
-      if (wikiEn && wikiEn !== wikiPt) blocks.push(wikiEn);
-      if (wikiPt) blocks.push(wikiPt);
-      if (currencyLine) blocks.push(currencyLine);
-      if (!blocks.length) return '';
-
-      return `\n\n[PESQUISA WEB AO VIVO (${Utils.today()}) — USE ESTES FATOS ATUAIS COMO VERDADE PRIORITÁRIA SOBRE QUALQUER MEMÓRIA ANTIGA]:\n${blocks.join('\n')}`;
-    } catch (e) {
-      return '';
-    }
-  },
-
   async ask(userText, userLower, audioPart = null) {
     const cfg = Store.haven.getAIConfig();
     const meta = this.getProviderMeta(cfg.provider);
-    const liveContext = audioPart ? '' : await this._prefetchLiveContext(userText, userLower);
     if (meta.type === 'openai') {
-      return this._askOpenAI(cfg, meta, userText, userLower, liveContext);
+      return this._askOpenAI(cfg, meta, userText, userLower);
     }
-    return this._askGemini(cfg, userText, userLower, audioPart, liveContext);
+    return this._askGemini(cfg, userText, userLower, audioPart);
   },
 
   _extractInlineToolCalls(text) {
@@ -3548,14 +3442,15 @@ const HavenAI = {
     return { calls, cleaned };
   },
 
-  async _askOpenAI(cfg, meta, userText, userLower, liveContext = '') {
+  async _askOpenAI(cfg, meta, userText, userLower) {
     let model = cfg.model || meta.defaultModels[0];
     if (meta.id === 'groq' && /^gemini-/i.test(model)) model = meta.defaultModels[0];
     if (meta.id === 'openrouter' && /^gemini-/i.test(model)) model = meta.defaultModels[0];
     const apiKey = cfg.apiKey.trim();
 
     const isRecall = Haven._isRecallQuestion(userLower || '') || /\b(memoria|memória|lembr|salvei|anotei)\b/i.test(userLower || '');
-    const includeMemories = isRecall || !liveContext;
+    const isGeneralWorld = !isRecall && /\b(eleic|eleiç|president|ministr|notic|notíc|clima|tempo|previs|dolar|dólar|euro|bitcoin|nvidia|rubin|jogo|placar|campeao|campeão|o que e|o que é|quem e|quem é|quem ganhou|me fale|fale sobre|2025|2026|2027)\b/i.test(userLower || '');
+    const includeMemories = !isGeneralWorld;
 
     const historyMsgs = this._buildHistoryContents(true).slice(-6).map(m => ({
       role: m.role === 'model' ? 'assistant' : 'user',
@@ -3565,7 +3460,7 @@ const HavenAI = {
     const messages = [
       { role: 'system', content: this._buildSystemPrompt(userLower, includeMemories) },
       ...historyMsgs,
-      { role: 'user', content: (userText || 'Responda em português ao usuário.') + (liveContext || '') }
+      { role: 'user', content: userText || 'Responda em português ao usuário.' }
     ];
 
     const tools = !includeMemories
@@ -3671,13 +3566,13 @@ const HavenAI = {
     return html;
   },
 
-  async _askGemini(cfg, userText, userLower, audioPart = null, liveContext = '') {
+  async _askGemini(cfg, userText, userLower, audioPart = null) {
     let model = cfg.model || 'gemini-2.5-flash';
     const apiKey = cfg.apiKey.trim();
 
     const userParts = audioPart
       ? [{ text: userText || 'Ouça o áudio do usuário em português e responda naturalmente.' }, audioPart]
-      : [{ text: (userText || '') + (liveContext || '') }];
+      : [{ text: userText || '' }];
 
     const contents = [
       ...this._buildHistoryContents(true),
@@ -3685,7 +3580,8 @@ const HavenAI = {
     ];
 
     const isRecall = Haven._isRecallQuestion(userLower || '') || /\b(memoria|memória|lembr|salvei|anotei)\b/i.test(userLower || '');
-    const includeMemories = isRecall || !liveContext;
+    const isGeneralWorld = !isRecall && /\b(eleic|eleiç|president|ministr|notic|notíc|clima|tempo|previs|dolar|dólar|euro|bitcoin|nvidia|rubin|jogo|placar|campeao|campeão|o que e|o que é|quem e|quem é|quem ganhou|me fale|fale sobre|2025|2026|2027)\b/i.test(userLower || '');
+    const includeMemories = !isGeneralWorld;
     const systemInstruction = { parts: [{ text: this._buildSystemPrompt(userLower, includeMemories) }] };
     const tools = [{ functionDeclarations: this._toolDeclarations() }];
 
@@ -3766,7 +3662,7 @@ const HavenAI = {
       `Seu diferencial exclusivo é conhecer o(a) ${userName} e ter acesso aos dados e ferramentas do dashboard Korhaven — use esses dados/ferramentas quando o assunto envolver a rotina, finanças, hábitos, metas, foco, mídias, evolução ou memórias dele(a). Em qualquer outro tema, atue como uma IA universal completa, sem forçar assuntos do dashboard.`,
       `Responda sempre em português do Brasil, de forma inteligente, natural, objetiva e sem enrolação.`,
       `Data e hora atuais: ${Haven._formatMemoryDate(now.toISOString())}.`,
-      `Regra de fatos atuais e honestidade: quando houver bloco [PESQUISA WEB AO VIVO] na pergunta, use esses dados atuais acima de qualquer conhecimento antigo de treino; se precisar confirmar algo recente na hora, chame buscar_noticias, pesquisar_web ou consultar_clima. Se os resultados não confirmarem um lançamento ou cargo recente com certeza, diga o que encontrou e o que não pôde confirmar — NUNCA chute dados antigos como se fossem atuais. NUNCA chame buscar_memorias para perguntas gerais ou sobre o mundo.`,
+      `Se a pergunta do usuário tiver erro de ditado por voz (ex: "N Video" = NVIDIA, "Vera Ruben/ruby" = Vera Rubin), entenda o termo real corrigido e, quando precisar de fatos atuais/recentes (2025/2026, lançamentos, eleições, notícias, cotações), chame pesquisar_web ou buscar_noticias passando o termo já corrigido e limpo (ex: "NVIDIA Vera Rubin").`,
       `Ferramentas em tempo real disponíveis:`,
       `- buscar_noticias: use para últimas notícias do Brasil, do mundo, política, economia, esportes, tecnologia ou qualquer assunto recente.`,
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
@@ -4080,41 +3976,60 @@ const HavenAI = {
       const consulta = String(args.consulta || '').trim();
       if (!consulta) return { result: { ok: false, error: 'Informe o termo de pesquisa.' } };
       try {
-        const tasks = [];
-        // 1. Wikipedia PT
-        tasks.push(
-          fetch(`https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(consulta)}&srlimit=3&utf8=1&format=json&origin=*`)
-            .then(r => r.json())
-            .then(d => (d?.query?.search || []).map(s => ({
-              titulo: s.title,
-              resumo: String(s.snippet || '').replace(/<[^>]+>/g, '')
-            })))
-            .catch(() => [])
-        );
-        // 2. Google News PT-BR
-        const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(consulta)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-        tasks.push(
-          fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`)
-            .then(r => r.json())
-            .then(d => (d?.items || []).slice(0, 4).map(it => ({
-              titulo: (it.title || '').trim(),
-              data: it.pubDate || ''
-            })))
-            .catch(() => [])
-        );
-        // 3. Cotações se envolver moeda/câmbio
-        const needCurrency = /(dolar|dólar|euro|bitcoin|btc|cotacao|cotação|cambio|câmbio|moeda)/i.test(consulta);
-        tasks.push(
-          needCurrency
-            ? fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL')
-                .then(r => r.json())
-                .catch(() => null)
-            : Promise.resolve(null)
-        );
+        const keyWords = Haven._norm(consulta).split(/\s+/).filter(w => w.length >= 4);
+        const isRelevant = (title, body) => {
+          if (!keyWords.length) return true;
+          const hay = Haven._norm(`${title || ''} ${body || ''}`);
+          return keyWords.some(w => hay.includes(w));
+        };
 
-        const [wiki, news, quotes] = await Promise.all(tasks);
+        const fetchWiki = async (lang) => {
+          const d = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(consulta)}&srlimit=4&utf8=1&format=json&origin=*`)
+            .then(r => r.json())
+            .catch(() => null);
+          const hits = (d?.query?.search || []).filter(s => isRelevant(s.title, s.snippet));
+          if (!hits.length) return [];
+          const top = hits[0];
+          const ext = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(top.title)}&format=json&origin=*`)
+            .then(r => r.json())
+            .catch(() => null);
+          const page = Object.values(ext?.query?.pages || {})[0];
+          const text = String(page?.extract || top.snippet || '').replace(/<[^>]+>/g, '').trim().slice(0, 900);
+          return [{ titulo: top.title, resumo: text }];
+        };
+
+        const workerUrl = (typeof Store !== 'undefined' && Store.pwa && Store.pwa.getConfig)
+          ? String(Store.pwa.getConfig().workerUrl || '').replace(/\/+$/, '')
+          : '';
+        const workerTask = workerUrl
+          ? fetch(`${workerUrl}/search?q=${encodeURIComponent(consulta)}`).then(r => r.ok ? r.json() : null).catch(() => null)
+          : Promise.resolve(null);
+
+        const hnTask = fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(consulta)}&tags=story&hitsPerPage=4`)
+          .then(r => r.json())
+          .then(d => (d?.hits || []).filter(h => h.title && isRelevant(h.title, '')).map(h => ({ titulo: h.title, data: String(h.created_at || '').slice(0, 10) })))
+          .catch(() => []);
+
+        const needCurrency = /(dolar|dólar|euro|bitcoin|btc|cotacao|cotação|cambio|câmbio|moeda)/i.test(consulta);
+        const currencyTask = needCurrency
+          ? fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL').then(r => r.json()).catch(() => null)
+          : Promise.resolve(null);
+
+        const [workerRes, wikiPt, wikiEn, hnRes, quotes] = await Promise.all([
+          workerTask, fetchWiki('pt'), fetchWiki('en'), hnTask, currencyTask
+        ]);
+
         return {
-          result: { ok: true, consulta, wikipedia: wiki, noticias_recentes: news, cotacoes: quotes || undefined },
+          result: {
+            ok: true,
+            consulta,
+            web: workerRes?.web?.length ? workerRes.web : undefined,
+            noticias: workerRes?.news?.length ? workerRes.news : undefined,
+            artigos_tech: hnRes.length ? hnRes : undefined,
+            wikipedia_en: wikiEn.length ? wikiEn : undefined,
+            wikipedia_pt: wikiPt.length ? wikiPt : undefined,
+            cotacoes: quotes || undefined
+          },
           badgeHtml: `<div class="haven-ai-action-chip">🌐 Pesquisa web: "${Haven._escapeHtml(consulta)}"</div>`
         };
       } catch (err) {
