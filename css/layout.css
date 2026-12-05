@@ -10,6 +10,7 @@ html, body {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  background-color: #030108;
 }
 
 *, *::before, *::after {
@@ -804,9 +805,12 @@ body.mobile-drawer-open {
     top: 0 !important;
     left: 0 !important;
     bottom: auto !important;
+    background: rgba(5, 2, 13, 0.96) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     border-radius: 0 !important;
     border: none !important;
-    border-bottom: 1px solid var(--border) !important;
+    border-bottom: 1px solid rgba(168, 85, 247, 0.14) !important;
     box-shadow: none !important;
     flex-direction: row !important;
     display: flex !important;

@@ -2753,6 +2753,25 @@
   }
 }
 
+/* Modo foco de voz: ocultar/mostrar painel de chat (Desktop & Mobile) */
+.haven-shell.haven-chat-hidden .haven-chat-panel {
+  display: none !important;
+}
+
+@media (min-width: 1024px) {
+  .haven-shell.haven-chat-hidden .haven-workspace {
+    grid-template-columns: 1fr !important;
+  }
+  .haven-shell.haven-chat-hidden .haven-workspace .haven-voice-stage {
+    grid-column: 1 !important;
+  }
+}
+
+.haven-top-btn.is-active {
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+}
+
 /* ---- Haven Brain (Tela Cheia de Memória Viva) ---- */
 .haven-memory-screen {
   position: fixed;

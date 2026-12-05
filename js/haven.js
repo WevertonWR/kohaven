@@ -17,9 +17,10 @@ const Haven = {
   // ============================================
   render() {
     const memories = Store.haven.getMemories();
+    const chatHidden = localStorage.getItem('haven_chat_hidden') === '1';
 
     return `
-      <div class="haven-shell">
+      <div class="haven-shell ${chatHidden ? 'haven-chat-hidden' : ''}" id="haven-shell">
         <!-- Barra Superior Minimalista (Operate mode: ícones SVG, sem emojis) -->
         <div class="haven-topbar">
           <div class="haven-topbar-brand">
@@ -39,6 +40,9 @@ const Haven = {
             <button class="haven-top-btn" onclick="Haven.openMemories()" title="Cérebro do Haven" aria-label="Cérebro do Haven">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>
               <span>${memories.length}</span>
+            </button>
+            <button class="haven-top-btn ${chatHidden ? 'is-active' : ''}" id="haven-chat-toggle-btn" onclick="Haven.toggleChatVisibility()" title="${chatHidden ? 'Mostrar chat' : 'Ocultar chat'}" aria-label="Ocultar ou mostrar chat">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             </button>
             <button class="haven-top-btn" onclick="Haven.clearChat()" title="Limpar conversa" aria-label="Limpar conversa">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
@@ -326,6 +330,18 @@ const Haven = {
       }
       finish(html, 'local');
     }, 450 + Math.random() * 350);
+  },
+
+  toggleChatVisibility() {
+    const shell = document.getElementById('haven-shell');
+    const btn = document.getElementById('haven-chat-toggle-btn');
+    if (!shell) return;
+    const isHidden = shell.classList.toggle('haven-chat-hidden');
+    try { localStorage.setItem('haven_chat_hidden', isHidden ? '1' : '0'); } catch (e) {}
+    if (btn) {
+      btn.classList.toggle('is-active', isHidden);
+      btn.title = isHidden ? 'Mostrar chat' : 'Ocultar chat';
+    }
   },
 
   confirmSentinelAction(actionId) {
@@ -677,6 +693,14 @@ const Haven = {
       if (!this._sharedAudio) {
         this._sharedAudio = new Audio();
         this._sharedAudio.setAttribute('playsinline', 'true');
+      }
+      // Desbloqueio síncrono do speechSynthesis no gesto do usuário (obrigatório no iOS Safari/PWA)
+      if ('speechSynthesis' in window && !this._speechUnlocked) {
+        this._speechUnlocked = true;
+        const u = new SpeechSynthesisUtterance(' ');
+        u.volume = 0;
+        u.rate = 2;
+        speechSynthesis.speak(u);
       }
     } catch (e) {}
   },
@@ -1046,11 +1070,13 @@ const Haven = {
     const speakNext = () => {
       if (token !== this._speechToken) return;
       if (idx >= chunks.length) {
+        this._currentUtterance = null;
         if (typeof HavenOrb !== 'undefined' && !this._isListening) HavenOrb.setState('idle');
         return;
       }
 
       const u = new SpeechSynthesisUtterance(chunks[idx]);
+      this._currentUtterance = u; // Evita garbage collection no iOS Safari
       u.lang = (voice && voice.lang) ? voice.lang : 'pt-BR';
       if (voice) u.voice = voice;
       u.rate = rate;
@@ -1067,17 +1093,27 @@ const Haven = {
         speakNext();
       };
       u.onerror = () => {
+        this._currentUtterance = null;
         if (token === this._speechToken && typeof HavenOrb !== 'undefined' && !this._isListening) {
           HavenOrb.setState('idle');
         }
       };
-      speechSynthesis.speak(u);
+      try {
+        if (speechSynthesis.paused) speechSynthesis.resume();
+        speechSynthesis.speak(u);
+      } catch (e) {
+        this._currentUtterance = null;
+        if (typeof HavenOrb !== 'undefined' && !this._isListening) HavenOrb.setState('idle');
+      }
     };
 
-    // No iOS Safari, chamar speak() imediatamente após cancel() descarta a fala — aguardar 65ms
-    setTimeout(() => {
-      if (token === this._speechToken) speakNext();
-    }, 65);
+    if (speechSynthesis.speaking || speechSynthesis.pending) {
+      setTimeout(() => {
+        if (token === this._speechToken) speakNext();
+      }, 65);
+    } else {
+      speakNext();
+    }
   },
 
   speak(idx) {
