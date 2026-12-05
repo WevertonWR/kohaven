@@ -374,7 +374,8 @@ const Haven = {
   _autoLearnFromMessage(text, lower, intent) {
     const clean = (text || '').trim();
     if (clean.length < 4) return;
-    // Ignorar apenas saudações ou agradecimentos muito curtos (ex: "oi", "ok", "obrigado")
+    // Ignorar perguntas puras (evita poluir memórias com perguntas gerais) e saudações curtas
+    if (clean.endsWith('?')) return;
     const skipIntents = ['greeting', 'thanks'];
     if (skipIntents.includes(intent) && clean.split(/\s+/).length <= 3) return;
 
@@ -3425,27 +3426,38 @@ const HavenAI = {
         .trim() || q;
 
       const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQuery)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-      const newsPromise = fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, 6000)
+      const mainRssUrl = 'https://news.google.com/rss?hl=pt-BR&gl=BR&ceid=BR:pt-419';
+      const newsPromise = fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, 4500)
         .then(r => r.json())
-        .then(d => (d?.items || []).slice(0, 6).map(it => `- [${(it.pubDate || '').slice(0, 10)}] ${(it.title || '').trim()}`))
+        .then(async d => {
+          if (d?.status === 'ok' && Array.isArray(d.items) && d.items.length) {
+            return d.items.slice(0, 6).map(it => `- [${(it.pubDate || '').slice(0, 10)}] ${(it.title || '').trim()}`);
+          }
+          // Fallback: manchetes principais do Brasil filtradas pelos termos da pergunta
+          const mainD = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(mainRssUrl)}`, 4000).then(r => r.json()).catch(() => null);
+          const words = cleanQuery.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+          const items = (mainD?.items || []).filter(it => !words.length || words.some(w => (it.title || '').toLowerCase().includes(w)));
+          return (items.length ? items : (mainD?.items || [])).slice(0, 5).map(it => `- [${(it.pubDate || '').slice(0, 10)}] ${(it.title || '').trim()}`);
+        })
         .catch(() => []);
 
       const asksRecentYear = /\b(2025|2026|2027|atual|atualmente|novo|nova|hoje)\b/i.test(userLower || q.toLowerCase());
-      const wikiPromise = fetchWithTimeout(`https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQuery)}&srlimit=2&utf8=1&format=json&origin=*`, 4000)
-        .then(r => r.json())
-        .then(async d => {
-          const top = d?.query?.search?.[0];
-          if (!top) return '';
-          if (asksRecentYear && /\b(201\d|2020|2021|2022|2023|2024)\b/.test(top.title || '')) return '';
-          const extRes = await fetchWithTimeout(`https://pt.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(top.title)}&format=json&origin=*`, 3500)
-            .then(r => r.json())
-            .catch(() => null);
-          const pages = extRes?.query?.pages || {};
-          const page = Object.values(pages)[0];
-          const extract = String(page?.extract || top.snippet || '').replace(/<[^>]+>/g, '').trim().slice(0, 480);
-          return extract ? `Wikipedia (${top.title}): ${extract}` : '';
-        })
-        .catch(() => '');
+      const fetchWiki = async (langDomain) => {
+        const d = await fetchWithTimeout(`https://${langDomain}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQuery)}&srlimit=2&utf8=1&format=json&origin=*`, 4000)
+          .then(r => r.json())
+          .catch(() => null);
+        const top = d?.query?.search?.[0];
+        if (!top) return '';
+        if (asksRecentYear && /\b(201\d|2020|2021|2022|2023|2024)\b/.test(top.title || '')) return '';
+        const extRes = await fetchWithTimeout(`https://${langDomain}.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(top.title)}&format=json&origin=*`, 3500)
+          .then(r => r.json())
+          .catch(() => null);
+        const pages = extRes?.query?.pages || {};
+        const page = Object.values(pages)[0];
+        const extract = String(page?.extract || top.snippet || '').replace(/<[^>]+>/g, '').trim().slice(0, 900);
+        return extract ? `Wikipedia (${top.title}): ${extract}` : '';
+      };
+      const wikiPromise = fetchWiki('pt').then(res => res || fetchWiki('en'));
 
       const needCurrency = /(dolar|dólar|euro|bitcoin|btc|cotacao|cotação|cambio|câmbio|moeda)/i.test(userLower || q.toLowerCase());
       const currencyPromise = needCurrency
@@ -3526,7 +3538,9 @@ const HavenAI = {
       { role: 'user', content: (userText || 'Responda em português ao usuário.') + (liveContext || '') }
     ];
 
-    const tools = this._toOpenAITools();
+    const tools = liveContext
+      ? this._toOpenAITools().filter(t => !['buscar_memorias', 'salvar_memoria'].includes(t.function.name))
+      : this._toOpenAITools();
     Store.haven.incrementAIUsage();
 
     const firstPayload = { messages, tools, tool_choice: 'auto', temperature: 0.7 };
@@ -3720,7 +3734,7 @@ const HavenAI = {
       `Seu diferencial exclusivo é conhecer o(a) ${userName} e ter acesso aos dados e ferramentas do dashboard Korhaven — use esses dados/ferramentas quando o assunto envolver a rotina, finanças, hábitos, metas, foco, mídias, evolução ou memórias dele(a). Em qualquer outro tema, atue como uma IA universal completa, sem forçar assuntos do dashboard.`,
       `Responda sempre em português do Brasil, de forma inteligente, natural, objetiva e sem enrolação.`,
       `Data e hora atuais: ${Haven._formatMemoryDate(now.toISOString())}.`,
-      `Regra de fatos atuais: quando houver bloco [PESQUISA WEB AO VIVO] na pergunta, use esses dados atuais acima de qualquer conhecimento antigo de treino; se precisar confirmar algo recente na hora, chame buscar_noticias, pesquisar_web ou consultar_clima.`,
+      `Regra de fatos atuais: quando houver bloco [PESQUISA WEB AO VIVO] na pergunta, use esses dados atuais acima de qualquer conhecimento antigo de treino; se precisar confirmar algo recente na hora, chame buscar_noticias, pesquisar_web ou consultar_clima. NUNCA chame buscar_memorias para perguntas gerais ou sobre o mundo — use buscar_memorias apenas quando o usuário perguntar sobre algo pessoal que ele próprio disse ou salvou antes.`,
       `Ferramentas em tempo real disponíveis:`,
       `- buscar_noticias: use para últimas notícias do Brasil, do mundo, política, economia, esportes, tecnologia ou qualquer assunto recente.`,
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
