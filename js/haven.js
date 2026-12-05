@@ -3063,7 +3063,7 @@ const HavenAI = {
       keyLabel: 'Chave da API (Groq Console)',
       placeholder: 'Cole sua chave gsk_...',
       hint: 'Conta gratuita sem cartão (~14.400 req/dia) com suporte completo às ações do Haven.',
-      defaultModels: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'qwen/qwen3-32b']
+      defaultModels: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b']
     },
     openrouter: {
       id: 'openrouter',
@@ -3350,18 +3350,25 @@ const HavenAI = {
       if (!isGone && !isOverloaded) throw err;
 
       const cfg = Store.haven.getAIConfig();
-      const savedModels = Array.isArray(cfg.availableModels) && (!cfg.availableModelsProvider || cfg.availableModelsProvider === meta.id)
+      let savedModels = Array.isArray(cfg.availableModels) && cfg.availableModelsProvider === meta.id
         ? cfg.availableModels
-        : meta.defaultModels;
+        : [];
+      if (isGone && savedModels.length === 0) {
+        const live = await this._testOpenAIConnection(apiKey, meta).catch(() => null);
+        if (live && live.ok && live.models.length) {
+          savedModels = live.models;
+          Store.haven.saveAIConfig({ availableModels: live.models, availableModelsProvider: meta.id });
+        }
+      }
       const pool = Array.from(new Set([...meta.defaultModels, ...savedModels])).filter(m => m !== model);
       let lastErr = err;
-      for (const nextModel of pool.slice(0, 3)) {
+      for (const nextModel of pool.slice(0, 4)) {
         try {
           const data = await this._callOpenAI(payload, apiKey, nextModel, meta);
           if (isGone) Store.haven.saveAIConfig({ model: nextModel });
           return { data, model: nextModel };
         } catch (e2) {
-          lastErr = e2;
+          if (e2 && e2.status !== 404) lastErr = e2;
         }
       }
       throw lastErr;
@@ -4353,7 +4360,7 @@ const HavenAI = {
     if (err.name === 'AbortError') return 'A IA demorou demais para responder — usei o modo local.';
     if (err.status === 400 || err.status === 401 || err.status === 403) return `Erro na API (${err.status}): ${(err.message || 'confira chave/modelo em ⚙️').slice(0, 90)}`;
     if (err.status === 402) return 'Sem créditos neste provedor — tente Groq ou modelos :free em ⚙️.';
-    if (err.status === 404) return `Modelo ${providerLabel} indisponível — toque em ⚙️ → 🔌 Testar Conexão para atualizar.`;
+    if (err.status === 404) return `Modelo ${providerLabel} indisponível (${(err.message || '404').slice(0, 55)}) — toque em ⚙️ → 🔌 Testar Conexão.`;
     if (err.status === 429) return 'Limite por minuto da IA atingido — aguarde ~10 segundos e toque em Tentar novamente.';
     if (!navigator.onLine) return 'Sem internet no momento — respondi no modo local.';
     const detail = [err.status || err.name, err.message].filter(Boolean).join(': ').slice(0, 100);
