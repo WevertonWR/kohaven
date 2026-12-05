@@ -18,6 +18,9 @@ const Store = {
   _set(key, value) {
     try {
       localStorage.setItem(`korhaven_${key}`, JSON.stringify(value));
+      if (typeof Cloud !== 'undefined' && Cloud.hasSession() && !Cloud._isApplyingCloud && Cloud.isSyncedKey(key)) {
+        Cloud.scheduleSync();
+      }
     } catch (e) {
       console.error(`Store._set error for ${key}:`, e);
     }
@@ -880,6 +883,30 @@ const Store = {
       Store._set(key, data[key]);
     });
     return true;
+  },
+
+  exportCloudSafe() {
+    const keys = typeof Cloud !== 'undefined' ? Cloud.SYNC_KEYS : [];
+    const data = {};
+    keys.forEach(key => {
+      const val = Store._get(key);
+      if (val !== null) {
+        if (key === 'haven_voice_config' && typeof val === 'object') {
+          const { elevenLabsKey, ...safeVoice } = val;
+          data[key] = safeVoice;
+        } else {
+          data[key] = val;
+        }
+      }
+    });
+    return data;
+  },
+
+  clearCloudData() {
+    const keys = typeof Cloud !== 'undefined' ? Cloud.SYNC_KEYS : [];
+    keys.forEach(key => {
+      try { localStorage.removeItem(`korhaven_${key}`); } catch (e) {}
+    });
   },
 
   downloadBackup() {

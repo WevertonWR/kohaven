@@ -1,0 +1,302 @@
+/* ============================================
+   KORHAVEN — Supabase Auth & Cloud Sync
+   Segurança por usuário com Row Level Security (RLS)
+   ============================================ */
+
+const Cloud = {
+  URL: 'https://jiverhdkghqhasqiwxmu.supabase.co',
+  KEY: 'sb_publishable_d1TUTrPL7tZow75uGtRqpA_yernbS71',
+  SESSION_KEY: 'korhaven_sb_session',
+  UID_KEY: 'korhaven_cloud_uid',
+
+  // Chaves sincronizadas na nuvem (chaves de API como Groq/Tavily/ElevenLabs NUNCA saem do aparelho)
+  SYNC_KEYS: [
+    'achievements', 'timer_sessions', 'timer_categories',
+    'quotes', 'pinned_quote', 'habits', 'transactions',
+    'saving_goals', 'debts', 'finance_categories', 'goals',
+    'journal', 'settings', 'media', 'media_categories',
+    'notes', 'notes_categories', 'haven_memories', 'haven_chat',
+    'haven_voice_config'
+  ],
+
+  _syncTimer: null,
+  _isApplyingCloud: false,
+
+  isSyncedKey(key) {
+    return this.SYNC_KEYS.includes(key);
+  },
+
+  getSession() {
+    try {
+      const raw = localStorage.getItem(this.SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  setSession(session) {
+    try {
+      if (session) {
+        const expiresIn = Number(session.expires_in) || 3600;
+        const normalized = {
+          ...session,
+          expires_at: session.expires_at || Math.floor(Date.now() / 1000) + expiresIn
+        };
+        localStorage.setItem(this.SESSION_KEY, JSON.stringify(normalized));
+        if (normalized.user && normalized.user.id) {
+          localStorage.setItem(this.UID_KEY, normalized.user.id);
+        }
+      } else {
+        localStorage.removeItem(this.SESSION_KEY);
+      }
+    } catch (e) {}
+  },
+
+  hasSession() {
+    const s = this.getSession();
+    return !!(s && s.access_token && s.user && s.user.id);
+  },
+
+  _headers(token = null) {
+    const h = {
+      'apikey': this.KEY,
+      'Content-Type': 'application/json'
+    };
+    if (token) h['Authorization'] = `Bearer ${token}`;
+    return h;
+  },
+
+  _friendlyAuthError(msg) {
+    const m = String(msg || '').toLowerCase();
+    if (m.includes('invalid login credentials')) return 'Email ou senha incorretos.';
+    if (m.includes('user already registered') || m.includes('already been registered')) return 'Este email já possui conta. Faça login.';
+    if (m.includes('password should be at least')) return 'A senha precisa ter pelo menos 6 caracteres.';
+    if (m.includes('email not confirmed')) return 'Confirme seu email antes de entrar (veja sua caixa de entrada).';
+    if (m.includes('invalid email') || m.includes('unable to validate email')) return 'Digite um email válido.';
+    if (m.includes('rate limit') || m.includes('too many requests')) return 'Muitas tentativas seguidas. Aguarde 1 minuto e tente novamente.';
+    return msg || 'Erro ao conectar com o servidor.';
+  },
+
+  async ensureValidToken() {
+    const s = this.getSession();
+    if (!s || !s.access_token) return null;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!s.expires_at || s.expires_at - nowSec > 90) {
+      return s.access_token;
+    }
+    if (!s.refresh_token) return s.access_token;
+    try {
+      const resp = await fetch(`${this.URL}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: this._headers(),
+        body: JSON.stringify({ refresh_token: s.refresh_token })
+      });
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      if (data && data.access_token) {
+        this.setSession(data);
+        return data.access_token;
+      }
+    } catch (e) {}
+    return s.access_token;
+  },
+
+  async signUp(name, email, password) {
+    try {
+      const resp = await fetch(`${this.URL}/auth/v1/signup`, {
+        method: 'POST',
+        headers: this._headers(),
+        body: JSON.stringify({
+          email,
+          password,
+          data: { name }
+        })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        return { ok: false, error: this._friendlyAuthError(data.msg || data.error_description || data.error) };
+      }
+
+      if (!data.access_token) {
+        return {
+          ok: true,
+          needsConfirmation: true,
+          message: 'Conta criada! Confirme o link enviado no seu email para entrar.'
+        };
+      }
+
+      const prevUid = localStorage.getItem(this.UID_KEY);
+      const newUid = data.user?.id;
+      if (prevUid && newUid && prevUid !== newUid && typeof Store !== 'undefined' && Store.clearCloudData) {
+        Store.clearCloudData();
+      }
+
+      this.setSession(data);
+      if (typeof Store !== 'undefined') {
+        Store.settings.save({ userName: name });
+        Store._set('auth_email', email);
+      }
+      await this.pushNow();
+      return { ok: true, needsConfirmation: false };
+    } catch (err) {
+      return { ok: false, error: 'Sem conexão com a internet para criar a conta.' };
+    }
+  },
+
+  async signIn(email, password) {
+    try {
+      const resp = await fetch(`${this.URL}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: this._headers(),
+        body: JSON.stringify({ email, password })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        return { ok: false, error: this._friendlyAuthError(data.msg || data.error_description || data.error) };
+      }
+
+      const prevUid = localStorage.getItem(this.UID_KEY);
+      const newUid = data.user?.id;
+
+      this.setSession(data);
+
+      // Puxar dados da nuvem; se for usuário diferente ou tiver dados na nuvem, isola perfeitamente
+      const cloudPayload = await this._fetchCloudPayload(data.access_token, newUid);
+      if (cloudPayload && typeof cloudPayload === 'object' && Object.keys(cloudPayload).length > 0) {
+        if (typeof Store !== 'undefined' && Store.clearCloudData) {
+          Store.clearCloudData();
+        }
+        this._applyPayload(cloudPayload);
+      } else {
+        // Primeira vez na nuvem: se era outra conta antes, limpa; senão migra dados locais do dono
+        if (prevUid && newUid && prevUid !== newUid && typeof Store !== 'undefined' && Store.clearCloudData) {
+          Store.clearCloudData();
+        }
+        const metaName = data.user?.user_metadata?.name;
+        if (metaName && typeof Store !== 'undefined' && !Store._get('settings')?.userName) {
+          Store.settings.save({ userName: metaName });
+        }
+        await this.pushNow();
+      }
+
+      if (typeof Store !== 'undefined') {
+        Store._set('auth_email', email);
+      }
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: 'Sem conexão com a internet para entrar.' };
+    }
+  },
+
+  async _fetchCloudPayload(token, userId) {
+    const resp = await fetch(
+      `${this.URL}/rest/v1/korhaven_user_data?user_id=eq.${encodeURIComponent(userId)}&select=payload`,
+      { headers: this._headers(token) }
+    );
+    if (!resp.ok) return null;
+    const rows = await resp.json().catch(() => []);
+    return (Array.isArray(rows) && rows[0] && rows[0].payload) ? rows[0].payload : null;
+  },
+
+  _applyPayload(payload) {
+    if (!payload || typeof payload !== 'object' || typeof Store === 'undefined') return;
+    this._isApplyingCloud = true;
+    try {
+      Object.keys(payload).forEach(key => {
+        if (this.isSyncedKey(key)) {
+          Store._set(key, payload[key]);
+        }
+      });
+    } finally {
+      this._isApplyingCloud = false;
+    }
+  },
+
+  async pullAndApply() {
+    if (!this.hasSession()) return false;
+    const token = await this.ensureValidToken();
+    const s = this.getSession();
+    if (!token || !s?.user?.id) return false;
+    try {
+      const payload = await this._fetchCloudPayload(token, s.user.id);
+      if (payload && Object.keys(payload).length > 0) {
+        this._applyPayload(payload);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  },
+
+  scheduleSync() {
+    if (!this.hasSession() || this._isApplyingCloud) return;
+    clearTimeout(this._syncTimer);
+    this._syncTimer = setTimeout(() => {
+      this.pushNow().catch(() => {});
+    }, 1200);
+  },
+
+  async pushNow() {
+    if (!this.hasSession() || typeof Store === 'undefined') return false;
+    const token = await this.ensureValidToken();
+    const s = this.getSession();
+    if (!token || !s?.user?.id) return false;
+
+    const payload = Store.exportCloudSafe ? Store.exportCloudSafe() : {};
+    try {
+      const resp = await fetch(`${this.URL}/rest/v1/korhaven_user_data`, {
+        method: 'POST',
+        headers: {
+          ...this._headers(token),
+          'Prefer': 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify({
+          user_id: s.user.id,
+          email: s.user.email || '',
+          payload,
+          updated_at: new Date().toISOString()
+        })
+      });
+      return resp.ok;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  async updateUser(updates) {
+    if (!this.hasSession()) return { ok: false };
+    const token = await this.ensureValidToken();
+    if (!token) return { ok: false, error: 'Sessão expirada. Entre novamente.' };
+    try {
+      const resp = await fetch(`${this.URL}/auth/v1/user`, {
+        method: 'PUT',
+        headers: this._headers(token),
+        body: JSON.stringify(updates)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        return { ok: false, error: this._friendlyAuthError(data.msg || data.error_description || data.error) };
+      }
+      return { ok: true, user: data };
+    } catch (e) {
+      return { ok: false, error: 'Erro ao atualizar conta na nuvem.' };
+    }
+  },
+
+  async signOut() {
+    const s = this.getSession();
+    if (s && s.access_token) {
+      fetch(`${this.URL}/auth/v1/logout`, {
+        method: 'POST',
+        headers: this._headers(s.access_token)
+      }).catch(() => {});
+    }
+    this.setSession(null);
+    localStorage.removeItem(this.UID_KEY);
+    if (typeof Store !== 'undefined' && Store.clearCloudData) {
+      Store.clearCloudData();
+    }
+    localStorage.removeItem('korhaven_auth_email');
+    localStorage.removeItem('korhaven_auth_pass');
+  }
+};

@@ -484,16 +484,32 @@ const App = {
     
     authScreen.classList.remove('hidden');
     
-    if (Store.auth.isSetup()) {
-      // User has account saved on device: Show 1-Tap Quick Login!
+    if (typeof Cloud !== 'undefined' && Cloud.hasSession()) {
+      // Usuário já autenticado na nuvem: mostra entrada rápida 1-toque
       this.showQuickLoginForm();
+    } else if (Store.auth.isSetup()) {
+      // Conta local existente: mostra login/cadastro na nuvem para proteger e sincronizar
+      this.showFullLoginForm();
+      if (subtitle) subtitle.textContent = 'Entre ou crie sua conta na nuvem para sincronizar';
+      const backBtn = document.getElementById('auth-back-to-quick');
+      if (backBtn) backBtn.style.display = 'none';
+      const savedEmail = Store._get('auth_email');
+      const loginEmailEl = document.getElementById('auth-login-email');
+      if (loginEmailEl && savedEmail) loginEmailEl.value = savedEmail;
     } else {
-      // Show Register Form
-      if (loginForm) loginForm.style.display = 'none';
-      if (quickLogin) quickLogin.style.display = 'none';
-      if (registerForm) registerForm.style.display = 'block';
-      if (subtitle) subtitle.textContent = 'Crie sua conta local para começar';
+      this.showRegisterForm();
     }
+  },
+
+  showRegisterForm() {
+    const loginForm = document.getElementById('auth-login-form');
+    const registerForm = document.getElementById('auth-register-form');
+    const quickLogin = document.getElementById('auth-quick-login');
+    const subtitle = document.getElementById('auth-subtitle');
+    if (loginForm) loginForm.style.display = 'none';
+    if (quickLogin) quickLogin.style.display = 'none';
+    if (registerForm) registerForm.style.display = 'block';
+    if (subtitle) subtitle.textContent = 'Crie sua conta segura na nuvem';
   },
 
   showQuickLoginForm() {
@@ -546,42 +562,82 @@ const App = {
     if (subtitle) subtitle.textContent = 'Acesse com seu email e senha';
   },
 
-  handleQuickLogin() {
+  async handleQuickLogin() {
     this.unlockApp();
+    if (typeof Cloud !== 'undefined' && Cloud.hasSession()) {
+      const updated = await Cloud.pullAndApply();
+      if (updated) {
+        this.updateProfileUI();
+        this.renderCurrentPage();
+      }
+    }
   },
   
-  handleRegister() {
+  async handleRegister() {
     const nameInput = document.getElementById('auth-reg-name').value.trim();
     const emailInput = document.getElementById('auth-reg-email').value.trim();
     const passInput = document.getElementById('auth-reg-pass').value.trim();
+    const btn = document.getElementById('auth-reg-submit');
     
     if (!nameInput || !emailInput || !passInput) {
       Utils.toast('Preencha todos os campos', 'error');
       return;
     }
-    
-    Store.settings.save({ userName: nameInput });
-    Store.auth.setCredentials(emailInput, passInput);
-    
+    if (passInput.length < 6) {
+      Utils.toast('A senha precisa ter pelo menos 6 caracteres.', 'warning');
+      return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Criando conta...'; }
+    const res = await Cloud.signUp(nameInput, emailInput, passInput);
+    if (btn) { btn.disabled = false; btn.textContent = 'Criar Conta e Entrar'; }
+
+    if (!res.ok) {
+      Utils.toast(res.error || 'Erro ao criar conta.', 'error');
+      return;
+    }
+    if (res.needsConfirmation) {
+      Utils.toast(res.message, 'info');
+      this.showFullLoginForm();
+      const loginEmailEl = document.getElementById('auth-login-email');
+      if (loginEmailEl) loginEmailEl.value = emailInput;
+      return;
+    }
+
     this.updateProfileUI();
+    this.renderCurrentPage();
     this.unlockApp();
   },
   
-  handleLogin() {
+  async handleLogin() {
     const emailInput = document.getElementById('auth-login-email').value.trim();
     const passInput = document.getElementById('auth-login-pass').value.trim();
+    const btn = document.getElementById('auth-login-submit');
     
     if (!emailInput || !passInput) {
       Utils.toast('Digite seu email e senha', 'error');
       return;
     }
-    
-    if (Store.auth.verifyCredentials(emailInput, passInput)) {
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Entrando...'; }
+    const res = await Cloud.signIn(emailInput, passInput);
+    if (btn) { btn.disabled = false; btn.textContent = 'Entrar'; }
+
+    if (res.ok) {
+      this.updateProfileUI();
+      this.renderCurrentPage();
       this.unlockApp();
     } else {
-      Utils.toast('Email ou senha incorretos', 'error');
+      Utils.toast(res.error || 'Email ou senha incorretos', 'error');
       document.getElementById('auth-login-pass').value = '';
     }
+  },
+
+  async handleLogout() {
+    Utils.confirm('Deseja sair da sua conta neste aparelho? Seus dados já ficam salvos na nuvem.', async () => {
+      await Cloud.signOut();
+      location.reload();
+    });
   },
   
   unlockApp() {
@@ -713,18 +769,34 @@ const App = {
     if (modal) modal.classList.remove('active');
   },
 
-  saveProfile() {
+  async saveProfile() {
     const name = document.getElementById('profile-name-input').value.trim() || 'Usuário';
     Store.settings.save({ userName: name });
     
     const emailInput = document.getElementById('profile-email-input');
-    if (emailInput && emailInput.value.trim()) {
-      Store._set('auth_email', emailInput.value.trim());
+    const newEmail = emailInput ? emailInput.value.trim() : '';
+    if (newEmail) {
+      Store._set('auth_email', newEmail);
     }
     
     const passInput = document.getElementById('profile-pass-input');
-    if (passInput && passInput.value.trim()) {
-      Store.auth.setPassword(passInput.value.trim());
+    const newPass = passInput ? passInput.value.trim() : '';
+    if (newPass) {
+      if (newPass.length < 6) {
+        Utils.toast('A nova senha deve ter pelo menos 6 caracteres.', 'warning');
+        return;
+      }
+      if (typeof Cloud !== 'undefined' && Cloud.hasSession()) {
+        const res = await Cloud.updateUser({ password: newPass });
+        if (!res.ok) {
+          Utils.toast(res.error || 'Erro ao atualizar senha na nuvem.', 'error');
+          return;
+        }
+      }
+    }
+
+    if (typeof Cloud !== 'undefined' && Cloud.hasSession()) {
+      Cloud.pushNow().catch(() => {});
     }
 
     this.updateProfileUI();
