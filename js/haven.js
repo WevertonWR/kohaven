@@ -2725,6 +2725,9 @@ const Haven = {
                 </option>
               `).join('')}
             </select>
+            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px; line-height: 1.4;">
+              💡 <strong>Voz natural no iPhone:</strong> baixe <em>Luciana (Aprimorada)</em> ou <em>Felipe (Aprimorado)</em> em <em>Ajustes → Acessibilidade → Conteúdo Falado → Vozes → Português (Brasil)</em>. Para voz neural de estúdio em qualquer aparelho, use uma chave grátis da <strong>ElevenLabs</strong> acima.
+            </div>
           </div>
 
           <div class="form-group">
@@ -3397,13 +3400,76 @@ const HavenAI = {
     }
   },
 
+  async _prefetchLiveContext(userText, userLower) {
+    const q = String(userText || '').trim();
+    if (!q) return '';
+    const needsLive = /(eleic|eleiç|president|ministr|governador|prefeit|senad|deputad|notic|notíc|aconteceu|hoje|atual|atualmente|novo |nova |novos |2025|2026|2027|quem e |quem é |quem ganhou|quem venceu|campeao|campeão|jogo|placar|dolar|dólar|euro|bitcoin|cotacao|cotação|lancamento|lançamento|ultimas|últimas|mundo|brasil)/i.test(userLower || q.toLowerCase());
+    if (!needsLive) return '';
+
+    const fetchWithTimeout = (url, ms = 3500) => {
+      const c = new AbortController();
+      const t = setTimeout(() => c.abort(), ms);
+      return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t));
+    };
+
+    try {
+      const cleanQuery = q
+        .replace(/^(quem ganhou|quem venceu|quem e|quem é|quais sao|quais são|como esta|como está|me fale sobre|fale sobre|qual o|qual a|o que aconteceu)\s+/i, '')
+        .replace(/[?!.]+$/g, '')
+        .trim() || q;
+
+      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQuery)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+      const newsPromise = fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, 6000)
+        .then(r => r.json())
+        .then(d => (d?.items || []).slice(0, 6).map(it => `- [${(it.pubDate || '').slice(0, 10)}] ${(it.title || '').trim()}`))
+        .catch(() => []);
+
+      const asksRecentYear = /\b(2025|2026|2027|atual|atualmente|novo|nova|hoje)\b/i.test(userLower || q.toLowerCase());
+      const wikiPromise = fetchWithTimeout(`https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQuery)}&srlimit=2&utf8=1&format=json&origin=*`, 4000)
+        .then(r => r.json())
+        .then(async d => {
+          const top = d?.query?.search?.[0];
+          if (!top) return '';
+          if (asksRecentYear && /\b(201\d|2020|2021|2022|2023|2024)\b/.test(top.title || '')) return '';
+          const extRes = await fetchWithTimeout(`https://pt.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(top.title)}&format=json&origin=*`, 3500)
+            .then(r => r.json())
+            .catch(() => null);
+          const pages = extRes?.query?.pages || {};
+          const page = Object.values(pages)[0];
+          const extract = String(page?.extract || top.snippet || '').replace(/<[^>]+>/g, '').trim().slice(0, 480);
+          return extract ? `Wikipedia (${top.title}): ${extract}` : '';
+        })
+        .catch(() => '');
+
+      const needCurrency = /(dolar|dólar|euro|bitcoin|btc|cotacao|cotação|cambio|câmbio|moeda)/i.test(userLower || q.toLowerCase());
+      const currencyPromise = needCurrency
+        ? fetchWithTimeout('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL')
+            .then(r => r.json())
+            .then(c => c?.USDBRL ? `Cotações ao vivo: Dólar R$${Number(c.USDBRL.bid).toFixed(2)}, Euro R$${Number(c.EURBRL?.bid || 0).toFixed(2)}, Bitcoin R$${Number(c.BTCBRL?.bid || 0).toLocaleString('pt-BR')}` : '')
+            .catch(() => '')
+        : Promise.resolve('');
+
+      const [newsLines, wikiSummary, currencyLine] = await Promise.all([newsPromise, wikiPromise, currencyPromise]);
+      const blocks = [];
+      if (newsLines.length) blocks.push(`Notícias recentes:\n${newsLines.join('\n')}`);
+      if (wikiSummary) blocks.push(wikiSummary);
+      if (currencyLine) blocks.push(currencyLine);
+      if (!blocks.length) return '';
+
+      return `\n\n[PESQUISA WEB AO VIVO (${Utils.today()}) — USE ESTES FATOS ATUAIS COMO VERDADE PRIORITÁRIA SOBRE QUALQUER MEMÓRIA ANTIGA]:\n${blocks.join('\n')}`;
+    } catch (e) {
+      return '';
+    }
+  },
+
   async ask(userText, userLower, audioPart = null) {
     const cfg = Store.haven.getAIConfig();
     const meta = this.getProviderMeta(cfg.provider);
+    const liveContext = audioPart ? '' : await this._prefetchLiveContext(userText, userLower);
     if (meta.type === 'openai') {
-      return this._askOpenAI(cfg, meta, userText, userLower);
+      return this._askOpenAI(cfg, meta, userText, userLower, liveContext);
     }
-    return this._askGemini(cfg, userText, userLower, audioPart);
+    return this._askGemini(cfg, userText, userLower, audioPart, liveContext);
   },
 
   _extractInlineToolCalls(text) {
@@ -3437,7 +3503,7 @@ const HavenAI = {
     return { calls, cleaned };
   },
 
-  async _askOpenAI(cfg, meta, userText, userLower) {
+  async _askOpenAI(cfg, meta, userText, userLower, liveContext = '') {
     let model = cfg.model || meta.defaultModels[0];
     if (meta.id === 'groq' && /^gemini-/i.test(model)) model = meta.defaultModels[0];
     if (meta.id === 'openrouter' && /^gemini-/i.test(model)) model = meta.defaultModels[0];
@@ -3451,7 +3517,7 @@ const HavenAI = {
     const messages = [
       { role: 'system', content: this._buildSystemPrompt(userLower) },
       ...historyMsgs,
-      { role: 'user', content: userText || 'Responda em português ao usuário.' }
+      { role: 'user', content: (userText || 'Responda em português ao usuário.') + (liveContext || '') }
     ];
 
     const tools = this._toOpenAITools();
@@ -3555,13 +3621,13 @@ const HavenAI = {
     return html;
   },
 
-  async _askGemini(cfg, userText, userLower, audioPart = null) {
+  async _askGemini(cfg, userText, userLower, audioPart = null, liveContext = '') {
     let model = cfg.model || 'gemini-2.5-flash';
     const apiKey = cfg.apiKey.trim();
 
     const userParts = audioPart
       ? [{ text: userText || 'Ouça o áudio do usuário em português e responda naturalmente.' }, audioPart]
-      : [{ text: userText }];
+      : [{ text: (userText || '') + (liveContext || '') }];
 
     const contents = [
       ...this._buildHistoryContents(true),
@@ -3648,6 +3714,7 @@ const HavenAI = {
       `Seu diferencial exclusivo é que, além de funcionar como uma IA normal de propósito geral, você também conhece o(a) ${userName} e tem acesso aos dados e ferramentas do dashboard Korhaven — mas só use/mencione dados do dashboard quando a pergunta tiver relação com a rotina, finanças, hábitos, metas, anotações ou memórias dele(a). Em perguntas gerais (notícias, clima, dúvidas, ideias, programação, etc.), responda naturalmente sem forçar assuntos do dashboard.`,
       `Responda sempre em português do Brasil, de forma natural, clara e direta.`,
       `Data e hora atuais: ${Haven._formatMemoryDate(now.toISOString())}.`,
+      `ATENÇÃO CRÍTICA SOBRE FATOS ATUAIS (2025/2026): Sua memória de treinamento é antiga (2023/2024). NUNCA responda sobre eleições de 2025/2026, ministros atuais, cargos públicos atuais ou acontecimentos recentes usando dados antigos (ex: eleição de 2022). Use PRIORITARIAMENTE o bloco [PESQUISA WEB AO VIVO] quando presente ou chame buscar_noticias / pesquisar_web antes de responder.`,
       `Ferramentas em tempo real disponíveis:`,
       `- buscar_noticias: use para últimas notícias do Brasil, do mundo, política, economia, esportes, tecnologia ou qualquer assunto recente.`,
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
