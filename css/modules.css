@@ -2833,7 +2833,6 @@
   display: block;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  filter: hue-rotate(42deg) saturate(1.35) brightness(1.04);
 }
 
 .haven-brain-hud {

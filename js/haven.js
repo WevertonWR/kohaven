@@ -5493,10 +5493,16 @@ const HavenBrain = {
 
   _startLoop() {
     this.stop();
-    const loop = () => {
+    let lastDraw = 0;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const minInterval = isMobile ? 22 : 14;
+    const loop = (ts) => {
       const canvas = this._canvasId ? document.getElementById(this._canvasId) : null;
       if (!canvas) { this._raf = null; return; }
-      this._draw(canvas);
+      if (!document.hidden && (!lastDraw || ts - lastDraw >= minInterval)) {
+        lastDraw = ts;
+        this._draw(canvas);
+      }
       this._raf = requestAnimationFrame(loop);
     };
     this._raf = requestAnimationFrame(loop);
@@ -5544,14 +5550,19 @@ const HavenBrain = {
     const baseScale = Math.min(w, h) * 0.25;
     const scale = baseScale * (1 + Math.sin(this._brainPulse * Math.PI * 0.5) * 0.032);
 
-    // 0) Fundo preto puro e limpo com aura azul-safira sutil atrás do cérebro (estilo pin X-ray)
+    // 0) Fundo preto puro e limpo com aura roxa em cache (sem alocar gradiente todo frame)
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, w, h);
-    const aura = ctx.createRadialGradient(cx, cy, scale * 0.2, cx, cy, scale * 1.9);
-    aura.addColorStop(0, 'rgba(124, 58, 237, 0.16)');
-    aura.addColorStop(0.55, 'rgba(15, 23, 42, 0.08)');
-    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = aura;
+    if (!this._auraCache || this._auraW !== w || this._auraH !== h) {
+      this._auraW = w;
+      this._auraH = h;
+      const aura = ctx.createRadialGradient(cx, cy, scale * 0.2, cx, cy, scale * 1.9);
+      aura.addColorStop(0, 'rgba(124, 58, 237, 0.16)');
+      aura.addColorStop(0.55, 'rgba(15, 23, 42, 0.08)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      this._auraCache = aura;
+    }
+    ctx.fillStyle = this._auraCache;
     ctx.fillRect(0, 0, w, h);
 
     // Partículas/cubos de fundo com profundidade
@@ -5628,33 +5639,42 @@ const HavenBrain = {
       const vw = vid.videoWidth;
       const vh = vid.videoHeight;
 
-      if (this._framesCount < 60 && vid.paused) {
+      if (this._framesCount < 24 && vid.paused) {
         vid.play().catch(() => {});
       }
 
-      // Captura passiva de até 60 frames do ciclo 360° sem travar
-      if (vid.duration && isFinite(vid.duration) && this._framesCount < 60) {
-        const slot = Math.floor((vid.currentTime / vid.duration) * 60) % 60;
+      // Captura passiva de até 24 frames (300px, roxo pré-aplicado) para zero peso de GPU/memória no mobile
+      if (vid.duration && isFinite(vid.duration) && this._framesCount < 24) {
+        const slot = Math.floor((vid.currentTime / vid.duration) * 24) % 24;
         if (!this._frames[slot]) {
           const fc = document.createElement('canvas');
-          const cw = 420;
-          const ch = Math.max(120, Math.round(cw * (vh / vw)));
+          const cw = 300;
+          const ch = Math.max(100, Math.round(cw * (vh / vw)));
           fc.width = cw;
           fc.height = ch;
-          fc.getContext('2d').drawImage(vid, 0, 0, cw, ch);
+          const fctx = fc.getContext('2d');
+          if ('filter' in fctx) {
+            fctx.filter = 'hue-rotate(42deg) saturate(1.35) brightness(1.04)';
+          }
+          fctx.drawImage(vid, 0, 0, cw, ch);
+          if (!('filter' in fctx) || fctx.filter === 'none') {
+            fctx.globalCompositeOperation = 'color';
+            fctx.fillStyle = 'rgba(168, 85, 247, 0.85)';
+            fctx.fillRect(0, 0, cw, ch);
+          }
           this._frames[slot] = fc;
           this._framesCount++;
         }
-      } else if (this._framesCount >= 60 && !vid.paused) {
-        // Todos os 60 frames em cache: pausa decodificação H.264 em segundo plano para manter 60fps
+      } else if (this._framesCount >= 24 && !vid.paused) {
+        // Todos os 24 frames em cache: pausa decodificação H.264 em segundo plano
         vid.pause();
       }
 
       let sourceImg = vid;
-      if (this._framesCount >= 42) {
-        const idx = Math.floor(((this._frameCursor % 60) + 60) % 60);
-        for (let off = 0; off < 60; off++) {
-          const cand = this._frames[(idx + off) % 60];
+      if (this._framesCount >= 18) {
+        const idx = Math.floor((((this._frameCursor % 60) + 60) % 60) * 0.4) % 24;
+        for (let off = 0; off < 24; off++) {
+          const cand = this._frames[(idx + off) % 24];
           if (cand) { sourceImg = cand; break; }
         }
       } else if (!this._isDragging && vid.duration) {
@@ -6154,10 +6174,16 @@ const HavenVaultAnim = {
 
   _startLoop() {
     this.stop();
-    const loop = () => {
+    let lastDraw = 0;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const minInterval = isMobile ? 22 : 14;
+    const loop = (ts) => {
       const canvas = this._canvasId ? document.getElementById(this._canvasId) : null;
       if (!canvas) { this._raf = null; return; }
-      this._draw(canvas);
+      if (!document.hidden && (!lastDraw || ts - lastDraw >= minInterval)) {
+        lastDraw = ts;
+        this._draw(canvas);
+      }
       this._raf = requestAnimationFrame(loop);
     };
     this._raf = requestAnimationFrame(loop);
