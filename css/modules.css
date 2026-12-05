@@ -2833,6 +2833,7 @@
   display: block;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  filter: hue-rotate(42deg) saturate(1.35) brightness(1.04);
 }
 
 .haven-brain-hud {
@@ -2856,7 +2857,7 @@
   padding: 12px 14px;
   border: 1px solid rgba(168, 85, 247, 0.18);
   border-radius: 12px;
-  background: rgba(5, 12, 28, 0.48);
+  background: rgba(14, 10, 28, 0.56);
   backdrop-filter: blur(8px);
   pointer-events: none;
   display: flex;
@@ -2954,13 +2955,35 @@
   width: 100%;
   margin: 0 auto;
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   align-items: center;
   padding: 12px 16px;
   border-radius: 14px;
-  background: #111217;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(14, 11, 24, 0.88);
+  border: 1px solid rgba(168, 85, 247, 0.22);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .haven-brain-metrics {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    gap: 8px 14px;
+    padding: 12px 14px;
+  }
+  .haven-brain-metrics .haven-brain-hint {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    white-space: normal;
+  }
+  .haven-vault-grid {
+    max-height: 44vh;
+    overflow-y: auto;
+  }
 }
 
 /* Banco de Dados do Cérebro (Sala Escura Espiral Galáctica) */

@@ -767,15 +767,23 @@ const Haven = {
   _scoreVoice(v) {
     const name = (v.name || '').toLowerCase();
     const lang = (v.lang || '').toLowerCase();
+    const isIOS = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     let score = 0;
-    if (lang === 'pt-br') score += 40;
+    if (lang === 'pt-br' || lang === 'pt_br') score += 45;
     else if (lang.startsWith('pt')) score += 20;
     else return -1;
 
-    if (name.includes('natural') || name.includes('online')) score += 60;
-    if (name.includes('google')) score += 45;
-    if (name.includes('francisca') || name.includes('thalita') || name.includes('antonio')) score += 15;
-    if (!v.localService) score += 10;
+    if (isIOS) {
+      // No iOS PWA/Safari, vozes locais (ex: Luciana/Felipe) são muito mais estáveis que vozes remotas
+      if (v.localService) score += 40;
+      else score -= 35;
+      if (name.includes('luciana') || name.includes('felipe') || name.includes('joana')) score += 20;
+    } else {
+      if (name.includes('natural') || name.includes('online')) score += 60;
+      if (name.includes('google')) score += 45;
+      if (name.includes('francisca') || name.includes('thalita') || name.includes('antonio')) score += 15;
+      if (!v.localService) score += 10;
+    }
     return score;
   },
 
@@ -1059,6 +1067,15 @@ const Haven = {
       if (typeof HavenOrb !== 'undefined' && !this._isListening) HavenOrb.setState('idle');
       return;
     }
+    // Libera rota de áudio no iOS caso AudioContext esteja ativo após gravação
+    if (this._audioCtx && this._audioCtx.state === 'running') {
+      this._audioCtx.suspend().catch(() => {});
+    }
+    if (this._speechWatchdog) {
+      clearTimeout(this._speechWatchdog);
+      this._speechWatchdog = null;
+    }
+
     const voice = this._pickBestVoice(cfg.voiceName);
     const chunks = this._splitSpeechChunks(plain);
     if (!chunks.length) return;
@@ -1067,20 +1084,39 @@ const Haven = {
     const pitch = Math.min(1.3, Math.max(0.75, Number(cfg.pitch) || 1.02));
 
     let idx = 0;
+    const finishSpeech = () => {
+      if (this._speechWatchdog) {
+        clearTimeout(this._speechWatchdog);
+        this._speechWatchdog = null;
+      }
+      this._currentUtterance = null;
+      if (token === this._speechToken && typeof HavenOrb !== 'undefined' && !this._isListening) {
+        HavenOrb.setState('idle');
+      }
+    };
+
     const speakNext = () => {
       if (token !== this._speechToken) return;
       if (idx >= chunks.length) {
-        this._currentUtterance = null;
-        if (typeof HavenOrb !== 'undefined' && !this._isListening) HavenOrb.setState('idle');
+        finishSpeech();
         return;
       }
 
       const u = new SpeechSynthesisUtterance(chunks[idx]);
       this._currentUtterance = u; // Evita garbage collection no iOS Safari
-      u.lang = (voice && voice.lang) ? voice.lang : 'pt-BR';
+      u.lang = (voice && voice.lang) ? voice.lang.replace('_', '-') : 'pt-BR';
       if (voice) u.voice = voice;
+      u.volume = 1;
       u.rate = rate;
       u.pitch = pitch;
+
+      const maxMs = Math.max(6000, chunks[idx].length * 140);
+      if (this._speechWatchdog) clearTimeout(this._speechWatchdog);
+      this._speechWatchdog = setTimeout(() => {
+        if (token === this._speechToken && !speechSynthesis.speaking) {
+          finishSpeech();
+        }
+      }, maxMs);
 
       u.onstart = () => {
         if (token === this._speechToken && typeof HavenOrb !== 'undefined') {
@@ -1088,22 +1124,21 @@ const Haven = {
         }
       };
       u.onend = () => {
+        if (this._speechWatchdog) {
+          clearTimeout(this._speechWatchdog);
+          this._speechWatchdog = null;
+        }
         if (token !== this._speechToken) return;
         idx++;
         speakNext();
       };
-      u.onerror = () => {
-        this._currentUtterance = null;
-        if (token === this._speechToken && typeof HavenOrb !== 'undefined' && !this._isListening) {
-          HavenOrb.setState('idle');
-        }
-      };
+      u.onerror = () => finishSpeech();
+
       try {
         if (speechSynthesis.paused) speechSynthesis.resume();
         speechSynthesis.speak(u);
       } catch (e) {
-        this._currentUtterance = null;
-        if (typeof HavenOrb !== 'undefined' && !this._isListening) HavenOrb.setState('idle');
+        finishSpeech();
       }
     };
 
