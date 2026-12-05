@@ -374,8 +374,7 @@ const Haven = {
   _autoLearnFromMessage(text, lower, intent) {
     const clean = (text || '').trim();
     if (clean.length < 4) return;
-    // Ignorar perguntas puras (evita poluir memórias com perguntas gerais) e saudações curtas
-    if (clean.endsWith('?')) return;
+    // Ignorar apenas saudações ou agradecimentos muito curtos (ex: "oi", "ok", "obrigado")
     const skipIntents = ['greeting', 'thanks'];
     if (skipIntents.includes(intent) && clean.split(/\s+/).length <= 3) return;
 
@@ -3527,18 +3526,21 @@ const HavenAI = {
     if (meta.id === 'openrouter' && /^gemini-/i.test(model)) model = meta.defaultModels[0];
     const apiKey = cfg.apiKey.trim();
 
+    const isRecall = Haven._isRecallQuestion(userLower || '') || /\b(memoria|memória|lembr|salvei|anotei)\b/i.test(userLower || '');
+    const includeMemories = isRecall || !liveContext;
+
     const historyMsgs = this._buildHistoryContents(true).slice(-6).map(m => ({
       role: m.role === 'model' ? 'assistant' : 'user',
       content: (m.parts || []).map(p => p.text || '').join('\n').slice(0, 350)
     })).filter(m => m.content);
 
     const messages = [
-      { role: 'system', content: this._buildSystemPrompt(userLower) },
+      { role: 'system', content: this._buildSystemPrompt(userLower, includeMemories) },
       ...historyMsgs,
       { role: 'user', content: (userText || 'Responda em português ao usuário.') + (liveContext || '') }
     ];
 
-    const tools = liveContext
+    const tools = !includeMemories
       ? this._toOpenAITools().filter(t => !['buscar_memorias', 'salvar_memoria'].includes(t.function.name))
       : this._toOpenAITools();
     Store.haven.incrementAIUsage();
@@ -3654,7 +3656,9 @@ const HavenAI = {
       { role: 'user', parts: userParts }
     ];
 
-    const systemInstruction = { parts: [{ text: this._buildSystemPrompt(userLower) }] };
+    const isRecall = Haven._isRecallQuestion(userLower || '') || /\b(memoria|memória|lembr|salvei|anotei)\b/i.test(userLower || '');
+    const includeMemories = isRecall || !liveContext;
+    const systemInstruction = { parts: [{ text: this._buildSystemPrompt(userLower, includeMemories) }] };
     const tools = [{ functionDeclarations: this._toolDeclarations() }];
 
     Store.haven.incrementAIUsage();
@@ -3725,7 +3729,7 @@ const HavenAI = {
     }
   },
 
-  _buildSystemPrompt(userLower) {
+  _buildSystemPrompt(userLower, includeMemories = true) {
     const userName = Store.settings.get().userName || 'Usuário';
     const now = new Date();
     const todayIso = Utils.today();
@@ -3789,8 +3793,8 @@ const HavenAI = {
       lines.push(`ANOTAÇÕES ATIVAS: ${nList.join('; ')}`);
     }
 
-    // Memórias (relevantes + mais recentes, compacto para caber no limite por minuto)
-    const allMem = Store.haven.getMemories();
+    // Memórias (só injeta quando for conversa pessoal/lembrança, evitando puxar memória em perguntas gerais ao vivo)
+    const allMem = includeMemories ? Store.haven.getMemories() : [];
     if (allMem.length > 0) {
       const { results } = Haven._findRelevantMemories(userLower || '');
       const mergedMap = new Map();
