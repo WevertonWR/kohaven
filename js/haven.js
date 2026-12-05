@@ -3424,6 +3424,16 @@ const HavenAI = {
         .replace(/[?!.]+$/g, '')
         .trim() || q;
 
+      const workerUrl = (typeof Store !== 'undefined' && Store.pwa && Store.pwa.getConfig)
+        ? String(Store.pwa.getConfig().workerUrl || '').replace(/\/+$/, '')
+        : '';
+
+      const workerPromise = workerUrl
+        ? fetchWithTimeout(`${workerUrl}/search?q=${encodeURIComponent(cleanQuery)}`, 5000)
+            .then(r => r.ok ? r.json() : null)
+            .catch(() => null)
+        : Promise.resolve(null);
+
       const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQuery)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
       const mainRssUrl = 'https://news.google.com/rss?hl=pt-BR&gl=BR&ceid=BR:pt-419';
       const newsPromise = fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, 4500)
@@ -3432,31 +3442,38 @@ const HavenAI = {
           if (d?.status === 'ok' && Array.isArray(d.items) && d.items.length) {
             return d.items.slice(0, 6).map(it => `- [${(it.pubDate || '').slice(0, 10)}] ${(it.title || '').trim()}`);
           }
-          // Fallback: manchetes principais do Brasil filtradas pelos termos da pergunta
           const mainD = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(mainRssUrl)}`, 4000).then(r => r.json()).catch(() => null);
           const words = cleanQuery.toLowerCase().split(/\s+/).filter(w => w.length > 3);
-          const items = (mainD?.items || []).filter(it => !words.length || words.some(w => (it.title || '').toLowerCase().includes(w)));
-          return (items.length ? items : (mainD?.items || [])).slice(0, 5).map(it => `- [${(it.pubDate || '').slice(0, 10)}] ${(it.title || '').trim()}`);
+          const items = (mainD?.items || []).filter(it => words.length && words.some(w => (it.title || '').toLowerCase().includes(w)));
+          return items.slice(0, 5).map(it => `- [${(it.pubDate || '').slice(0, 10)}] ${(it.title || '').trim()}`);
         })
         .catch(() => []);
 
       const asksRecentYear = /\b(2025|2026|2027|atual|atualmente|novo|nova|hoje)\b/i.test(userLower || q.toLowerCase());
-      const fetchWiki = async (langDomain) => {
-        const d = await fetchWithTimeout(`https://${langDomain}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQuery)}&srlimit=2&utf8=1&format=json&origin=*`, 4000)
+      const fetchWiki = async (langDomain, queryStr) => {
+        const d = await fetchWithTimeout(`https://${langDomain}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(queryStr)}&srlimit=3&utf8=1&format=json&origin=*`, 4000)
           .then(r => r.json())
           .catch(() => null);
-        const top = d?.query?.search?.[0];
-        if (!top) return '';
-        if (asksRecentYear && /\b(201\d|2020|2021|2022|2023|2024)\b/.test(top.title || '')) return '';
-        const extRes = await fetchWithTimeout(`https://${langDomain}.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(top.title)}&format=json&origin=*`, 3500)
+        const hits = d?.query?.search || [];
+        const picked = hits.find(h => !(asksRecentYear && /\b(201\d|2020|2021|2022|2023|2024)\b/.test(h.title || ''))) || hits[0];
+        if (!picked) return '';
+        const extRes = await fetchWithTimeout(`https://${langDomain}.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(picked.title)}&format=json&origin=*`, 3500)
           .then(r => r.json())
           .catch(() => null);
         const pages = extRes?.query?.pages || {};
         const page = Object.values(pages)[0];
-        const extract = String(page?.extract || top.snippet || '').replace(/<[^>]+>/g, '').trim().slice(0, 900);
-        return extract ? `Wikipedia (${top.title}): ${extract}` : '';
+        const extract = String(page?.extract || picked.snippet || '').replace(/<[^>]+>/g, '').trim().slice(0, 850);
+        return extract ? `Wikipedia ${langDomain.toUpperCase()} (${picked.title}): ${extract}` : '';
       };
-      const wikiPromise = fetchWiki('pt').then(res => res || fetchWiki('en'));
+
+      const enQuery = cleanQuery.replace(/\b(o |a |os |as |do |da |dos |das |de |no |na |novo|nova)\b/gi, ' ').replace(/\s+/g, ' ').trim() || cleanQuery;
+      const wikiPtPromise = fetchWiki('pt', cleanQuery);
+      const wikiEnPromise = fetchWiki('en', enQuery);
+
+      const hnPromise = fetchWithTimeout(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(enQuery)}&tags=story&hitsPerPage=4`, 3500)
+        .then(r => r.json())
+        .then(d => (d?.hits || []).filter(h => h.title).map(h => `- [${String(h.created_at || '').slice(0, 10)}] ${h.title}`))
+        .catch(() => []);
 
       const needCurrency = /(dolar|dólar|euro|bitcoin|btc|cotacao|cotação|cambio|câmbio|moeda)/i.test(userLower || q.toLowerCase());
       const currencyPromise = needCurrency
@@ -3466,10 +3483,21 @@ const HavenAI = {
             .catch(() => '')
         : Promise.resolve('');
 
-      const [newsLines, wikiSummary, currencyLine] = await Promise.all([newsPromise, wikiPromise, currencyPromise]);
+      const [workerData, newsLines, wikiPt, wikiEn, hnLines, currencyLine] = await Promise.all([
+        workerPromise, newsPromise, wikiPtPromise, wikiEnPromise, hnPromise, currencyPromise
+      ]);
       const blocks = [];
-      if (newsLines.length) blocks.push(`Notícias recentes:\n${newsLines.join('\n')}`);
-      if (wikiSummary) blocks.push(wikiSummary);
+      if (workerData?.web?.length) {
+        blocks.push(`Web ao vivo:\n${workerData.web.map(w => `- ${w.title}: ${w.snippet}`).join('\n')}`);
+      }
+      if (workerData?.news?.length) {
+        blocks.push(`Notícias ao vivo:\n${workerData.news.map(n => `- [${n.pubDate.slice(0, 16)}] ${n.title}`).join('\n')}`);
+      } else if (newsLines.length) {
+        blocks.push(`Notícias recentes:\n${newsLines.join('\n')}`);
+      }
+      if (hnLines.length) blocks.push(`Artigos/Tech recentes:\n${hnLines.join('\n')}`);
+      if (wikiEn && wikiEn !== wikiPt) blocks.push(wikiEn);
+      if (wikiPt) blocks.push(wikiPt);
       if (currencyLine) blocks.push(currencyLine);
       if (!blocks.length) return '';
 
@@ -3738,7 +3766,7 @@ const HavenAI = {
       `Seu diferencial exclusivo é conhecer o(a) ${userName} e ter acesso aos dados e ferramentas do dashboard Korhaven — use esses dados/ferramentas quando o assunto envolver a rotina, finanças, hábitos, metas, foco, mídias, evolução ou memórias dele(a). Em qualquer outro tema, atue como uma IA universal completa, sem forçar assuntos do dashboard.`,
       `Responda sempre em português do Brasil, de forma inteligente, natural, objetiva e sem enrolação.`,
       `Data e hora atuais: ${Haven._formatMemoryDate(now.toISOString())}.`,
-      `Regra de fatos atuais: quando houver bloco [PESQUISA WEB AO VIVO] na pergunta, use esses dados atuais acima de qualquer conhecimento antigo de treino; se precisar confirmar algo recente na hora, chame buscar_noticias, pesquisar_web ou consultar_clima. NUNCA chame buscar_memorias para perguntas gerais ou sobre o mundo — use buscar_memorias apenas quando o usuário perguntar sobre algo pessoal que ele próprio disse ou salvou antes.`,
+      `Regra de fatos atuais e honestidade: quando houver bloco [PESQUISA WEB AO VIVO] na pergunta, use esses dados atuais acima de qualquer conhecimento antigo de treino; se precisar confirmar algo recente na hora, chame buscar_noticias, pesquisar_web ou consultar_clima. Se os resultados não confirmarem um lançamento ou cargo recente com certeza, diga o que encontrou e o que não pôde confirmar — NUNCA chute dados antigos como se fossem atuais. NUNCA chame buscar_memorias para perguntas gerais ou sobre o mundo.`,
       `Ferramentas em tempo real disponíveis:`,
       `- buscar_noticias: use para últimas notícias do Brasil, do mundo, política, economia, esportes, tecnologia ou qualquer assunto recente.`,
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,

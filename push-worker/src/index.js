@@ -221,6 +221,51 @@ export default {
 
     const url = new URL(request.url);
 
+    if (request.method === 'GET' && url.pathname === '/search') {
+      const q = (url.searchParams.get('q') || '').trim();
+      if (!q) return jsonResponse({ ok: false, error: 'Parâmetro q obrigatório.' }, 400);
+      const decodeXml = (s) => String(s || '')
+        .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+        .replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+
+      const newsPromise = fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' }
+      }).then(r => r.text()).then(xml => {
+        const out = [];
+        const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+        let m;
+        while ((m = itemRe.exec(xml)) !== null && out.length < 6) {
+          const block = m[1];
+          const title = decodeXml((block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
+          const pubDate = decodeXml((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1]);
+          if (title) out.push({ title, pubDate });
+        }
+        return out;
+      }).catch(() => []);
+
+      const ddgPromise = fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+      }).then(r => r.text()).then(html => {
+        const out = [];
+        const titleRe = /class="result__a"[^>]*>([\s\S]*?)<\/a>/gi;
+        const snipRe = /class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi;
+        const titles = [];
+        const snips = [];
+        let m;
+        while ((m = titleRe.exec(html)) !== null && titles.length < 5) titles.push(decodeXml(m[1]));
+        while ((m = snipRe.exec(html)) !== null && snips.length < 5) snips.push(decodeXml(m[1]));
+        for (let i = 0; i < titles.length; i++) {
+          out.push({ title: titles[i], snippet: snips[i] || '' });
+        }
+        return out;
+      }).catch(() => []);
+
+      const [news, web] = await Promise.all([newsPromise, ddgPromise]);
+      return jsonResponse({ ok: true, query: q, news, web });
+    }
+
     if (request.method === 'GET' && url.pathname === '/vapid-public-key') {
       if (!env.VAPID_PUBLIC_KEY) {
         return jsonResponse({ error: 'VAPID_PUBLIC_KEY não configurada no Worker.' }, 500);
