@@ -21,7 +21,7 @@ const Dashboard = {
     // Calculate habit completion rate for today
     const today = Utils.today();
     const currentDayOfWeek = new Date().getDay();
-    
+
     // Filter habits that should appear today
     const habits = allHabits.filter(h => {
       if (h.frequency === 'specific' && Array.isArray(h.specificDays)) {
@@ -40,13 +40,12 @@ const Dashboard = {
       : 0;
 
     return `
-      <div class="animate-fadeIn">
-        <!-- Page Header -->
+      <div class="dash-operate">
+        <!-- Page Header (Operate mode: direct, no eyebrow/kicker) -->
         <div class="page-header">
           <div class="page-header-left">
-            <p class="page-greeting">${greeting} 👋</p>
             <h1 class="page-title">Dashboard</h1>
-            <p class="page-subtitle">Sua visão consolidada de progresso e evolução</p>
+            <p class="page-subtitle">${greeting} — visão consolidada de progresso</p>
           </div>
           <div class="page-header-right">
             <div class="page-date">
@@ -56,66 +55,39 @@ const Dashboard = {
           </div>
         </div>
 
-        <!-- Quote of the Day -->
-        ${quote ? `
-          <div class="dashboard-quote animate-slideUp">
-            <p class="dashboard-quote-text">${quote.text}</p>
-            ${quote.author ? `<p class="dashboard-quote-author">— ${quote.author}</p>` : ''}
-          </div>
-        ` : `
-          <div class="dashboard-quote animate-slideUp">
-            <p class="dashboard-quote-text">Adicione frases motivacionais no Mural de Frases para vê-las aqui.</p>
-            <p class="dashboard-quote-author" style="cursor:pointer" onclick="App.navigate('quotes')">→ Ir para o Mural</p>
-          </div>
-        `}
+        <!-- Operational KPI Strip (single surface, 1px hairline dividers) -->
+        <div class="dash-kpi-strip" role="region" aria-label="Resumo operacional">
+          <button type="button" class="dash-kpi-cell" onclick="App.navigate('achievements')">
+            <span class="dash-kpi-label">Conquistas ativas</span>
+            <span class="dash-kpi-value">${achievements.length}</span>
+            <span class="dash-kpi-meta ${achievements.length > 0 ? 'is-up' : ''}">
+              ${achievements.length > 0 ? `Maior: ${this._getLongestStreak(achievements)}` : 'Nenhuma ativa'}
+            </span>
+          </button>
 
-        <!-- Stat Cards -->
-        <div class="grid-4 stagger" style="margin-bottom: var(--space-8);">
-          <div class="stat-card card-degrade-azul" onclick="App.navigate('achievements')" style="cursor:pointer">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Conquistas Ativas</div>
-              <div class="stat-card-value">${achievements.length}</div>
-              ${achievements.length > 0 ? `
-                <div class="stat-card-change up">
-                  ↑ ${this._getLongestStreak(achievements)}
-                </div>
-              ` : ''}
-            </div>
-            <div class="stat-card-icon accent">${Utils.icon('trophy')}</div>
-          </div>
+          <button type="button" class="dash-kpi-cell" onclick="App.navigate('timer')">
+            <span class="dash-kpi-label">Horas hoje</span>
+            <span class="dash-kpi-value">${Utils.formatHours(timerStats.today)}</span>
+            <span class="dash-kpi-meta ${timerStats.week > 0 ? 'is-up' : ''}">
+              ${Utils.formatDurationShort(timerStats.week)} na semana
+            </span>
+          </button>
 
-          <div class="stat-card card-degrade-azul" onclick="App.navigate('timer')" style="cursor:pointer">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Horas Hoje</div>
-              <div class="stat-card-value">${Utils.formatHours(timerStats.today)}</div>
-              <div class="stat-card-change ${timerStats.week > 0 ? 'up' : ''}">
-                ${Utils.formatDurationShort(timerStats.week)} na semana
-              </div>
-            </div>
-            <div class="stat-card-icon accent">${Utils.icon('timer')}</div>
-          </div>
+          <button type="button" class="dash-kpi-cell" onclick="App.navigate('habits')">
+            <span class="dash-kpi-label">Hábitos hoje</span>
+            <span class="dash-kpi-value">${habitRate}%</span>
+            <span class="dash-kpi-meta ${habitRate >= 80 ? 'is-up' : ''}">
+              ${todayChecked} de ${habits.length} concluídos
+            </span>
+          </button>
 
-          <div class="stat-card card-degrade-azul" onclick="App.navigate('habits')" style="cursor:pointer">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Hábitos Hoje</div>
-              <div class="stat-card-value">${habitRate}%</div>
-              <div class="stat-card-change ${habitRate >= 80 ? 'up' : ''}">
-                ${todayChecked}/${habits.length} concluídos
-              </div>
-            </div>
-            <div class="stat-card-icon success">${Utils.icon('habits')}</div>
-          </div>
-
-          <div class="stat-card card-degrade-azul" onclick="App.navigate('goals')" style="cursor:pointer">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Progresso Metas</div>
-              <div class="stat-card-value">${avgGoalProgress}%</div>
-              <div class="stat-card-change ${avgGoalProgress > 0 ? 'up' : ''}">
-                ${activeGoals.length} meta${activeGoals.length !== 1 ? 's' : ''} ativa${activeGoals.length !== 1 ? 's' : ''}
-              </div>
-            </div>
-            <div class="stat-card-icon warning">${Utils.icon('goals')}</div>
-          </div>
+          <button type="button" class="dash-kpi-cell" onclick="App.navigate('goals')">
+            <span class="dash-kpi-label">Progresso das metas</span>
+            <span class="dash-kpi-value">${avgGoalProgress}%</span>
+            <span class="dash-kpi-meta ${avgGoalProgress > 0 ? 'is-up' : ''}">
+              ${activeGoals.length} meta${activeGoals.length !== 1 ? 's' : ''} ativa${activeGoals.length !== 1 ? 's' : ''}
+            </span>
+          </button>
         </div>
 
         <!-- Main Content Grid -->
@@ -139,10 +111,10 @@ const Dashboard = {
             </div>
             <div class="dashboard-achievements-mini">
               ${achievements.length > 0
-                ? achievements.slice(0, 5).map(a => {
-                    const days = Utils.daysBetween(a.startDate);
-                    const dur = Utils.formatDaysDuration(days);
-                    return `
+        ? achievements.slice(0, 5).map(a => {
+          const days = Utils.daysBetween(a.startDate);
+          const dur = Utils.formatDaysDuration(days);
+          return `
                       <div class="achievement-mini-card">
                         <div class="achievement-mini-icon">${a.icon || '🏆'}</div>
                         <div class="achievement-mini-info">
@@ -151,8 +123,8 @@ const Dashboard = {
                         </div>
                       </div>
                     `;
-                  }).join('')
-                : `
+        }).join('')
+        : `
                   <div class="empty-state" style="padding: var(--space-6);">
                     <img src="assets/trophy_icon.jpg" class="empty-state-img" alt="Trophy">
                     <p class="empty-state-text">Nenhuma conquista registrada</p>
@@ -161,13 +133,13 @@ const Dashboard = {
                     </button>
                   </div>
                 `
-              }
+      }
             </div>
           </div>
         </div>
 
         <!-- Bottom Grid -->
-        <div class="grid-3 stagger">
+        <div class="grid-3">
           <!-- Today's Habits -->
           <div class="card card-degrade-escuro">
             <div class="card-header">
@@ -176,8 +148,8 @@ const Dashboard = {
             </div>
             <div class="dashboard-habits-list">
               ${habits.length > 0 ? habits.slice(0, 6).map(h => {
-                const isChecked = h.checks && h.checks[today];
-                return `
+        const isChecked = h.checks && h.checks[today];
+        return `
                 <div class="dash-habit-card ${isChecked ? 'completed' : ''}" onclick="Dashboard.toggleHabit('${h.id}')">
                   <div class="dash-habit-check ${isChecked ? 'checked' : ''}">
                     ${isChecked ? Utils.icons.check : ''}
@@ -189,7 +161,7 @@ const Dashboard = {
                   ${isChecked ? `<div class="dash-habit-streak" style="width:16px; height:16px; color:var(--accent); display:flex; align-items:center; justify-content:center;">${Utils.icons.flame}</div>` : ''}
                 </div>
                 `;
-              }).join('') : `
+      }).join('') : `
                 <div class="empty-state" style="padding: var(--space-6);">
                   <img src="assets/check_icon.jpg" class="empty-state-img" alt="Check">
                   <p class="empty-state-text">Nenhum hábito cadastrado</p>
@@ -208,7 +180,7 @@ const Dashboard = {
               <span class="section-action" onclick="App.navigate('timer')">Ver tudo →</span>
             </div>
             ${Store.timer.getSessions().length > 0
-              ? Store.timer.getSessions().slice(-5).reverse().map(s => `
+        ? Store.timer.getSessions().slice(-5).reverse().map(s => `
                 <div class="session-history-item" style="padding: var(--space-2) 0;">
                   <div class="session-dot"></div>
                   <div class="session-info">
@@ -218,7 +190,7 @@ const Dashboard = {
                   <div class="session-duration">${Utils.formatDuration(s.duration)}</div>
                 </div>
               `).join('')
-              : `
+        : `
                 <div class="empty-state" style="padding: var(--space-6);">
                   <img src="assets/timer_icon.jpg" class="empty-state-img" alt="Timer">
                   <p class="empty-state-text">Nenhuma sessão registrada</p>
@@ -227,7 +199,7 @@ const Dashboard = {
                   </button>
                 </div>
               `
-            }
+      }
           </div>
 
           <!-- Goals Progress -->
@@ -257,6 +229,19 @@ const Dashboard = {
             `}
           </div>
         </div>
+
+        <!-- Subtle Editorial Quote Footer (secondary, never blocks operational scan) -->
+        ${quote ? `
+          <div class="dashboard-quote">
+            <p class="dashboard-quote-text">${quote.text}</p>
+            ${quote.author ? `<p class="dashboard-quote-author">— ${quote.author}</p>` : ''}
+          </div>
+        ` : `
+          <div class="dashboard-quote">
+            <p class="dashboard-quote-text">Adicione frases no Mural de Frases para exibi-las aqui.</p>
+            <button type="button" class="dashboard-quote-author" onclick="App.navigate('quotes')" style="background:none;border:none;padding:0;cursor:pointer;color:var(--accent);">Abrir Mural →</button>
+          </div>
+        `}
       </div>
     `;
   },
@@ -304,8 +289,8 @@ const Dashboard = {
 
     const ctx = canvas.getContext('2d');
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    const chartColor = '#00E5FF';
-    const chartColorFade = isLight ? 'rgba(0, 150, 199, 0.1)' : 'rgba(0, 229, 255, 0.05)';
+    const chartColor = '#a855f7';
+    const chartColorFade = isLight ? 'rgba(0, 150, 199, 0.1)' : 'rgba(168, 85, 247, 0.05)';
     const textColor = isLight ? '#64748B' : 'rgba(255, 255, 255, 0.5)';
     const gridColor = isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.05)';
 
@@ -367,7 +352,7 @@ const Dashboard = {
               color: gridColor,
               drawBorder: false
             },
-            ticks: { color: textColor, font: { family: 'Inter', size: 12 } }
+            ticks: { color: textColor, font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 12 } }
           },
           y: {
             beginAtZero: true,
@@ -377,7 +362,7 @@ const Dashboard = {
             },
             ticks: {
               color: textColor,
-              font: { family: 'Inter', size: 12 },
+              font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 12 },
               callback: (v) => {
                 if (v === 0) return '0h';
                 if (v < 60) return v + 'm';

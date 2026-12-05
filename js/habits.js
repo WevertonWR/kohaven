@@ -255,8 +255,8 @@ const Habits = {
     }
     
     const gradient = ctx.createLinearGradient(0, 0, 0, 300);
-    gradient.addColorStop(0, 'rgba(83, 109, 255, 0.5)');
-    gradient.addColorStop(1, 'rgba(83, 109, 255, 0.0)');
+    gradient.addColorStop(0, 'rgba(147, 51, 234, 0.5)');
+    gradient.addColorStop(1, 'rgba(147, 51, 234, 0.0)');
     
     if (window.habitsChartInstance) {
         window.habitsChartInstance.destroy();
@@ -269,14 +269,14 @@ const Habits = {
             datasets: [{
                 label: 'Hábitos Concluídos',
                 data: data,
-                borderColor: '#00B4D8',
-                backgroundColor: 'rgba(0, 180, 216, 0.1)',
+                borderColor: '#a855f7',
+                backgroundColor: 'rgba(168, 85, 247, 0.1)',
                 borderWidth: 2,
                 tension: 0.4,
                 fill: true,
                 pointRadius: 4,
-                pointBackgroundColor: '#03045E',
-                pointBorderColor: '#00B4D8',
+                pointBackgroundColor: '#4c1d95',
+                pointBorderColor: '#a855f7',
                 pointBorderWidth: 2,
                 pointRadius: 4,
                 pointHoverRadius: 6
@@ -291,7 +291,7 @@ const Habits = {
                     ticks: {
                         stepSize: 1,
                         color: 'rgba(255,255,255,0.9)',
-                        font: { family: 'Inter', size: 11 }
+                        font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 11 }
                     },
                     grid: {
                         color: 'rgba(255,255,255,0.4)',
@@ -302,7 +302,7 @@ const Habits = {
                 x: {
                     ticks: {
                         color: 'rgba(255,255,255,0.9)',
-                        font: { family: 'Inter', size: 11 }
+                        font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 11 }
                     },
                     grid: {
                         display: false
@@ -314,8 +314,8 @@ const Habits = {
                 legend: { display: false },
                 tooltip: {
                     backgroundColor: 'rgba(21, 24, 32, 0.9)',
-                    titleFont: { family: 'Inter', size: 13 },
-                    bodyFont: { family: 'Inter', size: 13 },
+                    titleFont: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 13 },
+                    bodyFont: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 13 },
                     padding: 10,
                     borderColor: 'rgba(255,255,255,0.1)',
                     borderWidth: 1,
@@ -402,15 +402,15 @@ const Habits = {
              if (!isScheduled) {
                 cells += `<div style="width:32px; height:32px; border-radius:6px; margin:auto; display:flex; align-items:center; justify-content:center; font-size:12px; color:rgba(255,255,255,0.4); cursor:not-allowed;" title="Não programado">${i}</div>`;
              } else {
-                let bg = checked ? '#00B4D8' : 'rgba(144,224,239,0.02)';
-                let border = checked ? 'none' : '1px solid rgba(144,224,239,0.05)';
-                let color = checked ? '#03045E' : 'var(--text-secondary)';
-                let shadow = checked ? '0 0 12px rgba(0, 180, 216, 0.4)' : 'none';
-                let hoverStyle = checked ? '' : 'onmouseover="this.style.background=\'rgba(144,224,239,0.1)\'" onmouseout="this.style.background=\'rgba(144,224,239,0.02)\'"';
+                let bg = checked ? '#a855f7' : 'rgba(233,213,255,0.02)';
+                let border = checked ? 'none' : '1px solid rgba(233,213,255,0.05)';
+                let color = checked ? '#4c1d95' : 'var(--text-secondary)';
+                let shadow = checked ? '0 0 12px rgba(168, 85, 247, 0.4)' : 'none';
+                let hoverStyle = checked ? '' : 'onmouseover="this.style.background=\'rgba(233,213,255,0.1)\'" onmouseout="this.style.background=\'rgba(233,213,255,0.02)\'"';
 
                 if (isToday && !checked) {
-                   border = '1px solid #00B4D8';
-                   color = '#00B4D8';
+                   border = '1px solid #a855f7';
+                   color = '#a855f7';
                 }
                 
                 cells += `

@@ -76,7 +76,7 @@ const Notes = {
             <p class="page-subtitle">Anotações Fixas, Diárias com Prazos e Ofertas Prolongadas</p>
           </div>
           <div class="page-header-right" style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
-            <button class="btn btn-secondary" onclick="Picker.openDemo()" style="gap: 6px; border-color: rgba(0, 229, 255, 0.4); box-shadow: 0 0 12px rgba(0, 229, 255, 0.12);" title="Ver e Testar Protótipo">
+            <button class="btn btn-secondary" onclick="Picker.openDemo()" style="gap: 6px; border-color: rgba(168, 85, 247, 0.4); box-shadow: 0 0 12px rgba(168, 85, 247, 0.12);" title="Ver e Testar Protótipo">
               <span style="font-size: 1.1rem;">🗓️</span>
               <span>Protótipo Calendário & Relógio</span>
             </button>
@@ -250,7 +250,7 @@ const Notes = {
               </div>
 
               <!-- Notificação da Fixa -->
-              <div class="form-group" style="background: rgba(0, 229, 255, 0.04); border: 1px solid rgba(0, 229, 255, 0.2); padding: var(--space-4); border-radius: var(--radius-md);">
+              <div class="form-group" style="background: rgba(168, 85, 247, 0.04); border: 1px solid rgba(168, 85, 247, 0.2); padding: var(--space-4); border-radius: var(--radius-md);">
                 <div style="display: flex; align-items: center; justify-content: space-between;">
                   <label class="form-label" style="margin-bottom: 0; cursor: pointer; display: flex; align-items: center; gap: 8px;" onclick="document.getElementById('fixa-notify-toggle').click()">
                     <span style="font-size: 1.2rem;">🔔</span>
@@ -671,7 +671,7 @@ const Notes = {
         ` : ''}
 
         ${n.reminder && n.reminder.enabled ? `
-          <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: rgba(0, 229, 255, 0.08); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 8px; font-size: 0.78rem; color: var(--accent);">
+          <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 8px; font-size: 0.78rem; color: var(--accent);">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
             <span>Alerta: ${Utils.formatDate(n.reminder.date)} às ${n.reminder.time} ${n.reminder.message ? `— "${n.reminder.message}"` : ''}</span>
           </div>
@@ -748,7 +748,7 @@ const Notes = {
     if (type === 'fixa') {
       typeTitle = 'Anotação Fixa';
       typeIcon = '📌';
-      typeColor = '#00E5FF';
+      typeColor = '#a855f7';
     } else if (type === 'diaria') {
       typeTitle = 'Anotação Diária';
       typeIcon = '📅';
@@ -805,7 +805,7 @@ const Notes = {
     const rem = n.reminder;
     if (rem && rem.enabled) {
       notifBox = `
-        <div style="background: rgba(0, 229, 255, 0.08); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4);">
+        <div style="background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.25); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4);">
           <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--accent)" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
             <span style="font-size: 0.75rem; color: var(--accent); font-weight: 700; text-transform: uppercase;">Notificação Móvel Configurada</span>

@@ -197,6 +197,22 @@ function getLocalClock(timezoneOffsetMinutes) {
   };
 }
 
+async function appendServerLog(env, level, category, message, detail = null) {
+  if (!env.KORHAVEN_PUSH_KV) return;
+  try {
+    const existing = await env.KORHAVEN_PUSH_KV.get('meta:logs', { type: 'json' });
+    const list = Array.isArray(existing) ? existing : [];
+    list.push({
+      ts: new Date().toISOString(),
+      level,
+      category,
+      message,
+      detail
+    });
+    await env.KORHAVEN_PUSH_KV.put('meta:logs', JSON.stringify(list.slice(-80)));
+  } catch (e) {}
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -228,6 +244,7 @@ export default {
         updatedAt: Date.now()
       };
       await env.KORHAVEN_PUSH_KV.put(key, JSON.stringify(record));
+      await appendServerLog(env, 'success', 'push', `Sync recebido (${record.reminders.length} lembretes)`, { deviceId: body.deviceId });
       return jsonResponse({ ok: true, count: record.reminders.length });
     }
 
@@ -245,7 +262,13 @@ export default {
         },
         env
       );
+      await appendServerLog(env, status >= 200 && status < 300 ? 'success' : 'error', 'push', `Push de teste -> HTTP ${status}`);
       return jsonResponse({ ok: status >= 200 && status < 300, status });
+    }
+
+    if (request.method === 'GET' && url.pathname === '/logs') {
+      const logs = await env.KORHAVEN_PUSH_KV.get('meta:logs', { type: 'json' });
+      return jsonResponse({ ok: true, logs: Array.isArray(logs) ? logs : [] });
     }
 
     if (request.method === 'GET' && url.pathname === '/status') {

@@ -754,14 +754,37 @@ const Store = {
       Store._set('haven_chat', []);
     },
 
+    getBrainDB() {
+      return Store._get('haven_brain_db') || { updatedAt: null, totalItems: 0, categories: {} };
+    },
+
+    syncBrainDB(snapshot) {
+      const data = {
+        updatedAt: new Date().toISOString(),
+        ...snapshot
+      };
+      Store._set('haven_brain_db', data);
+      return data;
+    },
+
     // ---- Configuração da IA (a chave NUNCA vai para o backup) ----
     getAIConfig() {
+      const saved = Store._get('haven_ai_config') || {};
+      const key = String(saved.apiKey || '').trim();
+      let provider = saved.provider;
+      if (!provider) {
+        if (key.startsWith('AIza')) provider = 'gemini';
+        else if (key.startsWith('sk-or-')) provider = 'openrouter';
+        else provider = 'groq';
+      }
       return {
+        provider,
         apiKey: '',
         model: '',
         enabled: false,
         dailyLimit: 50,
-        ...(Store._get('haven_ai_config') || {})
+        ...saved,
+        provider
       };
     },
 

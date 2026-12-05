@@ -534,7 +534,7 @@ const Timer = {
 
     const ctx = canvas.getContext('2d');
     const blueGrad = ctx.createLinearGradient(0, 0, 0, 300);
-    blueGrad.addColorStop(0, 'rgba(83, 109, 255, 0.9)');
+    blueGrad.addColorStop(0, 'rgba(147, 51, 234, 0.9)');
     blueGrad.addColorStop(1, 'rgba(0, 210, 255, 0.1)');
 
     if (window._timerWeeklyChart) window._timerWeeklyChart.destroy();
@@ -547,7 +547,7 @@ const Timer = {
           label: 'Horas',
           data,
           backgroundColor: 'rgba(2, 62, 138, 0.9)',
-          borderColor: 'rgba(144, 224, 239, 0.15)',
+          borderColor: 'rgba(233, 213, 255, 0.15)',
           borderWidth: 1,
           borderRadius: 6,
           borderSkipped: false,
@@ -588,14 +588,14 @@ const Timer = {
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: 'Inter', size: 11 }, maxRotation: 45 }
+            ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 11 }, maxRotation: 45 }
           },
           y: {
             beginAtZero: true,
-            grid: { color: 'rgba(144, 224, 239, 0.05)', borderDash: [5, 5] },
+            grid: { color: 'rgba(233, 213, 255, 0.05)', borderDash: [5, 5] },
             ticks: { 
               color: 'rgba(255, 255, 255, 0.9)', 
-              font: { family: 'Inter', size: 11 }, 
+              font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 11 }, 
               callback: (v) => {
                 if (v === 0) return '0h';
                 if (v < 60) return v + 'm';
@@ -622,13 +622,13 @@ const Timer = {
     if (categories.length === 0) {
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-      ctx.font = '14px Inter';
+      ctx.font = "14px 'Remixa', 'Philosopher', sans-serif";
       ctx.textAlign = 'center';
       ctx.fillText('Sem dados de categoria', canvas.width / 2, canvas.height / 2);
       return;
     }
 
-    const colors = ['#00B4D8', '#48CAE4', '#90E0EF', '#0077B6', '#023E8A', '#CAF0F8', '#0096C7'];
+    const colors = ['#a855f7', '#c084fc', '#e9d5ff', '#7c3aed', '#5b21b6', '#f3e8ff', '#9333ea'];
 
     if (window._timerCategoryChart) window._timerCategoryChart.destroy();
 
@@ -640,7 +640,7 @@ const Timer = {
           data: categories.map(c => c.totalDuration),
           backgroundColor: colors.slice(0, categories.length),
           borderWidth: 2,
-          borderColor: '#03045E',
+          borderColor: '#4c1d95',
           hoverOffset: 4
         }]
       },
@@ -651,13 +651,13 @@ const Timer = {
         plugins: {
           legend: {
             position: 'right',
-            labels: { color: '#90E0EF', font: { family: 'Inter', size: 11 }, padding: 12, usePointStyle: true }
+            labels: { color: '#e9d5ff', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 11 }, padding: 12, usePointStyle: true }
           },
           tooltip: {
             backgroundColor: 'rgba(3, 4, 94, 0.95)',
-            titleColor: '#CAF0F8', 
-            bodyColor: '#90E0EF',
-            borderColor: 'rgba(144, 224, 239, 0.2)',
+            titleColor: '#f3e8ff', 
+            bodyColor: '#e9d5ff',
+            borderColor: 'rgba(233, 213, 255, 0.2)',
             borderWidth: 1,
             cornerRadius: 8,
             padding: 12,
@@ -690,12 +690,12 @@ const Timer = {
           const totalMs = categories.reduce((sum, c) => sum + c.totalDuration, 0);
           const text = Utils.formatHours(totalMs);
           
-          ctx.font = 'bold 26px Inter';
-          ctx.fillStyle = '#CAF0F8';
+          ctx.font = "bold 26px 'Remixa', 'Philosopher', sans-serif";
+          ctx.fillStyle = '#f3e8ff';
           ctx.fillText(text, centerX - ctx.measureText(text).width / 2, centerY - 6);
           
           const subText = 'Total';
-          ctx.font = '500 13px Inter';
+          ctx.font = "500 13px 'Remixa', 'Philosopher', sans-serif";
           ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
           ctx.fillText(subText, centerX - ctx.measureText(subText).width / 2, centerY + 18);
           

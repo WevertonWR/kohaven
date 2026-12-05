@@ -1,5 +1,5 @@
 // KORHAVEN — Service Worker
-const CACHE_NAME = 'korhaven-v4.7';
+const CACHE_NAME = 'korhaven-v5.75';
 
 const PRECACHE_ASSETS = [
   './',
@@ -21,13 +21,16 @@ const PRECACHE_ASSETS = [
   './js/timer.js',
   './js/notes.js',
   './js/haven.js',
+  './js/logs.js',
   './js/media.js',
   './js/quotes.js',
   './js/evolution.js',
   './js/achievements.js',
   './assets/logo.png',
   './assets/icon-192.png',
-  './assets/icon-512.png'
+  './assets/icon-512.png',
+  './assets/haven-brain.mp4',
+  './assets/haven-orb.mp4'
 ];
 
 // Install: Pre-cache static assets
@@ -166,7 +169,7 @@ self.addEventListener('notificationclick', (event) => {
             url: targetUrl
           });
           if ('navigate' in client) {
-            return client.navigate(targetUrl).catch(() => {});
+            return client.navigate(targetUrl).catch(() => { });
           }
           return;
         }

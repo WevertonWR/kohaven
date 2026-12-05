@@ -20,88 +20,81 @@ const Haven = {
 
     return `
       <div class="haven-shell">
-        <!-- Barra Superior Minimalista -->
+        <!-- Barra Superior Minimalista (Operate mode: ícones SVG, sem emojis) -->
         <div class="haven-topbar">
           <div class="haven-topbar-brand">
-            <span class="haven-logo-pulse" style="width: 12px; height: 12px;"></span>
+            <span class="haven-logo-pulse" style="width: 8px; height: 8px;"></span>
             <span class="haven-topbar-title">Haven</span>
-            <span class="haven-badge-ai">AI</span>
           </div>
           <div class="haven-topbar-actions">
             <span class="haven-ai-status ${HavenAI.isReady() ? 'on' : 'off'}" id="haven-ai-status" onclick="Haven.openAISettings()" title="Status da IA">
-              ${HavenAI.statusLabel()}
+              ${HavenAI.isReady() ? 'Gemini' : 'Local'}
             </span>
-            <button class="haven-top-btn" onclick="Haven.openVoiceSettings()" title="Configurar Voz">🎙️</button>
-            <button class="haven-top-btn" onclick="Haven.openAISettings()" title="Configurar IA">⚙️</button>
-            <button class="haven-top-btn" onclick="Haven.openMemories()" title="Memórias">🧠 ${memories.length}</button>
-            <button class="haven-top-btn" onclick="Haven.clearChat()" title="Limpar conversa">↺</button>
-          </div>
-        </div>
-
-        <!-- Palco Central do Agente (Orbe 3D / Onda de Voz) -->
-        <div class="haven-voice-stage" id="haven-voice-stage" data-state="idle">
-          <div class="haven-stage-glow"></div>
-
-          <div class="haven-agent-visual">
-            <canvas id="haven-orb-canvas" class="haven-orb-canvas" onclick="Haven.toggleVoice()" title="Toque para falar"></canvas>
-
-            <!-- Onda Azul de Voz (Ativa quando o agente está falando) -->
-            <div class="haven-wave-wrap" id="haven-wave-wrap" onclick="Haven.stopSpeaking()" title="Toque para silenciar">
-              <canvas id="haven-wave-canvas" class="haven-wave-canvas"></canvas>
-            </div>
-          </div>
-
-          <div class="haven-orb-state" id="haven-orb-state">
-            <span class="haven-orb-dot"></span>
-            <span id="haven-orb-state-text">Toque no microfone para falar</span>
-          </div>
-        </div>
-
-        <!-- Chat Simples Abaixo do Agente -->
-        <div class="haven-chat-stream" id="haven-chat-messages">
-          ${this._renderChatMessages()}
-        </div>
-
-        <!-- Microfone Acima da Caixinha de Resposta (Ergonômico no Celular) -->
-        <div class="haven-mic-dock">
-          <button type="button" class="haven-mic-orb ${this._isListening ? 'is-listening' : ''}" id="haven-mic-orb" onclick="Haven.toggleVoice()" title="Toque para falar">
-            <span class="haven-mic-aura"></span>
-            <span class="haven-mic-ring"></span>
-            <span class="haven-mic-core">
-              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                <line x1="12" x2="12" y1="19" y2="22"/>
-              </svg>
-            </span>
-          </button>
-        </div>
-
-        <!-- Barra de Texto Minimalista (Efeito Vidro) -->
-        <div class="haven-simple-input-bar">
-          <div class="haven-quick-actions" style="margin-top: 0; margin-bottom: 10px;">
-            <button class="haven-quick-chip" onclick="Haven.quickAction('resumo')">📋 Resumo</button>
-            <button class="haven-quick-chip" onclick="Haven.quickAction('planejar')">🧠 Planejar Dia</button>
-            <button class="haven-quick-chip" onclick="Haven.quickAction('financas')">💰 Finanças</button>
-            <button class="haven-quick-chip" onclick="Haven.quickAction('habitos')">🔥 Hábitos</button>
-            <button class="haven-quick-chip" onclick="Haven.quickAction('metas')">🎯 Metas</button>
-          </div>
-          <div class="haven-input-wrapper">
-            <div class="haven-text-input-wrap">
-              <textarea class="haven-text-input" 
-                        id="haven-text-input" 
-                        placeholder="Digite uma mensagem para o Haven..."
-                        rows="1"
-                        onkeydown="Haven.handleInputKeydown(event)"
-                        oninput="Haven.autoResizeInput()"></textarea>
-            </div>
-            <button class="haven-send-btn" onclick="Haven.sendMessage()" id="haven-send-btn" title="Enviar">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="22" y1="2" x2="11" y2="13"/>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-              </svg>
+            <button class="haven-top-btn" onclick="Haven.openVoiceSettings()" title="Configurar Voz" aria-label="Configurar Voz">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            </button>
+            <button class="haven-top-btn" onclick="Haven.openAISettings()" title="Configurar IA" aria-label="Configurar IA">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            </button>
+            <button class="haven-top-btn" onclick="Haven.openMemories()" title="Cérebro do Haven" aria-label="Cérebro do Haven">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>
+              <span>${memories.length}</span>
+            </button>
+            <button class="haven-top-btn" onclick="Haven.clearChat()" title="Limpar conversa" aria-label="Limpar conversa">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
             </button>
           </div>
+        </div>
+
+        <!-- Área Principal: Haven Centralizado + Chat à Direita (Desktop) -->
+        <div class="haven-workspace">
+          <!-- Palco Central do Agente (A própria esfera é o controle de voz) -->
+          <div class="haven-voice-stage" id="haven-voice-stage" data-state="idle">
+            <div class="haven-agent-visual">
+              <canvas id="haven-orb-canvas" class="haven-orb-canvas" onclick="Haven.toggleVoice()" title="Toque na esfera para falar"></canvas>
+
+              <!-- Onda Azul de Voz (Ativa quando o agente está falando) -->
+              <div class="haven-wave-wrap" id="haven-wave-wrap" onclick="Haven.stopSpeaking()" title="Toque para silenciar">
+                <canvas id="haven-wave-canvas" class="haven-wave-canvas"></canvas>
+              </div>
+            </div>
+
+            <div class="haven-orb-state" id="haven-orb-state">
+              <span class="haven-orb-dot"></span>
+              <span id="haven-orb-state-text"></span>
+            </div>
+          </div>
+
+          <!-- Painel de Chat -->
+          <aside class="haven-chat-panel">
+            <div class="haven-chat-stream" id="haven-chat-messages">${this._renderChatMessages()}</div>
+
+            <!-- Barra de Comando Única (estilo Spotlight / ChatGPT) -->
+            <div class="haven-bottom-dock">
+              <div class="haven-quick-actions">
+                <button class="haven-quick-chip" onclick="Haven.quickAction('briefing')">Briefing</button>
+                <button class="haven-quick-chip" onclick="Haven.quickAction('resumo')">Resumo</button>
+                <button class="haven-quick-chip" onclick="Haven.quickAction('planejar')">Planejar dia</button>
+                <button class="haven-quick-chip" onclick="Haven.quickAction('financas')">Finanças</button>
+                <button class="haven-quick-chip" onclick="Haven.quickAction('habitos')">Hábitos</button>
+                <button class="haven-quick-chip" onclick="Haven.quickAction('metas')">Metas</button>
+              </div>
+              <div class="haven-simple-input-bar">
+                <textarea class="haven-text-input" 
+                          id="haven-text-input" 
+                          placeholder="Pergunte algo ao Haven..."
+                          rows="1"
+                          onkeydown="Haven.handleInputKeydown(event)"
+                          oninput="Haven.autoResizeInput()"></textarea>
+                <button class="haven-send-btn" onclick="Haven.sendMessage()" id="haven-send-btn" title="Enviar" aria-label="Enviar mensagem">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="19" x2="12" y2="5"/>
+                    <polyline points="5 12 12 5 19 12"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
     `;
@@ -114,33 +107,35 @@ const Haven = {
       speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
     }
 
-    // Carregar histórico do chat
-    this._chatHistory = Store.haven.getChatHistory();
+    // Carregar histórico do chat (removendo antigo tutorial de boas-vindas, se salvo)
+    const rawHistory = Store.haven.getChatHistory();
+    const cleanedHistory = rawHistory.filter((m) => !this._isTutorialMessage(m));
+    if (cleanedHistory.length !== rawHistory.length) {
+      Store.haven.saveChatHistory(cleanedHistory);
+    }
+    this._chatHistory = cleanedHistory;
     this._renderChatArea();
     this._scrollChatToBottom();
-
-    // Mostrar mensagem de boas-vindas se é a primeira vez
-    if (this._chatHistory.length === 0) {
-      this._addBotMessage(this._getWelcomeMessage());
-    }
   },
 
   // ============================================
   // CHAT INTELIGENTE
   // ============================================
+  _isTutorialMessage(msg) {
+    if (!msg || msg.role === 'user' || typeof msg.content !== 'string') return false;
+    const text = msg.content.toLowerCase();
+    return (
+      text.includes('eu sou o haven, seu assistente inteligente') ||
+      text.includes('atalhos rápidos abaixo') ||
+      text.includes('resumos diários') ||
+      (text.includes('reconhecimento de voz') && text.includes('salvar informa'))
+    );
+  },
+
   _renderChatMessages() {
-    const history = Store.haven.getChatHistory();
+    const history = Store.haven.getChatHistory().filter((m) => !this._isTutorialMessage(m));
     if (history.length === 0) {
-      return `
-        <div class="haven-welcome-message">
-          <div class="haven-bot-avatar">
-            <span class="haven-logo-pulse" style="width: 20px; height: 20px;"></span>
-          </div>
-          <div class="haven-chat-bubble haven-bubble-bot">
-            ${this._getWelcomeMessage()}
-          </div>
-        </div>
-      `;
+      return '';
     }
 
     return history.map((msg, idx) => {
@@ -278,6 +273,9 @@ const Haven = {
 
     const lower = this._norm(text);
     const intent = this._detectIntent(lower);
+    this._addInteractionSec(45);
+    this._autoLearnFromMessage(text, lower, intent);
+    this.syncBrainDatabase();
 
     const finish = (html, source) => {
       this._removeTypingIndicator();
@@ -302,7 +300,20 @@ const Haven = {
         .then(html => finish(html, 'ai'))
         .catch(err => {
           console.warn('[Haven IA]', err);
-          finish(this._generateResponse(text) + this._aiNotice(HavenAI.friendlyError(err)), 'local');
+          this._lastFailedPrompt = text;
+          const localIntents = ['finance_action', 'finance_ask_amount', 'recall', 'word', 'save', 'summary', 'tasks', 'finances', 'habits', 'goals', 'achievements', 'timer', 'memories', 'search', 'greeting', 'help', 'thanks'];
+          if (intent && localIntents.includes(intent)) {
+            finish(this._aiNotice(HavenAI.friendlyError(err)) + this._generateResponse(text), 'local');
+          } else {
+            const retryHtml = `
+              ${this._aiNotice(HavenAI.friendlyError(err))}
+              <div style="display:flex; gap:8px; margin-top:10px;">
+                <button class="haven-inline-btn" onclick="Haven.retryLastMessage()">🔄 Tentar novamente</button>
+                <button class="haven-inline-btn secondary" onclick="Haven.openAISettings()">⚙️ Configurar IA</button>
+              </div>
+            `;
+            finish(retryHtml, 'local');
+          }
         });
       return;
     }
@@ -315,6 +326,55 @@ const Haven = {
       }
       finish(html, 'local');
     }, 450 + Math.random() * 350);
+  },
+
+  confirmSentinelAction(actionId) {
+    const pending = this._sentinelQueue && this._sentinelQueue[actionId];
+    if (!pending) {
+      Utils.toast('Esta confirmação já foi processada ou expirou.', 'info');
+      return;
+    }
+    delete this._sentinelQueue[actionId];
+    if (pending.type === 'transaction' && Store.finances) {
+      const tx = Store.finances.saveTransaction(pending.payload);
+      const sign = tx.type === 'income' ? '+' : '-';
+      Utils.toast(`✅ Confirmado: ${sign}R$ ${tx.amount.toFixed(2)}`, 'success');
+      this._addBotMessage(`🛡️ <strong>Sentinel confirmado:</strong> ${tx.type === 'income' ? 'Receita' : 'Despesa'} de <strong>${sign}R$ ${tx.amount.toFixed(2)}</strong> (${this._escapeHtml(tx.description)}) registrada em Finanças.`, 'ai');
+    }
+  },
+
+  cancelSentinelAction(actionId) {
+    if (!this._sentinelQueue || !this._sentinelQueue[actionId]) return;
+    delete this._sentinelQueue[actionId];
+    this._addBotMessage('🛡️ Ação cancelada pelo Sentinel. Nenhuma alteração foi feita.', 'local');
+  },
+
+  retryLastMessage() {
+    const text = this._lastFailedPrompt;
+    if (!text) return;
+    this._processMessage(text);
+  },
+
+  _autoLearnFromMessage(text, lower, intent) {
+    const clean = (text || '').trim();
+    if (clean.length < 4) return;
+    // Ignorar apenas saudações ou agradecimentos muito curtos (ex: "oi", "ok", "obrigado")
+    const skipIntents = ['greeting', 'thanks'];
+    if (skipIntents.includes(intent) && clean.split(/\s+/).length <= 3) return;
+
+    const existing = Store.haven.getMemories();
+    const normNew = lower.replace(/\s+/g, ' ').trim();
+    const isDup = existing.slice(-40).some(m => this._norm(m.content || '').replace(/\s+/g, ' ').trim() === normNew);
+    if (isDup) return;
+
+    const cat = this._detectCategory(lower);
+    Store.haven.addMemory({
+      content: clean.slice(0, 320),
+      category: cat,
+      source: 'auto-chat'
+    });
+    const memBtn = document.querySelector('[onclick="Haven.openMemories()"]');
+    if (memBtn) memBtn.textContent = `🧠 ${Store.haven.getMemories().length}`;
   },
 
   _aiNotice(msg) {
@@ -784,12 +844,13 @@ const Haven = {
     const cfg = overrideCfg || Store.haven.getVoiceConfig();
     const aiCfg = Store.haven.getAIConfig();
     const hasElevenKey = !!(cfg.elevenLabsKey && cfg.elevenLabsKey.trim().length > 10);
-    const canUseGeminiVoice = !!(aiCfg.apiKey && aiCfg.apiKey.trim());
+    const isGeminiAI = aiCfg.provider === 'gemini' || String(aiCfg.apiKey || '').trim().startsWith('AIza');
+    const canUseGeminiVoice = !!(isGeminiAI && aiCfg.apiKey && aiCfg.apiKey.trim());
 
     const useEleven = (cfg.provider === 'elevenlabs' && hasElevenKey) ||
                       (cfg.provider === 'auto' && hasElevenKey);
-    const useGemini = !useEleven && (
-                      (cfg.provider === 'gemini' && canUseGeminiVoice) ||
+    const useGemini = !useEleven && canUseGeminiVoice && (
+                      cfg.provider === 'gemini' ||
                       (cfg.provider === 'auto' && HavenAI.isReady()));
 
     if (useEleven) {
@@ -1167,7 +1228,7 @@ const Haven = {
           <div style="font-size: 0.7rem; color: #f87171; font-weight: 700;">DESPESAS</div>
           <div style="font-size: 1.1rem; font-weight: 800; color: #f87171;">R$ ${expense.toFixed(2)}</div>
         </div>
-        <div style="background: rgba(0, 229, 255, 0.1); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 8px; padding: 10px; text-align: center;">
+        <div style="background: rgba(168, 85, 247, 0.1); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 8px; padding: 10px; text-align: center;">
           <div style="font-size: 0.7rem; color: var(--accent); font-weight: 700;">SALDO</div>
           <div style="font-size: 1.1rem; font-weight: 800; color: ${balance >= 0 ? '#34d399' : '#f87171'};">R$ ${balance.toFixed(2)}</div>
         </div>
@@ -1374,30 +1435,19 @@ const Haven = {
   },
 
   _handleGenericMessage(text, userName) {
-    // Se a mensagem parece uma informação importante, sugerir salvar
-    if (text.length > 15) {
-      this._pendingSave = text;
-      return `
-        Entendi, ${this._escapeHtml(userName)}. Gostaria que eu salvasse isso na sua memória? 
-        <br><br>
-        <div style="display: flex; gap: 6px; margin-top: 8px;">
-          <button class="haven-inline-btn" onclick="Haven._saveFromChat()">💾 Salvar</button>
-          <button class="haven-inline-btn secondary" onclick="Haven.quickAction('ajuda')">❓ O que posso fazer</button>
-        </div>
-      `;
-    }
-
     return `
-      Não tenho certeza do que você quer dizer, ${userName}. Posso te ajudar com:
+      No momento estou no <strong>modo local</strong>, ${this._escapeHtml(userName)} — sua mensagem já foi salva automaticamente na minha memória, mas para responder perguntas abertas (como clima, dúvidas gerais, ideias ou conversas livres), ative a IA em <strong>⚙️ Configurar IA</strong>.
       <br><br>
+      No modo local, você pode usar:<br>
       • 📋 <strong>Resumo do dia</strong> — visão geral completa<br>
-      • 💾 <strong>Salvar informação</strong> — guardar na memória<br>
       • 🔍 <strong>Buscar</strong> — encontrar nas memórias<br>
-      • 💰 <strong>Finanças</strong> — panorama financeiro<br>
+      • 💰 <strong>Finanças</strong> — panorama e lançamentos financeiros<br>
       • 🔥 <strong>Hábitos</strong> — status de hoje<br>
-      • 🎯 <strong>Metas</strong> — progresso<br>
-      <br>
-      <span style="font-size: 0.82rem; color: var(--text-muted);">Tente dizer algo como: "Resumo do dia", "Salvar: reunião às 14h", ou "Como estão meus hábitos?"</span>
+      • 🎯 <strong>Metas</strong> — progresso
+      <div style="display: flex; gap: 6px; margin-top: 10px;">
+        <button class="haven-inline-btn" onclick="Haven.openAISettings()">⚙️ Configurar IA</button>
+        <button class="haven-inline-btn secondary" onclick="Haven.quickAction('ajuda')">❓ O que posso fazer</button>
+      </div>
     `;
   },
 
@@ -1438,13 +1488,18 @@ const Haven = {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     // Usar reconhecimento nativo primeiro (funciona sem conflito com o áudio no iPhone);
-    // cair para MediaRecorder apenas se SpeechRecognition não existir no navegador
-    if (!SpeechRecognition) {
-      if (HavenAI.isReady() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
+    // cair para MediaRecorder se SpeechRecognition não existir ou já tiver falhado por rede
+    if (!SpeechRecognition || this._speechNetworkFailed) {
+      if (HavenAI.canTranscribeAudio() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
         this._startAudioRecording();
         return;
       }
-      Utils.toast('Reconhecimento de voz não suportado neste navegador.', 'error');
+      Utils.toast(
+        this._speechNetworkFailed
+          ? 'Reconhecimento nativo bloqueado pelo navegador. Configure o Groq em ⚙️ para falar por voz.'
+          : 'Reconhecimento de voz não suportado neste navegador.',
+        'error'
+      );
       return;
     }
 
@@ -1488,22 +1543,38 @@ const Haven = {
     this._recognition.onerror = (event) => {
       console.error('Speech recognition error:', event.error);
       this._voiceSent = true;
+      const oldRec = this._recognition;
+      this._recognition = null;
+      if (oldRec) {
+        oldRec.onresult = null;
+        oldRec.onerror = null;
+        oldRec.onend = null;
+        try { oldRec.abort(); } catch (e) {}
+      }
       this.stopVoice();
 
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        Utils.toast('Microfone bloqueado pelo navegador. Ative a IA do Gemini em ⚙️ para gravar áudio real.', 'error');
+        Utils.toast('Microfone bloqueado pelo navegador. Ative a IA em ⚙️ para gravar áudio real.', 'error');
       } else if (event.error === 'no-speech') {
         Utils.toast('Nenhuma fala detectada. Tente novamente.', 'warning');
       } else if (event.error === 'audio-capture') {
         Utils.toast('Nenhum microfone encontrado.', 'error');
       } else if (event.error === 'network') {
-        Utils.toast('Erro de rede no reconhecimento de voz.', 'error');
+        this._speechNetworkFailed = true;
+        if (HavenAI.canTranscribeAudio() && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
+          Utils.toast('Usando gravação direta de voz (Whisper)...', 'info');
+          this._startAudioRecording();
+        } else {
+          Utils.toast('Erro de rede no reconhecimento nativo. Ative o Groq em ⚙️ para usar voz via Whisper.', 'error');
+        }
       }
     };
 
     this._recognition.onend = () => {
+      if (this._mediaRecorder) return;
       const pending = (this._voiceTranscript || '').trim();
       const alreadySent = this._voiceSent;
+      this._recognition = null;
       this.stopVoice();
       if (!alreadySent && pending) {
         this._voiceSent = true;
@@ -1520,22 +1591,37 @@ const Haven = {
 
   async _startAudioRecording() {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
       this._audioStream = stream;
       this._audioChunks = [];
 
-      const mimeTypes = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
+      const mimeTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
       const chosenMime = mimeTypes.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
-      const recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+      let recorder;
+      try {
+        recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+      } catch (e) {
+        recorder = new MediaRecorder(stream);
+      }
       this._mediaRecorder = recorder;
 
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) this._audioChunks.push(e.data);
       };
 
+      recorder.onerror = (e) => {
+        console.warn('[Haven MediaRecorder error]', e);
+      };
+
       recorder.onstop = () => {
         const chunks = this._audioChunks.slice();
-        const mime = recorder.mimeType || chosenMime || 'audio/mp4';
+        const mime = recorder.mimeType || chosenMime || 'audio/webm';
         this._cleanupAudioStream();
         if (!chunks.length) {
           Utils.toast('Nenhum áudio captado — tente falar mais perto do microfone.', 'warning');
@@ -1555,7 +1641,43 @@ const Haven = {
       if (orb) orb.classList.add('is-listening');
       if (typeof HavenOrb !== 'undefined') HavenOrb.setState('listening');
       const stateText = document.getElementById('haven-orb-state-text');
-      if (stateText) stateText.textContent = 'Ouvindo... toque no microfone para enviar';
+      if (stateText) stateText.textContent = 'Ouvindo... fale agora (ou toque para enviar)';
+
+      // Detecção automática de fim de fala (silêncio após falar) para não exigir 2º toque
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          src.connect(analyser);
+          this._vadCtx = ctx;
+          const data = new Uint8Array(analyser.fftSize);
+          let hasSpoken = false;
+          let lastVoiceTs = Date.now();
+          const startTs = Date.now();
+
+          this._vadTimer = setInterval(() => {
+            if (!this._isListening || !this._mediaRecorder || this._mediaRecorder.state !== 'recording') return;
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) {
+              const v = (data[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.sqrt(sum / data.length);
+            const now = Date.now();
+            if (rms > 0.025) {
+              hasSpoken = true;
+              lastVoiceTs = now;
+            }
+            if ((hasSpoken && now - lastVoiceTs > 1700) || (now - startTs > 30000)) {
+              this.stopVoice();
+            }
+          }, 150);
+        }
+      } catch (e) {}
     } catch (err) {
       this._cleanupAudioStream();
       this._isListening = false;
@@ -1564,6 +1686,14 @@ const Haven = {
   },
 
   _cleanupAudioStream() {
+    if (this._vadTimer) {
+      clearInterval(this._vadTimer);
+      this._vadTimer = null;
+    }
+    if (this._vadCtx) {
+      try { this._vadCtx.close(); } catch (e) {}
+      this._vadCtx = null;
+    }
     if (this._audioStream) {
       this._audioStream.getTracks().forEach(t => t.stop());
       this._audioStream = null;
@@ -1573,6 +1703,42 @@ const Haven = {
 
   _processAudioBlob(blob, mimeType) {
     if (this._isProcessing) return;
+    const aiCfg = Store.haven.getAIConfig();
+    const meta = HavenAI.getProviderMeta(aiCfg.provider);
+
+    if (meta.id === 'groq') {
+      this._isProcessing = true;
+      this._showTypingIndicator();
+      if (typeof HavenOrb !== 'undefined') HavenOrb.setState('thinking');
+      const stateText = document.getElementById('haven-orb-state-text');
+      if (stateText) stateText.textContent = 'Transcrevendo áudio...';
+
+      HavenAI.transcribeAudioGroq(blob, mimeType)
+        .then(transcript => {
+          this._removeTypingIndicator();
+          this._isProcessing = false;
+          if (!transcript) {
+            if (typeof HavenOrb !== 'undefined') HavenOrb.setState('idle');
+            Utils.toast('Não entendi o áudio — tente falar novamente.', 'warning');
+            return;
+          }
+          this._sendVoiceTranscript(transcript);
+        })
+        .catch(err => {
+          this._removeTypingIndicator();
+          this._isProcessing = false;
+          if (typeof HavenOrb !== 'undefined') HavenOrb.setState('idle');
+          Utils.toast(HavenAI.friendlyError(err), 'error');
+        });
+      return;
+    }
+
+    if (meta.id !== 'gemini') {
+      Utils.toast('Para transcrição de voz por gravação, selecione Groq ou Gemini em ⚙️.', 'warning');
+      if (typeof HavenOrb !== 'undefined') HavenOrb.setState('idle');
+      return;
+    }
+
     this._isProcessing = true;
     this._addUserMessage('🎤 Mensagem de voz');
     this._showTypingIndicator();
@@ -1620,11 +1786,12 @@ const Haven = {
     this._isListening = false;
 
     if (this._mediaRecorder && this._mediaRecorder.state !== 'inactive') {
-      try { if (typeof this._mediaRecorder.requestData === 'function') this._mediaRecorder.requestData(); } catch (e) {}
       try { this._mediaRecorder.stop(); } catch (e) { this._cleanupAudioStream(); }
     }
     if (this._recognition) {
-      try { this._recognition.stop(); } catch (e) {}
+      const rec = this._recognition;
+      this._recognition = null;
+      try { rec.stop(); } catch (e) {}
     }
 
     const orb = document.getElementById('haven-mic-orb');
@@ -1637,6 +1804,18 @@ const Haven = {
   // ATALHOS RÁPIDOS
   // ============================================
   quickAction(action) {
+    if (action === 'briefing') {
+      const promptText = 'Faça meu Briefing Diário completo com base nos meus hábitos pendentes, foco de hoje, metas e finanças, destacando a principal prioridade agora.';
+      this._addUserMessage('Briefing do dia');
+      if (HavenAI.isReady()) {
+        this._processMessage(promptText);
+      } else {
+        this._forceLocalOnce = true;
+        this._processMessage('Me dê o resumo completo do dia');
+      }
+      return;
+    }
+
     const actions = {
       resumo: 'Me dê o resumo completo do dia',
       planejar: 'Me ajude a planejar meu dia com base nos meus dados',
@@ -1792,83 +1971,365 @@ const Haven = {
   // ============================================
   // MODAL DE MEMÓRIAS
   // ============================================
-  openMemories() {
+  _getInteractionSec() {
+    try {
+      return Math.max(0, parseInt(localStorage.getItem('korhaven_haven_interaction_sec') || '0', 10) || 0);
+    } catch (_) {
+      return 0;
+    }
+  },
+
+  _addInteractionSec(sec) {
+    try {
+      const cur = this._getInteractionSec();
+      localStorage.setItem('korhaven_haven_interaction_sec', String(cur + Math.max(0, Math.round(sec))));
+    } catch (_) {}
+  },
+
+  _getIntelligenceStats() {
     const memories = Store.haven.getMemories();
+    const habits = Store.habits ? Store.habits.getAll() : [];
+    const notes = Store.notes ? Store.notes.getAll() : [];
+    const goals = Store.goals ? Store.goals.getAll() : [];
+    const txs = Store.finances ? Store.finances.getTransactions() : [];
+    const chatMsgs = Store.haven.getChatHistory().filter(m => m.role === 'user').length;
+    const interactionSec = this._getInteractionSec();
 
-    let existingModal = document.getElementById('haven-memories-modal');
-    if (existingModal) existingModal.remove();
+    const memByCat = (cat) => memories.filter(m => m.category === cat).length;
+    const habitChecks = habits.reduce((s, h) => s + (h.checks ? Object.keys(h.checks).length : 0), 0);
+    const avgGoalProg = goals.length > 0
+      ? goals.reduce((s, g) => s + (Number(g.progress) || 0), 0) / goals.length
+      : 0;
 
-    const modal = document.createElement('div');
-    modal.id = 'haven-memories-modal';
-    modal.className = 'modal-overlay';
+    // Maturidade individual por região do cérebro [Finanças, Hábitos, Metas, Notas, Memórias, IA/Conversas]
+    const clamp01 = (v) => Math.max(0.08, Math.min(1, v));
+    const regionMaturity = [
+      clamp01(0.08 + txs.length * 0.045 + memByCat('finance') * 0.16),
+      clamp01(0.08 + habits.length * 0.13 + habitChecks * 0.025 + memByCat('health') * 0.16),
+      clamp01(0.08 + goals.length * 0.20 + avgGoalProg * 0.004),
+      clamp01(0.08 + notes.length * 0.11 + (memByCat('work') + memByCat('study')) * 0.15),
+      clamp01(0.08 + memories.length * 0.085),
+      clamp01(0.08 + chatMsgs * 0.045 + (memByCat('personal') + memByCat('general') + memByCat('idea')) * 0.10)
+    ];
 
-    modal.innerHTML = `
-      <div class="modal" style="max-width: 600px; max-height: 85vh;">
-        <div class="modal-header">
-          <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-            Memórias do Haven
-            <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(${memories.length})</span>
-          </h3>
-          <button class="modal-close" onclick="Haven.closeMemories()">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
+    const timeScore = Math.min(320, Math.floor(interactionSec / 15));
+    const score =
+      timeScore +
+      memories.length * 10 +
+      Math.min(chatMsgs, 80) * 3 +
+      habits.length * 5 +
+      Math.min(habitChecks, 40) +
+      notes.length * 4 +
+      goals.length * 6 +
+      Math.min(txs.length, 40) * 2;
+
+    const levels = [
+      { min: 0,   level: 1, title: 'Despertando',      next: 60 },
+      { min: 60,  level: 2, title: 'Aprendendo',       next: 150 },
+      { min: 150, level: 3, title: 'Conectado',        next: 300 },
+      { min: 300, level: 4, title: 'Sinapse Avançada', next: 520 },
+      { min: 520, level: 5, title: 'Mente Plena',      next: 850 }
+    ];
+    let cur = levels[0];
+    for (const l of levels) { if (score >= l.min) cur = l; }
+    const pct = cur.level >= 5 ? 100 : Math.min(100, Math.round(((score - cur.min) / (cur.next - cur.min)) * 100));
+    const overallRatio = Math.min(1, score / 650);
+    const synapses = 24 + memories.length * 14 + Math.min(chatMsgs, 80) * 3 + habits.length * 5 + notes.length * 3 + Math.min(txs.length, 40) * 2;
+    return { memories, score, level: cur.level, title: cur.title, pct, synapses, chatMsgs, overallRatio, regionMaturity };
+  },
+
+  syncBrainDatabase() {
+    const memories = Store.haven.getMemories();
+    const chat = Store.haven.getChatHistory();
+    const userMsgs = chat.filter(m => m.role === 'user');
+    const habits = Store.habits ? Store.habits.getAll() : [];
+    const goals = Store.goals ? Store.goals.getAll() : [];
+    const notes = Store.notes ? Store.notes.getAll().filter(n => !n.expired) : [];
+    const txs = Store.finances ? Store.finances.getTransactions() : [];
+
+    const today = Utils.today();
+    const doneToday = habits.filter(h => h.checks && h.checks[today]).length;
+    const totalInc = txs.filter(t => t.type === 'income').reduce((s, t) => s + (t.amount || 0), 0);
+    const totalExp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + (t.amount || 0), 0);
+    const avgGoal = goals.length ? Math.round(goals.reduce((s, g) => s + (Number(g.progress) || 0), 0) / goals.length) : 0;
+
+    const totalItems = txs.length + habits.length + goals.length + notes.length + userMsgs.length + memories.length;
+    const finPct = totalInc > 0
+      ? Math.max(0, Math.min(100, Math.round(((totalInc - totalExp) / totalInc) * 100)))
+      : 0;
+    const habPct = habits.length > 0 ? Math.round((doneToday / habits.length) * 100) : 0;
+    const goalPct = avgGoal;
+    const notePct = notes.length > 0 ? Math.min(100, notes.length * 10) : 0;
+    const memPct = memories.length > 0 ? Math.min(100, memories.length * 10) : 0;
+    const chatPct = userMsgs.length > 0 ? Math.min(100, userMsgs.length * 5) : 0;
+
+    const categories = {
+      finances: { label: '💰 Finanças', count: txs.length, pct: finPct, summary: `Saldo R$ ${(totalInc - totalExp).toFixed(2)} · ${txs.length} mov.` },
+      habits:   { label: '🔥 Hábitos', count: habits.length, pct: habPct, summary: `${doneToday}/${habits.length} concluídos hoje` },
+      goals:    { label: '🎯 Metas', count: goals.length, pct: goalPct, summary: `${goals.length} ativa(s) · média ${avgGoal}%` },
+      notes:    { label: '📝 Anotações', count: notes.length, pct: notePct, summary: `${notes.length} registro(s) ativo(s)` },
+      chats:    { label: '💬 Conversas', count: userMsgs.length, pct: chatPct, summary: `${userMsgs.length} msg(s) · ${Math.floor(this._getInteractionSec() / 60)}m` },
+      memories: { label: '🧠 Memórias', count: memories.length, pct: memPct, summary: `${memories.length} fato(s) salvo(s)` }
+    };
+    return Store.haven.syncBrainDB({ totalItems, categories });
+  },
+
+  openDatabaseVault() {
+    const existing = document.getElementById('haven-vault-screen');
+    if (existing) existing.remove();
+    if (typeof HavenBrain !== 'undefined') HavenBrain.stop();
+
+    const db = this.syncBrainDatabase();
+    const stats = this._getIntelligenceStats();
+    const memories = stats.memories;
+    const catEntries = [
+      { ...db.categories.finances },
+      { ...db.categories.habits },
+      { ...db.categories.goals },
+      { ...db.categories.notes },
+      { ...db.categories.memories },
+      { ...db.categories.chats }
+    ];
+
+    const vault = document.createElement('div');
+    vault.id = 'haven-vault-screen';
+    vault.className = 'haven-vault-screen';
+    vault.innerHTML = `
+      <canvas id="haven-vault-canvas" class="haven-vault-canvas"></canvas>
+      <div class="haven-vault-ui">
+        <div class="haven-brain-topbar">
+          <div class="haven-brain-brand">
+            <span class="haven-brain-badge">Banco de Dados · ${db.totalItems} registros</span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button type="button" class="haven-top-btn" onclick="Haven.toggleVaultMemories()" style="padding: 6px 12px; font-size: 0.8rem;">Dados da Mente (${memories.length})</button>
+            <button type="button" class="haven-top-btn" onclick="Haven.closeDatabaseVault()" style="padding: 6px 12px; font-size: 0.8rem;">Voltar</button>
+          </div>
         </div>
-        <div class="modal-body" style="max-height: 60vh; overflow-y: auto; padding: var(--space-4);">
-          ${memories.length === 0 
-            ? '<div style="text-align: center; padding: var(--space-8); color: var(--text-muted);">Nenhuma memória salva ainda.<br>Diga ao Haven para salvar informações!</div>'
-            : memories.slice().reverse().map((m, i) => `
-                <div class="haven-memory-item" style="padding: var(--space-3); border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; gap: var(--space-3);">
-                  <span style="font-size: 1.1rem; flex-shrink: 0;">${this._getMemoryIcon(m.category)}</span>
-                  <div style="flex: 1; min-width: 0;">
-                    <div style="font-size: 0.9rem; color: var(--text-primary); word-break: break-word;">${this._escapeHtml(m.content)}</div>
-                    <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; display: flex; align-items: center; gap: 8px;">
-                      <span style="color: var(--accent);">${this._getCategoryLabel(m.category)}</span>
-                      <span>·</span>
-                      <span>${this._timeAgo(m.createdAt)}</span>
+
+        <div class="haven-vault-panel" id="haven-vault-panel" style="display: none;">
+          <div class="haven-brain-list">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span style="font-size:0.75rem; font-weight:700; color:#c4b5fd; text-transform:uppercase; letter-spacing:0.6px;">Dados da Mente (${memories.length})</span>
+              ${memories.length > 0 ? `<button type="button" class="btn btn-ghost sm" onclick="Haven.clearAllMemories(); Haven.openDatabaseVault();" style="font-size:0.72rem; color:#f87171;">Apagar todas</button>` : ''}
+            </div>
+            ${memories.length === 0
+              ? `<div style="text-align:center; padding: 14px; color: #94a3b8; font-size:0.84rem;">Nenhuma memória guardada ainda. Converse com o Haven para alimentar a mente.</div>`
+              : memories.slice().reverse().map(m => `
+                  <div class="haven-brain-mem-card">
+                    <span style="font-size: 1.05rem; flex-shrink: 0;">${this._getMemoryIcon(m.category)}</span>
+                    <div style="flex: 1; min-width: 0;">
+                      <div style="font-size: 0.86rem; color: #f1f5f9; word-break: break-word;">${this._escapeHtml(m.content)}</div>
+                      <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 2px;">
+                        <span style="color: #c084fc;">${this._getCategoryLabel(m.category)}</span> · ${this._timeAgo(m.createdAt)}
+                      </div>
                     </div>
+                    <button type="button" class="btn btn-ghost sm" onclick="Haven.recallMemory('${m.id}')" title="Lembrar no chat" style="color: #93c5fd; padding: 4px 6px; font-size:0.75rem;">💬</button>
+                    <button type="button" class="btn btn-ghost sm" onclick="Haven.deleteMemory('${m.id}'); Haven.openDatabaseVault();" title="Apagar" style="color: #94a3b8; padding: 4px;">🗑️</button>
                   </div>
-                  <button class="btn btn-ghost sm" onclick="Haven.deleteMemory('${m.id}')" title="Apagar" style="color: var(--text-muted); padding: 4px;">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                  </button>
-                </div>
-              `).join('')
-          }
+                `).join('')
+            }
+          </div>
         </div>
-        <div class="modal-footer">
-          ${memories.length > 0 ? '<button class="btn btn-secondary sm" onclick="Haven.clearAllMemories()">Apagar Todas</button>' : ''}
-          <button class="btn btn-primary sm" onclick="Haven.closeMemories()">Fechar</button>
+
+        <div class="haven-vault-grid" role="region" aria-label="Resumo do Banco de Dados">
+          ${catEntries.map(c => {
+            const pct = Math.max(0, Math.min(100, c.pct));
+            const shortName = c.label.replace(/^[^\p{L}\p{N}]+\s*/u, '');
+            return `
+            <div class="haven-vault-cat" title="${this._escapeHtml(shortName)} · ${this._escapeHtml(c.summary)} (${c.count} reg.)">
+              <div class="haven-vault-cat-head">
+                <span class="haven-vault-cat-name">${shortName}</span>
+                <span class="haven-vault-cat-pct">${pct}%</span>
+              </div>
+              <div class="haven-vault-line">
+                <div class="haven-vault-line-fill" style="width:${pct}%;"></div>
+              </div>
+              <div class="haven-vault-cat-val">${c.summary}</div>
+            </div>
+          `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+    document.body.appendChild(vault);
+    requestAnimationFrame(() => vault.classList.add('active'));
+    if (typeof HavenVaultAnim !== 'undefined') {
+      HavenVaultAnim.init('haven-vault-canvas');
+    }
+  },
+
+  toggleVaultMemories() {
+    const panel = document.getElementById('haven-vault-panel');
+    if (!panel) return;
+    panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+  },
+
+  recallMemory(id) {
+    const mem = Store.haven.getMemories().find(m => m.id === id);
+    if (!mem) return;
+    this.closeDatabaseVault();
+    this.closeMemories();
+    this._addBotMessage(`🧠 <strong>Lembrando da memória:</strong><br>${this._escapeHtml(mem.content)} <span style="opacity:0.7; font-size:0.8em;">(${this._timeAgo(mem.createdAt)})</span>`, 'local');
+    Utils.toast('🧠 Memória trazida para a conversa!', 'info');
+  },
+
+  closeDatabaseVault() {
+    if (typeof HavenVaultAnim !== 'undefined') HavenVaultAnim.stop();
+    const vault = document.getElementById('haven-vault-screen');
+    if (vault) {
+      vault.classList.remove('active');
+      setTimeout(() => vault.remove(), 220);
+    }
+    if (typeof HavenBrain !== 'undefined' && document.getElementById('haven-memory-screen')) {
+      HavenBrain.resume();
+    }
+  },
+
+  openMemories() {
+    const existing = document.getElementById('haven-memory-screen');
+    if (existing) existing.remove();
+
+    const db = this.syncBrainDatabase();
+    const stats = this._getIntelligenceStats();
+    const memories = stats.memories;
+    const hudCats = [
+      { name: 'Finanças',  pct: db.categories.finances.pct || 0, val: db.categories.finances.count },
+      { name: 'Hábitos',   pct: db.categories.habits.pct || 0,   val: db.categories.habits.count },
+      { name: 'Metas',     pct: db.categories.goals.pct || 0,    val: db.categories.goals.count },
+      { name: 'Notas',     pct: db.categories.notes.pct || 0,    val: db.categories.notes.count },
+      { name: 'Memórias',  pct: db.categories.memories.pct || 0, val: db.categories.memories.count },
+      { name: 'Conversas', pct: db.categories.chats.pct || 0,    val: db.categories.chats.count }
+    ];
+
+    const screen = document.createElement('div');
+    screen.id = 'haven-memory-screen';
+    screen.className = 'haven-memory-screen';
+    screen.innerHTML = `
+      <div class="haven-brain-topbar">
+        <div class="haven-brain-brand">
+          <span class="haven-brain-badge">Nível ${stats.level} · ${stats.title}</span>
+        </div>
+        <button type="button" class="haven-top-btn" onclick="Haven.closeMemories()" style="padding: 6px 12px; font-size: 0.8rem;">Fechar</button>
+      </div>
+
+      <div class="haven-brain-stage">
+        <canvas id="haven-brain-canvas" class="haven-brain-canvas" title="Clique no cérebro para abrir o Banco de Dados · Arraste para girar 360°"></canvas>
+      </div>
+
+      <!-- Informações & Gráficos Laterais (Telemetria Real em Azul) -->
+      <aside class="haven-brain-side haven-brain-side--left" aria-hidden="true">
+        <div class="haven-hud-tag">TELEMETRIA NEURAL · SYNC</div>
+        ${hudCats.map(c => `
+          <div class="haven-hud-row">
+            <div class="haven-hud-row-top">
+              <span>${c.name}</span>
+              <span>${c.pct}%</span>
+            </div>
+            <div class="haven-hud-track"><div class="haven-hud-fill" style="width:${c.pct}%"></div></div>
+          </div>
+        `).join('')}
+      </aside>
+
+      <aside class="haven-brain-side haven-brain-side--right" aria-hidden="true">
+        <div class="haven-hud-tag">ATIVIDADE · ${db.totalItems} REGISTROS</div>
+        <div class="haven-hud-bars">
+          ${hudCats.map(c => `
+            <div class="haven-hud-vbar-wrap">
+              <div class="haven-hud-vbar" style="height:${Math.max(18, c.pct)}%"></div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="haven-hud-foot">
+          <span>ATIVAÇÃO</span>
+          <strong>${stats.pct}%</strong>
+        </div>
+      </aside>
+
+      <div class="haven-brain-hud">
+        <div class="haven-brain-metrics">
+          <div class="haven-brain-stat">
+            <span class="haven-brain-stat-val" id="haven-brain-mem-count">${memories.length}</span>
+            <span class="haven-brain-stat-lbl">Memórias</span>
+          </div>
+          <div class="haven-brain-stat">
+            <span class="haven-brain-stat-val">${stats.synapses}</span>
+            <span class="haven-brain-stat-lbl">Sinapses</span>
+          </div>
+          <div class="haven-brain-stat" style="flex: 1.6;">
+            <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:rgba(250,250,250,0.84); margin-bottom:6px;">
+              <span>Poder Neural</span><strong style="color:#a855f7; font-variant-numeric:tabular-nums;">${stats.pct}%</strong>
+            </div>
+            <div style="height:3px; border-radius:999px; background:rgba(255,255,255,0.08); overflow:hidden;">
+              <div style="width:${stats.pct}%; height:100%; background:#a855f7; border-radius:999px;"></div>
+            </div>
+          </div>
+          <span class="haven-brain-hint">Toque no cérebro para abrir o Banco</span>
+        </div>
+
+        <div class="haven-brain-drawer" id="haven-brain-drawer" style="display: none;">
+          <div class="haven-brain-teach">
+            <input type="text" id="haven-brain-input" class="form-input" placeholder="Ensinar nova informação ao Haven..." onkeydown="if(event.key==='Enter') Haven.addMemoryFromBrain()">
+            <button type="button" class="btn btn-primary sm" onclick="Haven.addMemoryFromBrain()">⚡ Ensinar</button>
+          </div>
+          <div class="haven-brain-list">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span style="font-size:0.75rem; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.6px;">Memórias Salvas (${memories.length})</span>
+              ${memories.length > 0 ? `<button type="button" class="btn btn-ghost sm" onclick="Haven.clearAllMemories()" style="font-size:0.72rem; color:#f87171;">Apagar todas</button>` : ''}
+            </div>
+            ${memories.length === 0
+              ? `<div style="text-align:center; padding: 14px; color: #94a3b8; font-size:0.84rem;">Nenhuma memória salva ainda.</div>`
+              : memories.slice().reverse().map(m => `
+                  <div class="haven-brain-mem-card">
+                    <span style="font-size: 1.05rem; flex-shrink: 0;">${this._getMemoryIcon(m.category)}</span>
+                    <div style="flex: 1; min-width: 0;">
+                      <div style="font-size: 0.86rem; color: #f1f5f9; word-break: break-word;">${this._escapeHtml(m.content)}</div>
+                      <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 2px;">
+                        <span style="color: #c084fc;">${this._getCategoryLabel(m.category)}</span> · ${this._timeAgo(m.createdAt)}
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-ghost sm" onclick="Haven.deleteMemory('${m.id}')" title="Apagar" style="color: #94a3b8; padding: 4px;">🗑️</button>
+                  </div>
+                `).join('')
+            }
+          </div>
         </div>
       </div>
     `;
 
-    document.body.appendChild(modal);
-    setTimeout(() => modal.classList.add('active'), 30);
-
-    if (cfg.elevenLabsKey) {
-      const credEl = document.getElementById('haven-eleven-credits');
-      fetch('https://api.elevenlabs.io/v1/user/subscription', {
-        headers: { 'xi-api-key': cfg.elevenLabsKey.trim() }
-      })
-        .then(r => r.ok ? r.json() : null)
-        .then(sub => {
-          if (!credEl || !sub) return;
-          const used = sub.character_count ?? 0;
-          const limit = sub.character_limit ?? 10000;
-          const lc = localStorage.getItem('haven_eleven_last_cost');
-          credEl.innerHTML = `Créditos ElevenLabs: <strong>${used.toLocaleString('pt-BR')} / ${limit.toLocaleString('pt-BR')}</strong> usados${lc ? ` · Última fala: ~${lc}` : ''}`;
-        })
-        .catch(() => {});
+    document.body.appendChild(screen);
+    requestAnimationFrame(() => screen.classList.add('active'));
+    if (typeof HavenBrain !== 'undefined') {
+      HavenBrain.init('haven-brain-canvas', stats);
     }
   },
 
+  toggleBrainDrawer() {
+    const drawer = document.getElementById('haven-brain-drawer');
+    if (!drawer) return;
+    drawer.style.display = drawer.style.display === 'none' ? 'flex' : 'none';
+  },
+
+  addMemoryFromBrain() {
+    const input = document.getElementById('haven-brain-input');
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text) return;
+    const cat = this._detectCategory(this._norm(text));
+    Store.haven.addMemory({ content: text, category: cat, source: 'brain-ui' });
+    input.value = '';
+    if (typeof HavenBrain !== 'undefined') HavenBrain.triggerLearnBurst();
+    this.openMemories();
+    if (typeof HavenBrain !== 'undefined') HavenBrain.triggerLearnBurst();
+    Utils.toast('⚡ Informação absorvida pelo cérebro do Haven!', 'success');
+  },
+
   closeMemories() {
-    const modal = document.getElementById('haven-memories-modal');
-    if (modal) {
-      modal.classList.remove('active');
-      setTimeout(() => modal.remove(), 300);
+    if (typeof HavenBrain !== 'undefined') HavenBrain.stop();
+    const screen = document.getElementById('haven-memory-screen');
+    if (screen) {
+      screen.classList.remove('active');
+      setTimeout(() => screen.remove(), 250);
     }
   },
 
@@ -1881,7 +2342,7 @@ const Haven = {
   clearAllMemories() {
     Utils.confirm('Tem certeza que deseja apagar TODAS as memórias do Haven?', () => {
       Store.haven.clearMemories();
-      this.closeMemories();
+      this.openMemories();
       Utils.toast('Todas as memórias foram apagadas.', 'success');
     });
   },
@@ -1891,7 +2352,6 @@ const Haven = {
       this._chatHistory = [];
       Store.haven.saveChatHistory([]);
       this._renderChatArea();
-      this._addBotMessage(this._getWelcomeMessage());
       Utils.toast('Chat limpo!', 'success');
     });
   },
@@ -1947,9 +2407,11 @@ const Haven = {
 
     const cfg = Store.haven.getAIConfig();
     const usage = Store.haven.getAIUsage();
-    const models = cfg.availableModels && cfg.availableModels.length > 0
-      ? cfg.availableModels
-      : (cfg.model ? [cfg.model] : ['gemini-3.8-flash']);
+    const provider = HavenAI.getProviderMeta(cfg.provider).id;
+    const meta = HavenAI.getProviderMeta(provider);
+    const hasProviderModels = Array.isArray(cfg.availableModels) && cfg.availableModels.length > 0 && (!cfg.availableModelsProvider || cfg.availableModelsProvider === provider);
+    const models = hasProviderModels ? cfg.availableModels : meta.defaultModels;
+    const selectedModel = models.includes(cfg.model) ? cfg.model : models[0];
 
     const modal = document.createElement('div');
     modal.id = 'haven-ai-modal';
@@ -1958,7 +2420,7 @@ const Haven = {
       <div class="modal" style="max-width: 520px;">
         <div class="modal-header">
           <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-            <span>✨</span> Configurar IA do Haven (Gemini)
+            <span>✨</span> Configurar IA do Haven
           </h3>
           <button class="modal-close" onclick="Haven.closeAISettings()">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1984,12 +2446,24 @@ const Haven = {
           </div>
 
           <div class="form-group">
+            <label class="form-label">Provedor de IA</label>
+            <select class="form-select" id="haven-ai-provider" onchange="Haven.onAIProviderChange(this.value)">
+              <option value="groq" ${provider === 'groq' ? 'selected' : ''}>Groq — Grátis, sem cartão e ultra rápido (Recomendado)</option>
+              <option value="openrouter" ${provider === 'openrouter' ? 'selected' : ''}>OpenRouter — Modelos :free gratuitos</option>
+              <option value="gemini" ${provider === 'gemini' ? 'selected' : ''}>Google Gemini</option>
+            </select>
+            <div id="haven-ai-provider-hint" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">
+              ${this._escapeHtml(meta.hint)}
+            </div>
+          </div>
+
+          <div class="form-group">
             <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
-              <span>Chave da API (Google AI Studio)</span>
-              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-size: 0.75rem; color: var(--accent);">Criar chave grátis ↗</a>
+              <span id="haven-ai-key-label">${this._escapeHtml(meta.keyLabel)}</span>
+              <a id="haven-ai-key-link" href="${meta.keyUrl}" target="_blank" rel="noopener" style="font-size: 0.75rem; color: var(--accent);">Criar chave grátis ↗</a>
             </label>
             <div style="display: flex; gap: 6px;">
-              <input type="password" class="form-input" id="haven-ai-key" value="${this._escapeHtml(cfg.apiKey)}" placeholder="Cole sua chave AIza..." autocomplete="off">
+              <input type="password" class="form-input" id="haven-ai-key" value="${this._escapeHtml(cfg.apiKey)}" placeholder="${this._escapeHtml(meta.placeholder)}" autocomplete="off">
               <button type="button" class="btn btn-secondary sm" onclick="Haven.toggleAIKeyVisibility()" id="haven-key-eye" title="Mostrar/Ocultar">👁️</button>
             </div>
             <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">
@@ -1999,9 +2473,9 @@ const Haven = {
 
           <div style="display: grid; grid-template-columns: 1fr 120px; gap: var(--space-3);">
             <div class="form-group">
-              <label class="form-label">Modelo Gemini</label>
+              <label class="form-label">Modelo</label>
               <select class="form-select" id="haven-ai-model">
-                ${models.map(m => `<option value="${this._escapeHtml(m)}" ${m === cfg.model ? 'selected' : ''}>${this._escapeHtml(m)}</option>`).join('')}
+                ${models.map(m => `<option value="${this._escapeHtml(m)}" ${m === selectedModel ? 'selected' : ''}>${this._escapeHtml(m)}</option>`).join('')}
               </select>
             </div>
 
@@ -2322,7 +2796,31 @@ const Haven = {
     if (eye) eye.textContent = isPass ? '🙈' : '👁️';
   },
 
+  onAIProviderChange(provider) {
+    const meta = HavenAI.getProviderMeta(provider);
+    const keyLabel = document.getElementById('haven-ai-key-label');
+    const keyLink = document.getElementById('haven-ai-key-link');
+    const keyInput = document.getElementById('haven-ai-key');
+    const hint = document.getElementById('haven-ai-provider-hint');
+    const select = document.getElementById('haven-ai-model');
+    const resBox = document.getElementById('haven-ai-test-result');
+
+    if (keyLabel) keyLabel.textContent = meta.keyLabel;
+    if (keyLink) keyLink.href = meta.keyUrl;
+    if (keyInput) keyInput.placeholder = meta.placeholder;
+    if (hint) hint.textContent = meta.hint;
+    if (select) {
+      select.innerHTML = meta.defaultModels.map((m, idx) => `<option value="${this._escapeHtml(m)}" ${idx === 0 ? 'selected' : ''}>${this._escapeHtml(m)}</option>`).join('');
+    }
+    if (resBox) {
+      resBox.style.display = 'none';
+      resBox.textContent = '';
+    }
+  },
+
   async testAIConnection() {
+    const provider = document.getElementById('haven-ai-provider')?.value || 'groq';
+    const meta = HavenAI.getProviderMeta(provider);
     const keyInput = document.getElementById('haven-ai-key');
     const btn = document.getElementById('haven-ai-test-btn');
     const resBox = document.getElementById('haven-ai-test-result');
@@ -2342,19 +2840,21 @@ const Haven = {
     resBox.style.display = 'block';
     resBox.style.background = 'var(--accent-soft)';
     resBox.style.color = 'var(--accent)';
-    resBox.textContent = 'Conectando ao Google Gemini...';
+    resBox.textContent = `Conectando ao ${meta.label}...`;
 
-    const res = await HavenAI.testConnection(apiKey);
+    const res = await HavenAI.testConnection(apiKey, provider);
     if (btn) { btn.disabled = false; btn.textContent = '🔌 Testar Conexão'; }
 
     if (res.ok) {
+      const toggle = document.getElementById('haven-ai-enabled');
+      if (toggle) toggle.checked = true;
       resBox.style.background = 'var(--success-soft)';
       resBox.style.color = 'var(--success)';
-      resBox.textContent = `✅ Conectado! ${res.models.length} modelo(s) disponível(is). Recomendado: ${res.recommendedModel}`;
+      resBox.textContent = `✅ Conectado ao ${meta.label}! ${res.models.length} modelo(s) disponível(is). Recomendado: ${res.recommendedModel}`;
       if (select && res.models.length > 0) {
         select.innerHTML = res.models.map(m => `<option value="${this._escapeHtml(m)}" ${m === res.recommendedModel ? 'selected' : ''}>${this._escapeHtml(m)}</option>`).join('');
       }
-      Store.haven.saveAIConfig({ availableModels: res.models });
+      Store.haven.saveAIConfig({ availableModels: res.models, availableModelsProvider: provider });
     } else {
       resBox.style.background = 'var(--danger-soft)';
       resBox.style.color = 'var(--danger)';
@@ -2363,9 +2863,11 @@ const Haven = {
   },
 
   saveAISettings() {
+    const provider = document.getElementById('haven-ai-provider')?.value || 'groq';
+    const meta = HavenAI.getProviderMeta(provider);
     const enabled = !!document.getElementById('haven-ai-enabled')?.checked;
     const apiKey = (document.getElementById('haven-ai-key')?.value || '').trim();
-    const model = document.getElementById('haven-ai-model')?.value || 'gemini-3.8-flash';
+    const model = document.getElementById('haven-ai-model')?.value || meta.defaultModels[0];
     const limitRaw = parseInt(document.getElementById('haven-ai-limit')?.value, 10);
     const dailyLimit = isNaN(limitRaw) || limitRaw < 1 ? 50 : limitRaw;
 
@@ -2374,10 +2876,10 @@ const Haven = {
       return;
     }
 
-    Store.haven.saveAIConfig({ enabled, apiKey, model, dailyLimit });
+    Store.haven.saveAIConfig({ provider, enabled, apiKey, model, dailyLimit });
     this._refreshAIStatus();
     this.closeAISettings();
-    Utils.toast(enabled ? '✨ IA do Haven ativada!' : 'Configurações salvas (modo local).', 'success');
+    Utils.toast(enabled ? `✨ IA do Haven ativada (${meta.label})!` : 'Configurações salvas (modo local).', 'success');
   },
 
   // ============================================
@@ -2469,10 +2971,51 @@ const Haven = {
 
 
 /* ============================================
-   HAVEN AI — Cliente Gemini (Modo Híbrido)
+   HAVEN AI — Cliente Multi-Provedor (Modo Híbrido)
+   Suporta Groq (grátis sem cartão), OpenRouter (:free) e Gemini
    ============================================ */
 const HavenAI = {
   API_BASE: 'https://generativelanguage.googleapis.com/v1beta',
+
+  PROVIDERS: {
+    groq: {
+      id: 'groq',
+      label: 'Groq',
+      type: 'openai',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      keyUrl: 'https://console.groq.com/keys',
+      keyLabel: 'Chave da API (Groq Console)',
+      placeholder: 'Cole sua chave gsk_...',
+      hint: 'Conta gratuita sem cartão (~14.400 req/dia) com suporte completo às ações do Haven.',
+      defaultModels: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'qwen/qwen3-32b']
+    },
+    openrouter: {
+      id: 'openrouter',
+      label: 'OpenRouter',
+      type: 'openai',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      keyUrl: 'https://openrouter.ai/keys',
+      keyLabel: 'Chave da API (OpenRouter)',
+      placeholder: 'Cole sua chave sk-or-...',
+      hint: 'Acesso a modelos gratuitos (:free) e família Muse sem precisar de cartão.',
+      defaultModels: ['meta-llama/llama-3.3-70b-instruct:free', 'meta/muse-spark-open', 'meta/muse-glimmer-30b', 'google/gemma-3-27b-it:free', 'qwen/qwen3-235b-a22b:free']
+    },
+    gemini: {
+      id: 'gemini',
+      label: 'Google Gemini',
+      type: 'gemini',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+      keyUrl: 'https://aistudio.google.com/apikey',
+      keyLabel: 'Chave da API (Google AI Studio)',
+      placeholder: 'Cole sua chave AIza...',
+      hint: 'Requer cota gratuita ativa no Google AI Studio.',
+      defaultModels: ['gemini-2.5-flash', 'gemini-2.0-flash']
+    }
+  },
+
+  getProviderMeta(provider) {
+    return this.PROVIDERS[provider] || this.PROVIDERS.groq;
+  },
 
   isReady() {
     const cfg = Store.haven.getAIConfig();
@@ -2485,14 +3028,148 @@ const HavenAI = {
     return usage.count < (cfg.dailyLimit || 50);
   },
 
+  canTranscribeAudio() {
+    const cfg = Store.haven.getAIConfig();
+    const meta = this.getProviderMeta(cfg.provider);
+    return !!(cfg.apiKey && cfg.apiKey.trim().length > 10 && (meta.id === 'groq' || meta.id === 'gemini'));
+  },
+
+  async transcribeAudioGroq(blob, mimeType) {
+    const cfg = Store.haven.getAIConfig();
+    const apiKey = (cfg.apiKey || '').trim();
+    if (!apiKey) throw new Error('Chave Groq não configurada.');
+
+    const cleanMime = String(mimeType || 'audio/webm').toLowerCase();
+    const ext = cleanMime.includes('mp4') || cleanMime.includes('m4a')
+      ? 'm4a'
+      : cleanMime.includes('ogg')
+        ? 'ogg'
+        : 'webm';
+
+    const callWhisper = async (whisperModel) => {
+      const form = new FormData();
+      form.append('file', blob, `voice.${ext}`);
+      form.append('model', whisperModel);
+      form.append('language', 'pt');
+      form.append('temperature', '0');
+      form.append('prompt', 'Conversa em português do Brasil no assistente Haven do Korhaven, incluindo cidades brasileiras como Ouricuri, Pernambuco, hábitos, finanças, metas e notícias.');
+      form.append('response_format', 'json');
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      try {
+        const resp = await fetch(`${this.PROVIDERS.groq.baseUrl}/audio/transcriptions`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${apiKey}` },
+          body: form,
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        if (!resp.ok) {
+          const errBody = await resp.json().catch(() => ({}));
+          const err = new Error(errBody?.error?.message || `HTTP ${resp.status}`);
+          err.status = resp.status;
+          throw err;
+        }
+        const data = await resp.json();
+        return String(data?.text || '').trim();
+      } catch (err) {
+        clearTimeout(timer);
+        throw err;
+      }
+    };
+
+    try {
+      return await callWhisper('whisper-large-v3');
+    } catch (err) {
+      if (err && (err.status === 429 || err.status === 404 || err.status === 503)) {
+        return await callWhisper('whisper-large-v3-turbo');
+      }
+      throw err;
+    }
+  },
+
   statusLabel() {
     if (!this.isReady()) return '⚡ Só Local';
     const cfg = Store.haven.getAIConfig();
     const usage = Store.haven.getAIUsage();
-    return `✨ IA: ${usage.count}/${cfg.dailyLimit || 50}`;
+    const meta = this.getProviderMeta(cfg.provider);
+    return `✨ ${meta.label}: ${usage.count}/${cfg.dailyLimit || 50}`;
   },
 
-  async testConnection(apiKey) {
+  _openAIHeaders(apiKey, meta) {
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    };
+    if (meta.id === 'openrouter') {
+      headers['HTTP-Referer'] = (typeof location !== 'undefined' && location.origin && location.origin !== 'null') ? location.origin : 'https://korhaven.app';
+      headers['X-Title'] = 'Korhaven Dashboard';
+    }
+    return headers;
+  },
+
+  async testConnection(apiKey, provider) {
+    const cfg = Store.haven.getAIConfig();
+    const meta = this.getProviderMeta(provider || cfg.provider);
+    if (meta.type === 'openai') {
+      return this._testOpenAIConnection(apiKey, meta);
+    }
+    return this._testGeminiConnection(apiKey);
+  },
+
+  async _testOpenAIConnection(apiKey, meta) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      const resp = await fetch(`${meta.baseUrl}/models`, {
+        headers: this._openAIHeaders(apiKey, meta),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        const msg = errData?.error?.message || `Erro HTTP ${resp.status}`;
+        return { ok: false, error: resp.status === 401 || resp.status === 403 ? 'Chave de API inválida ou sem permissão.' : msg };
+      }
+
+      const data = await resp.json();
+      let rawModels = (data.data || []).map(m => m.id).filter(Boolean);
+
+      if (meta.id === 'groq') {
+        rawModels = rawModels.filter(id => !/whisper|tts|guard|prompt-guard|orpheus|playai|distil-whisper/i.test(id));
+        const rank = (id) => {
+          if (id === 'llama-3.3-70b-versatile') return 1000;
+          if (id === 'llama-3.1-8b-instant') return 900;
+          if (/qwen/i.test(id)) return 800;
+          if (/llama-4/i.test(id)) return 750;
+          if (/llama/i.test(id)) return 700;
+          return 100;
+        };
+        rawModels.sort((a, b) => rank(b) - rank(a));
+      } else if (meta.id === 'openrouter') {
+        rawModels = rawModels.filter(id => (id.endsWith(':free') || /muse-(spark|glimmer)/i.test(id)) && !/image|vision-only|tts|embedding/i.test(id));
+        const rank = (id) => {
+          if (/llama-3\.3-70b-instruct:free/i.test(id)) return 1000;
+          if (/muse-spark/i.test(id)) return 950;
+          if (/muse-glimmer/i.test(id)) return 920;
+          if (/gemma-3-27b-it:free/i.test(id)) return 900;
+          if (/qwen.*:free/i.test(id)) return 850;
+          if (/llama/i.test(id)) return 700;
+          return 100;
+        };
+        rawModels.sort((a, b) => rank(b) - rank(a));
+      }
+
+      if (rawModels.length === 0) rawModels = [...meta.defaultModels];
+      return { ok: true, models: rawModels, recommendedModel: rawModels[0] };
+    } catch (err) {
+      return { ok: false, error: this.friendlyError(err) };
+    }
+  },
+
+  async _testGeminiConnection(apiKey) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
@@ -2536,6 +3213,85 @@ const HavenAI = {
     }
   },
 
+  _toOpenAISchema(schema) {
+    if (!schema || typeof schema !== 'object') return schema;
+    if (Array.isArray(schema)) return schema.map(item => this._toOpenAISchema(item));
+    const out = {};
+    for (const [k, v] of Object.entries(schema)) {
+      if (k === 'type' && typeof v === 'string') {
+        out[k] = v.toLowerCase();
+      } else if (v && typeof v === 'object') {
+        out[k] = this._toOpenAISchema(v);
+      } else {
+        out[k] = v;
+      }
+    }
+    return out;
+  },
+
+  _toOpenAITools() {
+    return this._toolDeclarations().map(fn => ({
+      type: 'function',
+      function: {
+        name: fn.name,
+        description: fn.description,
+        parameters: this._toOpenAISchema(fn.parameters)
+      }
+    }));
+  },
+
+  async _callOpenAI(payload, apiKey, model, meta) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    try {
+      const resp = await fetch(`${meta.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: this._openAIHeaders(apiKey, meta),
+        body: JSON.stringify({ ...payload, model }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+
+      if (!resp.ok) {
+        const errBody = await resp.json().catch(() => ({}));
+        const err = new Error(errBody?.error?.message || `HTTP ${resp.status}`);
+        err.status = resp.status;
+        throw err;
+      }
+      return await resp.json();
+    } catch (err) {
+      clearTimeout(timer);
+      throw err;
+    }
+  },
+
+  async _callOpenAIAutoModel(payload, apiKey, model, meta) {
+    try {
+      return { data: await this._callOpenAI(payload, apiKey, model, meta), model };
+    } catch (err) {
+      const isGone = err && (err.status === 404 || /decommissioned|not found|no longer supported/i.test(err.message || ''));
+      const isOverloaded = err && (err.status === 503 || err.status === 429 || err.status === 500);
+      if (!isGone && !isOverloaded) throw err;
+
+      const cfg = Store.haven.getAIConfig();
+      const savedModels = Array.isArray(cfg.availableModels) && (!cfg.availableModelsProvider || cfg.availableModelsProvider === meta.id)
+        ? cfg.availableModels
+        : meta.defaultModels;
+      const pool = Array.from(new Set([...meta.defaultModels, ...savedModels])).filter(m => m !== model);
+      let lastErr = err;
+      for (const nextModel of pool.slice(0, 3)) {
+        try {
+          const data = await this._callOpenAI(payload, apiKey, nextModel, meta);
+          if (isGone) Store.haven.saveAIConfig({ model: nextModel });
+          return { data, model: nextModel };
+        } catch (e2) {
+          lastErr = e2;
+        }
+      }
+      throw lastErr;
+    }
+  },
+
   // Se o modelo falhar por descontinuação (404) ou sobrecarga (503/429), tenta outro modelo automaticamente
   async _callGeminiAutoModel(payload, apiKey, model) {
     try {
@@ -2555,10 +3311,10 @@ const HavenAI = {
       }
 
       if (fallbacks.length === 0) {
-        const res = await this.testConnection(apiKey);
+        const res = await this._testGeminiConnection(apiKey);
         if (res.ok) {
           fallbacks = res.models.filter(m => m !== model);
-          Store.haven.saveAIConfig({ availableModels: res.models });
+          Store.haven.saveAIConfig({ availableModels: res.models, availableModelsProvider: 'gemini' });
         }
       }
 
@@ -2572,7 +3328,164 @@ const HavenAI = {
 
   async ask(userText, userLower, audioPart = null) {
     const cfg = Store.haven.getAIConfig();
-    let model = cfg.model || 'gemini-3.8-flash';
+    const meta = this.getProviderMeta(cfg.provider);
+    if (meta.type === 'openai') {
+      return this._askOpenAI(cfg, meta, userText, userLower);
+    }
+    return this._askGemini(cfg, userText, userLower, audioPart);
+  },
+
+  _extractInlineToolCalls(text) {
+    const src = String(text || '');
+    const calls = [];
+    const fnRegex = /(?:<tool_call>\s*)?<function=([a-zA-Z0-9_]+)>([\s\S]*?)<\/function>(?:\s*<\/tool_call>)?/gi;
+    let match;
+    while ((match = fnRegex.exec(src)) !== null) {
+      const name = match[1].trim();
+      const body = (match[2] || '').trim();
+      const args = {};
+      const paramRegex = /<parameter=([a-zA-Z0-9_]+)>([\s\S]*?)<\/parameter>/gi;
+      let pMatch;
+      let foundParam = false;
+      while ((pMatch = paramRegex.exec(body)) !== null) {
+        foundParam = true;
+        args[pMatch[1].trim()] = (pMatch[2] || '').trim();
+      }
+      if (!foundParam && body.startsWith('{')) {
+        try {
+          Object.assign(args, JSON.parse(body));
+        } catch (e) {}
+      }
+      calls.push({ name, args });
+    }
+    const cleaned = src
+      .replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '')
+      .replace(/<function=[a-zA-Z0-9_]+>[\s\S]*?<\/function>/gi, '')
+      .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .trim();
+    return { calls, cleaned };
+  },
+
+  async _askOpenAI(cfg, meta, userText, userLower) {
+    let model = cfg.model || meta.defaultModels[0];
+    if (meta.id === 'groq' && /^gemini-/i.test(model)) model = meta.defaultModels[0];
+    if (meta.id === 'openrouter' && /^gemini-/i.test(model)) model = meta.defaultModels[0];
+    const apiKey = cfg.apiKey.trim();
+
+    const historyMsgs = this._buildHistoryContents(true).slice(-6).map(m => ({
+      role: m.role === 'model' ? 'assistant' : 'user',
+      content: (m.parts || []).map(p => p.text || '').join('\n').slice(0, 350)
+    })).filter(m => m.content);
+
+    const messages = [
+      { role: 'system', content: this._buildSystemPrompt(userLower) },
+      ...historyMsgs,
+      { role: 'user', content: userText || 'Responda em português ao usuário.' }
+    ];
+
+    const tools = this._toOpenAITools();
+    Store.haven.incrementAIUsage();
+
+    const firstPayload = { messages, tools, tool_choice: 'auto', temperature: 0.7 };
+    if (meta.id === 'groq') firstPayload.parallel_tool_calls = false;
+
+    let first;
+    try {
+      first = await this._callOpenAIAutoModel(firstPayload, apiKey, model, meta);
+    } catch (err) {
+      if (err && err.status === 400 && /tool|function|schema|call/i.test(err.message || '')) {
+        first = await this._callOpenAIAutoModel({ messages, temperature: 0.7 }, apiKey, model, meta);
+      } else {
+        throw err;
+      }
+    }
+    let data = first.data;
+    model = first.model;
+
+    const assistantMsg = data?.choices?.[0]?.message || {};
+    const toolCalls = Array.isArray(assistantMsg.tool_calls) ? assistantMsg.tool_calls : [];
+    const inlineParsed = toolCalls.length === 0 ? this._extractInlineToolCalls(assistantMsg.content) : { calls: [], cleaned: '' };
+    const actionBadges = [];
+
+    if (toolCalls.length > 0) {
+      const toolResults = [];
+      for (const tc of toolCalls) {
+        const fnName = tc?.function?.name;
+        let parsedArgs = {};
+        try {
+          parsedArgs = tc?.function?.arguments ? JSON.parse(tc.function.arguments) : {};
+        } catch {
+          parsedArgs = {};
+        }
+        const exec = await this._executeTool(fnName, parsedArgs || {});
+        if (exec.badgeHtml) actionBadges.push(exec.badgeHtml);
+        toolResults.push({
+          role: 'tool',
+          tool_call_id: tc.id,
+          content: JSON.stringify(exec.result || { ok: true })
+        });
+      }
+
+      const nextMessages = [
+        ...messages,
+        {
+          role: 'assistant',
+          content: assistantMsg.content || null,
+          tool_calls: toolCalls
+        },
+        ...toolResults
+      ];
+
+      data = await this._callOpenAI({ messages: nextMessages, temperature: 0.7 }, apiKey, model, meta);
+    } else if (inlineParsed.calls.length > 0) {
+      const inlineSummaries = [];
+      for (const ic of inlineParsed.calls) {
+        const exec = await this._executeTool(ic.name, ic.args || {});
+        if (exec.badgeHtml) actionBadges.push(exec.badgeHtml);
+        inlineSummaries.push(`Resultado de ${ic.name}: ${JSON.stringify(exec.result || { ok: true })}`);
+      }
+
+      const nextMessages = [
+        ...messages,
+        { role: 'assistant', content: inlineParsed.cleaned || 'Consultando dados solicitados.' },
+        { role: 'user', content: `Use estes dados reais obtidos agora para responder à pergunta anterior em português natural (sem mostrar tags XML ou JSON):\n${inlineSummaries.join('\n')}` }
+      ];
+
+      data = await this._callOpenAI({ messages: nextMessages, temperature: 0.7 }, apiKey, model, meta);
+    }
+
+    const rawReply = String(data?.choices?.[0]?.message?.content || '');
+    let parsedFinal = this._extractInlineToolCalls(rawReply);
+
+    // Se a IA ainda emitiu outra chamada de ferramenta na 2ª rodada, executa mais uma vez
+    if (parsedFinal.calls.length > 0) {
+      const extraSummaries = [];
+      for (const ic of parsedFinal.calls) {
+        const exec = await this._executeTool(ic.name, ic.args || {});
+        if (exec.badgeHtml) actionBadges.push(exec.badgeHtml);
+        extraSummaries.push(`${ic.name}: ${JSON.stringify(exec.result || { ok: true })}`);
+      }
+      const finalMsgs = [
+        ...messages,
+        { role: 'user', content: `Responda diretamente ao usuário em português natural usando estes resultados (PROIBIDO usar tags XML ou <tool_call>):\n${extraSummaries.join('\n')}` }
+      ];
+      data = await this._callOpenAI({ messages: finalMsgs, temperature: 0.7 }, apiKey, model, meta);
+      parsedFinal = this._extractInlineToolCalls(String(data?.choices?.[0]?.message?.content || ''));
+    }
+
+    let textReply = parsedFinal.cleaned;
+    if (!textReply && actionBadges.length > 0) {
+      textReply = 'Aqui estão as informações encontradas:';
+    }
+    let html = textReply ? this._formatMarkdown(textReply) : 'Não recebi texto da IA nesta tentativa — tente perguntar novamente.';
+    if (actionBadges.length > 0) {
+      html += `<div class="haven-ai-actions-box">${actionBadges.join('')}</div>`;
+    }
+    return html;
+  },
+
+  async _askGemini(cfg, userText, userLower, audioPart = null) {
+    let model = cfg.model || 'gemini-2.5-flash';
     const apiKey = cfg.apiKey.trim();
 
     const userParts = audioPart
@@ -2603,7 +3516,7 @@ const HavenAI = {
       const fnResponses = [];
       for (const part of fnCalls) {
         const { name, args } = part.functionCall;
-        const exec = this._executeTool(name, args || {});
+        const exec = await this._executeTool(name, args || {});
         if (exec.badgeHtml) actionBadges.push(exec.badgeHtml);
         fnResponses.push({
           functionResponse: { name, response: exec.result }
@@ -2660,17 +3573,17 @@ const HavenAI = {
     const now = new Date();
     const todayIso = Utils.today();
     const lines = [
-      `Você é o Haven, assistente pessoal inteligente do(a) ${userName} no dashboard Korhaven.`,
-      `Responda sempre em português do Brasil, de forma direta, prática e amigável.`,
+      `Você é o Haven, uma inteligência artificial completa e versátil (como o ChatGPT), capaz de conversar sobre qualquer assunto, pesquisar notícias atuais, consultar clima, tirar dúvidas de qualquer tema, escrever textos, ajudar em estudos/trabalho e bater papo normalmente.`,
+      `Seu diferencial exclusivo é que, além de funcionar como uma IA normal de propósito geral, você também conhece o(a) ${userName} e tem acesso aos dados e ferramentas do dashboard Korhaven — mas só use/mencione dados do dashboard quando a pergunta tiver relação com a rotina, finanças, hábitos, metas, anotações ou memórias dele(a). Em perguntas gerais (notícias, clima, dúvidas, ideias, programação, etc.), responda naturalmente sem forçar assuntos do dashboard.`,
+      `Responda sempre em português do Brasil, de forma natural, clara e direta.`,
       `Data e hora atuais: ${Haven._formatMemoryDate(now.toISOString())}.`,
-      `Você TEM ferramentas reais para agir dentro do Korhaven:`,
-      `- Se o usuário pedir para registrar gasto, despesa, compra, receita, ganho ou alterar saldo, SEMPRE chame registrar_transacao (NÃO use salvar_memoria para lançamentos financeiros).`,
-      `- Se o usuário pedir para marcar/concluir um hábito de hoje, chame concluir_habito.`,
-      `- Se o usuário pedir para criar um hábito (com ou sem lembrete), chame criar_habito.`,
-      `- Se o usuário pedir para criar uma meta, chame criar_meta.`,
-      `- Se pedir para anotar uma tarefa ou lembrete com data/hora, chame criar_anotacao_diaria.`,
-      `- Se pedir para guardar uma palavra, ideia ou fato pessoal na memória, chame salvar_memoria.`,
-      `Se o usuário perguntar sobre algo que disse/ouviu/salvou antes, procure primeiro nas memórias abaixo (atenção às datas!).`
+      `Ferramentas em tempo real disponíveis:`,
+      `- buscar_noticias: use para últimas notícias do Brasil, do mundo, política, economia, esportes, tecnologia ou qualquer assunto recente.`,
+      `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
+      `- consultar_clima: use para clima e previsão do tempo atual de qualquer cidade.`,
+      `Ferramentas do dashboard Korhaven (use quando o usuário pedir ou o assunto for sobre o dashboard):`,
+      `- registrar_transacao, concluir_habito, criar_habito, criar_meta, criar_anotacao_diaria, buscar_memorias, salvar_memoria.`,
+      `REGRA DE MEMÓRIA AUTOMÁTICA (OBRIGATÓRIA): Toda conversa já é salva automaticamente no histórico e na memória do Haven. NUNCA pergunte ao usuário "gostaria que eu salvasse na memória?" ou "quer que eu salve isso?". Se quiser guardar um fato importante separado, chame salvar_memoria silenciosamente.`
     ];
 
     // Hábitos
@@ -2698,8 +3611,11 @@ const HavenAI = {
         const c = t.category || 'Outros';
         byCat[c] = (byCat[c] || 0) + (t.amount || 0);
       });
+      const totalInc = txs.filter(t => t.type === 'income').reduce((s, t) => s + (t.amount || 0), 0);
+      const totalExp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + (t.amount || 0), 0);
+      const totalBalance = totalInc - totalExp;
       const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${c}: R$${v.toFixed(0)}`);
-      lines.push(`FINANÇAS DO MÊS: Receitas R$${inc.toFixed(2)}, Despesas R$${exp.toFixed(2)}, Saldo R$${(inc - exp).toFixed(2)}${topCats.length ? ` (Maiores gastos: ${topCats.join(', ')})` : ''}`);
+      lines.push(`FINANÇAS: Saldo acumulado na conta R$${totalBalance.toFixed(2)} | Este mês: Receitas R$${inc.toFixed(2)}, Despesas R$${exp.toFixed(2)}, Saldo do mês R$${(inc - exp).toFixed(2)}${topCats.length ? ` (Maiores gastos: ${topCats.join(', ')})` : ''}`);
     }
 
     // Metas
@@ -2708,21 +3624,21 @@ const HavenAI = {
       lines.push(`METAS: ${goals.map(g => `${g.title || g.name} (${g.progress || 0}%)`).join('; ')}`);
     }
 
-    // Anotações ativas
+    // Anotações ativas (compacto para economizar tokens)
     const notes = Store.notes ? Store.notes.getAll().filter(n => !n.expired) : [];
     if (notes.length > 0) {
-      const nList = notes.slice(0, 12).map(n => `[${n.type}${n.importance ? '/' + n.importance : ''}] ${n.title || 'Sem título'}${n.deadlineDate ? ' (prazo ' + n.deadlineDate + ')' : ''}`);
+      const nList = notes.slice(0, 6).map(n => `[${n.type}] ${n.title || 'Sem título'}${n.deadlineDate ? ' (' + n.deadlineDate + ')' : ''}`);
       lines.push(`ANOTAÇÕES ATIVAS: ${nList.join('; ')}`);
     }
 
-    // Memórias (relevantes para a pergunta + 20 mais recentes)
+    // Memórias (relevantes + mais recentes, compacto para caber no limite por minuto)
     const allMem = Store.haven.getMemories();
     if (allMem.length > 0) {
       const { results } = Haven._findRelevantMemories(userLower || '');
       const mergedMap = new Map();
-      results.slice(-15).forEach(m => mergedMap.set(m.id, m));
-      allMem.slice(-20).forEach(m => mergedMap.set(m.id, m));
-      const memLines = Array.from(mergedMap.values()).map(m => `- [${Haven._formatMemoryDate(m.createdAt)} | ${m.category || 'general'}] ${m.content}`);
+      results.slice(-5).forEach(m => mergedMap.set(m.id, m));
+      allMem.slice(-6).forEach(m => mergedMap.set(m.id, m));
+      const memLines = Array.from(mergedMap.values()).map(m => `- [${Haven._formatMemoryDate(m.createdAt)}] ${String(m.content || '').slice(0, 160)}`);
       lines.push(`MEMÓRIAS SALVAS:\n${memLines.join('\n')}`);
     }
 
@@ -2856,11 +3772,260 @@ const HavenAI = {
           },
           required: ['titulo']
         }
+      },
+      {
+        name: 'consultar_clima',
+        description: 'Consulta o clima e previsão do tempo atual em tempo real para qualquer cidade.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            cidade: { type: 'STRING', description: 'Nome da cidade (ex: Ouricuri, São Paulo, Recife).' }
+          },
+          required: ['cidade']
+        }
+      },
+      {
+        name: 'buscar_noticias',
+        description: 'Busca as últimas notícias em tempo real do Brasil, do mundo ou sobre qualquer tema específico.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            assunto: { type: 'STRING', description: 'Tema ou região da notícia (ex: "Brasil", "tecnologia", "economia", "futebol"). Use "Brasil" para manchetes gerais do Brasil.' }
+          },
+          required: ['assunto']
+        }
+      },
+      {
+        name: 'pesquisar_web',
+        description: 'Pesquisa informações atuais na web (Wikipedia, notícias recentes e cotações de dólar/euro/bitcoin) para responder perguntas gerais.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            consulta: { type: 'STRING', description: 'Termo ou pergunta objetiva para pesquisar.' }
+          },
+          required: ['consulta']
+        }
+      },
+      {
+        name: 'registrar_foco',
+        description: 'Registra uma sessão de foco/estudo no Cronômetro.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            minutos: { type: 'NUMBER', description: 'Duração em minutos (ex: 45).' },
+            categoria: { type: 'STRING', description: 'Categoria (Estudo, Trabalho, Projeto, Leitura, Outro).' },
+            nome: { type: 'STRING', description: 'Nome opcional da sessão.' }
+          },
+          required: ['minutos']
+        }
+      },
+      {
+        name: 'atualizar_meta',
+        description: 'Atualiza o progresso (0 a 100%) de uma meta existente.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            titulo_meta: { type: 'STRING', description: 'Nome ou parte do título da meta.' },
+            progresso: { type: 'NUMBER', description: 'Novo percentual de 0 a 100.' }
+          },
+          required: ['titulo_meta', 'progresso']
+        }
+      },
+      {
+        name: 'salvar_midia',
+        description: 'Salva vídeo, artigo, livro ou curso na aba Mídias.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            titulo: { type: 'STRING', description: 'Título da mídia.' },
+            tipo: { type: 'STRING', description: 'video, article, book ou course' },
+            url: { type: 'STRING', description: 'Link opcional.' }
+          },
+          required: ['titulo']
+        }
+      },
+      {
+        name: 'registrar_evolucao',
+        description: 'Salva um registro/reflexão diária na aba Evolução.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            texto: { type: 'STRING', description: 'Conteúdo do registro ou reflexão.' },
+            humor: { type: 'STRING', description: 'otimo, bom, neutro ou dificil' }
+          },
+          required: ['texto']
+        }
       }
     ];
   },
 
-  _executeTool(name, args) {
+  async _executeTool(name, args) {
+    if (name === 'buscar_noticias') {
+      const assunto = String(args.assunto || 'Brasil').trim();
+      try {
+        const isGeneralBrazil = !assunto || /^(brasil|manchetes|ultimas|últimas|gerais|hoje)$/i.test(assunto);
+        const rssUrl = isGeneralBrazil
+          ? 'https://news.google.com/rss?hl=pt-BR&gl=BR&ceid=BR:pt-419'
+          : `https://news.google.com/rss/search?q=${encodeURIComponent(assunto)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+        const resp = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
+        const data = await resp.json();
+        const items = (data?.items || []).slice(0, 6).map(it => ({
+          titulo: (it.title || '').trim(),
+          data: it.pubDate || '',
+          fonte: it.author || ''
+        }));
+        if (!items.length) {
+          return { result: { ok: false, error: `Nenhuma notícia encontrada para "${assunto}".` } };
+        }
+        return {
+          result: { ok: true, assunto, noticias: items },
+          badgeHtml: `<div class="haven-ai-action-chip">📰 Notícias pesquisadas: ${Haven._escapeHtml(assunto)} (${items.length})</div>`
+        };
+      } catch (err) {
+        return { result: { ok: false, error: err?.message || 'Falha ao buscar notícias.' } };
+      }
+    }
+
+    if (name === 'pesquisar_web') {
+      const consulta = String(args.consulta || '').trim();
+      if (!consulta) return { result: { ok: false, error: 'Informe o termo de pesquisa.' } };
+      try {
+        const tasks = [];
+        // 1. Wikipedia PT
+        tasks.push(
+          fetch(`https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(consulta)}&srlimit=3&utf8=1&format=json&origin=*`)
+            .then(r => r.json())
+            .then(d => (d?.query?.search || []).map(s => ({
+              titulo: s.title,
+              resumo: String(s.snippet || '').replace(/<[^>]+>/g, '')
+            })))
+            .catch(() => [])
+        );
+        // 2. Google News PT-BR
+        const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(consulta)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+        tasks.push(
+          fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`)
+            .then(r => r.json())
+            .then(d => (d?.items || []).slice(0, 4).map(it => ({
+              titulo: (it.title || '').trim(),
+              data: it.pubDate || ''
+            })))
+            .catch(() => [])
+        );
+        // 3. Cotações se envolver moeda/câmbio
+        const needCurrency = /(dolar|dólar|euro|bitcoin|btc|cotacao|cotação|cambio|câmbio|moeda)/i.test(consulta);
+        tasks.push(
+          needCurrency
+            ? fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL')
+                .then(r => r.json())
+                .catch(() => null)
+            : Promise.resolve(null)
+        );
+
+        const [wiki, news, quotes] = await Promise.all(tasks);
+        return {
+          result: { ok: true, consulta, wikipedia: wiki, noticias_recentes: news, cotacoes: quotes || undefined },
+          badgeHtml: `<div class="haven-ai-action-chip">🌐 Pesquisa web: "${Haven._escapeHtml(consulta)}"</div>`
+        };
+      } catch (err) {
+        return { result: { ok: false, error: err?.message || 'Falha na pesquisa web.' } };
+      }
+    }
+    if (name === 'consultar_clima') {
+      const rawCidade = String(args.cidade || '').trim();
+      const cidade = rawCidade.split(',')[0].trim();
+      if (!cidade) return { result: { ok: false, error: 'Informe o nome da cidade.' } };
+      try {
+        const lookupGeo = async (q) => {
+          const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=pt&format=json`);
+          const d = await r.json();
+          return d?.results?.[0] || null;
+        };
+        let place = await lookupGeo(cidade);
+        if (!place) {
+          const ufMap = {
+            acre: 'AC', alagoas: 'AL', amapa: 'AP', amazonas: 'AM', bahia: 'BA', ceara: 'CE',
+            'distrito federal': 'DF', 'espirito santo': 'ES', goias: 'GO', maranhao: 'MA',
+            'mato grosso': 'MT', 'mato grosso do sul': 'MS', 'minas gerais': 'MG', para: 'PA',
+            paraiba: 'PB', parana: 'PR', pernambuco: 'PE', piaui: 'PI', 'rio de janeiro': 'RJ',
+            'rio grande do norte': 'RN', 'rio grande do sul': 'RS', rondonia: 'RO', roraima: 'RR',
+            'santa catarina': 'SC', 'sao paulo': 'SP', sergipe: 'SE', tocantins: 'TO'
+          };
+          const normAll = Haven._norm(rawCidade);
+          let uf = null;
+          for (const [stName, stUf] of Object.entries(ufMap)) {
+            if (normAll.includes(stName) || new RegExp(`\\b${stUf.toLowerCase()}\\b`).test(normAll)) {
+              uf = stUf;
+              break;
+            }
+          }
+          if (uf) {
+            this._ibgeStateCache = this._ibgeStateCache || {};
+            if (!this._ibgeStateCache[uf]) {
+              const munList = await fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios`)
+                .then(r => r.json())
+                .catch(() => []);
+              this._ibgeStateCache[uf] = Array.isArray(munList) ? munList.map(m => m.nome) : [];
+            }
+            const target = Haven._norm(cidade).replace(/[^a-z0-9]/g, '');
+            const dist = (a, b) => {
+              const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+              for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+              for (let i = 1; i <= a.length; i++) {
+                for (let j = 1; j <= b.length; j++) {
+                  dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+                }
+              }
+              return dp[a.length][b.length];
+            };
+            let bestName = null;
+            let bestD = 99;
+            for (const mName of this._ibgeStateCache[uf]) {
+              const cand = Haven._norm(mName).replace(/[^a-z0-9]/g, '');
+              const d = dist(target, cand);
+              if (d < bestD) { bestD = d; bestName = mName; }
+            }
+            if (bestName && bestD <= 3) {
+              place = await lookupGeo(bestName);
+            }
+          }
+        }
+        if (!place) {
+          return { result: { ok: false, error: `Cidade "${rawCidade}" não encontrada.` } };
+        }
+        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`;
+        const wRes = await fetch(weatherUrl);
+        const wData = await wRes.json();
+        const cur = wData.current || {};
+        const daily = wData.daily || {};
+        const codeMap = {
+          0: 'Céu limpo', 1: 'Predominantemente limpo', 2: 'Parcialmente nublado', 3: 'Nublado',
+          45: 'Neblina', 48: 'Neblina com geada',
+          51: 'Garoa leve', 53: 'Garoa moderada', 55: 'Garoa forte',
+          61: 'Chuva leve', 63: 'Chuva moderada', 65: 'Chuva forte',
+          80: 'Pancadas de chuva leves', 81: 'Pancadas de chuva moderadas', 82: 'Pancadas de chuva fortes',
+          95: 'Trovoada', 96: 'Trovoada com granizo leve', 99: 'Trovoada com granizo forte'
+        };
+        const condicao = codeMap[cur.weather_code] || `Código ${cur.weather_code}`;
+        return {
+          result: {
+            ok: true,
+            local: `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}${place.country ? ' - ' + place.country : ''}`,
+            temperatura_c: cur.temperature_2m,
+            sensacao_c: cur.apparent_temperature,
+            umidade_pct: cur.relative_humidity_2m,
+            vento_kmh: cur.wind_speed_10m,
+            condicao,
+            minima_c: daily.temperature_2m_min?.[0],
+            maxima_c: daily.temperature_2m_max?.[0],
+            chance_chuva_pct: daily.precipitation_probability_max?.[0]
+          },
+          badgeHtml: `<div class="haven-ai-action-chip">🌤️ Clima consultado: ${Haven._escapeHtml(place.name)} (${cur.temperature_2m}°C)</div>`
+        };
+      } catch (err) {
+        return { result: { ok: false, error: err?.message || 'Falha ao consultar clima.' } };
+      }
+    }
     if (name === 'salvar_memoria') {
       const validCats = ['word', 'finance', 'health', 'work', 'personal', 'study', 'idea', 'general'];
       const cat = validCats.includes(args.categoria) ? args.categoria : Haven._detectCategory(Haven._norm(args.conteudo || ''));
@@ -2914,13 +4079,35 @@ const HavenAI = {
       const valor = Math.abs(parseFloat(args.valor) || 0);
       if (!valor) return { result: { ok: false, error: 'Valor inválido' }, badgeHtml: '' };
 
-      const tx = Store.finances.saveTransaction({
+      const payload = {
         type: tipo,
         amount: valor,
         description: String(args.descricao || (tipo === 'income' ? 'Receita (Haven)' : 'Despesa (Haven)')).trim(),
         category: String(args.categoria || 'Outros').trim(),
         date: args.data || Utils.today()
-      });
+      };
+
+      // Modo Sentinel: valores altos (>= R$ 500) pedem confirmação rápida antes de gravar
+      if (valor >= 500) {
+        Haven._sentinelQueue = Haven._sentinelQueue || {};
+        const actionId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        Haven._sentinelQueue[actionId] = { type: 'transaction', payload };
+        const sign = tipo === 'income' ? '+' : '-';
+        return {
+          result: { ok: true, pendingConfirmation: true, amount: valor, description: payload.description },
+          badgeHtml: `
+            <div class="haven-ai-action-chip" style="display:flex; flex-direction:column; gap:8px; align-items:flex-start;">
+              <span>🛡️ <strong>Sentinel:</strong> Confirmar ${tipo === 'income' ? 'receita' : 'despesa'} alta de <strong>${sign}R$ ${valor.toFixed(2)}</strong> (${Haven._escapeHtml(payload.description)})?</span>
+              <div style="display:flex; gap:6px;">
+                <button class="haven-inline-btn" onclick="Haven.confirmSentinelAction('${actionId}')">✅ Confirmar</button>
+                <button class="haven-inline-btn secondary" onclick="Haven.cancelSentinelAction('${actionId}')">✖ Cancelar</button>
+              </div>
+            </div>
+          `
+        };
+      }
+
+      const tx = Store.finances.saveTransaction(payload);
 
       const sign = tipo === 'income' ? '+' : '-';
       return {
@@ -2976,6 +4163,63 @@ const HavenAI = {
       };
     }
 
+    if (name === 'registrar_foco' && Store.timer) {
+      const mins = Math.max(1, Math.min(720, parseFloat(args.minutos) || 25));
+      const cat = String(args.categoria || 'Estudo').trim();
+      const session = Store.timer.saveSession({
+        name: String(args.nome || `Foco ${cat} (Haven)`).trim(),
+        category: cat,
+        duration: Math.round(mins * 60000),
+        date: Utils.today()
+      });
+      return {
+        result: { ok: true, id: session.id, minutes: mins, category: cat },
+        badgeHtml: `<div class="haven-ai-action-chip">⏱️ Sessão registrada no Cronômetro: ${mins} min (${Haven._escapeHtml(cat)})</div>`
+      };
+    }
+
+    if (name === 'atualizar_meta' && Store.goals) {
+      const q = Haven._norm(args.titulo_meta || '');
+      const goal = Store.goals.getAll().find(g => Haven._norm(g.title || g.name || '').includes(q));
+      if (!goal) {
+        return { result: { ok: false, error: `Meta "${args.titulo_meta}" não encontrada.` }, badgeHtml: '' };
+      }
+      const prog = Math.min(100, Math.max(0, Number(args.progresso) || 0));
+      goal.progress = prog;
+      Store.goals.save(goal);
+      return {
+        result: { ok: true, id: goal.id, title: goal.title || goal.name, progress: prog },
+        badgeHtml: `<div class="haven-ai-action-chip">🎯 Meta atualizada: "${Haven._escapeHtml(goal.title || goal.name)}" → ${prog}%</div>`
+      };
+    }
+
+    if (name === 'salvar_midia' && Store.media) {
+      const validTypes = ['video', 'article', 'book', 'course'];
+      const type = validTypes.includes(args.tipo) ? args.tipo : 'video';
+      const item = Store.media.save({
+        title: String(args.titulo || 'Mídia salva').trim(),
+        type,
+        url: String(args.url || '').trim(),
+        status: 'to_watch'
+      });
+      return {
+        result: { ok: true, id: item.id, title: item.title, type },
+        badgeHtml: `<div class="haven-ai-action-chip">🎬 Salvo em Mídias: "${Haven._escapeHtml(item.title)}"</div>`
+      };
+    }
+
+    if (name === 'registrar_evolucao' && Store.journal) {
+      const entry = Store.journal.save({
+        date: Utils.today(),
+        content: String(args.texto || '').trim(),
+        mood: String(args.humor || 'bom').trim()
+      });
+      return {
+        result: { ok: true, id: entry.id, date: entry.date },
+        badgeHtml: `<div class="haven-ai-action-chip">📓 Registrado em Evolução (${Haven._escapeHtml(entry.mood)})</div>`
+      };
+    }
+
     return { result: { ok: false, error: 'Ação desconhecida' }, badgeHtml: '' };
   },
 
@@ -2996,11 +4240,16 @@ const HavenAI = {
   },
 
   friendlyError(err) {
+    const providerLabel = this.getProviderMeta(Store.haven.getAIConfig().provider).label;
+    if (typeof KorhavenLogs !== 'undefined' && err) {
+      KorhavenLogs.error('ai', `${providerLabel} erro (${err.status || err.name || 'JS'}): ${err.message || ''}`);
+    }
     if (!err) return 'Não consegui falar com a IA — respondi no modo local.';
     if (err.name === 'AbortError') return 'A IA demorou demais para responder — usei o modo local.';
     if (err.status === 400 || err.status === 401 || err.status === 403) return `Erro na API (${err.status}): ${(err.message || 'confira chave/modelo em ⚙️').slice(0, 90)}`;
-    if (err.status === 404) return 'Modelo Gemini indisponível — toque em ⚙️ → 🔌 Testar Conexão para atualizar.';
-    if (err.status === 429) return 'Limite grátis da IA atingido por agora — voltando ao modo local.';
+    if (err.status === 402) return 'Sem créditos neste provedor — tente Groq ou modelos :free em ⚙️.';
+    if (err.status === 404) return `Modelo ${providerLabel} indisponível — toque em ⚙️ → 🔌 Testar Conexão para atualizar.`;
+    if (err.status === 429) return 'Limite por minuto da IA atingido — aguarde ~10 segundos e toque em Tentar novamente.';
     if (!navigator.onLine) return 'Sem internet no momento — respondi no modo local.';
     const detail = [err.status || err.name, err.message].filter(Boolean).join(': ').slice(0, 100);
     return `Erro ao consultar a IA (${detail || 'desconhecido'}) — respondi no modo local.`;
@@ -3023,18 +4272,18 @@ const HavenOrb = {
 
   _ribbons: [
     { tiltX: 0.35, tiltZ: 0.15, speed:  0.85, phase: 0.0, width: 2.2, color: 'rgba(192, 132, 252, 0.90)' },
-    { tiltX: -0.55, tiltZ: 0.85, speed: -1.05, phase: 1.3, width: 2.0, color: 'rgba(56, 189, 248, 0.88)' },
+    { tiltX: -0.55, tiltZ: 0.85, speed: -1.05, phase: 1.3, width: 2.0, color: 'rgba(168, 85, 247, 0.88)' },
     { tiltX: 0.85, tiltZ: -0.45, speed:  1.15, phase: 2.6, width: 1.8, color: 'rgba(232, 121, 249, 0.82)' },
     { tiltX: -0.25, tiltZ: -0.90, speed: -0.75, phase: 3.9, width: 1.6, color: 'rgba(129, 140, 248, 0.86)' },
-    { tiltX: 0.55, tiltZ: 0.60, speed:  1.30, phase: 5.1, width: 1.4, color: 'rgba(224, 242, 254, 0.72)' }
+    { tiltX: 0.55, tiltZ: 0.60, speed:  1.30, phase: 5.1, width: 1.4, color: 'rgba(243, 232, 255, 0.72)' }
   ],
 
   _waves: [
-    { amp: 20, freq: 2.1, speed:  1.8, phase: 0.0, color: 'rgba(56, 189, 248, 0.75)',  fill: 'rgba(37, 99, 235, 0.14)',  width: 2.2 },
-    { amp: 15, freq: 3.0, speed: -2.2, phase: 1.4, color: 'rgba(96, 165, 250, 0.85)',  fill: 'rgba(56, 189, 248, 0.12)', width: 1.8 },
-    { amp: 24, freq: 1.6, speed:  1.3, phase: 2.7, color: 'rgba(147, 197, 253, 0.90)', fill: 'rgba(59, 130, 246, 0.10)', width: 2.0 },
-    { amp: 12, freq: 4.2, speed:  2.7, phase: 4.1, color: 'rgba(125, 211, 252, 0.95)', fill: null,                      width: 1.4 },
-    { amp: 18, freq: 2.6, speed: -1.5, phase: 5.0, color: 'rgba(224, 242, 254, 0.90)', fill: null,                      width: 1.2 }
+    { amp: 20, freq: 2.1, speed:  1.8, phase: 0.0, color: 'rgba(168, 85, 247, 0.75)',  fill: 'rgba(124, 58, 237, 0.14)',  width: 2.2 },
+    { amp: 15, freq: 3.0, speed: -2.2, phase: 1.4, color: 'rgba(192, 132, 252, 0.85)',  fill: 'rgba(168, 85, 247, 0.12)', width: 1.8 },
+    { amp: 24, freq: 1.6, speed:  1.3, phase: 2.7, color: 'rgba(147, 197, 253, 0.90)', fill: 'rgba(147, 51, 234, 0.10)', width: 2.0 },
+    { amp: 12, freq: 4.2, speed:  2.7, phase: 4.1, color: 'rgba(216, 180, 254, 0.95)', fill: null,                      width: 1.4 },
+    { amp: 18, freq: 2.6, speed: -1.5, phase: 5.0, color: 'rgba(243, 232, 255, 0.90)', fill: null,                      width: 1.2 }
   ],
 
   init(orbCanvasId, waveCanvasId) {
@@ -3052,8 +4301,28 @@ const HavenOrb = {
         });
       }
     }
+    this._initOrbVideo();
     this.setState(this._state);
     this._startLoop();
+  },
+
+  _orbVideo: null,
+
+  _initOrbVideo() {
+    if (!this._orbVideo) {
+      const vid = document.createElement('video');
+      vid.src = 'assets/haven-orb.mp4';
+      vid.muted = true;
+      vid.defaultMuted = true;
+      vid.loop = true;
+      vid.playsInline = true;
+      vid.setAttribute('playsinline', '');
+      vid.setAttribute('webkit-playsinline', '');
+      vid.autoplay = true;
+      vid.preload = 'auto';
+      this._orbVideo = vid;
+    }
+    this._orbVideo.play().catch(() => {});
   },
 
   setState(state) {
@@ -3085,9 +4354,8 @@ const HavenOrb = {
         return;
       }
 
-      if (this._state === 'speaking' && waveCanvas) {
-        this._drawWave(waveCanvas);
-      } else if (orbCanvas) {
+      const overlayOpen = document.getElementById('haven-memory-screen') || document.getElementById('haven-vault-screen');
+      if (!overlayOpen && orbCanvas) {
         this._drawOrb(orbCanvas);
       }
 
@@ -3096,98 +4364,60 @@ const HavenOrb = {
     this._raf = requestAnimationFrame(loop);
   },
 
+  _glassReady: true,
+
   _drawOrb(canvas) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = Math.min(canvas.clientWidth || 176, canvas.clientHeight || 176);
-    if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
-      canvas.width = size * dpr;
-      canvas.height = size * dpr;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const size = Math.min(canvas.clientWidth || 260, canvas.clientHeight || 260);
+    if (canvas.width !== Math.round(size * dpr) || canvas.height !== Math.round(size * dpr)) {
+      canvas.width = Math.round(size * dpr);
+      canvas.height = Math.round(size * dpr);
     }
 
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
 
-    const speedMul = this._state === 'thinking' ? 2.1 : this._state === 'listening' ? 1.55 : 1.0;
-    this._t += 0.022 * speedMul;
+    const isSpeaking = this._state === 'speaking';
+    const isListening = this._state === 'listening';
+    const isThinking = this._state === 'thinking';
+    this._t += 0.03;
+
+    const vid = this._orbVideo;
+    if (vid) {
+      const targetRate = isSpeaking ? 1.85 : isThinking ? 1.55 : isListening ? 1.35 : 0.85;
+      if (Math.abs(vid.playbackRate - targetRate) > 0.05) {
+        vid.playbackRate = targetRate;
+      }
+      if (vid.paused) vid.play().catch(() => {});
+    }
 
     const cx = size / 2;
     const cy = size / 2;
-    const pulse = 1 + 0.03 * Math.sin(this._t * 1.8);
-    const R = size * 0.34 * pulse;
+    const pulseScale = isSpeaking
+      ? 1 + Math.sin(this._t * 2.8) * 0.035 + Math.cos(this._t * 4.6) * 0.015
+      : isListening
+        ? 1 + Math.sin(this._t * 1.9) * 0.020
+        : 1.0;
 
-    // Halo externo roxo/ciano
-    const halo = ctx.createRadialGradient(cx, cy, R * 0.25, cx, cy, size * 0.49);
-    halo.addColorStop(0, this._state === 'listening' ? 'rgba(56, 189, 248, 0.32)' : 'rgba(168, 85, 247, 0.30)');
-    halo.addColorStop(0.55, 'rgba(99, 102, 241, 0.14)');
-    halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = halo;
-    ctx.fillRect(0, 0, size, size);
+    if (vid && vid.readyState >= 2 && vid.videoWidth > 0) {
+      const vw = vid.videoWidth;
+      const vh = vid.videoHeight;
+      // Recorta rente à esfera luminosa do vídeo (elimina sombra/borda escura ao redor)
+      const sSize = Math.min(vw, vh) * 0.70;
+      const sx = (vw - sSize) * 0.5;
+      const sy = (vh - sSize) * 0.5;
+      const drawSize = size * pulseScale;
+      const dx = cx - drawSize * 0.5;
+      const dy = cy - drawSize * 0.5;
 
-    // Esfera base translúcida com profundidade 3D
-    const sphereGrad = ctx.createRadialGradient(cx - R * 0.28, cy - R * 0.28, R * 0.08, cx, cy, R);
-    sphereGrad.addColorStop(0, 'rgba(196, 181, 253, 0.38)');
-    sphereGrad.addColorStop(0.45, 'rgba(124, 58, 237, 0.28)');
-    sphereGrad.addColorStop(0.85, 'rgba(30, 27, 75, 0.55)');
-    sphereGrad.addColorStop(1, 'rgba(56, 189, 248, 0.35)');
-    ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, Math.PI * 2);
-    ctx.fillStyle = sphereGrad;
-    ctx.fill();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.globalCompositeOperation = 'lighter';
-
-    // Fitas 3D de plasma girando dentro da esfera
-    const steps = 64;
-    for (const rb of this._ribbons) {
+      ctx.save();
       ctx.beginPath();
-      const rot = this._t * rb.speed + rb.phase;
-      for (let i = 0; i <= steps; i++) {
-        const a = (i / steps) * Math.PI * 2;
-        const wave = 1 + 0.08 * Math.sin(a * 3 + this._t * 2.2 + rb.phase);
-        let x = Math.cos(a) * R * 0.94 * wave;
-        let y = Math.sin(a) * R * 0.94 * wave;
-        let z = 0;
-
-        // Rotação Y dinâmica
-        const x1 = x * Math.cos(rot) - z * Math.sin(rot);
-        const z1 = x * Math.sin(rot) + z * Math.cos(rot);
-        // Inclinação X
-        const y2 = y * Math.cos(rb.tiltX) - z1 * Math.sin(rb.tiltX);
-        // Inclinação Z
-        const x3 = x1 * Math.cos(rb.tiltZ) - y2 * Math.sin(rb.tiltZ);
-        const y3 = x1 * Math.sin(rb.tiltZ) + y2 * Math.cos(rb.tiltZ);
-
-        if (i === 0) ctx.moveTo(cx + x3, cy + y3);
-        else ctx.lineTo(cx + x3, cy + y3);
-      }
-      ctx.strokeStyle = rb.color;
-      ctx.lineWidth = rb.width;
-      ctx.shadowColor = rb.color;
-      ctx.shadowBlur = 12;
-      ctx.stroke();
+      ctx.arc(cx, cy, (size * 0.48) * pulseScale, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(vid, sx, sy, sSize, sSize, dx, dy, drawSize, drawSize);
+      ctx.restore();
     }
-
-    // Núcleo de energia no centro
-    const core = ctx.createRadialGradient(cx, cy, 1, cx, cy, R * 0.55);
-    core.addColorStop(0, 'rgba(240, 249, 255, 0.55)');
-    core.addColorStop(0.45, 'rgba(168, 85, 247, 0.25)');
-    core.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = core;
-    ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
-
-    ctx.restore();
-
-    // Borda cristalina sutil da esfera
-    ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, Math.PI * 2);
-    ctx.strokeStyle = this._state === 'listening' ? 'rgba(125, 211, 252, 0.65)' : 'rgba(216, 180, 254, 0.50)';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
   },
 
   _drawWave(canvas) {
@@ -3208,8 +4438,8 @@ const HavenOrb = {
 
     // Brilho azul central suave
     const bg = ctx.createRadialGradient(w / 2, cy, 4, w / 2, cy, w * 0.48);
-    bg.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
-    bg.addColorStop(0.55, 'rgba(37, 99, 235, 0.08)');
+    bg.addColorStop(0, 'rgba(168, 85, 247, 0.22)');
+    bg.addColorStop(0.55, 'rgba(124, 58, 237, 0.08)');
     bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
@@ -3232,8 +4462,6 @@ const HavenOrb = {
 
       ctx.strokeStyle = wv.color;
       ctx.lineWidth = wv.width;
-      ctx.shadowColor = wv.color;
-      ctx.shadowBlur = 12;
       ctx.stroke();
 
       if (wv.fill) {
@@ -3241,7 +4469,6 @@ const HavenOrb = {
         ctx.lineTo(0, cy);
         ctx.closePath();
         ctx.fillStyle = wv.fill;
-        ctx.shadowBlur = 0;
         ctx.fill();
       }
     }
@@ -3257,11 +4484,1774 @@ const HavenOrb = {
       const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(this._t * 1.5 + sp.x * 10));
       ctx.beginPath();
       ctx.arc(sx, sy, sp.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(186, 230, 253, ${sp.a * twinkle})`;
-      ctx.shadowColor = 'rgba(56, 189, 248, 0.9)';
-      ctx.shadowBlur = 8;
+      ctx.fillStyle = `rgba(233, 213, 255, ${sp.a * twinkle})`;
       ctx.fill();
     }
+
+    ctx.restore();
+  }
+};
+
+/* ============================================
+   HAVEN BRAIN — Cérebro Neural 3D Fullscreen (60fps)
+   ============================================ */
+const HavenBrain = {
+  _raf: null,
+  _canvasId: null,
+  _nodes: [],
+  _edges: [],
+  _gyriTrails: [],
+  _meshVerts: [],
+  _meshTris: [],
+  _pulses: [],
+  _satellites: [],
+  _arcs: [],
+  _bgStars: [],
+  _fogClouds: [],
+  _infoOrbs: [],
+  _absorptions: [],
+  _pointer: null,
+  _secTick: 0,
+  _t: 0,
+  _burst: 0,
+  _brainPulse: 0,
+  _level: 1,
+  _memCount: 0,
+  _overallRatio: 0,
+  _regionMaturity: [0.08, 0.08, 0.08, 0.08, 0.08, 0.08],
+  _regionCenters: [
+    { label: 'Finanças', tx: -0.45, ty: -0.22, tz:  0.55 }, // Frontal Esquerdo
+    { label: 'Hábitos',  tx:  0.45, ty: -0.22, tz:  0.55 }, // Frontal Direito
+    { label: 'Metas',    tx:  0.00, ty: -0.54, tz:  0.05 }, // Córtex Superior
+    { label: 'Notas',    tx: -0.58, ty:  0.14, tz: -0.12 }, // Temporal Esquerdo
+    { label: 'Memórias', tx:  0.58, ty:  0.14, tz: -0.12 }, // Temporal Direito
+    { label: 'IA',       tx:  0.00, ty:  0.08, tz: -0.68 }  // Occipital / Cerebelo
+  ],
+
+  init(canvasId, stats) {
+    this._canvasId = canvasId;
+    this._level = (stats && stats.level) || 1;
+    this._memCount = (stats && stats.memories) ? stats.memories.length : 0;
+    this._overallRatio = (stats && typeof stats.overallRatio === 'number') ? stats.overallRatio : 0;
+    this._regionMaturity = (stats && Array.isArray(stats.regionMaturity) && stats.regionMaturity.length === 6)
+      ? stats.regionMaturity
+      : [0.08, 0.08, 0.08, 0.08, 0.08, 0.08];
+    this._burst = 0;
+    this._brainPulse = 0;
+    this._arcs = [];
+    this._absorptions = [];
+    this._gyriGlows = [];
+    this._pointer = null;
+    this._secTick = 0;
+    this._isDragging = false;
+    this._dragLastX = 0;
+    this._dragLastY = 0;
+    this._dragMoved = 0;
+    this._rotYOffset = 0;
+    this._rotXOffset = 0;
+    this._spinVel = 0;
+    if (!this._frames || this._frames.length !== 60) {
+      this._frames = new Array(60);
+      this._framesCount = 0;
+    }
+    this._frameCursor = 0;
+    if (!this._nodes || this._nodes.length === 0) this._buildBrainGeometry();
+    if (!this._orbSprites) this._buildBgField();
+    this._initVideo();
+    this._bindPointer(canvasId);
+    this._startLoop();
+  },
+
+  resume() {
+    if (!this._canvasId || !document.getElementById(this._canvasId)) return;
+    if (this._brainVideo) {
+      this._brainVideo.playbackRate = 0.65;
+      this._brainVideo.play().catch(() => {});
+    }
+    this._startLoop();
+  },
+
+  _initVideo() {
+    if (!this._brainVideo) {
+      const vid = document.createElement('video');
+      vid.src = 'assets/haven-brain.mp4';
+      vid.muted = true;
+      vid.defaultMuted = true;
+      vid.loop = true;
+      vid.playsInline = true;
+      vid.setAttribute('playsinline', '');
+      vid.setAttribute('webkit-playsinline', '');
+      vid.autoplay = true;
+      vid.preload = 'auto';
+      vid.playbackRate = 0.65;
+      this._brainVideo = vid;
+    }
+    this._brainVideo.playbackRate = 0.65;
+    this._brainVideo.play().catch(() => {});
+  },
+
+  _bindPointer(canvasId) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || canvas._fogBound) return;
+    canvas._fogBound = true;
+    canvas.style.touchAction = 'none';
+    canvas.style.cursor = 'grab';
+
+    const updatePtr = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      this._pointer = {
+        x: (e.clientX - rect.left) / (rect.width || 1),
+        y: (e.clientY - rect.top) / (rect.height || 1),
+        life: 1.0
+      };
+    };
+
+    canvas.addEventListener('pointerdown', (e) => {
+      updatePtr(e);
+      this._isDragging = true;
+      this._dragLastX = e.clientX;
+      this._dragLastY = e.clientY;
+      this._dragMoved = 0;
+      this._spinVel = 0;
+      canvas.style.cursor = 'grabbing';
+      if (canvas.setPointerCapture) {
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      if (this._brainVideo && this._brainVideo.paused) {
+        this._brainVideo.play().catch(() => {});
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('pointermove', (e) => {
+      updatePtr(e);
+      if (!this._isDragging) return;
+      const dx = e.clientX - this._dragLastX;
+      const dy = e.clientY - this._dragLastY;
+      this._dragLastX = e.clientX;
+      this._dragLastY = e.clientY;
+      this._dragMoved += Math.abs(dx) + Math.abs(dy);
+
+      const w = canvas.clientWidth || window.innerWidth || 390;
+      this._rotYOffset += dx * 0.008;
+      this._rotXOffset = Math.max(-0.22, Math.min(0.22, this._rotXOffset + dy * 0.003));
+
+      // Rotação 360° instantânea pelo cache de frames (zero travamento de MP4!)
+      const frameStep = (dx / Math.max(220, w)) * 60;
+      this._frameCursor = ((this._frameCursor + frameStep) % 60 + 60) % 60;
+      this._spinVel = frameStep * 0.65;
+    }, { passive: true });
+
+    const endDrag = (e) => {
+      if (!this._isDragging) return;
+      this._isDragging = false;
+      canvas.style.cursor = 'grab';
+      if (this._dragMoved <= 8 && e && typeof Haven !== 'undefined' && Haven.openDatabaseVault) {
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const w = rect.width || canvas.clientWidth || 1;
+        const h = rect.height || canvas.clientHeight || 1;
+        const cx = w / 2;
+        const cy = h * 0.48;
+        const sc = Math.min(w, h) * 0.25;
+        const ex = (px - cx) / (sc * 1.18);
+        const ey = (py - cy) / (sc * 0.82);
+        if (ex * ex + ey * ey <= 1.05) {
+          Haven.openDatabaseVault();
+        }
+      }
+    };
+    canvas.addEventListener('pointerup', endDrag, { passive: true });
+    canvas.addEventListener('pointercancel', endDrag, { passive: true });
+  },
+
+  stop() {
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = null;
+    }
+    if (this._brainVideo) {
+      this._brainVideo.pause();
+    }
+  },
+
+  _subdivideBolt(p0, p1, displace, depth) {
+    if (depth === 0) return [p0, p1];
+    const mx = (p0.nx + p1.nx) * 0.5;
+    const my = (p0.ny + p1.ny) * 0.5;
+    const dx = p1.nx - p0.nx;
+    const dy = p1.ny - p0.ny;
+    const len = Math.hypot(dx, dy) || 1;
+    // Deslocamento perpendicular assimétrico (relâmpago orgânico, sem zigue-zague regular)
+    const jitter = (Math.random() - 0.5) * 2 * displace;
+    let nx = mx + (-dy / len) * jitter;
+    let ny = my + (dx / len) * jitter;
+    // Mantém dentro da faixa externa das circunvoluções (nem no miolo, nem fora do cérebro)
+    const d = Math.hypot(nx, ny) || 1;
+    if (d > 0.95) { nx *= 0.95 / d; ny *= 0.95 / d; }
+    else if (d < 0.66) { nx *= 0.66 / d; ny *= 0.66 / d; }
+    const mid = { nx, ny };
+    const left = this._subdivideBolt(p0, mid, displace * 0.54, depth - 1);
+    const right = this._subdivideBolt(mid, p1, displace * 0.54, depth - 1);
+    return left.slice(0, -1).concat(right);
+  },
+
+  _spawnStormBolt(hot, preferredAng) {
+    // Gera raios fractais reais pela casca externa entre as circunvoluções cerebrais
+    const a1 = typeof preferredAng === 'number'
+      ? preferredAng + (Math.random() - 0.5) * 0.45
+      : Math.random() * Math.PI * 2;
+    const r1 = 0.76 + Math.random() * 0.16;
+    const dir = Math.random() > 0.5 ? 1 : -1;
+    const da = dir * (0.45 + Math.random() * 0.55);
+    const a2 = a1 + da;
+    const r2 = 0.76 + Math.random() * 0.16;
+
+    const start = { nx: Math.cos(a1) * r1, ny: Math.sin(a1) * r1 };
+    const end = { nx: Math.cos(a2) * r2, ny: Math.sin(a2) * r2 };
+    const mainPath = this._subdivideBolt(start, end, 0.14, 4);
+
+    // Ramificações orgânicas saindo de pontos intermediários do tronco principal
+    const branches = [];
+    const branchCount = 2 + (Math.random() < 0.5 ? 1 : 0);
+    for (let b = 0; b < branchCount; b++) {
+      const idx = 3 + Math.floor(Math.random() * Math.max(1, mainPath.length - 6));
+      const root = mainPath[idx];
+      if (!root) continue;
+      const rootAng = Math.atan2(root.ny, root.nx);
+      const bAng = rootAng + (Math.random() > 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.65);
+      const bLen = 0.14 + Math.random() * 0.16;
+      let bnx = root.nx + Math.cos(bAng) * bLen;
+      let bny = root.ny + Math.sin(bAng) * bLen;
+      const bd = Math.hypot(bnx, bny) || 1;
+      if (bd > 0.95) { bnx *= 0.95 / bd; bny *= 0.95 / bd; }
+      else if (bd < 0.64) { bnx *= 0.64 / bd; bny *= 0.64 / bd; }
+      branches.push(this._subdivideBolt(root, { nx: bnx, ny: bny }, 0.06, 2));
+    }
+
+    this._arcs.push({
+      a1, r1, a2, r2, da,
+      mainPath,
+      branches,
+      life: 1.0,
+      hot: typeof hot === 'boolean' ? hot : Math.random() > 0.45,
+      seed: Math.random() * 60
+    });
+  },
+
+  triggerLearnBurst() {
+    if (this._dragMoved > 10) return;
+    this._burst = 0.7;
+    this._brainPulse = Math.min(1, this._brainPulse + 0.45);
+    for (let i = 0; i < 4 && this._arcs.length < 10; i++) {
+      this._spawnStormBolt(i % 2 === 0);
+    }
+  },
+
+  _buildBgField() {
+    this._bgStars = [];
+    for (let i = 0; i < 36; i++) {
+      this._bgStars.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1.2 + Math.random() * 3.5,
+        vx: (Math.random() - 0.5) * 0.0002,
+        vy: (Math.random() - 0.5) * 0.0002,
+        isBox: i % 4 === 0,
+        a: 0.05 + Math.random() * 0.12,
+        hue: i % 2 === 0 ? '168, 85, 247' : '192, 132, 252'
+      });
+    }
+
+    // Nevoeiro azul denso e volumétrico em torno e abaixo do cérebro
+    this._fogClouds = [];
+    const fogHues = ['124, 58, 237', '109, 40, 217', '168, 85, 247'];
+    for (let i = 0; i < 26; i++) {
+      const underBrain = i < 12;
+      const aroundBrain = i >= 12 && i < 20;
+      const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.4;
+      let hx, hy;
+      if (underBrain) {
+        hx = 0.28 + Math.random() * 0.44;
+        hy = 0.56 + Math.random() * 0.22;
+      } else if (aroundBrain) {
+        const dist = 0.08 + Math.random() * 0.20;
+        hx = 0.5 + Math.cos(ang) * dist;
+        hy = 0.48 + Math.sin(ang) * dist;
+      } else {
+        hx = 0.08 + Math.random() * 0.84;
+        hy = 0.14 + Math.random() * 0.72;
+      }
+      this._fogClouds.push({
+        x: hx,
+        y: hy,
+        hx,
+        hy,
+        vx: 0,
+        vy: 0,
+        r: underBrain ? (0.24 + Math.random() * 0.14) : (0.28 + Math.random() * 0.16),
+        alpha: underBrain ? (0.16 + Math.random() * 0.08) : (0.11 + Math.random() * 0.06),
+        hue: fogHues[i % fogHues.length],
+        tintHue: null,
+        lightBoost: 0,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Sprites pré-renderizados de nevoeiro e luz (elimina createRadialGradient por frame = 60fps liso!)
+    this._fogSprites = {};
+    for (const h of ['124, 58, 237', '109, 40, 217', '168, 85, 247', '74, 222, 128']) {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const gctx = c.getContext('2d');
+      const gr = gctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, `rgba(${h}, 1)`);
+      gr.addColorStop(0.5, `rgba(${h}, 0.42)`);
+      gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      gctx.fillStyle = gr;
+      gctx.fillRect(0, 0, 128, 128);
+      this._fogSprites[h] = c;
+    }
+
+    this._orbSprites = {};
+    for (const h of ['168, 85, 247', '192, 132, 252', '216, 180, 254', '124, 58, 237']) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const gctx = c.getContext('2d');
+      const gr = gctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      gr.addColorStop(0.28, `rgba(${h}, 0.65)`);
+      gr.addColorStop(0.65, `rgba(${h}, 0.18)`);
+      gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      gctx.fillStyle = gr;
+      gctx.fillRect(0, 0, 64, 64);
+      this._orbSprites[h] = c;
+    }
+
+    // Pontos de luz aleatórios (informação captada pelo cérebro como buraco negro controlado)
+    this._infoOrbs = [];
+    const hues = ['168, 85, 247', '192, 132, 252', '216, 180, 254'];
+    for (let i = 0; i < 32; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 0.22 + Math.random() * 0.26;
+      const isDollar = this._level >= 4 && (i % 5 < 2);
+      this._infoOrbs.push({
+        x: 0.5 + Math.cos(ang) * dist,
+        y: 0.48 + Math.sin(ang) * dist,
+        vx: (Math.random() - 0.5) * 0.0006,
+        vy: (Math.random() - 0.5) * 0.0006,
+        r: isDollar ? (2.2 + Math.random() * 1.4) : (1.6 + Math.random() * 1.8),
+        isDollar,
+        hue: isDollar ? '216, 180, 254' : hues[i % hues.length],
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  },
+
+  _buildSatellites() {
+    this._satellites = this._regionCenters.map((reg, idx) => {
+      // Encontrar o nó do córtex mais próximo dessa região
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < this._nodes.length; i++) {
+        const n = this._nodes[i];
+        const d = (n.x - reg.tx) ** 2 + (n.y - reg.ty) ** 2 + (n.z - reg.tz) ** 2;
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+
+      const mat = this._regionMaturity[idx] || 0.08;
+      const baseAngle = (idx / this._regionCenters.length) * Math.PI * 2 + 0.35;
+      return {
+        label: reg.label,
+        maturity: mat,
+        targetNode: bestIdx,
+        angle: baseAngle,
+        yOff: (idx % 2 === 0 ? -1 : 1) * (0.28 + (idx % 3) * 0.14),
+        radius: 1.42 + (idx % 2) * 0.16,
+        speed: 0.055 + (idx % 3) * 0.012,
+        absorbPulse: 0,
+        impactPulse: 0,
+        packets: [
+          { p: Math.random(), speed: 0.0045 + mat * 0.0045 + Math.random() * 0.002, hot: mat > 0.35 || idx % 2 === 0 },
+          { p: Math.random(), speed: 0.0038 + mat * 0.004 + Math.random() * 0.002, hot: idx % 2 === 1 }
+        ]
+      };
+    });
+  },
+
+  _nearestRegion(x, y, z) {
+    let best = 0;
+    let bestD = Infinity;
+    for (let k = 0; k < this._regionCenters.length; k++) {
+      const c = this._regionCenters[k];
+      const d = (x - c.tx) ** 2 + (y - c.ty) ** 2 + (z - c.tz) ** 2;
+      if (d < bestD) { bestD = d; best = k; }
+    }
+    return best;
+  },
+
+  _gyrusField(sx, sy, sz) {
+    // Dobra cortical tubular bem definida com sulcos escuros e giros arredondados (fiel ao vídeo)
+    const wx = sx + 0.24 * Math.sin(sy * 6.2 + sz * 5.6);
+    const wy = sy + 0.24 * Math.cos(sz * 6.5 + sx * 5.3);
+    const wz = sz + 0.24 * Math.sin(sx * 5.9 - sy * 6.1);
+    const g1 = Math.sin(wx * 10.5 + wy * 8.2);
+    const g2 = Math.cos(wy * 9.4 - wz * 10.8);
+    const g3 = Math.sin(wz * 12.0 + wx * 9.0);
+    const sulcus = Math.abs(g1 * 0.48 + g2 * 0.34 + g3 * 0.18);
+    return Math.pow(1 - Math.pow(Math.max(0, 1 - sulcus), 2.1), 0.78);
+  },
+
+  _meshBrainPoint(hemi, sx, sy, sz, foldAmp, evo) {
+    // Curvatura suave C² (sem degrau reto embaixo!) para silhueta anatômica humana perfeita
+    const yAdj = sy > 0 ? Math.tanh(sy * 1.35) * 0.44 : sy * 0.60;
+    const frontalTaper = sz > 0.15 ? 1 - Math.pow((sz - 0.15) / 0.85, 1.5) * 0.22 : 1;
+    const frontalDrop = sz > 0.40 ? (sz - 0.40) * 0.14 : 0;
+    const tempZone = Math.exp(-Math.pow((sz - 0.04) / 0.34, 2) - Math.pow((sy - 0.18) / 0.26, 2));
+    const temporalBulge = 1 + 0.19 * tempZone;
+    const temporalDrop = tempZone * 0.10;
+    const sylvianGroove = Math.exp(-Math.pow((sz - 0.10) / 0.34, 2) - Math.pow((sy + 0.02) / 0.11, 2));
+    const grooveDip = 1 - 0.09 * sylvianGroove;
+    const occipitalTaper = sz < -0.35 ? 1 - Math.pow((-sz - 0.35) / 0.65, 1.5) * 0.15 : 1;
+
+    // Deslocamento macro suave nos vértices (o detalhe fino das circunvoluções é feito por pixel no shader!)
+    const foldVal = this._gyrusField(sx * hemi, sy, sz);
+    const disp = 1 + (foldVal - 0.55) * Math.min(0.055, foldAmp * 0.38);
+    const absX = Math.pow(Math.abs(sx), 0.84);
+    const fissureGap = 0.008 + (1 - absX) * 0.012;
+    const x = hemi * (fissureGap + absX * 0.56 * frontalTaper * occipitalTaper * temporalBulge * grooveDip) * disp;
+    const y = (yAdj - 0.08 + frontalDrop + temporalDrop) * disp;
+    const z = (sz * 0.92) * disp;
+    return { x, y, z, fold: foldVal, isCere: 0.0 };
+  },
+
+  _build3DMesh(evo, foldAmp) {
+    this._meshVerts = [];
+    this._meshTris = [];
+
+    const addGrid = (latSteps, lonSteps, flipWinding, lobeCx, lobeCy, lobeCz, pointFn) => {
+      const baseIdx = this._meshVerts.length;
+      const cols = lonSteps + 1;
+      for (let i = 0; i <= latSteps; i++) {
+        const v = (i / latSteps) * Math.PI;
+        for (let j = 0; j <= lonSteps; j++) {
+          const u = (j / lonSteps);
+          const p = pointFn(v, u);
+          this._meshVerts.push({
+            x: p.x, y: p.y, z: p.z,
+            nx: 0, ny: 0, nz: 0,
+            fold: p.fold,
+            isCere: p.isCere || 0.0,
+            cx: lobeCx, cy: lobeCy, cz: lobeCz
+          });
+        }
+      }
+      for (let i = 0; i < latSteps; i++) {
+        for (let j = 0; j < lonSteps; j++) {
+          const a = baseIdx + i * cols + j;
+          const b = a + 1;
+          const c = a + cols;
+          const d = c + 1;
+          if (flipWinding) {
+            this._meshTris.push([a, b, c]);
+            this._meshTris.push([b, d, c]);
+          } else {
+            this._meshTris.push([a, c, b]);
+            this._meshTris.push([b, c, d]);
+          }
+        }
+      }
+    };
+
+    // Hemisfério Direito e Esquerdo em malha ultra-suave (84 x 88 cada = ~15k vértices)
+    for (const hemi of [1, -1]) {
+      addGrid(84, 88, hemi < 0, hemi * 0.25, -0.05, 0, (v, uFrac) => {
+        const phi = -Math.PI * 0.5 + uFrac * Math.PI;
+        const sx = Math.sin(v) * Math.cos(phi);
+        const sy = Math.cos(v);
+        const sz = Math.sin(v) * Math.sin(phi);
+        return this._meshBrainPoint(hemi, sx, sy, sz, foldAmp, evo);
+      });
+    }
+
+    // Cerebelo encaixado sob o lobo occipital
+    for (const hemi of [1, -1]) {
+      addGrid(28, 32, hemi < 0, hemi * 0.14, 0.20, -0.44, (v, uFrac) => {
+        const phi = -Math.PI * 0.5 + uFrac * Math.PI;
+        const sx = Math.sin(v) * Math.cos(phi);
+        const sy = Math.cos(v);
+        const sz = Math.sin(v) * Math.sin(phi);
+        return {
+          x: hemi * (0.010 + Math.pow(Math.abs(sx), 0.84) * 0.30),
+          y: 0.20 + (sy < 0 ? sy * 0.12 : sy * 0.16),
+          z: -0.44 + sz * 0.26,
+          fold: 0.5,
+          isCere: 1.0
+        };
+      });
+    }
+
+    // Calcular normais 3D suaves por vértice e garantir orientação para fora
+    for (const tri of this._meshTris) {
+      const v0 = this._meshVerts[tri[0]];
+      const v1 = this._meshVerts[tri[1]];
+      const v2 = this._meshVerts[tri[2]];
+      const ax = v1.x - v0.x, ay = v1.y - v0.y, az = v1.z - v0.z;
+      const bx = v2.x - v0.x, by = v2.y - v0.y, bz = v2.z - v0.z;
+      const cx = ay * bz - az * by;
+      const cy = az * bx - ax * bz;
+      const cz = ax * by - ay * bx;
+      v0.nx += cx; v0.ny += cy; v0.nz += cz;
+      v1.nx += cx; v1.ny += cy; v1.nz += cz;
+      v2.nx += cx; v2.ny += cy; v2.nz += cz;
+    }
+    for (const v of this._meshVerts) {
+      const len = Math.hypot(v.nx, v.ny, v.nz) || 1;
+      v.nx /= len; v.ny /= len; v.nz /= len;
+      // Garantir que a normal aponta para fora do lobo
+      const dot = v.nx * (v.x - v.cx) + v.ny * (v.y - v.cy) + v.nz * (v.z - v.cz);
+      if (dot < 0) { v.nx = -v.nx; v.ny = -v.ny; v.nz = -v.nz; }
+    }
+
+    this._uploadWebGLMesh();
+  },
+
+  _uploadWebGLMesh() {
+    try {
+      if (!this._glCanvas) {
+        this._glCanvas = document.createElement('canvas');
+        const gl = this._glCanvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false });
+        if (!gl) { this._gl = null; return; }
+        this._gl = gl;
+
+        const vsSrc = `
+          attribute vec3 aPos;
+          attribute vec3 aNorm;
+          attribute float aFold;
+          uniform float uCosY, uSinY, uCosX, uSinX;
+          varying vec3 vObjPos;
+          varying vec3 vObjNorm;
+          varying vec3 vViewPos;
+          varying float vIsCere;
+          void main() {
+            float x1 = aPos.x * uCosY - aPos.z * uSinY;
+            float z1 = aPos.x * uSinY + aPos.z * uCosY;
+            float y2 = aPos.y * uCosX - z1 * uSinX;
+            float z2 = aPos.y * uSinX + z1 * uCosX;
+
+            vObjPos = aPos;
+            vObjNorm = aNorm;
+            vViewPos = vec3(x1, y2, z2);
+            vIsCere = aFold;
+
+            float persp = 3.1 / (3.1 - z2);
+            gl_Position = vec4(x1 * persp * 0.72, -y2 * persp * 0.72, -z2 * 0.25, 1.0);
+          }
+        `;
+        const fsSrc = `
+          precision highp float;
+          varying vec3 vObjPos;
+          varying vec3 vObjNorm;
+          varying vec3 vViewPos;
+          varying float vIsCere;
+          uniform float uCosY, uSinY, uCosX, uSinX;
+          uniform float uPulse;
+          uniform vec2 uHit;
+          uniform float uHitLife;
+
+          // Campo 3D contínuo de circunvoluções tubulares por pixel (sem serrilhado!)
+          float gyrusHeight(vec3 p) {
+            vec3 sp = vec3(abs(p.x) * 1.15, p.y * 1.35, p.z * 0.95);
+            vec3 w = sp + 0.16 * vec3(
+              sin(sp.y * 7.2 + sp.z * 6.4),
+              cos(sp.z * 7.5 + sp.x * 6.8),
+              sin(sp.x * 6.9 - sp.y * 7.1)
+            );
+            float g1 = sin(w.x * 13.5 + w.y * 10.5);
+            float g2 = cos(w.y * 11.8 - w.z * 13.2);
+            float g3 = sin(w.z * 15.0 + w.x * 11.2);
+            float sulc = abs(g1 * 0.48 + g2 * 0.34 + g3 * 0.18);
+            return pow(1.0 - pow(clamp(1.0 - sulc, 0.0, 1.0), 2.3), 0.75);
+          }
+
+          float cereFolia(vec3 p) {
+            return pow(abs(sin(p.y * 46.0 + p.z * 8.0)), 0.7);
+          }
+
+          void main() {
+            vec3 baseN = normalize(vObjNorm);
+            vec3 bumpN = baseN;
+            float hVal = 0.5;
+
+            if (vIsCere > 0.5) {
+              float eps = 0.004;
+              hVal = cereFolia(vObjPos);
+              float hx = cereFolia(vObjPos + vec3(eps, 0.0, 0.0)) - hVal;
+              float hy = cereFolia(vObjPos + vec3(0.0, eps, 0.0)) - hVal;
+              float hz = cereFolia(vObjPos + vec3(0.0, 0.0, eps)) - hVal;
+              bumpN = normalize(baseN - vec3(hx, hy, hz) * (0.28 / eps * 0.004));
+            } else {
+              float eps = 0.006;
+              hVal = gyrusHeight(vObjPos);
+              float hx = gyrusHeight(vObjPos + vec3(eps, 0.0, 0.0)) - hVal;
+              float hy = gyrusHeight(vObjPos + vec3(0.0, eps, 0.0)) - hVal;
+              float hz = gyrusHeight(vObjPos + vec3(0.0, 0.0, eps)) - hVal;
+              vec3 grad = vec3(hx, hy, hz) / eps;
+              // Projetar o gradiente no plano tangente para relevo realista
+              grad -= baseN * dot(grad, baseN);
+              bumpN = normalize(baseN - grad * 0.052);
+            }
+
+            // Rotacionar a normal detalhada para o espaço de câmera
+            float nx1 = bumpN.x * uCosY - bumpN.z * uSinY;
+            float nz1 = bumpN.x * uSinY + bumpN.z * uCosY;
+            float ny2 = bumpN.y * uCosX - nz1 * uSinX;
+            float nz2 = bumpN.y * uSinX + nz1 * uCosX;
+            vec3 N = normalize(vec3(nx1, ny2, nz2));
+
+            vec3 V = vec3(0.0, 0.0, 1.0);
+            float ndv = abs(dot(N, V));
+            float fresnel = pow(1.0 - clamp(ndv, 0.0, 1.0), 2.15);
+
+            // Sulcos profundos escuros + paredes dos giros com brilho Fresnel azul elétrico (estilo vídeo!)
+            float ao = smoothstep(0.04, 0.58, hVal);
+            float crest = smoothstep(0.35, 0.96, hVal);
+
+            // Iluminação sutil superior-frontal para volume tridimensional real
+            vec3 L = normalize(vec3(-0.35, -0.55, 0.75));
+            float diff = max(0.0, dot(N, L));
+            vec3 H = normalize(L + V);
+            float spec = pow(max(0.0, dot(N, H)), 24.0) * 0.28 * ao;
+
+            vec3 deepSulcus = vec3(0.006, 0.016, 0.055);
+            vec3 midHolo = vec3(0.08, 0.34, 0.72);
+            vec3 rimCyan = vec3(0.45, 0.80, 1.0);
+
+            vec3 col = mix(deepSulcus, midHolo, ao * (0.28 + diff * 0.45 + crest * 0.25 + uPulse * 0.22));
+            col += rimCyan * (fresnel * (0.55 + 0.55 * ao) + spec);
+            col += vec3(0.20, 0.55, 0.95) * pow(fresnel, 3.0) * 0.45;
+
+            if (uHitLife > 0.01) {
+              float d = distance(vViewPos.xy, uHit);
+              float boost = max(0.0, 1.0 - d / 0.50) * uHitLife;
+              col += vec3(0.40, 0.78, 1.0) * boost * 0.80;
+            }
+
+            float alpha = clamp(0.88 + fresnel * 0.12, 0.0, 0.99);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `;
+
+        const compile = (type, src) => {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          return sh;
+        };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+        this._glProg = prog;
+        this._glVbo = gl.createBuffer();
+        this._glIbo = gl.createBuffer();
+      }
+
+      const gl = this._gl;
+      if (!gl || !this._glProg) return;
+
+      const vData = new Float32Array(this._meshVerts.length * 7);
+      for (let i = 0; i < this._meshVerts.length; i++) {
+        const v = this._meshVerts[i];
+        const o = i * 7;
+        vData[o] = v.x; vData[o + 1] = v.y; vData[o + 2] = v.z;
+        vData[o + 3] = v.nx; vData[o + 4] = v.ny; vData[o + 5] = v.nz;
+        vData[o + 6] = v.isCere || 0.0;
+      }
+      const iData = new Uint16Array(this._meshTris.length * 3);
+      for (let i = 0; i < this._meshTris.length; i++) {
+        const t = this._meshTris[i];
+        iData[i * 3] = t[0]; iData[i * 3 + 1] = t[1]; iData[i * 3 + 2] = t[2];
+      }
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, this._glVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, vData, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glIbo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, iData, gl.STATIC_DRAW);
+      this._glIndexCount = iData.length;
+    } catch (_) {
+      this._gl = null;
+    }
+  },
+
+  _renderWebGL(drawSize, cosY, sinY, cosX, sinX, hitX, hitY, hitLife) {
+    const gl = this._gl;
+    const prog = this._glProg;
+    if (!gl || !prog || !this._glIndexCount) return false;
+
+    const pxSize = Math.min(720, Math.max(256, Math.round(drawSize)));
+    if (this._glCanvas.width !== pxSize || this._glCanvas.height !== pxSize) {
+      this._glCanvas.width = pxSize;
+      this._glCanvas.height = pxSize;
+    }
+
+    gl.viewport(0, 0, pxSize, pxSize);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this._glVbo);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this._glIbo);
+
+    const stride = 7 * 4;
+    const aPos = gl.getAttribLocation(prog, 'aPos');
+    const aNorm = gl.getAttribLocation(prog, 'aNorm');
+    const aFold = gl.getAttribLocation(prog, 'aFold');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(aNorm);
+    gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, stride, 12);
+    gl.enableVertexAttribArray(aFold);
+    gl.vertexAttribPointer(aFold, 1, gl.FLOAT, false, stride, 24);
+
+    gl.uniform1f(gl.getUniformLocation(prog, 'uCosY'), cosY);
+    gl.uniform1f(gl.getUniformLocation(prog, 'uSinY'), sinY);
+    gl.uniform1f(gl.getUniformLocation(prog, 'uCosX'), cosX);
+    gl.uniform1f(gl.getUniformLocation(prog, 'uSinX'), sinX);
+    gl.uniform1f(gl.getUniformLocation(prog, 'uPulse'), this._brainPulse);
+    gl.uniform2f(gl.getUniformLocation(prog, 'uHit'), hitX, hitY);
+    gl.uniform1f(gl.getUniformLocation(prog, 'uHitLife'), hitLife);
+
+    gl.drawElements(gl.TRIANGLES, this._glIndexCount, gl.UNSIGNED_SHORT, 0);
+    return true;
+  },
+
+  _brainSurfacePoint(hemi, sx, sy, sz, foldAmp, evo) {
+    // Base inferior mais achatada com curva suave para o lobo temporal e occipital
+    let yAdj = sy;
+    if (yAdj > 0.32) yAdj = 0.32 + (yAdj - 0.32) * 0.24;
+
+    // Curvas anatômicas humanas:
+    // - Lobo frontal (sz > 0.25) afina suavemente e inclina para baixo na testa
+    const frontalTaper = sz > 0.15 ? 1 - Math.pow((sz - 0.15) / 0.85, 1.4) * 0.26 : 1;
+    const frontalDrop = sz > 0.45 ? (sz - 0.45) * 0.16 : 0;
+
+    // - Lobo temporal: saliência lateral curva na parte média-inferior (-0.25 < sz < 0.35, sy > -0.05)
+    const tempZone = Math.exp(-Math.pow((sz - 0.05) / 0.36, 2) - Math.pow((sy - 0.16) / 0.26, 2));
+    const temporalBulge = 1 + 0.18 * tempZone;
+
+    // - Sulco de Sylvius (fenda lateral acima do lobo temporal)
+    const sylvianGroove = Math.exp(-Math.pow((sz - 0.10) / 0.34, 2) - Math.pow((sy + 0.04) / 0.12, 2));
+    const grooveDip = 1 - 0.08 * sylvianGroove;
+
+    // - Lobo parietal / cúpula superior arredondada e polo occipital atrás
+    const occipitalTaper = sz < -0.35 ? 1 - Math.pow((-sz - 0.35) / 0.65, 1.5) * 0.20 : 1;
+
+    // - Dobras corticais sinuosas (circunvoluções multi-frequência) na superfície
+    const wave1 = Math.sin(sx * 15 + sz * 12 + Math.cos(sy * 9)) * Math.cos(sy * 13 - sz * 8);
+    const wave2 = Math.sin(sz * 23 - sy * 19 + sx * 7) * Math.cos(sx * 18 + sy * 14);
+    const fold = 1 + foldAmp * (wave1 * 0.72 + wave2 * 0.48);
+
+    const fissureGap = 0.065 + 0.035 * evo;
+    const x = hemi * (fissureGap + Math.abs(sx) * 0.54 * frontalTaper * occipitalTaper * temporalBulge * grooveDip) * fold;
+    const y = (yAdj * 0.60 - 0.08 + frontalDrop) * fold;
+    const z = (sz * 0.92) * fold;
+    return { x, y, z };
+  },
+
+  _buildBrainGeometry() {
+    this._nodes = [];
+    this._edges = [];
+    this._gyriTrails = [];
+    this._pulses = [];
+
+    const evo = Math.min(1, 0.15 + this._overallRatio * 0.85);
+    // Geometria leve (apenas âncoras para pulsos internos; o modelo 3D principal é assets/haven-brain.mp4)
+    const hemiNodes = 26;
+    const foldAmp = 0.065 + 0.095 * evo;
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+    for (let hIdx = 0; hIdx < 2; hIdx++) {
+      const hemi = hIdx === 0 ? 1 : -1;
+      for (let i = 0; i < hemiNodes; i++) {
+        const t = (i + 0.5) / hemiNodes;
+        const sy = 1 - 2 * t;
+        const rad = Math.sqrt(Math.max(0, 1 - sy * sy));
+        const theta = goldenAngle * i + hIdx * 1.1;
+        // Manter no hemisfério externo (cos >= 0) com leve variação orgânica
+        const u = (theta % Math.PI + Math.PI) % Math.PI - Math.PI * 0.5;
+        const sx = rad * Math.cos(u);
+        const sz = rad * Math.sin(u);
+
+        const pt = this._brainSurfacePoint(hemi, sx, sy, sz, foldAmp, evo);
+        const region = this._nearestRegion(pt.x, pt.y, pt.z);
+        const regMat = this._regionMaturity[region] || 0.08;
+
+        this._nodes.push({
+          x: pt.x, y: pt.y, z: pt.z,
+          hemi,
+          region,
+          maturity: regMat,
+          r: (0.82 + Math.random() * 1.05) * (0.85 + regMat * 0.35),
+          hot: Math.random() < Math.min(0.70, 0.16 + regMat * 0.48),
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    // Cerebelo arredondado na base posterior (2 lobos com curvas horizontais)
+    const cereCount = Math.round(28 + 20 * evo);
+    for (let i = 0; i < cereCount; i++) {
+      const hemi = i % 2 === 0 ? 1 : -1;
+      const t = (i + 0.5) / cereCount;
+      const sy = 1 - 2 * t;
+      const rad = Math.sqrt(Math.max(0, 1 - sy * sy));
+      const ang = goldenAngle * i;
+      const cFold = 1 + 0.07 * Math.sin(sy * 24);
+      const x = hemi * (0.05 + Math.abs(rad * Math.cos(ang)) * 0.31) * cFold;
+      const y = 0.28 + sy * 0.16;
+      const z = -0.46 + rad * Math.sin(ang) * 0.25;
+      const region = this._nearestRegion(x, y, z);
+      const regMat = this._regionMaturity[region] || 0.08;
+      this._nodes.push({
+        x, y, z, hemi, region, maturity: regMat,
+        r: 0.78 + Math.random() * 0.75,
+        hot: Math.random() < 0.25,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Circunvoluções corticais densas e bem definidas envolvendo os dois hemisférios
+    const gyriCount = Math.round(36 + 28 * evo);
+    for (let g = 0; g < gyriCount; g++) {
+      const hemi = g % 2 === 0 ? 1 : -1;
+      const basePhi = ((g * 0.6180339) % 1) * Math.PI * 0.92 - Math.PI * 0.46;
+      const baseTheta = 0.22 + ((g / gyriCount) * 0.78) * (Math.PI * 0.76);
+      const pts = [];
+      const steps = 16;
+      for (let s = 0; s <= steps; s++) {
+        const u = (s / steps) - 0.5;
+        const th = Math.max(0.14, Math.min(Math.PI - 0.22, baseTheta + Math.sin(u * 10.5 + g * 1.7) * 0.24));
+        const ph = Math.max(-Math.PI * 0.46, Math.min(Math.PI * 0.46, basePhi + u * 0.92 + Math.cos(u * 8.5 + g * 1.1) * 0.14));
+        const sx = Math.sin(th) * Math.cos(ph);
+        const sy = Math.cos(th);
+        const sz = Math.sin(th) * Math.sin(ph);
+        pts.push(this._brainSurfacePoint(hemi, sx, sy, sz, foldAmp * 1.15, evo));
+      }
+      const mid = pts[Math.floor(steps / 2)];
+      const reg = this._nearestRegion(mid.x, mid.y, mid.z);
+      this._gyriTrails.push({ pts, region: reg, maturity: Math.max(0.32, this._regionMaturity[reg] || 0.32) });
+    }
+
+    // Conexões sinápticas aos vizinhos mais próximos (malha contínua e bem definida)
+    const edgeSet = new Set();
+    for (let i = 0; i < this._nodes.length; i++) {
+      const ni = this._nodes[i];
+      const maxLinks = ni.maturity > 0.55 ? 4 : 3;
+      const candidates = [];
+      for (let j = 0; j < this._nodes.length; j++) {
+        if (i === j) continue;
+        const nj = this._nodes[j];
+        if (ni.hemi !== nj.hemi && Math.abs(ni.x) > 0.16) continue;
+        const dx = ni.x - nj.x;
+        const dy = ni.y - nj.y;
+        const dz = ni.z - nj.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < 0.095) candidates.push({ j, d2 });
+      }
+      candidates.sort((a, b) => a.d2 - b.d2);
+      for (let k = 0; k < Math.min(maxLinks, candidates.length); k++) {
+        const j = candidates[k].j;
+        const a = Math.min(i, j), b = Math.max(i, j);
+        const key = a * 1000 + b;
+        if (!edgeSet.has(key)) {
+          edgeSet.add(key);
+          this._edges.push([a, b, (ni.maturity + this._nodes[j].maturity) * 0.5]);
+        }
+      }
+    }
+
+    const pulseCount = Math.min(52, Math.round(14 + 34 * evo + this._memCount * 1.5));
+    for (let i = 0; i < pulseCount && this._edges.length > 0; i++) {
+      this._pulses.push({
+        edge: this._edges[Math.floor(Math.random() * this._edges.length)],
+        p: Math.random(),
+        speed: 0.008 + Math.random() * 0.011,
+        hot: Math.random() < 0.6
+      });
+    }
+  },
+
+  _startLoop() {
+    this.stop();
+    const loop = () => {
+      const canvas = this._canvasId ? document.getElementById(this._canvasId) : null;
+      if (!canvas) { this._raf = null; return; }
+      this._draw(canvas);
+      this._raf = requestAnimationFrame(loop);
+    };
+    this._raf = requestAnimationFrame(loop);
+  },
+
+  _draw(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const w = canvas.clientWidth || window.innerWidth || 390;
+    const h = canvas.clientHeight || window.innerHeight || 700;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    this._t += 0.012;
+    this._secTick++;
+    if (this._secTick >= 300) {
+      this._secTick = 0;
+      if (typeof Haven !== 'undefined' && Haven._addInteractionSec) {
+        Haven._addInteractionSec(5);
+        const st = Haven._getIntelligenceStats();
+        if (st.level !== this._level) {
+          this._level = st.level;
+          const badge = document.querySelector('.haven-brain-badge');
+          if (badge) badge.textContent = `👑 Nível ${st.level} · ${st.title}`;
+          if (this._level >= 4 && this._infoOrbs) {
+            for (let i = 0; i < this._infoOrbs.length; i++) {
+              if (i % 5 < 2) {
+                this._infoOrbs[i].isDollar = true;
+                this._infoOrbs[i].hue = '216, 180, 254';
+              }
+            }
+          }
+        }
+      }
+    }
+    if (this._burst > 0) this._burst = Math.max(0, this._burst - 0.010);
+    if (this._brainPulse > 0) this._brainPulse = Math.max(0, this._brainPulse - 0.012);
+
+    const cx = w / 2;
+    const cy = h * 0.48;
+    const baseScale = Math.min(w, h) * 0.25;
+    const scale = baseScale * (1 + Math.sin(this._brainPulse * Math.PI * 0.5) * 0.032);
+
+    // 0) Fundo preto puro e limpo com aura azul-safira sutil atrás do cérebro (estilo pin X-ray)
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+    const aura = ctx.createRadialGradient(cx, cy, scale * 0.2, cx, cy, scale * 1.9);
+    aura.addColorStop(0, 'rgba(124, 58, 237, 0.16)');
+    aura.addColorStop(0.55, 'rgba(15, 23, 42, 0.08)');
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, w, h);
+
+    // Partículas/cubos de fundo com profundidade
+    for (const s of this._bgStars) {
+      s.x += s.vx;
+      s.y += s.vy;
+      if (s.x < 0) s.x = 1; else if (s.x > 1) s.x = 0;
+      if (s.y < 0) s.y = 1; else if (s.y > 1) s.y = 0;
+      const sx = s.x * w;
+      const sy = s.y * h;
+      if (s.isBox) {
+        ctx.strokeStyle = `rgba(${s.hue}, ${s.a})`;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sx - s.r, sy - s.r, s.r * 2, s.r * 2);
+      } else {
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.r * 0.65, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${s.hue}, ${s.a})`;
+        ctx.fill();
+      }
+    }
+
+    if (this._pointer && this._pointer.life > 0) {
+      this._pointer.life = Math.max(0, this._pointer.life - 0.03);
+    }
+
+    if (!this._isDragging) {
+      if (Math.abs(this._spinVel) > 0.01) {
+        this._frameCursor = ((this._frameCursor + this._spinVel) % 60 + 60) % 60;
+        this._rotYOffset += this._spinVel * 0.08;
+        this._spinVel *= 0.94;
+      } else {
+        this._spinVel = 0;
+        this._frameCursor = (this._frameCursor + 0.16) % 60;
+      }
+      this._rotXOffset *= 0.96;
+    }
+
+    const rotY = this._t * 0.16 + (this._rotYOffset || 0);
+    const rotX = 0.18 + Math.sin(this._t * 0.2) * 0.05 + (this._rotXOffset || 0);
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+    const powerMix = Math.min(1, 0.25 + this._level * 0.14 + this._burst * 0.45);
+
+    const project = (pt) => {
+      const x1 = pt.x * cosY - pt.z * sinY;
+      const z1 = pt.x * sinY + pt.z * cosY;
+      const y2 = pt.y * cosX - z1 * sinX;
+      const z2 = pt.y * sinX + z1 * cosX;
+      const persp = 3.1 / (3.1 - z2);
+      return {
+        sx: cx + x1 * scale * persp,
+        sy: cy + y2 * scale * persp,
+        z: z2,
+        persp
+      };
+    };
+
+    const proj = this._nodes.map(project);
+
+    // 0.8) Modelo 3D volumétrico holográfico com sombreamento Fresnel por pixel (WebGL + fallback 2D)
+    const glDrawSize = (scale * 2) / 0.72;
+    let hitX = 0, hitY = 0, hitLife = 0;
+    if (this._absorptions && this._absorptions.length > 0) {
+      const latest = this._absorptions[this._absorptions.length - 1];
+      hitX = (latest.x - cx) / (scale || 1);
+      hitY = (latest.y - cy) / (scale || 1);
+      hitLife = latest.life;
+    }
+
+    if (this._brainVideo && this._brainVideo.readyState >= 2 && this._brainVideo.videoWidth > 0) {
+      const vid = this._brainVideo;
+      const vw = vid.videoWidth;
+      const vh = vid.videoHeight;
+
+      if (this._framesCount < 60 && vid.paused) {
+        vid.play().catch(() => {});
+      }
+
+      // Captura passiva de até 60 frames do ciclo 360° sem travar
+      if (vid.duration && isFinite(vid.duration) && this._framesCount < 60) {
+        const slot = Math.floor((vid.currentTime / vid.duration) * 60) % 60;
+        if (!this._frames[slot]) {
+          const fc = document.createElement('canvas');
+          const cw = 420;
+          const ch = Math.max(120, Math.round(cw * (vh / vw)));
+          fc.width = cw;
+          fc.height = ch;
+          fc.getContext('2d').drawImage(vid, 0, 0, cw, ch);
+          this._frames[slot] = fc;
+          this._framesCount++;
+        }
+      } else if (this._framesCount >= 60 && !vid.paused) {
+        // Todos os 60 frames em cache: pausa decodificação H.264 em segundo plano para manter 60fps
+        vid.pause();
+      }
+
+      let sourceImg = vid;
+      if (this._framesCount >= 42) {
+        const idx = Math.floor(((this._frameCursor % 60) + 60) % 60);
+        for (let off = 0; off < 60; off++) {
+          const cand = this._frames[(idx + off) % 60];
+          if (cand) { sourceImg = cand; break; }
+        }
+      } else if (!this._isDragging && vid.duration) {
+        this._frameCursor = (vid.currentTime / vid.duration) * 60;
+      }
+
+      const drawH = scale * 2.55;
+      const drawW = drawH * (vw / vh);
+      const tiltY = (this._rotXOffset || 0) * scale * 0.24;
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.drawImage(sourceImg, cx - drawW * 0.5, cy - drawH * 0.5 + tiltY, drawW, drawH);
+      if (this._brainPulse > 0.02) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.min(0.58, this._brainPulse * 0.48);
+        ctx.drawImage(sourceImg, cx - drawW * 0.5, cy - drawH * 0.5 + tiltY, drawW, drawH);
+      }
+      ctx.restore();
+    } else if (this._renderWebGL(glDrawSize * dpr, cosY, sinY, cosX, sinX, hitX, hitY, hitLife)) {
+      ctx.drawImage(this._glCanvas, cx - glDrawSize * 0.5, cy - glDrawSize * 0.5, glDrawSize, glDrawSize);
+    } else if (this._meshVerts && this._meshVerts.length > 0 && this._meshTris && this._meshTris.length > 0) {
+      const mProj = new Array(this._meshVerts.length);
+      for (let i = 0; i < this._meshVerts.length; i++) {
+        const v = this._meshVerts[i];
+        const x1 = v.x * cosY - v.z * sinY;
+        const z1 = v.x * sinY + v.z * cosY;
+        const y2 = v.y * cosX - z1 * sinX;
+        const z2 = v.y * sinX + z1 * cosX;
+        const persp = 3.1 / (3.1 - z2);
+        const nx1 = v.nx * cosY - v.nz * sinY;
+        const nz1 = v.nx * sinY + v.nz * cosY;
+        const nz2 = v.ny * sinX + nz1 * cosX;
+        mProj[i] = {
+          sx: cx + x1 * scale * persp,
+          sy: cy + y2 * scale * persp,
+          z: z2,
+          nx: nx1,
+          nz: nz2,
+          fold: v.fold
+        };
+      }
+
+      const visTris = [];
+      for (let i = 0; i < this._meshTris.length; i++) {
+        const t = this._meshTris[i];
+        const p0 = mProj[t[0]], p1 = mProj[t[1]], p2 = mProj[t[2]];
+        const fnz = (p0.nz + p1.nz + p2.nz) * 0.3333;
+        if (fnz <= 0) continue;
+        visTris.push({
+          p0, p1, p2,
+          cz: (p0.z + p1.z + p2.z) * 0.3333,
+          fnz,
+          fold: (p0.fold + p1.fold + p2.fold) * 0.3333
+        });
+      }
+      visTris.sort((a, b) => a.cz - b.cz);
+
+      const hasAbs = this._absorptions && this._absorptions.length > 0;
+      const reactR2 = (scale * 0.42) ** 2;
+      const pulseLift = this._brainPulse * 0.28;
+
+      for (let i = 0; i < visTris.length; i++) {
+        const tri = visTris[i];
+        const { p0, p1, p2, fnz, fold } = tri;
+        const fresnel = Math.pow(1 - fnz, 2.1);
+        const rim = Math.min(1, fresnel * 0.90 + Math.pow(fold, 1.4) * 0.38 + pulseLift);
+
+        let hitBoost = 0;
+        if (hasAbs) {
+          const mx = (p0.sx + p1.sx + p2.sx) * 0.3333;
+          const my = (p0.sy + p1.sy + p2.sy) * 0.3333;
+          for (let a = 0; a < this._absorptions.length; a++) {
+            const ab = this._absorptions[a];
+            const d2 = (mx - ab.x) ** 2 + (my - ab.y) ** 2;
+            if (d2 < reactR2) {
+              const b = (1 - d2 / reactR2) * ab.life;
+              if (b > hitBoost) hitBoost = b;
+            }
+          }
+        }
+
+        const r = Math.min(255, Math.round(4 + rim * 74 + hitBoost * 150));
+        const g = Math.min(255, Math.round(12 + rim * 152 + hitBoost * 140));
+        const b = Math.min(255, Math.round(36 + rim * 214 + hitBoost * 85));
+        const alpha = (0.86 + fresnel * 0.14).toFixed(2);
+        const col = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+
+        ctx.beginPath();
+        ctx.moveTo(p0.sx, p0.sy);
+        ctx.lineTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+        ctx.closePath();
+        ctx.fillStyle = col;
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 0.65;
+        ctx.stroke();
+      }
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 1) Física de colisão apenas na superfície externa do cérebro (nunca atravessa o interior)
+    const tiltY = (this._rotXOffset || 0) * scale * 0.24;
+    const brainRx = scale * 1.10;
+    const brainRy = scale * 0.72;
+    const brainCy = cy - scale * 0.04 + tiltY;
+
+    if (this._infoOrbs && this._infoOrbs.length > 0) {
+      const pullR = Math.max(w, h) * 0.55;
+      for (const orb of this._infoOrbs) {
+        let ox = orb.x * w;
+        let oy = orb.y * h;
+        const dx = cx - ox;
+        const dy = brainCy - oy;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+
+        const ex = (ox - cx) / brainRx;
+        const ey = (oy - brainCy) / brainRy;
+        const ellipDist = Math.hypot(ex, ey);
+        const surfAng = Math.atan2(ey, ex);
+        const surfaceEdge = 0.96 + Math.sin(surfAng * 7 + this._t * 0.4) * 0.04;
+
+        if (ellipDist <= surfaceEdge) {
+          // Garante que o impacto e a explosão aconteçam exatamente na borda externa das circunvoluções
+          const hitX = cx + Math.cos(surfAng) * brainRx * surfaceEdge;
+          const hitY = brainCy + Math.sin(surfAng) * brainRy * surfaceEdge;
+          this._brainPulse = Math.min(1, this._brainPulse + 0.30);
+
+          if (this._absorptions.length < 8) {
+            const sparks = [];
+            for (let sp = 0; sp < 8; sp++) {
+              // Faíscas se espalham para fora e ao longo da superfície externa
+              const sAng = surfAng + (Math.random() - 0.5) * 1.8;
+              const sSpd = 0.9 + Math.random() * 1.7;
+              sparks.push({ x: hitX, y: hitY, vx: Math.cos(sAng) * sSpd, vy: Math.sin(sAng) * sSpd, r: 0.9 + Math.random() * 1.2 });
+            }
+            this._absorptions.push({ x: hitX, y: hitY, life: 1.0, hue: orb.hue, sparks });
+          }
+          // Reação luminosa colorida nas circunvoluções onde a bolinha tocou
+          if (!this._gyriGlows) this._gyriGlows = [];
+          if (this._gyriGlows.length < 10) {
+            this._gyriGlows.push({ x: hitX, y: hitY, r: scale * 0.44, life: 1.0, hue: orb.hue });
+          }
+          // Reação imediata: dispara um raio externo nas circunvoluções perto do impacto
+          if (this._arcs.length < 9) {
+            this._spawnStormBolt(orb.hue !== '168, 85, 247', surfAng);
+          }
+          // Respawna a partícula longe da casca externa para manter o fluxo contínuo
+          const ang = Math.random() * Math.PI * 2;
+          const spawnDist = 0.42 + Math.random() * 0.14;
+          orb.x = Math.max(0.03, Math.min(0.97, 0.5 + Math.cos(ang) * spawnDist));
+          orb.y = Math.max(0.08, Math.min(0.88, 0.48 + Math.sin(ang) * spawnDist));
+          orb.vx = (Math.random() - 0.5) * 0.0005;
+          orb.vy = (Math.random() - 0.5) * 0.0005;
+          orb.trail = [];
+          continue;
+        }
+
+        // Gravidade controlada: atração suave + leve movimento orbital em espiral para dentro
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const tx = -ny;
+        const ty = nx;
+        const grav = Math.max(0.18, Math.min(1.8, (1 - Math.min(dist, pullR) / pullR) * 1.65 + 0.22));
+        const swirl = grav * 0.55;
+
+        orb.x += (orb.vx + (nx * grav * 0.75 + tx * swirl * 0.45) / w);
+        orb.y += (orb.vy + (ny * grav * 0.75 + ty * swirl * 0.45) / h);
+        ox = orb.x * w;
+        oy = orb.y * h;
+
+        if (!orb.trail) orb.trail = [];
+        orb.trail.push({ x: ox, y: oy });
+        if (orb.trail.length > 12) orb.trail.shift();
+
+        // Cauda luminosa intensa de cometa
+        if (orb.trail.length > 1) {
+          for (let tIdx = 1; tIdx < orb.trail.length; tIdx++) {
+            const p0 = orb.trail[tIdx - 1];
+            const p1 = orb.trail[tIdx];
+            if ((p1.x - p0.x) ** 2 + (p1.y - p0.y) ** 2 > 1600) continue;
+            const frac = tIdx / orb.trail.length;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.strokeStyle = `rgba(${orb.hue}, ${(frac * frac * 0.68).toFixed(2)})`;
+            ctx.lineWidth = (orb.r * 1.85) * frac;
+            ctx.stroke();
+          }
+        }
+
+        const pulse = 0.78 + 0.22 * Math.sin(this._t * 2.2 + orb.phase);
+        const haloR = orb.r * (orb.isDollar ? 5.8 : 4.8) * pulse;
+        const orbSprite = this._orbSprites && this._orbSprites[orb.hue];
+        if (orbSprite) {
+          ctx.globalAlpha = 0.88 * pulse;
+          ctx.drawImage(orbSprite, ox - haloR, oy - haloR, haloR * 2, haloR * 2);
+          ctx.globalAlpha = 1;
+        }
+
+        if (orb.isDollar) {
+          ctx.font = `800 ${Math.round(12 + orb.r * 1.6)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = `rgba(233, 213, 255, ${(0.90 + 0.10 * pulse).toFixed(2)})`;
+          ctx.fillText('$', ox, oy);
+        } else {
+          ctx.beginPath();
+          ctx.arc(ox, oy, orb.r * 1.05 * pulse, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        }
+      }
+    }
+
+    // Fim de vida da partícula ao colidir: clarão cósmico intenso + poeira estelar
+    for (let i = this._absorptions.length - 1; i >= 0; i--) {
+      const ab = this._absorptions[i];
+      ab.life -= 0.019;
+      if (ab.life <= 0) { this._absorptions.splice(i, 1); continue; }
+      const ease = Math.sin(ab.life * Math.PI * 0.5);
+      const flareR = 22 + (1 - ab.life) * 40;
+      const orbSpr = this._orbSprites && (this._orbSprites[ab.hue] || this._orbSprites['168, 85, 247']);
+      if (orbSpr) {
+        ctx.globalAlpha = ease * 0.92;
+        ctx.drawImage(orbSpr, ab.x - flareR, ab.y - flareR, flareR * 2, flareR * 2);
+        ctx.globalAlpha = 1;
+      }
+
+      // Poeira estelar se dissipando suavemente do impacto
+      if (ab.sparks) {
+        for (let s = 0; s < ab.sparks.length; s++) {
+          const sp = ab.sparks[s];
+          sp.x += sp.vx;
+          sp.y += sp.vy;
+          sp.vx *= 0.94;
+          sp.vy *= 0.94;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r * (0.45 + ease * 0.65), 0, Math.PI * 2);
+          ctx.fillStyle = s % 2 === 0
+            ? `rgba(255, 255, 255, ${(ease * 0.90).toFixed(2)})`
+            : `rgba(${ab.hue}, ${(ease * 0.85).toFixed(2)})`;
+          ctx.fill();
+        }
+      }
+    }
+
+    // Reação luminosa azul nas circunvoluções onde as bolinhas colidiram (usando sprite pré-renderizado = 60fps!)
+    if (this._gyriGlows && this._gyriGlows.length > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cx, brainCy, brainRx * 1.01, brainRy * 1.01, 0, 0, Math.PI * 2);
+      ctx.clip();
+      for (let i = this._gyriGlows.length - 1; i >= 0; i--) {
+        const gl = this._gyriGlows[i];
+        gl.life -= 0.018;
+        if (gl.life <= 0) { this._gyriGlows.splice(i, 1); continue; }
+        const ease = Math.sin(gl.life * Math.PI * 0.5);
+        const gr = gl.r * (0.75 + (1 - gl.life) * 0.50);
+        const spr = this._orbSprites && (this._orbSprites[gl.hue] || this._orbSprites['168, 85, 247']);
+        if (spr) {
+          ctx.globalAlpha = ease * 0.72;
+          ctx.drawImage(spr, gl.x - gr, gl.y - gr, gr * 2, gr * 2);
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    // 2) Tempestade realista pelo lado EXTERNO das circunvoluções (fractal orgânico, clipado na silhueta do cérebro)
+    if (this._arcs.length < 7 && Math.random() < 0.28) {
+      this._spawnStormBolt();
+    }
+    if (this._arcs.length > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cx, brainCy, brainRx * 0.97, brainRy * 0.97, 0, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      for (let i = this._arcs.length - 1; i >= 0; i--) {
+        const arc = this._arcs[i];
+        arc.life -= 0.042;
+        if (arc.life <= 0) { this._arcs.splice(i, 1); continue; }
+        if (!arc.mainPath || arc.mainPath.length < 2) continue;
+
+        // Pulso duplo realista de relâmpago
+        const pulse = arc.life > 0.72 ? 1.0 : (arc.life > 0.48 && arc.life < 0.62 ? 0.85 : arc.life * 0.82);
+        const flicker = Math.max(0, Math.min(1, pulse * (0.78 + 0.22 * Math.sin(this._t * 54 + arc.seed))));
+
+        const midPt = arc.mainPath[Math.floor(arc.mainPath.length * 0.5)];
+        const mx = cx + midPt.nx * brainRx;
+        const my = brainCy + midPt.ny * brainRy;
+
+        // Clarão difuso azul nas circunvoluções iluminadas pelo relâmpago (sprite pré-renderizado = 60fps!)
+        const cloudR = scale * 0.34;
+        const cloudSpr = this._orbSprites && (this._orbSprites[arc.hot ? '192, 132, 252' : '168, 85, 247']);
+        if (cloudSpr) {
+          ctx.globalAlpha = flicker * 0.45;
+          ctx.drawImage(cloudSpr, mx - cloudR, my - cloudR, cloudR * 2, cloudR * 2);
+          ctx.globalAlpha = 1;
+        }
+
+        const tracePath = (path) => {
+          ctx.beginPath();
+          ctx.moveTo(cx + path[0].nx * brainRx, brainCy + path[0].ny * brainRy);
+          for (let s = 1; s < path.length; s++) {
+            ctx.lineTo(cx + path[s].nx * brainRx, brainCy + path[s].ny * brainRy);
+          }
+        };
+
+        // Halo elétrico azul externo
+        tracePath(arc.mainPath);
+        ctx.strokeStyle = arc.hot
+          ? `rgba(192, 132, 252, ${(flicker * 0.56).toFixed(2)})`
+          : `rgba(168, 85, 247, ${(flicker * 0.58).toFixed(2)})`;
+        ctx.lineWidth = 4.6;
+        ctx.stroke();
+
+        // Núcleo branco-azulado fino
+        tracePath(arc.mainPath);
+        ctx.strokeStyle = `rgba(248, 250, 252, ${(flicker * 0.94).toFixed(2)})`;
+        ctx.lineWidth = 1.35;
+        ctx.stroke();
+
+        // Ramificações secundárias mais finas
+        if (arc.branches && arc.branches.length > 0) {
+          for (let b = 0; b < arc.branches.length; b++) {
+            const br = arc.branches[b];
+            if (!br || br.length < 2) continue;
+            tracePath(br);
+            ctx.strokeStyle = `rgba(216, 180, 254, ${(flicker * 0.48).toFixed(2)})`;
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+
+            tracePath(br);
+            ctx.strokeStyle = `rgba(255, 255, 255, ${(flicker * 0.78).toFixed(2)})`;
+            ctx.lineWidth = 0.75;
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    // 3) Pulsos sinápticos sutis deslizando pela superfície 3D frontal
+    ctx.beginPath();
+    for (const p of this._pulses) {
+      p.p += p.speed;
+      if (p.p >= 1) {
+        p.p = 0;
+        p.edge = this._edges[Math.floor(Math.random() * this._edges.length)];
+      }
+      const a = proj[p.edge[0]];
+      const b = proj[p.edge[1]];
+      if (a.z < 0 || b.z < 0) continue;
+      const px = a.sx + (b.sx - a.sx) * p.p;
+      const py = a.sy + (b.sy - a.sy) * p.p;
+      ctx.moveTo(px + 1.9, py);
+      ctx.arc(px, py, 1.9, 0, Math.PI * 2);
+    }
+    ctx.fillStyle = 'rgba(233, 213, 255, 0.72)';
+    ctx.fill();
+
+    ctx.restore();
+  }
+};
+
+// ============================================
+// BANCO DE DADOS DO HAVEN — SALA ESCURA ESPIRAL GALÁCTICA
+// ============================================
+const HavenVaultAnim = {
+  _raf: null,
+  _canvasId: null,
+  _particles: [],
+  _deepStars: [],
+  _fogWisps: [],
+  _supernovas: [],
+  _sprites: {},
+  _fogSprites: {},
+  _coreSprite: null,
+  _corePulse: 0,
+  _t: 0,
+
+  init(canvasId) {
+    this._canvasId = canvasId;
+    this._t = 0;
+    this._corePulse = 0;
+    this._supernovas = [];
+    this._coreSprite = null;
+    this._buildSprites();
+    this._buildParticles();
+    this._startLoop();
+  },
+
+  stop() {
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = null;
+    }
+  },
+
+  _buildSprites() {
+    if (this._coreSprite) return;
+    const hues = ['168, 85, 247', '124, 58, 237', '147, 51, 234', '168, 85, 247'];
+    for (const h of hues) {
+      const c = document.createElement('canvas');
+      c.width = 24; c.height = 24;
+      const g = c.getContext('2d');
+      const gr = g.createRadialGradient(12, 12, 0, 12, 12, 12);
+      gr.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      gr.addColorStop(0.30, `rgba(${h}, 0.68)`);
+      gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 24, 24);
+      this._sprites[h] = c;
+
+      const fc = document.createElement('canvas');
+      fc.width = 128; fc.height = 128;
+      const fg = fc.getContext('2d');
+      const fgr = fg.createRadialGradient(64, 64, 0, 64, 64, 64);
+      fgr.addColorStop(0, `rgba(${h}, 0.52)`);
+      fgr.addColorStop(0.50, `rgba(${h}, 0.16)`);
+      fgr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      fg.fillStyle = fgr;
+      fg.fillRect(0, 0, 128, 128);
+      this._fogSprites[h] = fc;
+    }
+    // Núcleo galáctico branco puro -> lavanda suave -> violeta (fiel ao pin)
+    const core = document.createElement('canvas');
+    core.width = 256; core.height = 256;
+    const cg = core.getContext('2d');
+    const cr = cg.createRadialGradient(128, 128, 0, 128, 128, 128);
+    cr.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+    cr.addColorStop(0.11, 'rgba(233, 213, 255, 0.78)');
+    cr.addColorStop(0.28, 'rgba(168, 85, 247, 0.34)');
+    cr.addColorStop(0.56, 'rgba(99, 102, 241, 0.10)');
+    cr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    cg.fillStyle = cr;
+    cg.fillRect(0, 0, 256, 256);
+    this._coreSprite = core;
+  },
+
+  _buildParticles() {
+    this._particles = [];
+    this._fogWisps = [];
+    this._deepStars = [];
+    const arms = 6;
+
+    // Estrelas distantes esparsas no vazio cósmico
+    for (let i = 0; i < 48; i++) {
+      this._deepStars.push({
+        x: Math.random(),
+        y: Math.random(),
+        s: 0.8 + Math.random() * 1.1,
+        a: 0.12 + Math.random() * 0.25
+      });
+    }
+
+    // 1.100 estrelas finas nos 6 braços espirais logarítmicos bem enrolados
+    for (let i = 0; i < 1100; i++) {
+      const arm = i % arms;
+      const r = 0.04 + Math.pow(Math.random(), 0.85) * 0.96;
+      const tightSpread = (Math.random() - 0.5) * (0.28 + r * 0.42);
+      const isHighlight = i % 19 === 0;
+      this._particles.push({
+        arm,
+        r,
+        inflow: 0.0005 + (1 - r) * 0.0008,
+        spread: tightSpread,
+        size: isHighlight ? (2.0 + Math.random() * 1.4) : (0.8 + Math.random() * 1.1),
+        highlight: isHighlight,
+        twinkle: Math.random() * Math.PI * 2
+      });
+    }
+
+    // 32 fitas de nebulosa/poeira acompanhando os filamentos espirais
+    const fogHues = ['168, 85, 247', '124, 58, 237', '147, 51, 234', '168, 85, 247'];
+    for (let i = 0; i < 32; i++) {
+      const arm = i % arms;
+      const r = 0.10 + (i / 32) * 0.84;
+      this._fogWisps.push({
+        arm,
+        r,
+        inflow: 0.0004 + (1 - r) * 0.0006,
+        spread: (Math.random() - 0.5) * 0.35,
+        size: 0.14 + Math.random() * 0.13,
+        alpha: 0.09 + Math.random() * 0.06,
+        hue: fogHues[i % fogHues.length],
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  },
+
+  _startLoop() {
+    this.stop();
+    const loop = () => {
+      const canvas = this._canvasId ? document.getElementById(this._canvasId) : null;
+      if (!canvas) { this._raf = null; return; }
+      this._draw(canvas);
+      this._raf = requestAnimationFrame(loop);
+    };
+    this._raf = requestAnimationFrame(loop);
+  },
+
+  _draw(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const w = canvas.clientWidth || window.innerWidth || 390;
+    const h = canvas.clientHeight || window.innerHeight || 700;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this._t += 0.012;
+    if (this._corePulse > 0) this._corePulse = Math.max(0, this._corePulse - 0.015);
+
+    // Vazio cósmico quase preto absoluto (#010106)
+    ctx.fillStyle = '#010106';
+    ctx.fillRect(0, 0, w, h);
+
+    // Estrelas esparsas distantes
+    if (this._deepStars && this._deepStars.length > 0) {
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.35)';
+      for (let i = 0; i < this._deepStars.length; i++) {
+        const ds = this._deepStars[i];
+        ctx.fillRect(ds.x * w, ds.y * h, ds.s, ds.s);
+      }
+    }
+
+    const cx = w * 0.5;
+    const cy = h * 0.44;
+    const rx = Math.min(w * 0.46, 400);
+    const ry = rx * 0.43; // Projeção elíptica ~2.3:1 igual ao pin
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+
+    // 1) Fitas de nebulosa acompanhando os braços espirais (violeta -> azul -> ciano à direita)
+    const minDim = Math.min(w, h);
+    for (let i = 0; i < this._fogWisps.length; i++) {
+      const f = this._fogWisps[i];
+      f.r -= f.inflow;
+      if (f.r <= 0.06) {
+        f.r = 0.96;
+        this._corePulse = Math.min(1, this._corePulse + 0.08);
+      }
+      const armAng = (f.arm / 6) * Math.PI * 2;
+      const diffRot = this._t * (0.28 + (1 - f.r) * 0.18);
+      const spiral = armAng + (1 - f.r) * 8.2 - diffRot + f.spread;
+      const cosS = Math.cos(spiral);
+      const sinS = Math.sin(spiral);
+      const fx = cx + cosS * (f.r * rx);
+      const fy = cy + sinS * (f.r * ry);
+      const rad = f.size * minDim * 0.72;
+
+      // Arco direito/superior em ciano; centro/esquerdo em violeta/azul
+      const hueKey = (cosS > 0.28 && f.r > 0.32)
+        ? '168, 85, 247'
+        : (f.r < 0.45 ? '168, 85, 247' : '147, 51, 234');
+      const spr = this._fogSprites[hueKey] || this._fogSprites[f.hue];
+      if (spr) {
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(spiral + 0.5);
+        ctx.scale(2.1, 0.62);
+        ctx.globalAlpha = Math.min(0.18, f.alpha + (1 - f.r) * 0.05);
+        ctx.drawImage(spr, -rad, -rad, rad * 2, rad * 2);
+        ctx.restore();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // 2) 1.100 estrelas em espiral logarítmica apertada desenhadas em lotes (60fps!)
+    const bWhite = [];
+    const bViolet = [];
+    const bBlue = [];
+    const bCyan = [];
+
+    for (let i = 0; i < this._particles.length; i++) {
+      const p = this._particles[i];
+      p.r -= p.inflow;
+      if (p.r <= 0.03) p.r = 0.95 + Math.random() * 0.05;
+
+      const armAng = (p.arm / 6) * Math.PI * 2;
+      const diffRot = this._t * (0.30 + (1 - p.r) * 0.22);
+      const spiral = armAng + (1 - p.r) * 8.4 - diffRot + p.spread;
+      const cosS = Math.cos(spiral);
+      const sinS = Math.sin(spiral);
+      const px = cx + cosS * (p.r * rx);
+      const py = cy + sinS * (p.r * ry);
+
+      let hueKey;
+      if (p.r < 0.22) {
+        hueKey = '168, 85, 247';
+        bWhite.push(px, py, p.size);
+      } else if (cosS > 0.25 && p.r > 0.35) {
+        hueKey = '168, 85, 247';
+        bCyan.push(px, py, p.size);
+      } else if (cosS < -0.15 || p.r < 0.48) {
+        hueKey = '168, 85, 247';
+        bViolet.push(px, py, p.size);
+      } else {
+        hueKey = '147, 51, 234';
+        bBlue.push(px, py, p.size);
+      }
+
+      if (p.highlight) {
+        const spr = this._sprites[hueKey];
+        if (spr) {
+          const tw = 0.65 + 0.35 * Math.sin(this._t * 3.0 + p.twinkle);
+          const sz = p.size * 2.2 * tw;
+          ctx.globalAlpha = 0.85 * tw;
+          ctx.drawImage(spr, px - sz, py - sz, sz * 2, sz * 2);
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+    for (let i = 0; i < bWhite.length; i += 3) ctx.fillRect(bWhite[i], bWhite[i + 1], bWhite[i + 2], bWhite[i + 2]);
+
+    ctx.fillStyle = 'rgba(192, 132, 252, 0.78)';
+    for (let i = 0; i < bViolet.length; i += 3) ctx.fillRect(bViolet[i], bViolet[i + 1], bViolet[i + 2], bViolet[i + 2]);
+
+    ctx.fillStyle = 'rgba(192, 132, 252, 0.78)';
+    for (let i = 0; i < bBlue.length; i += 3) ctx.fillRect(bBlue[i], bBlue[i + 1], bBlue[i + 2], bBlue[i + 2]);
+
+    ctx.fillStyle = 'rgba(216, 180, 254, 0.86)';
+    for (let i = 0; i < bCyan.length; i += 3) ctx.fillRect(bCyan[i], bCyan[i + 1], bCyan[i + 2], bCyan[i + 2]);
+
+    // 3) Explosões sutis de estrela no disco
+    if (this._supernovas.length < 3 && Math.random() < 0.025) {
+      const p = this._particles[Math.floor(Math.random() * this._particles.length)];
+      const armAng = (p.arm / 6) * Math.PI * 2;
+      const diffRot = this._t * (0.30 + (1 - p.r) * 0.22);
+      const spiral = armAng + (1 - p.r) * 8.4 - diffRot + p.spread;
+      const sx = cx + Math.cos(spiral) * (p.r * rx);
+      const sy = cy + Math.sin(spiral) * (p.r * ry);
+      const embers = [];
+      for (let e = 0; e < 10; e++) {
+        const a = (e / 10) * Math.PI * 2 + Math.random() * 0.4;
+        const spd = 0.8 + Math.random() * 1.6;
+        embers.push({ x: sx, y: sy, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 0.9 + Math.random() * 1.1 });
+      }
+      this._supernovas.push({ x: sx, y: sy, life: 1.0, hue: Math.cos(spiral) > 0.2 ? '168, 85, 247' : '168, 85, 247', embers });
+    }
+    for (let i = this._supernovas.length - 1; i >= 0; i--) {
+      const sn = this._supernovas[i];
+      sn.life -= 0.022;
+      if (sn.life <= 0) { this._supernovas.splice(i, 1); continue; }
+      const ease = Math.sin(sn.life * Math.PI * 0.5);
+      const coreSpr = this._sprites[sn.hue];
+      if (coreSpr) {
+        const cSz = 6 + ease * 8;
+        ctx.globalAlpha = ease;
+        ctx.drawImage(coreSpr, sn.x - cSz, sn.y - cSz, cSz * 2, cSz * 2);
+      }
+      ctx.globalAlpha = 1;
+      for (let e = 0; e < sn.embers.length; e++) {
+        const em = sn.embers[e];
+        em.x += em.vx;
+        em.y += em.vy;
+        em.vx *= 0.93;
+        em.vy *= 0.93;
+        ctx.beginPath();
+        ctx.arc(em.x, em.y, em.r * (0.4 + ease * 0.6), 0, Math.PI * 2);
+        ctx.fillStyle = e % 2 === 0
+          ? `rgba(255, 255, 255, ${(ease * 0.88).toFixed(2)})`
+          : `rgba(${sn.hue}, ${(ease * 0.82).toFixed(2)})`;
+        ctx.fill();
+      }
+    }
+
+    // 4) Núcleo galáctico branco-lavanda + feixe vertical anamórfico (agulha de luz fiel ao pin)
+    if (this._coreSprite) {
+      const coreR = Math.min(w, h) * (0.16 + this._corePulse * 0.02);
+      ctx.drawImage(this._coreSprite, cx - coreR, cy - coreR, coreR * 2, coreR * 2);
+    }
+
+    const spikeH = Math.min(h * 0.58, 300);
+    const spikeGrad = ctx.createLinearGradient(cx, cy - spikeH * 0.5, cx, cy + spikeH * 0.5);
+    spikeGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    spikeGrad.addColorStop(0.28, 'rgba(168, 85, 247, 0.28)');
+    spikeGrad.addColorStop(0.46, 'rgba(233, 213, 255, 0.78)');
+    spikeGrad.addColorStop(0.50, 'rgba(255, 255, 255, 1)');
+    spikeGrad.addColorStop(0.54, 'rgba(233, 213, 255, 0.78)');
+    spikeGrad.addColorStop(0.72, 'rgba(168, 85, 247, 0.28)');
+    spikeGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = spikeGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - spikeH * 0.5);
+    ctx.lineTo(cx + 2.4, cy);
+    ctx.lineTo(cx, cy + spikeH * 0.5);
+    ctx.lineTo(cx - 2.4, cy);
+    ctx.closePath();
+    ctx.fill();
 
     ctx.restore();
   }

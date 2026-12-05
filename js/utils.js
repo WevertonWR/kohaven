@@ -304,5 +304,303 @@ const Utils = {
   weekDays: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
   weekDaysFull: ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'],
   months: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
-  monthsFull: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+  monthsFull: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],
+
+  // ============================================
+  // UNIVERSAL CUSTOM SELECT (substitui <select> nativo)
+  // ============================================
+  _activeSelectPortal: null,
+  _activeSelectWrapper: null,
+  _activeSelectEl: null,
+  _selectObserver: null,
+
+  initCustomSelects() {
+    if (typeof document === 'undefined' || this._selectObserver) return;
+
+    // Intercepta alterações programáticas via .value / .selectedIndex
+    const valueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    if (valueDesc && valueDesc.configurable && !HTMLSelectElement.prototype._khValuePatched) {
+      HTMLSelectElement.prototype._khValuePatched = true;
+      Object.defineProperty(HTMLSelectElement.prototype, 'value', {
+        configurable: true,
+        enumerable: valueDesc.enumerable,
+        get() { return valueDesc.get.call(this); },
+        set(val) {
+          valueDesc.set.call(this, val);
+          if (typeof this._khSync === 'function') this._khSync();
+        }
+      });
+    }
+
+    const idxDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
+    if (idxDesc && idxDesc.configurable && !HTMLSelectElement.prototype._khIndexPatched) {
+      HTMLSelectElement.prototype._khIndexPatched = true;
+      Object.defineProperty(HTMLSelectElement.prototype, 'selectedIndex', {
+        configurable: true,
+        enumerable: idxDesc.enumerable,
+        get() { return idxDesc.get.call(this); },
+        set(val) {
+          idxDesc.set.call(this, val);
+          if (typeof this._khSync === 'function') this._khSync();
+        }
+      });
+    }
+
+    this.enhanceAllSelects(document.body);
+
+    this._selectObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.type === 'childList') {
+          m.addedNodes.forEach(node => {
+            if (node.nodeType !== 1) return;
+            if (node.tagName === 'SELECT') this.enhanceSelect(node);
+            else if (node.querySelectorAll) this.enhanceAllSelects(node);
+          });
+          if (this._activeSelectEl && !document.body.contains(this._activeSelectEl)) {
+            this.closeCustomSelect();
+          }
+        }
+      }
+    });
+    this._selectObserver.observe(document.body, { childList: true, subtree: true });
+
+    document.addEventListener('click', (e) => {
+      if (!this._activeSelectPortal) return;
+      if (this._activeSelectPortal.contains(e.target)) return;
+      if (this._activeSelectWrapper && this._activeSelectWrapper.contains(e.target)) return;
+      this.closeCustomSelect();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (!this._activeSelectPortal) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        const trigger = this._activeSelectWrapper?.querySelector('.kh-select-trigger');
+        this.closeCustomSelect();
+        trigger?.focus();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const opts = Array.from(this._activeSelectPortal.querySelectorAll('.kh-select-option:not(.disabled)'));
+        if (!opts.length) return;
+        const curIdx = opts.findIndex(o => o.classList.contains('focused') || o.classList.contains('selected'));
+        const nextIdx = e.key === 'ArrowDown'
+          ? (curIdx + 1) % opts.length
+          : (curIdx - 1 + opts.length) % opts.length;
+        opts.forEach(o => o.classList.remove('focused'));
+        opts[nextIdx].classList.add('focused');
+        opts[nextIdx].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        const focused = this._activeSelectPortal.querySelector('.kh-select-option.focused:not(.disabled)');
+        if (focused) {
+          e.preventDefault();
+          focused.click();
+        }
+      }
+    });
+
+    window.addEventListener('resize', () => this.closeCustomSelect());
+    window.addEventListener('scroll', (e) => {
+      if (this._activeSelectPortal && e.target !== this._activeSelectPortal && !this._activeSelectPortal.contains(e.target)) {
+        this.closeCustomSelect();
+      }
+    }, true);
+  },
+
+  enhanceAllSelects(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('select:not([data-native-select])').forEach(sel => this.enhanceSelect(sel));
+  },
+
+  enhanceSelect(sel) {
+    if (!sel || sel.dataset.khEnhanced === '1' || sel.hasAttribute('data-native-select') || sel.multiple) return;
+    sel.dataset.khEnhanced = '1';
+    sel.classList.add('kh-native-select');
+    sel.tabIndex = -1;
+    sel.setAttribute('aria-hidden', 'true');
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'kh-select-wrapper';
+    if (sel.style.flex) wrapper.style.flex = sel.style.flex;
+    if (sel.style.width && sel.style.width !== '100%') wrapper.style.width = sel.style.width;
+    if (sel.closest('table, .media-card') || (sel.style.fontSize && parseFloat(sel.style.fontSize) <= 0.85)) {
+      wrapper.classList.add('kh-select-compact');
+    }
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'kh-select-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'kh-select-label';
+    trigger.appendChild(labelSpan);
+
+    const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chevron.setAttribute('viewBox', '0 0 24 24');
+    chevron.setAttribute('fill', 'none');
+    chevron.setAttribute('stroke', 'currentColor');
+    chevron.setAttribute('stroke-width', '2.2');
+    chevron.setAttribute('stroke-linecap', 'round');
+    chevron.setAttribute('stroke-linejoin', 'round');
+    chevron.classList.add('kh-select-chevron');
+    chevron.innerHTML = '<polyline points="6 9 12 15 18 9"></polyline>';
+    trigger.appendChild(chevron);
+
+    wrapper.appendChild(trigger);
+    sel.parentNode.insertBefore(wrapper, sel.nextSibling);
+
+    const sync = () => {
+      const opt = sel.options[sel.selectedIndex] || sel.options[0];
+      labelSpan.textContent = opt ? opt.textContent.trim() : 'Selecionar...';
+      trigger.disabled = !!sel.disabled;
+      if (this._activeSelectEl === sel && this._activeSelectPortal) {
+        this._populateSelectPortal(sel, this._activeSelectPortal);
+      }
+    };
+    sel._khSync = sync;
+    sync();
+
+    sel.addEventListener('change', sync);
+
+    // Observa mudanças nos <option> (ex: innerHTML atualizado dinamicamente)
+    const optObserver = new MutationObserver(sync);
+    optObserver.observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected', 'label'] });
+
+    trigger.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (sel.disabled) return;
+      if (this._activeSelectEl === sel) {
+        this.closeCustomSelect();
+      } else {
+        this.openCustomSelect(sel, wrapper, trigger);
+      }
+    });
+  },
+
+  _populateSelectPortal(sel, portal) {
+    portal.innerHTML = '';
+    const appendOption = (opt) => {
+      const item = document.createElement('div');
+      item.className = 'kh-select-option';
+      if (opt.value === sel.value && sel.selectedIndex >= 0 && sel.options[sel.selectedIndex] === opt) {
+        item.classList.add('selected');
+      }
+      if (opt.disabled) item.classList.add('disabled');
+      item.setAttribute('role', 'option');
+
+      const txt = document.createElement('span');
+      txt.className = 'kh-select-option-text';
+      txt.textContent = opt.textContent.trim();
+      item.appendChild(txt);
+
+      if (item.classList.contains('selected')) {
+        const chk = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        chk.setAttribute('viewBox', '0 0 24 24');
+        chk.setAttribute('fill', 'none');
+        chk.setAttribute('stroke', 'currentColor');
+        chk.setAttribute('stroke-width', '2.5');
+        chk.setAttribute('stroke-linecap', 'round');
+        chk.setAttribute('stroke-linejoin', 'round');
+        chk.classList.add('kh-select-check');
+        chk.innerHTML = '<polyline points="20 6 9 17 4 12"></polyline>';
+        item.appendChild(chk);
+      }
+
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (opt.disabled) return;
+        const changed = sel.value !== opt.value || sel.selectedIndex !== opt.index;
+        sel.selectedIndex = opt.index;
+        sel.value = opt.value;
+        this.closeCustomSelect();
+        if (changed) {
+          sel.dispatchEvent(new Event('input', { bubbles: true }));
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+
+      portal.appendChild(item);
+    };
+
+    Array.from(sel.children).forEach(child => {
+      if (child.tagName === 'OPTGROUP') {
+        const grp = document.createElement('div');
+        grp.className = 'kh-select-group';
+        grp.textContent = child.label || '';
+        portal.appendChild(grp);
+        Array.from(child.children).forEach(opt => {
+          if (opt.tagName === 'OPTION') appendOption(opt);
+        });
+      } else if (child.tagName === 'OPTION') {
+        appendOption(child);
+      }
+    });
+  },
+
+  openCustomSelect(sel, wrapper, trigger) {
+    this.closeCustomSelect();
+
+    const portal = document.createElement('div');
+    portal.className = 'kh-select-portal';
+    portal.setAttribute('role', 'listbox');
+    this._populateSelectPortal(sel, portal);
+    document.body.appendChild(portal);
+
+    const rect = trigger.getBoundingClientRect();
+    const minWidth = Math.max(rect.width, 160);
+    const maxWidth = Math.min(Math.max(minWidth, 240), window.innerWidth - 24);
+    portal.style.minWidth = `${minWidth}px`;
+    portal.style.maxWidth = `${maxWidth}px`;
+
+    const portalHeight = Math.min(portal.scrollHeight || 260, 260);
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const openUp = spaceBelow < Math.min(portalHeight, 180) && spaceAbove > spaceBelow;
+
+    let left = rect.left;
+    if (left + minWidth > window.innerWidth - 12) {
+      left = Math.max(12, window.innerWidth - minWidth - 12);
+    }
+    portal.style.left = `${left}px`;
+    if (openUp) {
+      portal.style.bottom = `${window.innerHeight - rect.top + 6}px`;
+      portal.style.maxHeight = `${Math.max(120, Math.min(260, spaceAbove))}px`;
+    } else {
+      portal.style.top = `${rect.bottom + 6}px`;
+      portal.style.maxHeight = `${Math.max(120, Math.min(260, spaceBelow))}px`;
+    }
+
+    wrapper.classList.add('open');
+    trigger.setAttribute('aria-expanded', 'true');
+    this._activeSelectPortal = portal;
+    this._activeSelectWrapper = wrapper;
+    this._activeSelectEl = sel;
+
+    const selectedItem = portal.querySelector('.kh-select-option.selected');
+    if (selectedItem) selectedItem.scrollIntoView({ block: 'nearest' });
+  },
+
+  closeCustomSelect() {
+    if (this._activeSelectPortal) {
+      this._activeSelectPortal.remove();
+      this._activeSelectPortal = null;
+    }
+    if (this._activeSelectWrapper) {
+      this._activeSelectWrapper.classList.remove('open');
+      const trig = this._activeSelectWrapper.querySelector('.kh-select-trigger');
+      if (trig) trig.setAttribute('aria-expanded', 'false');
+      this._activeSelectWrapper = null;
+    }
+    this._activeSelectEl = null;
+  }
 };
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => Utils.initCustomSelects());
+  } else {
+    Utils.initCustomSelects();
+  }
+}

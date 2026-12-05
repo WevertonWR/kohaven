@@ -7,7 +7,7 @@ const Media = {
 
   render() {
     return `
-      <div class="module-header">
+      <div class="module-header" style="margin-bottom: 22px; gap: 16px;">
         <div>
           <h2 class="module-title">Mídias</h2>
           <p class="module-subtitle">Sua biblioteca de vídeos, artigos e conteúdos para estudar ou consumir depois.</p>
@@ -18,12 +18,12 @@ const Media = {
       </div>
 
       <!-- Filters -->
-      <div style="display: flex; gap: var(--space-2); margin-bottom: var(--space-6); border-bottom: 1px solid var(--border); padding-bottom: var(--space-4); overflow-x: auto; align-items: center;">
+      <div style="display: flex; flex-wrap: wrap; gap: 10px 12px; margin-bottom: var(--space-6); border-bottom: 1px solid var(--border); padding-bottom: 18px; align-items: center;">
         ${Store.media.getCategories().map(c => `
-          <button class="btn ${this.currentFilter === c.id ? 'btn-primary' : 'btn-secondary'}" onclick="Media.setFilter('${c.id}')">${c.label}</button>
+          <button class="btn btn-sm ${this.currentFilter === c.id ? 'btn-primary' : 'btn-secondary'}" style="padding: 8px 14px;" onclick="Media.setFilter('${c.id}')">${c.label}</button>
         `).join('')}
-        <button class="btn btn-secondary" style="height: 36px; flex-shrink: 0; margin-left: auto;" onclick="Media.openCategoryManager()">
-          ⚙️ Gerenciar Categorias
+        <button class="btn btn-sm btn-secondary" style="padding: 8px 14px; margin-left: auto;" onclick="Media.openCategoryManager()">
+          Gerenciar Categorias
         </button>
       </div>
 

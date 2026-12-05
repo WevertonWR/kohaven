@@ -476,7 +476,7 @@ const Goals = {
         
         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: var(--space-4);">
           <div style="display: flex; align-items: center; gap: var(--space-3);">
-            <div style="width: 52px; height: 52px; border-radius: var(--radius-lg); background: linear-gradient(135deg, var(--accent-soft), rgba(0, 229, 255, 0.05)); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; border: 1px solid var(--border-accent);">
+            <div style="width: 52px; height: 52px; border-radius: var(--radius-lg); background: linear-gradient(135deg, var(--accent-soft), rgba(168, 85, 247, 0.05)); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; border: 1px solid var(--border-accent);">
               ${emoji}
             </div>
             <div>

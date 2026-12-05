@@ -648,7 +648,7 @@ yufjhtgdbsAiojgfds
     if (moodData.length === 0) {
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-      ctx.font = '14px Inter';
+      ctx.font = "14px 'Remixa', 'Philosopher', sans-serif";
       ctx.textAlign = 'center';
       ctx.fillText('Sem dados de humor. Registre entradas no diário!', canvas.width / 2, canvas.height / 2);
       return;
@@ -726,7 +726,7 @@ yufjhtgdbsAiojgfds
           legend: {
             display: true,
             position: 'top',
-            labels: { color: '#90E0EF', font: { family: 'Inter', size: 12 }, usePointStyle: true, padding: 20 }
+            labels: { color: '#90E0EF', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 12 }, usePointStyle: true, padding: 20 }
           },
           tooltip: {
             backgroundColor: 'rgba(3, 4, 94, 0.95)',
@@ -746,14 +746,14 @@ yufjhtgdbsAiojgfds
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: 'Inter', size: 11 }, maxRotation: 45 }
+            ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 11 }, maxRotation: 45 }
           },
           y: {
             min: 0, max: 5,
             grid: { color: 'rgba(144, 224, 239, 0.05)', borderDash: [5, 5] },
             ticks: {
               color: 'rgba(255, 255, 255, 0.9)',
-              font: { family: 'Inter', size: 11 },
+              font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 11 },
               stepSize: 1,
               padding: 10
             },

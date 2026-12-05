@@ -503,7 +503,7 @@ const PWA = {
     const reminders = this._collectRemindersPayload();
     const res = await fetch(`${baseUrl}/sync`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify({
         deviceId: cfg.deviceId,
         subscription: sub.toJSON ? sub.toJSON() : sub,
@@ -514,6 +514,9 @@ const PWA = {
 
     if (!res.ok) throw new Error(`SYNC_HTTP_${res.status}`);
     this.savePushConfig({ lastSync: Date.now() });
+    if (typeof KorhavenLogs !== 'undefined') {
+      KorhavenLogs.success('push', `Sync Push OK (${reminders.length} lembretes)`, { deviceId: cfg.deviceId });
+    }
     if (showToast && typeof Utils !== 'undefined') {
       Utils.toast(`☁️ Push em 2º plano sincronizado (${reminders.length})`, 'info');
     }
@@ -569,6 +572,7 @@ const PWA = {
     try {
       syncInfo = await this.syncRemindersToWorker(sub);
     } catch (e) {
+      if (typeof KorhavenLogs !== 'undefined') KorhavenLogs.error('push', `[3/4 Sync] ${e.message}`);
       throw new Error(`[3/4 Sync] ${e.message || 'Falha de rede'}`);
     }
 
@@ -577,10 +581,11 @@ const PWA = {
     try {
       testRes = await fetch(`${baseUrl}/test`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify({ subscription: sub.toJSON ? sub.toJSON() : sub })
       });
     } catch (e) {
+      if (typeof KorhavenLogs !== 'undefined') KorhavenLogs.error('push', `[4/4 Teste] ${e.message}`);
       throw new Error(`[4/4 Teste] ${e.message || 'Falha de rede'}`);
     }
     const testData = await testRes.json().catch(() => ({}));

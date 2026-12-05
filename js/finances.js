@@ -401,7 +401,7 @@ const Finances = {
     if (entries.length === 0) {
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-      ctx.font = '14px Inter';
+      ctx.font = "14px 'Remixa', 'Philosopher', sans-serif";
       ctx.textAlign = 'center';
       ctx.fillText('Sem dados suficientes', canvas.width / 2, canvas.height / 2);
       return;
@@ -409,10 +409,10 @@ const Finances = {
 
     const ctx = canvas.getContext('2d');
     const blueGrad = ctx.createLinearGradient(0, 0, 0, 300);
-    blueGrad.addColorStop(0, '#0077B6');
-    blueGrad.addColorStop(1, '#00B4D8');
+    blueGrad.addColorStop(0, '#7c3aed');
+    blueGrad.addColorStop(1, '#a855f7');
 
-    const colors = [blueGrad, '#00B4D8', '#48CAE4', '#90E0EF', '#0077B6', '#023E8A', '#CAF0F8', '#0096C7', '#03045E', '#184E77'];
+    const colors = [blueGrad, '#a855f7', '#c084fc', '#e9d5ff', '#7c3aed', '#5b21b6', '#f3e8ff', '#9333ea', '#4c1d95', '#6d28d9'];
 
     if (window._finExpenseChart) window._finExpenseChart.destroy();
     
@@ -433,12 +433,12 @@ const Finances = {
         ctx.textBaseline = 'middle';
         
         const text = Utils.formatCurrency(totalExpenses);
-        ctx.font = 'bold 16px Inter';
-        ctx.fillStyle = '#CAF0F8';
+        ctx.font = "bold 16px 'Remixa', 'Philosopher', sans-serif";
+        ctx.fillStyle = '#f3e8ff';
         ctx.fillText(text, centerX - ctx.measureText(text).width / 2, centerY - 6);
         
         const subText = 'Total';
-        ctx.font = '11px Inter';
+        ctx.font = "11px 'Remixa', 'Philosopher', sans-serif";
         ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.fillText(subText, centerX - ctx.measureText(subText).width / 2, centerY + 12);
         
@@ -455,7 +455,7 @@ const Finances = {
           data: sortedGroups.map(g => g.amount),
           backgroundColor: colors.slice(0, sortedGroups.length),
           borderWidth: 2,
-          borderColor: '#03045E',
+          borderColor: '#4c1d95',
           hoverOffset: 4
         }]
       },
@@ -466,12 +466,12 @@ const Finances = {
         plugins: {
           legend: {
             position: 'right',
-            labels: { color: '#90E0EF', font: { family: 'Inter', size: 11 }, padding: 12, usePointStyle: true }
+            labels: { color: '#e9d5ff', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 11 }, padding: 12, usePointStyle: true }
           },
           tooltip: {
             backgroundColor: 'rgba(3, 4, 94, 0.95)',
-            titleColor: '#CAF0F8', 
-            bodyColor: '#90E0EF',
+            titleColor: '#f3e8ff', 
+            bodyColor: '#e9d5ff',
             borderColor: 'rgba(255,255,255,0.1)', 
             borderWidth: 1, 
             cornerRadius: 8, 
@@ -505,12 +505,12 @@ const Finances = {
     
     // Create rich gradients
     const incomeGrad = ctx.createLinearGradient(0, 0, 0, 300);
-    incomeGrad.addColorStop(0, '#00B4D8');
-    incomeGrad.addColorStop(1, 'rgba(0, 119, 182, 0.2)');
+    incomeGrad.addColorStop(0, '#a855f7');
+    incomeGrad.addColorStop(1, 'rgba(124, 58, 237, 0.2)');
 
     const expenseGrad = ctx.createLinearGradient(0, 0, 0, 300);
-    expenseGrad.addColorStop(0, '#0077B6');
-    expenseGrad.addColorStop(1, 'rgba(0, 119, 182, 0.2)');
+    expenseGrad.addColorStop(0, '#7c3aed');
+    expenseGrad.addColorStop(1, 'rgba(124, 58, 237, 0.2)');
 
     if (window._finCashFlowChart) window._finCashFlowChart.destroy();
     window._finCashFlowChart = new Chart(canvas, {
@@ -522,8 +522,8 @@ const Finances = {
             label: 'Receitas',
             data: incomeData,
             backgroundColor: incomeGrad,
-            hoverBackgroundColor: '#0077B6',
-            borderColor: '#90E0EF',
+            hoverBackgroundColor: '#7c3aed',
+            borderColor: '#e9d5ff',
             borderWidth: 1,
             borderRadius: 6,
             borderSkipped: false,
@@ -534,8 +534,8 @@ const Finances = {
             label: 'Despesas',
             data: expenseData,
             backgroundColor: expenseGrad,
-            hoverBackgroundColor: '#023E8A',
-            borderColor: '#CAF0F8',
+            hoverBackgroundColor: '#5b21b6',
+            borderColor: '#f3e8ff',
             borderWidth: 1,
             borderRadius: 6,
             borderSkipped: false,
@@ -555,8 +555,8 @@ const Finances = {
           legend: { display: false },
           tooltip: {
             backgroundColor: 'rgba(3, 4, 94, 0.95)',
-            titleColor: '#CAF0F8', 
-            bodyColor: '#90E0EF',
+            titleColor: '#f3e8ff', 
+            bodyColor: '#e9d5ff',
             borderColor: 'rgba(255,255,255,0.1)', 
             borderWidth: 1, 
             cornerRadius: 8, 
@@ -569,15 +569,15 @@ const Finances = {
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: 'Inter' } } 
+            ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif" } } 
           },
           y: {
             beginAtZero: true,
             grid: {
-              color: 'rgba(144, 224, 239, 0.05)',
+              color: 'rgba(233, 213, 255, 0.05)',
               drawBorder: false
             },
-            ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: 'Inter' }, callback: v => 'R$' + v, padding: 10 },
+            ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif" }, callback: v => 'R$' + v, padding: 10 },
             border: { display: false }
           }
         }

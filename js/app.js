@@ -106,7 +106,7 @@ const App = {
 
     // Use Korhaven accent colors: blue, purple, light blue, white
     const colors = [
-      'rgba(83, 109, 255, 0.7)',  // accent (blue)
+      'rgba(147, 51, 234, 0.7)',  // accent (blue)
       'rgba(0, 210, 255, 0.6)',   // cyan
       'rgba(167, 139, 250, 0.6)', // purple
       'rgba(255, 255, 255, 0.3)'  // subtle white
@@ -205,8 +205,8 @@ const App = {
         vy: (Math.random() - 0.5) * 0.8,
         radius: Math.random() * 3 + 1,
         // Bright blue color (accent)
-        color: 'rgba(0, 150, 199, 0.4)',
-        glow: 'rgba(0, 150, 199, 0.8)'
+        color: 'rgba(147, 51, 234, 0.4)',
+        glow: 'rgba(147, 51, 234, 0.8)'
       });
     }
 
