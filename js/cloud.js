@@ -216,6 +216,7 @@ const Cloud = {
     const accessToken = params.get('access_token');
     const refreshToken = params.get('refresh_token') || '';
     const expiresIn = parseInt(params.get('expires_in') || '3600', 10);
+    const flowType = params.get('type') || '';
     if (!accessToken) return { handled: false };
 
     try {
@@ -254,9 +255,52 @@ const Cloud = {
       }
 
       try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
-      return { handled: true, ok: true };
+      return { handled: true, ok: true, isRecovery: flowType === 'recovery' };
     } catch (e) {
       return { handled: true, ok: false, error: 'Erro ao finalizar login com Google.' };
+    }
+  },
+
+  async requestPasswordReset(email) {
+    try {
+      const redirectTo = window.location.origin + window.location.pathname;
+      const resp = await fetch(`${this.URL}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
+        method: 'POST',
+        headers: this._headers(),
+        body: JSON.stringify({ email })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        return { ok: false, error: this._friendlyAuthError(data.msg || data.error_description || data.error) };
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: 'Sem conexão com a internet.' };
+    }
+  },
+
+  async updatePassword(newPassword) {
+    const token = await this.ensureValidToken();
+    if (!token) {
+      return { ok: false, error: 'Sessão de recuperação expirada. Solicite um novo link.' };
+    }
+    try {
+      const resp = await fetch(`${this.URL}/auth/v1/user`, {
+        method: 'PUT',
+        headers: this._headers(token),
+        body: JSON.stringify({ password: newPassword })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        return { ok: false, error: this._friendlyAuthError(data.msg || data.error_description || data.error) };
+      }
+      const session = this.getSession();
+      if (session) {
+        this.setSession({ ...session, user: data });
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: 'Sem conexão com a internet.' };
     }
   },
 

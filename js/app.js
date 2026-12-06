@@ -483,6 +483,11 @@ const App = {
       const oauth = await Cloud.handleOAuthCallback();
       if (oauth.handled) {
         if (oauth.ok) {
+          if (oauth.isRecovery) {
+            authScreen.classList.remove('hidden');
+            this.showResetPasswordForm();
+            return;
+          }
           this.updateProfileUI();
           this.renderCurrentPage();
           this.unlockApp();
@@ -519,28 +524,29 @@ const App = {
     Cloud.signInWithGoogle();
   },
 
+  _hideAllAuthForms() {
+    ['auth-login-form', 'auth-register-form', 'auth-quick-login', 'auth-forgot-form', 'auth-reset-form'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+  },
+
   showRegisterForm() {
-    const loginForm = document.getElementById('auth-login-form');
+    this._hideAllAuthForms();
     const registerForm = document.getElementById('auth-register-form');
-    const quickLogin = document.getElementById('auth-quick-login');
     const subtitle = document.getElementById('auth-subtitle');
-    if (loginForm) loginForm.style.display = 'none';
-    if (quickLogin) quickLogin.style.display = 'none';
     if (registerForm) registerForm.style.display = 'block';
     if (subtitle) subtitle.textContent = 'Crie sua conta segura na nuvem';
   },
 
   showQuickLoginForm() {
-    const loginForm = document.getElementById('auth-login-form');
-    const registerForm = document.getElementById('auth-register-form');
+    this._hideAllAuthForms();
     const quickLogin = document.getElementById('auth-quick-login');
     const subtitle = document.getElementById('auth-subtitle');
     const settings = Store.settings.get();
     const name = settings.userName || 'Usuário';
     const avatar = settings.avatarImage;
 
-    if (loginForm) loginForm.style.display = 'none';
-    if (registerForm) registerForm.style.display = 'none';
     if (quickLogin) quickLogin.style.display = 'block';
 
     const nameEl = document.getElementById('auth-quick-name');
@@ -567,17 +573,80 @@ const App = {
   },
 
   showFullLoginForm() {
+    this._hideAllAuthForms();
     const loginForm = document.getElementById('auth-login-form');
-    const registerForm = document.getElementById('auth-register-form');
-    const quickLogin = document.getElementById('auth-quick-login');
     const backBtn = document.getElementById('auth-back-to-quick');
     const subtitle = document.getElementById('auth-subtitle');
 
-    if (quickLogin) quickLogin.style.display = 'none';
-    if (registerForm) registerForm.style.display = 'none';
     if (loginForm) loginForm.style.display = 'block';
-    if (backBtn) backBtn.style.display = 'flex';
+    if (backBtn) backBtn.style.display = (typeof Cloud !== 'undefined' && Cloud.hasSession()) ? 'flex' : 'none';
     if (subtitle) subtitle.textContent = 'Acesse com seu email e senha';
+  },
+
+  showForgotPasswordForm() {
+    this._hideAllAuthForms();
+    const forgotForm = document.getElementById('auth-forgot-form');
+    const forgotEmail = document.getElementById('auth-forgot-email');
+    const loginEmail = document.getElementById('auth-login-email');
+    const subtitle = document.getElementById('auth-subtitle');
+    if (forgotForm) forgotForm.style.display = 'block';
+    if (forgotEmail && !forgotEmail.value && loginEmail && loginEmail.value) {
+      forgotEmail.value = loginEmail.value.trim();
+    }
+    if (subtitle) subtitle.textContent = 'Recupere o acesso à sua conta';
+  },
+
+  showResetPasswordForm() {
+    this._hideAllAuthForms();
+    const resetForm = document.getElementById('auth-reset-form');
+    const subtitle = document.getElementById('auth-subtitle');
+    if (resetForm) resetForm.style.display = 'block';
+    if (subtitle) subtitle.textContent = 'Defina sua nova senha';
+  },
+
+  async handleForgotPassword() {
+    const emailInput = document.getElementById('auth-forgot-email')?.value.trim();
+    const btn = document.getElementById('auth-forgot-submit');
+    if (!emailInput) {
+      Utils.toast('Digite o email da sua conta', 'error');
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Enviando...'; }
+    const res = await Cloud.requestPasswordReset(emailInput);
+    if (btn) { btn.disabled = false; btn.textContent = 'Enviar link de recuperação'; }
+
+    if (res.ok) {
+      Utils.toast('Link enviado! Confira seu email (inclusive o spam).', 'success');
+      this.showFullLoginForm();
+    } else {
+      Utils.toast(res.error || 'Não foi possível enviar o link.', 'error');
+    }
+  },
+
+  async handleResetPassword() {
+    const pass = document.getElementById('auth-reset-pass')?.value.trim() || '';
+    const confirm = document.getElementById('auth-reset-pass-confirm')?.value.trim() || '';
+    const btn = document.getElementById('auth-reset-submit');
+    if (pass.length < 6) {
+      Utils.toast('A senha precisa ter pelo menos 6 caracteres.', 'warning');
+      return;
+    }
+    if (pass !== confirm) {
+      Utils.toast('As senhas não coincidem.', 'error');
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Salvando...'; }
+    const res = await Cloud.updatePassword(pass);
+    if (btn) { btn.disabled = false; btn.textContent = 'Salvar nova senha e entrar'; }
+
+    if (res.ok) {
+      Utils.toast('Senha atualizada com sucesso!', 'success');
+      this.updateProfileUI();
+      this.renderCurrentPage();
+      this.unlockApp();
+    } else {
+      Utils.toast(res.error || 'Erro ao atualizar senha.', 'error');
+    }
   },
 
   async handleQuickLogin() {
