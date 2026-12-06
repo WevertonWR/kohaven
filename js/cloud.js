@@ -304,6 +304,80 @@ const Cloud = {
     }
   },
 
+  async authHeaders(extra = {}) {
+    const token = await this.ensureValidToken();
+    const h = { ...extra };
+    if (token) h['Authorization'] = `Bearer ${token}`;
+    return h;
+  },
+
+  _bytesToB64(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  },
+
+  _b64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  },
+
+  async _deriveUserKey(userId, saltBytes) {
+    const enc = new TextEncoder();
+    const material = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(`korhaven-e2e-v1:${userId}:${this.KEY}`),
+      'PBKDF2',
+      false,
+      ['deriveKey']
+    );
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: saltBytes, iterations: 100000, hash: 'SHA-256' },
+      material,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  },
+
+  async _encryptPayload(obj, userId) {
+    if (!window.crypto || !crypto.subtle || !userId) return obj;
+    try {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await this._deriveUserKey(userId, salt);
+      const plainBytes = new TextEncoder().encode(JSON.stringify(obj));
+      const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plainBytes);
+      return {
+        __enc: 'aes-gcm-v1',
+        v: 1,
+        salt: this._bytesToB64(salt),
+        iv: this._bytesToB64(iv),
+        ct: this._bytesToB64(new Uint8Array(cipherBuf))
+      };
+    } catch (e) {
+      return obj;
+    }
+  },
+
+  async _decryptPayload(payload, userId) {
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.__enc !== 'aes-gcm-v1') return payload;
+    if (!window.crypto || !crypto.subtle || !userId) return null;
+    try {
+      const salt = this._b64ToBytes(payload.salt);
+      const iv = this._b64ToBytes(payload.iv);
+      const ct = this._b64ToBytes(payload.ct);
+      const key = await this._deriveUserKey(userId, salt);
+      const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    } catch (e) {
+      return null;
+    }
+  },
+
   async _fetchCloudPayload(token, userId) {
     const resp = await fetch(
       `${this.URL}/rest/v1/korhaven_user_data?user_id=eq.${encodeURIComponent(userId)}&select=payload`,
@@ -311,7 +385,8 @@ const Cloud = {
     );
     if (!resp.ok) return null;
     const rows = await resp.json().catch(() => []);
-    return (Array.isArray(rows) && rows[0] && rows[0].payload) ? rows[0].payload : null;
+    const raw = (Array.isArray(rows) && rows[0] && rows[0].payload) ? rows[0].payload : null;
+    return raw ? await this._decryptPayload(raw, userId) : null;
   },
 
   _applyPayload(payload) {
@@ -357,7 +432,8 @@ const Cloud = {
     const s = this.getSession();
     if (!token || !s?.user?.id) return false;
 
-    const payload = Store.exportCloudSafe ? Store.exportCloudSafe() : {};
+    const rawPayload = Store.exportCloudSafe ? Store.exportCloudSafe() : {};
+    const payload = await this._encryptPayload(rawPayload, s.user.id);
     try {
       const resp = await fetch(`${this.URL}/rest/v1/korhaven_user_data`, {
         method: 'POST',

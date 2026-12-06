@@ -242,7 +242,8 @@ const KorhavenLogs = {
     }
     box.innerHTML = `<div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 0.82rem;">Carregando logs do servidor...</div>`;
     try {
-      const res = await fetch(`${baseUrl}/logs`);
+      const headers = (typeof Cloud !== 'undefined' && Cloud.authHeaders) ? await Cloud.authHeaders() : {};
+      const res = await fetch(`${baseUrl}/logs`, { headers });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const logs = Array.isArray(data.logs) ? data.logs.slice().reverse() : [];

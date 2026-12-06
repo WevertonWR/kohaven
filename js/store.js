@@ -35,31 +35,19 @@ const Store = {
   // ============================================
   auth: {
     isSetup() {
-      return !!Store._get('auth_pass');
+      // Remove legacy base64 password if present on device
+      try { localStorage.removeItem('korhaven_auth_pass'); } catch (e) {}
+      return !!Store._get('auth_email');
     },
-    
-    // Using simple base64 for local obfuscation (not real security, since data is local anyway)
-    _hash(str) {
-      return btoa(unescape(encodeURIComponent(str)));
+
+    setCredentials(email) {
+      if (email) Store._set('auth_email', email);
+      try { localStorage.removeItem('korhaven_auth_pass'); } catch (e) {}
     },
-    
-    setCredentials(email, password) {
-      Store._set('auth_email', email);
-      Store._set('auth_pass', this._hash(password));
-    },
-    
-    verifyCredentials(email, password) {
-      const savedEmail = Store._get('auth_email');
-      const savedPass = Store._get('auth_pass');
-      
-      // Se não havia email salvo (conta criada na versão anterior), aceitamos apenas a senha
-      // e salvamos o email agora para os próximos acessos.
-      if (!savedEmail && savedPass === this._hash(password)) {
-        if (email) Store._set('auth_email', email);
-        return true;
-      }
-      
-      return savedEmail === email && savedPass === this._hash(password);
+
+    verifyCredentials() {
+      // Auth is verified server-side by Supabase Auth (bcrypt + JWT)
+      return false;
     }
   },
 

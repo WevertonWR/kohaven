@@ -501,9 +501,12 @@ const PWA = {
     if (!sub) return { synced: false, reason: 'no_subscription' };
 
     const reminders = this._collectRemindersPayload();
+    const syncHeaders = (typeof Cloud !== 'undefined' && Cloud.authHeaders)
+      ? await Cloud.authHeaders({ 'Content-Type': 'application/json' })
+      : { 'Content-Type': 'text/plain;charset=UTF-8' };
     const res = await fetch(`${baseUrl}/sync`, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      headers: syncHeaders,
       body: JSON.stringify({
         deviceId: cfg.deviceId,
         subscription: sub.toJSON ? sub.toJSON() : sub,
@@ -579,9 +582,12 @@ const PWA = {
     // Enviar push de teste real e verificar status do serviço FCM/APNs
     let testRes;
     try {
+      const testHeaders = (typeof Cloud !== 'undefined' && Cloud.authHeaders)
+        ? await Cloud.authHeaders({ 'Content-Type': 'application/json' })
+        : { 'Content-Type': 'text/plain;charset=UTF-8' };
       testRes = await fetch(`${baseUrl}/test`, {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        headers: testHeaders,
         body: JSON.stringify({ subscription: sub.toJSON ? sub.toJSON() : sub })
       });
     } catch (e) {
@@ -642,7 +648,8 @@ const PWA = {
     if (cfg.workerUrl) {
       const fb = document.getElementById('pwa-push-feedback');
       const base = cfg.workerUrl.trim().replace(/\/+$/, '');
-      fetch(`${base}/status?deviceId=${encodeURIComponent(cfg.deviceId)}`)
+      Promise.resolve((typeof Cloud !== 'undefined' && Cloud.authHeaders) ? Cloud.authHeaders() : {})
+        .then(statusHeaders => fetch(`${base}/status?deviceId=${encodeURIComponent(cfg.deviceId)}`, { headers: statusHeaders }))
         .then(r => r.json())
         .then(st => {
           if (!fb || !st.ok) return;

@@ -3,17 +3,81 @@
    Zero dependências externas (Web Crypto nativo)
    ============================================ */
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type'
-};
+const ALLOWED_ORIGINS = [
+  'https://kohavenapp.vercel.app',
+  'https://wevertonwr.github.io'
+];
 
-function jsonResponse(data, status = 200) {
+function getCorsHeaders(request) {
+  const origin = request ? (request.headers.get('Origin') || '') : '';
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  const allowOrigin = (ALLOWED_ORIGINS.includes(origin) || isLocal) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Vary': 'Origin'
+  };
+}
+
+function jsonResponse(data, status = 200, request = null, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS }
+    headers: { 'Content-Type': 'application/json', ...getCorsHeaders(request), ...extraHeaders }
   });
+}
+
+async function verifySupabaseAuth(request, env) {
+  const auth = request.headers.get('Authorization') || '';
+  const match = auth.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+  const token = match[1].trim();
+  if (!token) return null;
+
+  const sbUrl = env.SUPABASE_URL || 'https://jiverhdkghqhasqiwxmu.supabase.co';
+  const sbKey = env.SUPABASE_ANON_KEY || 'sb_publishable_d1TUTrPL7tZow75uGtRqpA_yernbS71';
+  try {
+    const resp = await fetch(`${sbUrl}/auth/v1/user`, {
+      headers: {
+        'apikey': sbKey,
+        'Authorization': `Bearer ${token}`
+      }
+    });
+    if (!resp.ok) return null;
+    const user = await resp.json();
+    return (user && user.id) ? user : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function checkRateLimit(request, bucket, maxRequests, windowSeconds) {
+  try {
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const cache = caches.default;
+    const cacheKey = new Request(`https://ratelimit.korhaven.internal/${bucket}/${encodeURIComponent(ip)}`);
+    const hit = await cache.match(cacheKey);
+    const now = Math.floor(Date.now() / 1000);
+    let state = { count: 0, resetAt: now + windowSeconds };
+    if (hit) {
+      const parsed = await hit.json().catch(() => null);
+      if (parsed && parsed.resetAt > now) state = parsed;
+    }
+    state.count += 1;
+    const ttl = Math.max(1, state.resetAt - now);
+    await cache.put(
+      cacheKey,
+      new Response(JSON.stringify(state), {
+        headers: { 'Cache-Control': `max-age=${ttl}`, 'Content-Type': 'application/json' }
+      })
+    );
+    if (state.count > maxRequests) {
+      return { limited: true, retryAfter: ttl };
+    }
+    return { limited: false, remaining: Math.max(0, maxRequests - state.count) };
+  } catch (e) {
+    return { limited: false };
+  }
 }
 
 function b64uEncode(bytes) {
@@ -216,14 +280,49 @@ async function appendServerLog(env, level, category, message, detail = null) {
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      return new Response(null, { status: 204, headers: getCorsHeaders(request) });
     }
 
     const url = new URL(request.url);
 
+    // Chave pública VAPID é pública por padrão do protocolo Web Push
+    if (request.method === 'GET' && url.pathname === '/vapid-public-key') {
+      const rl = await checkRateLimit(request, 'vapid', 30, 60);
+      if (rl.limited) return jsonResponse({ error: 'Muitas requisições. Tente em instantes.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+      if (!env.VAPID_PUBLIC_KEY) {
+        return jsonResponse({ error: 'VAPID_PUBLIC_KEY não configurada no Worker.' }, 500, request);
+      }
+      return jsonResponse({ publicKey: env.VAPID_PUBLIC_KEY }, 200, request);
+    }
+
+    // Todas as rotas operacionais exigem JWT válido do Supabase Auth
+    const protectedRoutes = ['/search', '/sync', '/test', '/logs', '/status'];
+    if (protectedRoutes.includes(url.pathname)) {
+      const user = await verifySupabaseAuth(request, env);
+      if (!user) {
+        return jsonResponse({ ok: false, error: 'Não autorizado. Faça login para acessar.' }, 401, request);
+      }
+
+      if (request.method === 'GET' && url.pathname === '/search') {
+        const rl = await checkRateLimit(request, `search:${user.id}`, 30, 60);
+        if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /search.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+      } else if (request.method === 'POST' && url.pathname === '/sync') {
+        const rl = await checkRateLimit(request, `sync:${user.id}`, 20, 60);
+        if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /sync.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+      } else if (request.method === 'POST' && url.pathname === '/test') {
+        const rl = await checkRateLimit(request, `test:${user.id}`, 5, 60);
+        if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /test.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+      } else if (request.method === 'GET' && (url.pathname === '/logs' || url.pathname === '/status')) {
+        const rl = await checkRateLimit(request, `meta:${user.id}`, 25, 60);
+        if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+      }
+
+      request._authUser = user;
+    }
+
     if (request.method === 'GET' && url.pathname === '/search') {
       const q = (url.searchParams.get('q') || '').trim();
-      if (!q) return jsonResponse({ ok: false, error: 'Parâmetro q obrigatório.' }, 400);
+      if (!q) return jsonResponse({ ok: false, error: 'Parâmetro q obrigatório.' }, 400, request);
       const decodeXml = (s) => String(s || '')
         .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
         .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -263,24 +362,22 @@ export default {
       }).catch(() => []);
 
       const [news, web] = await Promise.all([newsPromise, ddgPromise]);
-      return jsonResponse({ ok: true, query: q, news, web });
-    }
-
-    if (request.method === 'GET' && url.pathname === '/vapid-public-key') {
-      if (!env.VAPID_PUBLIC_KEY) {
-        return jsonResponse({ error: 'VAPID_PUBLIC_KEY não configurada no Worker.' }, 500);
-      }
-      return jsonResponse({ publicKey: env.VAPID_PUBLIC_KEY });
+      return jsonResponse({ ok: true, query: q, news, web }, 200, request);
     }
 
     if (request.method === 'POST' && url.pathname === '/sync') {
       const body = await request.json();
       if (!body.deviceId || !body.subscription || !body.subscription.endpoint) {
-        return jsonResponse({ error: 'deviceId e subscription são obrigatórios.' }, 400);
+        return jsonResponse({ error: 'deviceId e subscription são obrigatórios.' }, 400, request);
       }
+      const userId = request._authUser.id;
       const key = `device:${body.deviceId}`;
       const existing = await env.KORHAVEN_PUSH_KV.get(key, { type: 'json' });
+      if (existing && existing.userId && existing.userId !== userId) {
+        return jsonResponse({ error: 'Acesso negado a este dispositivo.' }, 403, request);
+      }
       const record = {
+        userId,
         deviceId: body.deviceId,
         subscription: body.subscription,
         timezoneOffset: Number.isFinite(body.timezoneOffset) ? body.timezoneOffset : -180,
@@ -290,13 +387,13 @@ export default {
       };
       await env.KORHAVEN_PUSH_KV.put(key, JSON.stringify(record));
       await appendServerLog(env, 'success', 'push', `Sync recebido (${record.reminders.length} lembretes)`, { deviceId: body.deviceId });
-      return jsonResponse({ ok: true, count: record.reminders.length });
+      return jsonResponse({ ok: true, count: record.reminders.length }, 200, request);
     }
 
     if (request.method === 'POST' && url.pathname === '/test') {
       const body = await request.json();
       if (!body.subscription || !body.subscription.endpoint) {
-        return jsonResponse({ error: 'subscription obrigatória.' }, 400);
+        return jsonResponse({ error: 'subscription obrigatória.' }, 400, request);
       }
       const status = await sendWebPush(
         body.subscription,
@@ -308,12 +405,12 @@ export default {
         env
       );
       await appendServerLog(env, status >= 200 && status < 300 ? 'success' : 'error', 'push', `Push de teste -> HTTP ${status}`);
-      return jsonResponse({ ok: status >= 200 && status < 300, status });
+      return jsonResponse({ ok: status >= 200 && status < 300, status }, 200, request);
     }
 
     if (request.method === 'GET' && url.pathname === '/logs') {
       const logs = await env.KORHAVEN_PUSH_KV.get('meta:logs', { type: 'json' });
-      return jsonResponse({ ok: true, logs: Array.isArray(logs) ? logs : [] });
+      return jsonResponse({ ok: true, logs: Array.isArray(logs) ? logs : [] }, 200, request);
     }
 
     if (request.method === 'GET' && url.pathname === '/status') {
@@ -322,18 +419,19 @@ export default {
       const record = deviceId
         ? await env.KORHAVEN_PUSH_KV.get(`device:${deviceId}`, { type: 'json' })
         : null;
+      const ownRecord = (record && (!record.userId || record.userId === request._authUser.id)) ? record : null;
       return jsonResponse({
         ok: true,
         lastCron,
-        device: record ? {
-          updatedAt: record.updatedAt,
-          timezoneOffset: record.timezoneOffset,
-          reminders: record.reminders || []
+        device: ownRecord ? {
+          updatedAt: ownRecord.updatedAt,
+          timezoneOffset: ownRecord.timezoneOffset,
+          reminders: ownRecord.reminders || []
         } : null
-      });
+      }, 200, request);
     }
 
-    return jsonResponse({ ok: true, service: 'korhaven-push' });
+    return jsonResponse({ ok: true, service: 'korhaven-push' }, 200, request);
   },
 
   async scheduled(event, env) {

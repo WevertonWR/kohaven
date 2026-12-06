@@ -4035,8 +4035,11 @@ const HavenAI = {
         const workerUrl = (typeof Store !== 'undefined' && Store.pwa && Store.pwa.getConfig)
           ? String(Store.pwa.getConfig().workerUrl || '').replace(/\/+$/, '')
           : '';
+        const workerHeaders = (workerUrl && typeof Cloud !== 'undefined' && Cloud.authHeaders)
+          ? await Cloud.authHeaders()
+          : {};
         const workerTask = workerUrl
-          ? fetch(`${workerUrl}/search?q=${encodeURIComponent(consulta)}`).then(r => r.ok ? r.json() : null).catch(() => null)
+          ? fetch(`${workerUrl}/search?q=${encodeURIComponent(consulta)}`, { headers: workerHeaders }).then(r => r.ok ? r.json() : null).catch(() => null)
           : Promise.resolve(null);
 
         const hnTask = fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(consulta)}&tags=story&hitsPerPage=4`)
