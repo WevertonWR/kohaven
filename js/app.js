@@ -61,17 +61,6 @@ const App = {
       }
     });
 
-    // Horizontal scroll for top navigation
-    const sidebarNav = document.getElementById('sidebar-nav');
-    if (sidebarNav) {
-      sidebarNav.addEventListener('wheel', (e) => {
-        if (e.deltaY !== 0) {
-          e.preventDefault();
-          sidebarNav.scrollLeft += e.deltaY;
-        }
-      }, { passive: false });
-    }
-
     // Start splash particles
     this._initSplashParticles();
 
