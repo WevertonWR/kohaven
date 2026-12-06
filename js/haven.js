@@ -4726,7 +4726,17 @@ const HavenBrain = {
       vid.autoplay = true;
       vid.preload = 'auto';
       vid.playbackRate = 0.65;
+      vid.style.cssText = 'position:absolute;left:50%;top:48%;pointer-events:none;z-index:0;mix-blend-mode:screen;filter:hue-rotate(42deg) saturate(1.35) brightness(1.06);transform:translate3d(-50%,-50%,0);will-change:transform;border-radius:12px;';
       this._brainVideo = vid;
+    }
+    const canvas = document.getElementById(this._canvasId);
+    if (canvas && canvas.parentElement) {
+      canvas.style.position = 'relative';
+      canvas.style.zIndex = '1';
+      if (this._brainVideo.parentElement !== canvas.parentElement) {
+        canvas.parentElement.style.backgroundColor = '#000000';
+        canvas.parentElement.insertBefore(this._brainVideo, canvas);
+      }
     }
     this._brainVideo.playbackRate = 0.65;
     this._brainVideo.play().catch(() => {});
@@ -4777,10 +4787,14 @@ const HavenBrain = {
       this._rotYOffset += dx * 0.008;
       this._rotXOffset = Math.max(-0.22, Math.min(0.22, this._rotXOffset + dy * 0.003));
 
-      // Rotação 360° instantânea pelo cache de frames (zero travamento de MP4!)
-      const frameStep = (dx / Math.max(220, w)) * 60;
-      this._frameCursor = ((this._frameCursor + frameStep) % 60 + 60) % 60;
-      this._spinVel = frameStep * 0.65;
+      // Scrub suave no vídeo nativo sem engasgar o decoder no iOS
+      const vid = this._brainVideo;
+      const now = performance.now();
+      if (vid && vid.duration && isFinite(vid.duration) && (!this._lastSeekAt || now - this._lastSeekAt > 45)) {
+        this._lastSeekAt = now;
+        const deltaSec = (dx / Math.max(220, w)) * vid.duration;
+        vid.currentTime = ((vid.currentTime + deltaSec) % vid.duration + vid.duration) % vid.duration;
+      }
     }, { passive: true });
 
     const endDrag = (e) => {
@@ -5546,7 +5560,7 @@ const HavenBrain = {
   },
 
   _draw(canvas) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = canvas.clientWidth || window.innerWidth || 390;
     const h = canvas.clientHeight || window.innerHeight || 700;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -5587,9 +5601,8 @@ const HavenBrain = {
     const baseScale = Math.min(w, h) * 0.25;
     const scale = baseScale * (1 + Math.sin(this._brainPulse * Math.PI * 0.5) * 0.032);
 
-    // 0) Fundo preto puro e limpo com aura roxa em cache (sem alocar gradiente todo frame)
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, w, h);
+    // 0) Limpa o canvas mantendo transparência sobre o vídeo nativo de fundo
+    ctx.clearRect(0, 0, w, h);
     if (!this._auraCache || this._auraW !== w || this._auraH !== h) {
       this._auraW = w;
       this._auraH = h;
@@ -5673,63 +5686,22 @@ const HavenBrain = {
 
     if (this._brainVideo && this._brainVideo.readyState >= 2 && this._brainVideo.videoWidth > 0) {
       const vid = this._brainVideo;
-      const vw = vid.videoWidth;
-      const vh = vid.videoHeight;
-
-      if (this._framesCount < 24 && vid.paused) {
+      if (vid.paused && !this._isDragging) {
         vid.play().catch(() => {});
       }
-
-      // Captura passiva de até 24 frames (300px, roxo pré-aplicado) para zero peso de GPU/memória no mobile
-      if (vid.duration && isFinite(vid.duration) && this._framesCount < 24) {
-        const slot = Math.floor((vid.currentTime / vid.duration) * 24) % 24;
-        if (!this._frames[slot]) {
-          const fc = document.createElement('canvas');
-          const cw = 300;
-          const ch = Math.max(100, Math.round(cw * (vh / vw)));
-          fc.width = cw;
-          fc.height = ch;
-          const fctx = fc.getContext('2d');
-          if ('filter' in fctx) {
-            fctx.filter = 'hue-rotate(42deg) saturate(1.35) brightness(1.04)';
-          }
-          fctx.drawImage(vid, 0, 0, cw, ch);
-          if (!('filter' in fctx) || fctx.filter === 'none') {
-            fctx.globalCompositeOperation = 'color';
-            fctx.fillStyle = 'rgba(168, 85, 247, 0.85)';
-            fctx.fillRect(0, 0, cw, ch);
-          }
-          this._frames[slot] = fc;
-          this._framesCount++;
-        }
-      } else if (this._framesCount >= 24 && !vid.paused) {
-        // Todos os 24 frames em cache: pausa decodificação H.264 em segundo plano
-        vid.pause();
-      }
-
-      let sourceImg = vid;
-      if (this._framesCount >= 18) {
-        const idx = Math.floor((((this._frameCursor % 60) + 60) % 60) * 0.4) % 24;
-        for (let off = 0; off < 24; off++) {
-          const cand = this._frames[(idx + off) % 24];
-          if (cand) { sourceImg = cand; break; }
-        }
-      } else if (!this._isDragging && vid.duration) {
-        this._frameCursor = (vid.currentTime / vid.duration) * 60;
-      }
-
-      const drawH = scale * 2.55;
+      const vw = vid.videoWidth;
+      const vh = vid.videoHeight;
+      const drawH = baseScale * 2.55;
       const drawW = drawH * (vw / vh);
       const tiltY = (this._rotXOffset || 0) * scale * 0.24;
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.drawImage(sourceImg, cx - drawW * 0.5, cy - drawH * 0.5 + tiltY, drawW, drawH);
-      if (this._brainPulse > 0.02) {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = Math.min(0.58, this._brainPulse * 0.48);
-        ctx.drawImage(sourceImg, cx - drawW * 0.5, cy - drawH * 0.5 + tiltY, drawW, drawH);
+      const pulseScale = (1 + Math.sin(this._brainPulse * Math.PI * 0.5) * 0.032).toFixed(4);
+      if (this._lastVidW !== drawW || this._lastVidH !== drawH) {
+        this._lastVidW = drawW;
+        this._lastVidH = drawH;
+        vid.style.width = `${Math.round(drawW)}px`;
+        vid.style.height = `${Math.round(drawH)}px`;
       }
-      ctx.restore();
+      vid.style.transform = `translate3d(-50%, calc(-50% + ${tiltY.toFixed(1)}px), 0) scale(${pulseScale})`;
     } else if (this._renderWebGL(glDrawSize * dpr, cosY, sinY, cosX, sinX, hitX, hitY, hitLife)) {
       ctx.drawImage(this._glCanvas, cx - glDrawSize * 0.5, cy - glDrawSize * 0.5, glDrawSize, glDrawSize);
     } else if (this._meshVerts && this._meshVerts.length > 0 && this._meshTris && this._meshTris.length > 0) {
@@ -6227,7 +6199,7 @@ const HavenVaultAnim = {
   },
 
   _draw(canvas) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = canvas.clientWidth || window.innerWidth || 390;
     const h = canvas.clientHeight || window.innerHeight || 700;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
