@@ -71,11 +71,17 @@ const Cloud = {
     const m = String(msg || '').toLowerCase();
     if (m.includes('invalid login credentials')) return 'Email ou senha incorretos.';
     if (m.includes('user already registered') || m.includes('already been registered')) return 'Este email já possui conta. Faça login.';
-    if (m.includes('password should be at least')) return 'A senha precisa ter pelo menos 6 caracteres.';
-    if (m.includes('email not confirmed')) return 'Confirme seu email antes de entrar (veja sua caixa de entrada).';
-    if (m.includes('invalid email') || m.includes('unable to validate email')) return 'Digite um email válido.';
+    if (m.includes('password should be at least') || m.includes('weak_password') || m.includes('weak password')) return 'A senha precisa ter pelo menos 6 caracteres.';
+    if (m.includes('same_password') || m.includes('different from the old password')) return 'A nova senha precisa ser diferente da atual.';
+    if (m.includes('email not confirmed')) return 'Confirme seu email antes de entrar (veja sua caixa de entrada ou spam).';
+    if (m.includes('invalid email') || m.includes('unable to validate email') || (m.includes('email address') && m.includes('invalid'))) {
+      return 'Endereço de email inválido. Confira se digitou corretamente (ex: @gmail.com).';
+    }
+    if (m.includes('provider is not enabled') || m.includes('unsupported provider')) return 'Login com Google ainda não foi ativado no Supabase.';
+    if (m.includes('signup') && m.includes('disabled')) return 'Novos cadastros estão desativados no momento.';
     if (m.includes('rate limit') || m.includes('too many requests')) return 'Muitas tentativas seguidas. Aguarde 1 minuto e tente novamente.';
-    return msg || 'Erro ao conectar com o servidor.';
+    if (m.includes('network') || m.includes('failed to fetch')) return 'Sem conexão com a internet.';
+    return msg ? `Não foi possível autenticar: ${msg}` : 'Erro ao conectar com o servidor.';
   },
 
   async ensureValidToken() {
