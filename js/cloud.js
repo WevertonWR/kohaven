@@ -189,6 +189,71 @@ const Cloud = {
     }
   },
 
+  signInWithGoogle() {
+    const redirectTo = window.location.origin + window.location.pathname;
+    const authUrl = `${this.URL}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectTo)}`;
+    window.location.href = authUrl;
+  },
+
+  async handleOAuthCallback() {
+    const hash = window.location.hash || '';
+    if (!hash.includes('access_token=') && !hash.includes('error_description=')) {
+      return { handled: false };
+    }
+    const params = new URLSearchParams(hash.replace(/^#/, ''));
+    const errDesc = params.get('error_description');
+    if (errDesc) {
+      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+      return { handled: true, ok: false, error: this._friendlyAuthError(errDesc) };
+    }
+
+    const accessToken = params.get('access_token');
+    const refreshToken = params.get('refresh_token') || '';
+    const expiresIn = parseInt(params.get('expires_in') || '3600', 10);
+    if (!accessToken) return { handled: false };
+
+    try {
+      const userResp = await fetch(`${this.URL}/auth/v1/user`, {
+        headers: this._headers(accessToken)
+      });
+      if (!userResp.ok) return { handled: true, ok: false, error: 'Falha ao validar sessão do Google.' };
+      const user = await userResp.json();
+
+      const prevUid = localStorage.getItem(this.UID_KEY);
+      const newUid = user?.id;
+      this.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        expires_in: expiresIn,
+        user
+      });
+
+      const cloudPayload = await this._fetchCloudPayload(accessToken, newUid);
+      if (cloudPayload && typeof cloudPayload === 'object' && Object.keys(cloudPayload).length > 0) {
+        if (typeof Store !== 'undefined' && Store.clearCloudData) Store.clearCloudData();
+        this._applyPayload(cloudPayload);
+      } else {
+        if (prevUid && newUid && prevUid !== newUid && typeof Store !== 'undefined' && Store.clearCloudData) {
+          Store.clearCloudData();
+        }
+        const gName = user?.user_metadata?.full_name || user?.user_metadata?.name || 'Usuário';
+        if (typeof Store !== 'undefined') {
+          const curSettings = Store.settings.get();
+          if (!curSettings.userName || curSettings.userName === 'Usuário') {
+            Store.settings.save({ userName: gName });
+          }
+          if (user?.email) Store._set('auth_email', user.email);
+        }
+        await this.pushNow();
+      }
+
+      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+      return { handled: true, ok: true };
+    } catch (e) {
+      return { handled: true, ok: false, error: 'Erro ao finalizar login com Google.' };
+    }
+  },
+
   async _fetchCloudPayload(token, userId) {
     const resp = await fetch(
       `${this.URL}/rest/v1/korhaven_user_data?user_id=eq.${encodeURIComponent(userId)}&select=payload`,

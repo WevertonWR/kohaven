@@ -473,14 +473,24 @@ const App = {
   // ============================================
   // AUTHENTICATION
   // ============================================
-  initAuth() {
+  async initAuth() {
     const authScreen = document.getElementById('auth-screen');
-    const loginForm = document.getElementById('auth-login-form');
-    const registerForm = document.getElementById('auth-register-form');
-    const quickLogin = document.getElementById('auth-quick-login');
     const subtitle = document.getElementById('auth-subtitle');
     
     if (!authScreen) return;
+
+    if (typeof Cloud !== 'undefined' && typeof Cloud.handleOAuthCallback === 'function') {
+      const oauth = await Cloud.handleOAuthCallback();
+      if (oauth.handled) {
+        if (oauth.ok) {
+          this.updateProfileUI();
+          this.renderCurrentPage();
+          this.unlockApp();
+          return;
+        }
+        Utils.toast(oauth.error || 'Erro no login com Google.', 'error');
+      }
+    }
     
     authScreen.classList.remove('hidden');
     
@@ -499,6 +509,14 @@ const App = {
     } else {
       this.showRegisterForm();
     }
+  },
+
+  handleGoogleLogin() {
+    if (typeof Cloud === 'undefined' || typeof Cloud.signInWithGoogle !== 'function') {
+      Utils.toast('Conexão com a nuvem indisponível.', 'error');
+      return;
+    }
+    Cloud.signInWithGoogle();
   },
 
   showRegisterForm() {
