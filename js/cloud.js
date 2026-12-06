@@ -371,3 +371,13 @@ const Cloud = {
     localStorage.removeItem('korhaven_auth_pass');
   }
 };
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && Cloud.hasSession() && Cloud._syncTimer) {
+      clearTimeout(Cloud._syncTimer);
+      Cloud._syncTimer = null;
+      Cloud.pushNow().catch(() => {});
+    }
+  });
+}
