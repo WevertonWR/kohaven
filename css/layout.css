@@ -115,9 +115,10 @@ html, body {
 }
 
 .sidebar-logo-text {
+  font-family: var(--font-display);
   font-size: 1rem;
   font-weight: var(--fw-bold);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: var(--text-primary);
 }
 
@@ -352,10 +353,11 @@ html, body {
 }
 
 .page-title {
-  font-size: 1.75rem;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
   font-weight: var(--fw-bold);
   color: var(--text-page-title, var(--text-primary));
-  letter-spacing: -0.025em;
+  letter-spacing: 0.02em;
   line-height: var(--lh-tight);
 }
 
@@ -481,8 +483,10 @@ html, body {
 }
 
 .section-title {
+  font-family: var(--font-display);
   font-size: var(--font-lg);
   font-weight: var(--fw-semibold);
+  letter-spacing: 0.02em;
   color: var(--text-page-title, var(--text-primary));
 }
 

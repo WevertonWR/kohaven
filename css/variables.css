@@ -2,7 +2,7 @@
    KORHAVEN — Design System Tokens
    ============================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700&family=Philosopher:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700;800&family=Orbitron:wght@600;700;800&display=swap');
 
 @font-face {
   font-family: 'Remixa';
@@ -52,7 +52,8 @@
   --border-accent:    rgba(168, 85, 247, 0.3);
 
   /* ---- Typography ---- */
-  --font-family:      'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif;
+  --font-family:      'Exo 2', sans-serif;
+  --font-display:     'Orbitron', 'Exo 2', sans-serif;
   --font-xs:          0.6875rem;   /* 11px */
   --font-sm:          0.75rem;     /* 12px */
   --font-base:        0.875rem;    /* 14px */
@@ -188,7 +189,7 @@ html {
 body {
   font-family: var(--font-family);
   font-size: var(--font-base);
-  font-weight: var(--fw-regular);
+  font-weight: var(--fw-medium);
   line-height: var(--lh-normal);
   color: var(--text-primary);
   background: var(--bg-body);

@@ -39,9 +39,10 @@
   color: var(--text-muted);
 }
 .dash-kpi-value {
-  font-size: 2rem;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   color: var(--text-primary);
@@ -521,6 +522,7 @@
 }
 
 .timer-clock {
+  font-family: var(--font-display);
   font-size: 80px;
   font-weight: var(--fw-extrabold);
   background: linear-gradient(135deg, #e9d5ff 0%, #7c3aed 100%);
