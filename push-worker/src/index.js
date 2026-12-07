@@ -45,10 +45,18 @@ async function verifySupabaseAuth(request, env, fallbackToken = '') {
     });
     if (!resp.ok) return null;
     const user = await resp.json();
-    return (user && user.id) ? user : null;
+    return (user && user.id) ? { ...user, _token: token } : null;
   } catch (e) {
     return null;
   }
+}
+
+function getSupabaseConfig(env) {
+  return {
+    url: env.SUPABASE_URL || 'https://jiverhdkghqhasqiwxmu.supabase.co',
+    anonKey: env.SUPABASE_ANON_KEY || 'sb_publishable_d1TUTrPL7tZow75uGtRqpA_yernbS71',
+    serviceKey: env.SUPABASE_SERVICE_ROLE_KEY || ''
+  };
 }
 
 async function checkRateLimit(request, bucket, maxRequests, windowSeconds) {
@@ -262,18 +270,16 @@ function getLocalClock(timezoneOffsetMinutes) {
 }
 
 async function appendServerLog(env, level, category, message, detail = null) {
-  if (!env.KORHAVEN_PUSH_KV) return;
   try {
-    const existing = await env.KORHAVEN_PUSH_KV.get('meta:logs', { type: 'json' });
+    const cache = caches.default;
+    const cacheKey = new Request('https://logs.korhaven.internal/meta-logs');
+    const hit = await cache.match(cacheKey);
+    const existing = hit ? await hit.json().catch(() => []) : [];
     const list = Array.isArray(existing) ? existing : [];
-    list.push({
-      ts: new Date().toISOString(),
-      level,
-      category,
-      message,
-      detail
-    });
-    await env.KORHAVEN_PUSH_KV.put('meta:logs', JSON.stringify(list.slice(-80)));
+    list.push({ ts: new Date().toISOString(), level, category, message, detail });
+    await cache.put(cacheKey, new Response(JSON.stringify(list.slice(-60)), {
+      headers: { 'Cache-Control': 'max-age=86400', 'Content-Type': 'application/json' }
+    }));
   } catch (e) { }
 }
 
@@ -381,23 +387,36 @@ export default {
           return jsonResponse({ error: 'deviceId e subscription são obrigatórios.' }, 400, request);
         }
         const userId = authUser.id;
-        const key = `device:${body.deviceId}`;
-        const existing = await env.KORHAVEN_PUSH_KV.get(key, { type: 'json' });
-        if (existing && existing.userId && existing.userId !== userId) {
-          return jsonResponse({ error: 'Acesso negado a este dispositivo.' }, 403, request);
+        const sb = getSupabaseConfig(env);
+        const tz = Number.isFinite(body.timezoneOffset) ? body.timezoneOffset : -180;
+        const reminders = Array.isArray(body.reminders) ? body.reminders : [];
+
+        // Salva direto no Supabase Postgres (sem limite de 1000/dia do KV) usando o JWT do usuário (RLS)
+        const sbResp = await fetch(`${sb.url}/rest/v1/korhaven_push_devices`, {
+          method: 'POST',
+          headers: {
+            'apikey': sb.anonKey,
+            'Authorization': `Bearer ${authUser._token}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify({
+            device_id: body.deviceId,
+            user_id: userId,
+            subscription: body.subscription,
+            timezone_offset: tz,
+            reminders,
+            updated_at: new Date().toISOString()
+          })
+        });
+
+        if (!sbResp.ok) {
+          const errTxt = await sbResp.text().catch(() => '');
+          return jsonResponse({ ok: false, error: `Supabase sync (${sbResp.status}): ${errTxt.slice(0, 140)}` }, 500, request);
         }
-        const record = {
-          userId,
-          deviceId: body.deviceId,
-          subscription: body.subscription,
-          timezoneOffset: Number.isFinite(body.timezoneOffset) ? body.timezoneOffset : -180,
-          reminders: Array.isArray(body.reminders) ? body.reminders : [],
-          sentKeys: (existing && existing.sentKeys) ? existing.sentKeys : {},
-          updatedAt: Date.now()
-        };
-        await env.KORHAVEN_PUSH_KV.put(key, JSON.stringify(record));
-        await appendServerLog(env, 'success', 'push', `Sync recebido (${record.reminders.length} lembretes)`, { deviceId: body.deviceId });
-        return jsonResponse({ ok: true, count: record.reminders.length }, 200, request);
+
+        await appendServerLog(env, 'success', 'push', `Sync Supabase OK (${reminders.length} lembretes)`, { deviceId: body.deviceId });
+        return jsonResponse({ ok: true, count: reminders.length }, 200, request);
       }
 
       if (request.method === 'POST' && url.pathname === '/test') {
@@ -419,26 +438,40 @@ export default {
       }
 
       if (request.method === 'GET' && url.pathname === '/logs') {
-        const logs = await env.KORHAVEN_PUSH_KV.get('meta:logs', { type: 'json' });
+        let logs = [];
+        try {
+          const hit = await caches.default.match(new Request('https://logs.korhaven.internal/meta-logs'));
+          if (hit) logs = await hit.json().catch(() => []);
+        } catch (e) { }
         return jsonResponse({ ok: true, logs: Array.isArray(logs) ? logs : [] }, 200, request);
       }
 
       if (request.method === 'GET' && url.pathname === '/status') {
         const deviceId = url.searchParams.get('deviceId') || '';
-        const lastCron = await env.KORHAVEN_PUSH_KV.get('meta:last_cron', { type: 'json' });
-        const record = deviceId
-          ? await env.KORHAVEN_PUSH_KV.get(`device:${deviceId}`, { type: 'json' })
-          : null;
-        const ownRecord = (record && (!record.userId || record.userId === authUser.id)) ? record : null;
-        return jsonResponse({
-          ok: true,
-          lastCron,
-          device: ownRecord ? {
-            updatedAt: ownRecord.updatedAt,
-            timezoneOffset: ownRecord.timezoneOffset,
-            reminders: ownRecord.reminders || []
-          } : null
-        }, 200, request);
+        const sb = getSupabaseConfig(env);
+        let ownRecord = null;
+        if (deviceId) {
+          const sbResp = await fetch(
+            `${sb.url}/rest/v1/korhaven_push_devices?device_id=eq.${encodeURIComponent(deviceId)}&select=device_id,timezone_offset,reminders,updated_at`,
+            { headers: { 'apikey': sb.anonKey, 'Authorization': `Bearer ${authUser._token}` } }
+          );
+          if (sbResp.ok) {
+            const rows = await sbResp.json().catch(() => []);
+            if (Array.isArray(rows) && rows[0]) {
+              ownRecord = {
+                updatedAt: rows[0].updated_at,
+                timezoneOffset: rows[0].timezone_offset,
+                reminders: rows[0].reminders || []
+              };
+            }
+          }
+        }
+        let lastCron = null;
+        try {
+          const hit = await caches.default.match(new Request('https://logs.korhaven.internal/last-cron'));
+          if (hit) lastCron = await hit.json().catch(() => null);
+        } catch (e) { }
+        return jsonResponse({ ok: true, lastCron, device: ownRecord }, 200, request);
       }
 
       return jsonResponse({ ok: true, service: 'korhaven-push' }, 200, request);
@@ -448,34 +481,48 @@ export default {
   },
 
   async scheduled(event, env) {
-    if (!env.KORHAVEN_PUSH_KV || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return;
+    if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return;
+    const sb = getSupabaseConfig(env);
+    if (!sb.serviceKey) return;
 
-    const list = await env.KORHAVEN_PUSH_KV.list({ prefix: 'device:' });
+    const listResp = await fetch(
+      `${sb.url}/rest/v1/korhaven_push_devices?select=device_id,subscription,timezone_offset,reminders,sent_keys`,
+      {
+        headers: {
+          'apikey': sb.serviceKey,
+          'Authorization': `Bearer ${sb.serviceKey}`
+        }
+      }
+    );
+    if (!listResp.ok) return;
+    const rows = await listResp.json().catch(() => []);
+    if (!Array.isArray(rows)) return;
+
     const debugDevices = [];
 
-    for (const item of list.keys) {
-      const devDebug = { key: item.name, clock: null, reminders: [], pushes: [], error: null };
+    for (const row of rows) {
+      const devDebug = { key: row.device_id, clock: null, reminders: [], pushes: [], error: null };
       try {
-        const record = await env.KORHAVEN_PUSH_KV.get(item.name, { type: 'json' });
-        if (!record || !record.subscription || !Array.isArray(record.reminders)) {
+        if (!row.subscription || !Array.isArray(row.reminders)) {
           devDebug.error = 'invalid_record';
           debugDevices.push(devDebug);
           continue;
         }
 
-        const { todayStr, timeStr, nowMinutes, dayOfWeek } = getLocalClock(record.timezoneOffset ?? -180);
+        const { todayStr, timeStr, nowMinutes, dayOfWeek } = getLocalClock(row.timezone_offset ?? -180);
         const sentKeys = {};
-        for (const [k, v] of Object.entries(record.sentKeys || {})) {
+        for (const [k, v] of Object.entries(row.sent_keys || {})) {
           if (k.includes(`_${todayStr}_`)) sentKeys[k] = v;
         }
 
         devDebug.clock = `${todayStr} ${timeStr} (d=${dayOfWeek})`;
-        devDebug.reminders = record.reminders.map(r => `${r.kind}:${r.date || '*'}:${r.time}`);
+        devDebug.reminders = row.reminders.map(r => `${r.kind}:${r.date || '*'}:${r.time}`);
 
         let dirty = false;
-        for (const rem of record.reminders) {
+        let removed = false;
+        for (const rem of row.reminders) {
           if (rem.kind === 'habit') {
-            const days = Array.isArray(rem.days) ? rem.days : [0, 1, 2, 3, 4, 5, 6];
+            const days = (Array.isArray(rem.days) ? rem.days : [0, 1, 2, 3, 4, 5, 6]).map(Number);
             const targetMin = toMinutes(rem.time);
             const diff = nowMinutes - targetMin;
             if (!days.includes(dayOfWeek) || targetMin < 0 || diff < 0 || diff > 2) continue;
@@ -483,14 +530,17 @@ export default {
             if (sentKeys[sentKey]) continue;
 
             const status = await sendWebPush(
-              record.subscription,
+              row.subscription,
               { title: rem.title, body: rem.body, url: '#habits' },
               env
             );
             devDebug.pushes.push({ kind: 'habit', time: rem.time, status });
             if (status === 404 || status === 410) {
-              await env.KORHAVEN_PUSH_KV.delete(item.name);
-              dirty = false;
+              await fetch(`${sb.url}/rest/v1/korhaven_push_devices?device_id=eq.${encodeURIComponent(row.device_id)}`, {
+                method: 'DELETE',
+                headers: { 'apikey': sb.serviceKey, 'Authorization': `Bearer ${sb.serviceKey}` }
+              });
+              removed = true;
               break;
             }
             sentKeys[sentKey] = true;
@@ -503,14 +553,17 @@ export default {
             if (sentKeys[sentKey]) continue;
 
             const status = await sendWebPush(
-              record.subscription,
+              row.subscription,
               { title: rem.title, body: rem.body, url: `./#notes?noteId=${encodeURIComponent(rem.id)}` },
               env
             );
             devDebug.pushes.push({ kind: 'note', time: rem.time, status });
             if (status === 404 || status === 410) {
-              await env.KORHAVEN_PUSH_KV.delete(item.name);
-              dirty = false;
+              await fetch(`${sb.url}/rest/v1/korhaven_push_devices?device_id=eq.${encodeURIComponent(row.device_id)}`, {
+                method: 'DELETE',
+                headers: { 'apikey': sb.serviceKey, 'Authorization': `Bearer ${sb.serviceKey}` }
+              });
+              removed = true;
               break;
             }
             sentKeys[sentKey] = true;
@@ -518,9 +571,16 @@ export default {
           }
         }
 
-        if (dirty) {
-          record.sentKeys = sentKeys;
-          await env.KORHAVEN_PUSH_KV.put(item.name, JSON.stringify(record));
+        if (dirty && !removed) {
+          await fetch(`${sb.url}/rest/v1/korhaven_push_devices?device_id=eq.${encodeURIComponent(row.device_id)}`, {
+            method: 'PATCH',
+            headers: {
+              'apikey': sb.serviceKey,
+              'Authorization': `Bearer ${sb.serviceKey}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ sent_keys: sentKeys })
+          });
         }
       } catch (err) {
         devDebug.error = String(err && err.message || err);
@@ -528,17 +588,15 @@ export default {
       debugDevices.push(devDebug);
     }
 
-    // Só grava meta:last_cron quando disparar push, houver erro ou a cada 30 min (evita estourar limite diário de 1.000 writes do KV grátis)
-    const hadActivity = debugDevices.some(d => (d.pushes && d.pushes.length > 0) || d.error);
-    const isCheckpointMin = (new Date().getUTCMinutes() % 30) === 0;
-    if (hadActivity || isCheckpointMin) {
-      try {
-        await env.KORHAVEN_PUSH_KV.put('meta:last_cron', JSON.stringify({
+    try {
+      await caches.default.put(
+        new Request('https://logs.korhaven.internal/last-cron'),
+        new Response(JSON.stringify({
           at: Date.now(),
-          deviceCount: list.keys.length,
+          deviceCount: rows.length,
           devices: debugDevices
-        }));
-      } catch (e) {}
-    }
+        }), { headers: { 'Cache-Control': 'max-age=3600', 'Content-Type': 'application/json' } })
+      );
+    } catch (e) {}
   }
 };
