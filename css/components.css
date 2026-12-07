@@ -519,16 +519,31 @@ input[type="date"].form-input {
     grid-template-columns: 1fr;
     gap: var(--space-3);
   }
+  .modal-overlay {
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
   .modal {
-    max-height: 92dvh;
+    max-height: 88dvh;
     border-radius: var(--radius-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin: auto;
   }
   .modal-header,
   .modal-body {
     padding: var(--space-4);
   }
+  .modal-body {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
   .modal-footer {
     padding: var(--space-3) var(--space-4);
+    flex-shrink: 0;
   }
 }
 

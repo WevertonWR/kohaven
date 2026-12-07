@@ -495,7 +495,13 @@ const Habits = {
   },
 
   openModal(editId = null) {
-    const modal = document.getElementById('habit-modal');
+    // Remove duplicatas antigas e garante que o modal fique direto no document.body (evita bug de fixed dentro de animate-fadeIn no iOS)
+    const allModals = document.querySelectorAll('#habit-modal');
+    let modal = allModals[allModals.length - 1];
+    allModals.forEach((m) => { if (m !== modal) m.remove(); });
+    if (modal && modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
     
     const catDisplay = { 'saúde': 'Saúde', 'higiene': 'Higiene', 'produtividade': 'Produtividade', 'mente': 'Mente', 'finanças': 'Finanças', 'relacionamentos': 'Relacionamentos', 'outro': 'Outro' };
     const typeDisplay = { 'do': '✅ Fazer (marcar = sucesso)', 'dont': '🚫 Não fazer (não marcar = sucesso)', 'time': '⏳ Por tempo (medido no cronômetro)' };

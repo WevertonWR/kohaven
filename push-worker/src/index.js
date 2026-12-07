@@ -55,8 +55,17 @@ function getSupabaseConfig(env) {
   return {
     url: env.SUPABASE_URL || 'https://jiverhdkghqhasqiwxmu.supabase.co',
     anonKey: env.SUPABASE_ANON_KEY || 'sb_publishable_d1TUTrPL7tZow75uGtRqpA_yernbS71',
-    serviceKey: env.SUPABASE_SERVICE_ROLE_KEY || ''
+    serviceKey: (env.SUPABASE_SERVICE_ROLE_KEY || '').trim()
   };
+}
+
+function getServiceHeaders(serviceKey, extra = {}) {
+  const h = { 'apikey': serviceKey, ...extra };
+  // Chaves sb_secret_... não são JWT; mandar Authorization: Bearer causa 401 no PostgREST
+  if (serviceKey && !serviceKey.startsWith('sb_secret_')) {
+    h['Authorization'] = `Bearer ${serviceKey}`;
+  }
+  return h;
 }
 
 async function checkRateLimit(request, bucket, maxRequests, windowSeconds) {
@@ -487,12 +496,7 @@ export default {
 
     const listResp = await fetch(
       `${sb.url}/rest/v1/korhaven_push_devices?select=device_id,subscription,timezone_offset,reminders,sent_keys`,
-      {
-        headers: {
-          'apikey': sb.serviceKey,
-          'Authorization': `Bearer ${sb.serviceKey}`
-        }
-      }
+      { headers: getServiceHeaders(sb.serviceKey) }
     );
     if (!listResp.ok) return;
     const rows = await listResp.json().catch(() => []);
@@ -538,7 +542,7 @@ export default {
             if (status === 404 || status === 410) {
               await fetch(`${sb.url}/rest/v1/korhaven_push_devices?device_id=eq.${encodeURIComponent(row.device_id)}`, {
                 method: 'DELETE',
-                headers: { 'apikey': sb.serviceKey, 'Authorization': `Bearer ${sb.serviceKey}` }
+                headers: getServiceHeaders(sb.serviceKey)
               });
               removed = true;
               break;
@@ -561,7 +565,7 @@ export default {
             if (status === 404 || status === 410) {
               await fetch(`${sb.url}/rest/v1/korhaven_push_devices?device_id=eq.${encodeURIComponent(row.device_id)}`, {
                 method: 'DELETE',
-                headers: { 'apikey': sb.serviceKey, 'Authorization': `Bearer ${sb.serviceKey}` }
+                headers: getServiceHeaders(sb.serviceKey)
               });
               removed = true;
               break;
@@ -574,11 +578,7 @@ export default {
         if (dirty && !removed) {
           await fetch(`${sb.url}/rest/v1/korhaven_push_devices?device_id=eq.${encodeURIComponent(row.device_id)}`, {
             method: 'PATCH',
-            headers: {
-              'apikey': sb.serviceKey,
-              'Authorization': `Bearer ${sb.serviceKey}`,
-              'Content-Type': 'application/json'
-            },
+            headers: getServiceHeaders(sb.serviceKey, { 'Content-Type': 'application/json' }),
             body: JSON.stringify({ sent_keys: sentKeys })
           });
         }
