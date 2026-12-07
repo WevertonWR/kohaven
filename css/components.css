@@ -499,6 +499,38 @@ select.form-input {
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4);
 }
+.form-row > * {
+  min-width: 0;
+}
+input[type="time"].form-input,
+input[type="date"].form-input {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.custom-select-trigger > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .form-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+  .modal {
+    max-height: 92dvh;
+    border-radius: var(--radius-lg);
+  }
+  .modal-header,
+  .modal-body {
+    padding: var(--space-4);
+  }
+  .modal-footer {
+    padding: var(--space-3) var(--space-4);
+  }
+}
 
 .form-hint {
   font-size: var(--font-xs);

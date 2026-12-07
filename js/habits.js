@@ -424,20 +424,23 @@ const Habits = {
 
           return `
             <div class="card card-degrade-escuro" style="display:flex; flex-direction:column;">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:var(--space-4);">
-                <div>
-                  <h3 style="font-size:var(--font-lg); color:var(--text-primary); font-weight:var(--fw-bold); margin-bottom:4px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="width: 20px; height: 20px; display: inline-flex; color: var(--accent);">${catIcons[cat] || Utils.icons.habits}</span> ${h.name}
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:var(--space-4);">
+                <div style="min-width:0; flex:1;">
+                  <h3 style="font-size:var(--font-lg); color:var(--text-primary); font-weight:var(--fw-bold); margin-bottom:6px; display:flex; align-items:flex-start; gap:8px; line-height:1.25;">
+                    <span style="width: 20px; height: 20px; display: inline-flex; flex-shrink: 0; margin-top: 2px; color: var(--accent);">${catIcons[cat] || Utils.icons.habits}</span>
+                    <span style="word-break: break-word;">${h.name}</span>
+                  </h3>
+                  <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px;">
+                    <div style="display: flex; align-items: center; gap: 4px;">
+                      <span style="width: 14px; height: 14px; display: inline-flex; color: var(--accent);">${Utils.icons.flame}</span>
+                      <span style="font-size:var(--font-xs); color:var(--accent); text-transform:uppercase; font-weight:var(--fw-semibold);">Streak: ${streak} dias</span>
+                    </div>
                     ${h.reminder && h.reminder.enabled ? `
                       <span style="display:inline-flex; align-items:center; gap:4px; font-size:11px; background:var(--accent-soft); color:var(--accent); padding:2px 8px; border-radius:12px; border:1px solid var(--accent); font-weight:600;" title="Lembrete ativo às ${h.reminder.time}">
                         <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                         ${h.reminder.time}
                       </span>
                     ` : ''}
-                  </h3>
-                  <div style="display: flex; align-items: center; gap: 4px; margin-top: 4px;">
-                    <span style="width: 14px; height: 14px; display: inline-flex; color: var(--accent);">${Utils.icons.flame}</span>
-                    <span style="font-size:var(--font-xs); color:var(--accent); text-transform:uppercase; font-weight:var(--fw-semibold);">Streak: ${streak} dias</span>
                   </div>
                 </div>
                 <div style="display: flex; gap: 4px;">
