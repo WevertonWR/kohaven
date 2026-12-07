@@ -149,8 +149,8 @@ const PWA = {
           Utils.toast('Notificações autorizadas com sucesso! 🔔', 'success');
         }
         await this.sendNotification(
-          '⚡ Korhaven Conectado!',
-          'Seu celular está pronto para receber notificações de metas, hábitos e conquistas.'
+          '🎉 Tudo certo por aqui!',
+          'Seu celular já está pronto pra receber seus lembretes na hora certa! 🔔'
         );
         this.syncRemindersToWorker(null, false).catch(() => {});
       } else {
@@ -283,6 +283,52 @@ const PWA = {
     }
   },
 
+  _buildHabitNotification(h) {
+    const frases = [
+      'Só hoje conta — faz acontecer e mantém seu ritmo vivo! 💪',
+      'Mais um passo na sua rotina! Bora garantir esse check hoje? 🚀',
+      'Chegou a hora! Dá aquele gás e marca feito no Korhaven ✨',
+      'Constância vence tudo! Bora completar esse hábito agora 🔥'
+    ];
+    const seed = String(h.id || h.name || '').split('').reduce((s, c) => s + c.charCodeAt(0), 0);
+    return {
+      title: `🔥 Bora pra cima: ${h.name}!`,
+      body: frases[seed % frases.length]
+    };
+  },
+
+  _buildNoteNotification(n) {
+    const rem = n.reminder || {};
+    if (n.type === 'diaria') {
+      if (n.importance === 'super') {
+        return {
+          title: `🚨 Prioridade máxima: ${n.title}!`,
+          body: n.notifyMessage || rem.message || 'Não deixa passar! Esse item é super importante pra você hoje 🔥'
+        };
+      }
+      if (n.importance === 'importante') {
+        return {
+          title: `⚠️ Atenção aqui: ${n.title}`,
+          body: n.notifyMessage || rem.message || 'Esse item é importante no seu dia — bora resolver agora? 💪'
+        };
+      }
+      return {
+        title: `📝 Lembrete do dia: ${n.title}`,
+        body: n.notifyMessage || rem.message || 'Passando pra te lembrar com carinho — dá tempo de resolver hoje! ✨'
+      };
+    }
+    if (n.type === 'fixa') {
+      return {
+        title: `📌 Lembrete fixo: ${n.title}`,
+        body: rem.message || 'Você deixou salvo pra não esquecer — dá uma olhadinha lá! 👀'
+      };
+    }
+    return {
+      title: `📈 Olha sua anotação: ${n.title}`,
+      body: rem.message || 'Hora de conferir o que você programou por aqui! 🚀'
+    };
+  },
+
   checkReminders() {
     if (typeof Store === 'undefined') return;
 
@@ -317,9 +363,10 @@ const PWA = {
           const triggerKey = `habit_${h.id}_${todayStr}_${targetTime}`;
           if (!this._triggeredReminders[triggerKey]) {
             this._markTriggered(triggerKey);
+            const msg = this._buildHabitNotification(h);
             this.sendNotification(
-              `⚡ Lembrete: ${h.name}`,
-              `Hora de cumprir seu hábito de hoje! Mantenha o streak ativo.`,
+              msg.title,
+              msg.body,
               '#habits',
               null,
               triggerKey
@@ -350,29 +397,10 @@ const PWA = {
           const triggerKey = `note_${n.id}_${todayStr}_${targetTime}`;
           if (!this._triggeredReminders[triggerKey]) {
             this._markTriggered(triggerKey);
-
-            let title = `📌 Alerta: ${n.title}`;
-            let message = reminder.message || `Lembrete agendado: ${n.title}`;
-
-            if (n.type === 'diaria') {
-              const impPrefix = n.importance === 'super' 
-                ? '🚨 [SUPER IMPORTANTE] ' 
-                : n.importance === 'importante' 
-                  ? '⚠️ [IMPORTANTE] ' 
-                  : '📅 ';
-              title = `${impPrefix}${n.title}`;
-              message = n.notifyMessage || reminder.message || `Lembrete diário: ${n.title}`;
-            } else if (n.type === 'fixa') {
-              title = `📌 Fixa: ${n.title}`;
-              message = reminder.message || `Lembrete da anotação fixa: ${n.title}`;
-            } else {
-              title = `📈 Oferta: ${n.title}`;
-              message = reminder.message || `Lembrete da oferta: ${n.title}`;
-            }
-
+            const msg = this._buildNoteNotification(n);
             this.sendNotification(
-              title,
-              message,
+              msg.title,
+              msg.body,
               `./#notes?noteId=${encodeURIComponent(n.id)}`,
               n.id,
               triggerKey
@@ -438,11 +466,12 @@ const PWA = {
       if (!h.reminder || !h.reminder.enabled) return;
       const time = this._normalizeTime(h.reminder.time);
       if (!time) return;
+      const msg = this._buildHabitNotification(h);
       reminders.push({
         kind: 'habit',
         id: h.id,
-        title: `⚡ Lembrete: ${h.name}`,
-        body: 'Hora de cumprir seu hábito de hoje! Mantenha o streak ativo.',
+        title: msg.title,
+        body: msg.body,
         time,
         days: Array.isArray(h.reminder.days) ? h.reminder.days : [0, 1, 2, 3, 4, 5, 6]
       });
@@ -458,29 +487,12 @@ const PWA = {
       const time = this._normalizeTime(rem.time);
       if (!date || !time) return;
 
-      let title = `📌 Alerta: ${n.title}`;
-      let body = rem.message || `Lembrete agendado: ${n.title}`;
-      if (n.type === 'diaria') {
-        const impPrefix = n.importance === 'super'
-          ? '🚨 [SUPER IMPORTANTE] '
-          : n.importance === 'importante'
-            ? '⚠️ [IMPORTANTE] '
-            : '📅 ';
-        title = `${impPrefix}${n.title}`;
-        body = n.notifyMessage || rem.message || `Lembrete diário: ${n.title}`;
-      } else if (n.type === 'fixa') {
-        title = `📌 Fixa: ${n.title}`;
-        body = rem.message || `Lembrete da anotação fixa: ${n.title}`;
-      } else {
-        title = `📈 Oferta: ${n.title}`;
-        body = rem.message || `Lembrete da oferta: ${n.title}`;
-      }
-
+      const msg = this._buildNoteNotification(n);
       reminders.push({
         kind: 'note',
         id: n.id,
-        title,
-        body,
+        title: msg.title,
+        body: msg.body,
         date,
         time
       });
@@ -660,21 +672,24 @@ const PWA = {
           </button>
         </div>
         <div class="modal-body">
-          <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 12px;">
-            Conecte seu Worker gratuito do Cloudflare (pasta <code>push-worker</code>) para receber notificações no celular na hora exata, mesmo com o Korhaven fechado.
+          <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 12px;">
+            Ative para receber seus lembretes de hábitos e anotações no celular na hora certa — mesmo com o Korhaven fechado.
           </p>
-          <div class="form-group">
-            <label class="form-label">URL do Cloudflare Worker</label>
-            <input type="url" class="form-input" id="pwa-worker-url" value="${cfg.workerUrl || ''}" placeholder="https://korhaven-push.seu-usuario.workers.dev">
-          </div>
+          <details style="margin-bottom: 10px;">
+            <summary style="font-size: 0.76rem; color: var(--text-muted); cursor: pointer; user-select: none;">Configuração avançada do servidor (já preenchida)</summary>
+            <div class="form-group" style="margin-top: 8px;">
+              <label class="form-label">URL do Cloudflare Worker</label>
+              <input type="url" class="form-input" id="pwa-worker-url" value="${cfg.workerUrl || this.DEFAULT_WORKER_URL}" placeholder="${this.DEFAULT_WORKER_URL}">
+            </div>
+          </details>
           <div id="pwa-push-feedback" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 6px;">
-            ${cfg.lastSync ? `Última sincronização: ${new Date(cfg.lastSync).toLocaleTimeString('pt-BR')}` : 'Ainda não conectado.'}
+            ${cfg.lastSync ? `Última sincronização: ${new Date(cfg.lastSync).toLocaleTimeString('pt-BR')}` : 'Pronto para ativar com 1 toque.'}
           </div>
         </div>
         <div class="modal-footer" style="justify-content: flex-end; gap: 8px;">
           <button type="button" class="btn btn-secondary sm" onclick="PWA.closePushSettings()">Fechar</button>
           <button type="button" class="btn btn-primary sm" id="pwa-push-connect-btn" onclick="PWA.saveAndConnectPush()">
-            🔔 Conectar & Testar Push
+            🔔 Ativar & Testar Push
           </button>
         </div>
       </div>

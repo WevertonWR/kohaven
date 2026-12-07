@@ -427,8 +427,8 @@ export default {
         const status = await sendWebPush(
           body.subscription,
           {
-            title: '⚡ Korhaven Push Conectado!',
-            body: 'Notificações em segundo plano ativas — vai tocar mesmo com o app fechado!',
+            title: '🚀 Tudo pronto no Korhaven!',
+            body: 'Notificações ligadas! Vou te avisar na hora certa mesmo com o app fechado 😉',
             url: './'
           },
           env
