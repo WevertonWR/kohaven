@@ -522,6 +522,9 @@ const Haven = {
       this._forceLocalOnce = false;
       return false;
     }
+    if (intent === 'habit_create_action' || intent === 'finance_action') {
+      return false;
+    }
     return true;
   },
 
@@ -537,6 +540,11 @@ const Haven = {
   // DETECÇÃO DE INTENÇÃO (local)
   // ============================================
   _detectIntent(lower) {
+    // Criar hábito direto (funciona no modo local sem gastar cota e evita alucinação)
+    if (/(cri|marc|adicion|coloc|faz|novo|nova).*(habito|rotina)/.test(lower) && !/(quais|meus|lista|ver|mostrar|conclu|marcar como feito)/.test(lower)) {
+      return 'habit_create_action';
+    }
+
     // Ação financeira direta com valor (funciona até no modo local sem gastar cota)
     if (/(despesa|gasto|gastei|paguei|comprei|receita|ganhei|recebi|salario|pix|saldo)/.test(lower)) {
       if (/\d+/.test(lower) && /(salva|salvar|salve|coloca|lanca|lança|registra|adiciona|gastei|paguei|comprei|recebi|ganhei|despesa|receita)/.test(lower)) {
@@ -589,6 +597,7 @@ const Haven = {
     const userName = Store.settings.get().userName || 'Usuário';
 
     switch (this._detectIntent(lower)) {
+      case 'habit_create_action': return this._handleHabitCreateAction(text, lower);
       case 'finance_action': return this._handleFinanceAction(text, lower);
       case 'finance_ask_amount': return 'Qual o valor e a descrição? Ex: <em>"gastei 250 no mercado"</em> ou <em>"recebi 500 de freela"</em>.';
       case 'recall': return this._handleRecall(text, lower);
@@ -609,6 +618,84 @@ const Haven = {
       case 'thanks': return `De nada, ${this._escapeHtml(userName)}! 😊 Estou sempre aqui pra te ajudar. Precisa de mais alguma coisa?`;
       default: return this._handleGenericMessage(text, userName);
     }
+  },
+
+  _normalizeTimeInput(raw) {
+    const s = String(raw || '').trim().toLowerCase();
+    if (!s) return '';
+    const m = s.match(/(\d{1,2})\s*(?::|h|hs|hrs)\s*(\d{1,2})?/);
+    if (!m) return '';
+    const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
+    const mm = m[2] !== undefined ? Math.min(59, Math.max(0, parseInt(m[2], 10))) : 0;
+    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  },
+
+  _extractHabitFromText(text) {
+    const raw = String(text || '').trim();
+    const hora = this._normalizeTimeInput(raw);
+    let nome = raw
+      .replace(/^\s*(?:raven|haven|ei haven|ei raven)[,:\s]+/i, '')
+      .replace(/\b(?:às|as|para|pra|em)\s*\d{1,2}\s*(?::|h|hs|hrs)\s*\d{0,2}\b/gi, '')
+      .replace(/\b(?:no caso|para ele|pra ele|alarme|alarmar|notifica(?:r|ção|cao)|lembrete|mandar|avisar)\b/gi, ' ')
+      .replace(/^.*?\b(?:legenda(?:\s+dele|\s+dela)?|nome(?:\s+dele|\s+dela)?|chamado|com\s+o\s+t[íi]tulo|h[áa]bito(?:\s+de)?|rotina(?:\s+de)?)\b[,:\s-]*/i, '')
+      .replace(/^\s*(?:de|do|da|para|pra|em|coloque(?:\s+na)?|marque(?:\s+para\s+mim)?|crie(?:\s+para\s+mim)?|um|uma)\b[,:\s]*/i, '')
+      .replace(/[.,;!?]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!nome || nome.length < 2) nome = 'Novo Hábito';
+    nome = nome.charAt(0).toUpperCase() + nome.slice(1);
+    return { nome, hora };
+  },
+
+  _handleHabitCreateAction(text, lower) {
+    if (!Store.habits) return 'Módulo de Hábitos indisponível.';
+    const { nome, hora } = this._extractHabitFromText(text);
+    const perms = (Store.haven && Store.haven.getPermissions) ? Store.haven.getPermissions() : {};
+    const mode = perms.habits || 'auto';
+
+    if (mode === 'deny') {
+      return `⛔ A criação de hábitos está bloqueada nas Permissões do Haven (🛡️).`;
+    }
+    if (mode === 'confirm' && typeof HavenAI !== 'undefined') {
+      Haven._sentinelQueue = Haven._sentinelQueue || {};
+      const actionId = `tool_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      Haven._sentinelQueue[actionId] = {
+        type: 'tool',
+        name: 'criar_habito',
+        args: { nome, horario_lembrete: hora || '' }
+      };
+      return `
+        <div class="haven-ai-action-chip" style="display:flex; flex-direction:column; gap:8px; align-items:flex-start;">
+          <span>🛡️ <strong>Sentinel:</strong> Confirmar criar hábito <strong>"${this._escapeHtml(nome)}"</strong>${hora ? ` às <strong>${hora}</strong>` : ''}?</span>
+          <div style="display:flex; gap:6px;">
+            <button class="haven-inline-btn" onclick="Haven.confirmSentinelAction('${actionId}')">✅ Confirmar</button>
+            <button class="haven-inline-btn secondary" onclick="Haven.cancelSentinelAction('${actionId}')">✖ Cancelar</button>
+          </div>
+        </div>
+      `;
+    }
+
+    const habit = Store.habits.save({
+      name: nome,
+      category: 'pessoal',
+      type: 'do',
+      frequency: 'daily',
+      reminder: hora ? { enabled: true, time: hora, days: [0, 1, 2, 3, 4, 5, 6] } : { enabled: false }
+    });
+    if (hora && window.PWA) {
+      if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+      if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+    }
+    if (typeof App !== 'undefined' && App.currentPage === 'habits') {
+      App.renderCurrentPage();
+    }
+    this.syncBrainDatabase();
+    return `
+      Pronto! ✅ Criei o hábito <strong>"${this._escapeHtml(habit.name)}"</strong>${hora ? ` com notificação configurada para as <strong>${hora}</strong>` : ''}.
+      <div class="haven-ai-actions-box">
+        <div class="haven-ai-action-chip">✅ Hábito criado: "${this._escapeHtml(habit.name)}"${hora ? ` (alerta às ${hora})` : ''}</div>
+      </div>
+    `;
   },
 
   // ============================================
@@ -3751,6 +3838,9 @@ const HavenAI = {
       let lastErr = err;
       for (const nextModel of pool.slice(0, 4)) {
         try {
+          if (err && err.status === 429) {
+            await new Promise(r => setTimeout(r, 650));
+          }
           const data = await this._callOpenAI(payload, apiKey, nextModel, meta);
           if (isGone) Store.haven.saveAIConfig({ model: nextModel });
           return { data, model: nextModel };
@@ -3836,6 +3926,27 @@ const HavenAI = {
     return { calls, cleaned };
   },
 
+  _selectOpenAITools(userLower, includeMemories) {
+    const all = this._toOpenAITools();
+    const low = String(userLower || '');
+    const pick = (names) => all.filter(t => names.includes(t.function.name));
+
+    if (!includeMemories || /\b(notic|clima|tempo|previs|dolar|dólar|euro|bitcoin|internet|web|quem|o que|quebr|ia |inteligencia)\b/i.test(low)) {
+      const webTools = pick(['pesquisar_web', 'buscar_noticias', 'consultar_clima']);
+      if (webTools.length > 0) return webTools;
+    }
+    if (/(habito|hábito|rotina|streak)/i.test(low)) {
+      return pick(['criar_habito', 'concluir_habito', 'editar_ou_excluir_item', 'navegar_aba']);
+    }
+    if (/(gast|despes|receit|financ|dinheir|pix|cofrinh|divid)/i.test(low)) {
+      return pick(['registrar_transacao', 'gerenciar_cofrinho', 'gerenciar_divida', 'editar_ou_excluir_item']);
+    }
+    if (/(meta|objetiv|conquist|anotac|lembret|evoluc|cronometr|foco|midia|frase|aba|abrir)/i.test(low)) {
+      return pick(['criar_meta', 'atualizar_meta', 'gerenciar_conquista', 'criar_anotacao_diaria', 'registrar_evolucao', 'controlar_cronometro', 'registrar_foco', 'salvar_midia', 'salvar_frase', 'navegar_aba']);
+    }
+    return pick(['pesquisar_web', 'buscar_noticias', 'consultar_clima', 'registrar_transacao', 'criar_habito', 'concluir_habito', 'criar_anotacao_diaria', 'salvar_memoria']);
+  },
+
   async _askOpenAI(cfg, meta, userText, userLower) {
     let model = cfg.model || meta.defaultModels[0];
     if (meta.id === 'groq' && /^gemini-/i.test(model)) model = meta.defaultModels[0];
@@ -3843,12 +3954,12 @@ const HavenAI = {
     const apiKey = cfg.apiKey.trim();
 
     const isRecall = Haven._isRecallQuestion(userLower || '') || /\b(memoria|memória|lembr|salvei|anotei)\b/i.test(userLower || '');
-    const isGeneralWorld = !isRecall && /\b(eleic|eleiç|president|ministr|notic|notíc|clima|tempo|previs|dolar|dólar|euro|bitcoin|nvidia|rubin|jogo|placar|campeao|campeão|o que e|o que é|quem e|quem é|quem ganhou|me fale|fale sobre|2025|2026|2027)\b/i.test(userLower || '');
+    const isGeneralWorld = !isRecall && /\b(eleic|eleiç|president|ministr|notic|notíc|clima|tempo|previs|dolar|dólar|euro|bitcoin|nvidia|rubin|jogo|placar|campeao|campeão|o que e|o que é|quem e|quem é|quem ganhou|me fale|fale sobre|codigo|código|internet|2025|2026|2027)\b/i.test(userLower || '');
     const includeMemories = !isGeneralWorld;
 
-    const historyMsgs = this._buildHistoryContents(true).slice(-6).map(m => ({
+    const historyMsgs = this._buildHistoryContents(true).slice(-4).map(m => ({
       role: m.role === 'model' ? 'assistant' : 'user',
-      content: (m.parts || []).map(p => p.text || '').join('\n').slice(0, 350)
+      content: (m.parts || []).map(p => p.text || '').join('\n').slice(0, 260)
     })).filter(m => m.content);
 
     const messages = [
@@ -3857,9 +3968,11 @@ const HavenAI = {
       { role: 'user', content: userText || 'Responda em português ao usuário.' }
     ];
 
-    const tools = !includeMemories
-      ? this._toOpenAITools().filter(t => !['buscar_memorias', 'salvar_memoria'].includes(t.function.name))
-      : this._toOpenAITools();
+    const tools = meta.id === 'groq'
+      ? this._selectOpenAITools(userLower, includeMemories)
+      : (!includeMemories
+          ? this._toOpenAITools().filter(t => !['buscar_memorias', 'salvar_memoria'].includes(t.function.name))
+          : this._toOpenAITools());
     Store.haven.incrementAIUsage();
 
     const firstPayload = { messages, tools, tool_choice: 'auto', temperature: 0.7 };
@@ -3912,7 +4025,9 @@ const HavenAI = {
         ...toolResults
       ];
 
-      data = await this._callOpenAI({ messages: nextMessages, temperature: 0.7 }, apiKey, model, meta);
+      const nextRes = await this._callOpenAIAutoModel({ messages: nextMessages, temperature: 0.7 }, apiKey, model, meta);
+      data = nextRes.data;
+      model = nextRes.model;
     } else if (inlineParsed.calls.length > 0) {
       const inlineSummaries = [];
       for (const ic of inlineParsed.calls) {
@@ -3927,7 +4042,9 @@ const HavenAI = {
         { role: 'user', content: `Use estes dados reais obtidos agora para responder à pergunta anterior em português natural (sem mostrar tags XML ou JSON):\n${inlineSummaries.join('\n')}` }
       ];
 
-      data = await this._callOpenAI({ messages: nextMessages, temperature: 0.7 }, apiKey, model, meta);
+      const nextRes = await this._callOpenAIAutoModel({ messages: nextMessages, temperature: 0.7 }, apiKey, model, meta);
+      data = nextRes.data;
+      model = nextRes.model;
     }
 
     const rawReply = String(data?.choices?.[0]?.message?.content || '');
@@ -4063,6 +4180,7 @@ const HavenAI = {
       `- consultar_clima: use para clima e previsão do tempo atual de qualquer cidade.`,
       `Ferramentas do dashboard Korhaven (use quando o usuário pedir ou o assunto for sobre o dashboard):`,
       `- registrar_transacao, editar_ou_excluir_item, gerenciar_cofrinho, gerenciar_divida, concluir_habito, criar_habito, criar_meta, atualizar_meta, gerenciar_conquista, criar_anotacao_diaria, registrar_foco, controlar_cronometro, salvar_midia, salvar_frase, registrar_evolucao, navegar_aba, buscar_memorias, salvar_memoria.`,
+      `REGRA ANTI-ALUCINAÇÃO: NUNCA diga "Criei", "Marquei", "Registrei" ou "Salvei" se não tiver chamado e concluído a ferramenta correspondente antes.`,
       `REGRA DE MEMÓRIA AUTOMÁTICA (OBRIGATÓRIA): Toda conversa já é salva automaticamente no histórico e na memória do Haven. NUNCA pergunte ao usuário "gostaria que eu salvasse na memória?" ou "quer que eu salve isso?". Se quiser guardar um fato importante separado, chame salvar_memoria silenciosamente.`
     ];
 
@@ -4853,7 +4971,7 @@ const HavenAI = {
     }
 
     if (name === 'criar_habito' && Store.habits) {
-      const hora = (args.horario_lembrete || '').trim();
+      const hora = Haven._normalizeTimeInput(args.horario_lembrete || '') || (args.horario_lembrete || '').trim();
       const habit = Store.habits.save({
         name: String(args.nome || 'Novo Hábito').trim(),
         category: String(args.categoria || 'pessoal').trim(),
@@ -4861,8 +4979,12 @@ const HavenAI = {
         frequency: 'daily',
         reminder: hora ? { enabled: true, time: hora, days: [0, 1, 2, 3, 4, 5, 6] } : { enabled: false }
       });
-      if (hora && window.PWA && typeof PWA.syncRemindersToWorker === 'function') {
-        PWA.syncRemindersToWorker().catch(() => {});
+      if (hora && window.PWA) {
+        if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+      }
+      if (typeof App !== 'undefined' && App.currentPage === 'habits') {
+        App.renderCurrentPage();
       }
       return {
         result: { ok: true, id: habit.id, name: habit.name, reminder: hora || null },
