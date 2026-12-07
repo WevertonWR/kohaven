@@ -2,7 +2,7 @@
    KORHAVEN — Design System Tokens
    ============================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700;800&family=Orbitron:wght@600;700;800&display=swap');
+/* Fonts loaded via non-blocking <link> in index.html */
 
 @font-face {
   font-family: 'Remixa';

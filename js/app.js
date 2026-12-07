@@ -67,7 +67,9 @@ const App = {
     // Start background particles
     this._initBgParticles();
 
-    // Hide splash screen after animation completes
+    // Hide splash screen quickly so mobile boot feels instant
+    const hasSavedSession = (typeof Cloud !== 'undefined' && Cloud.hasSession());
+    const splashDelay = hasSavedSession ? 450 : 900;
     setTimeout(() => {
       const splash = document.getElementById('splash-screen');
       if (splash) {
@@ -76,9 +78,9 @@ const App = {
           if (this.stopSplashParticles) this.stopSplashParticles();
           splash.remove();
           this.initAuth();
-        }, 600); // Remove from DOM after transition
+        }, 320); // Remove from DOM after transition
       }
-    }, 2800);
+    }, splashDelay);
   },
 
   _initSplashParticles() {
@@ -91,7 +93,7 @@ const App = {
     let height = canvas.height = window.innerHeight;
     
     let particles = [];
-    const numParticles = 120;
+    const numParticles = window.innerWidth <= 768 ? 45 : 100;
 
     // Use Korhaven accent colors: blue, purple, light blue, white
     const colors = [

@@ -1,5 +1,5 @@
 // KORHAVEN — Service Worker
-const CACHE_NAME = 'korhaven-v6.08';
+const CACHE_NAME = 'korhaven-v6.09';
 
 const PRECACHE_ASSETS = [
   './',
@@ -68,46 +68,38 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // If external CDN (like Google Fonts, Chart.js), try network first, then cache
+  // External CDN (Google Fonts, Chart.js): Cache-first with background refresh
   if (url.origin !== location.origin) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        try {
-          const networkResponse = await fetch(event.request);
-          if (networkResponse && networkResponse.status === 200) {
-            cache.put(event.request, networkResponse.clone());
-          }
-          return networkResponse;
-        } catch (error) {
-          const cachedResponse = await cache.match(event.request);
-          if (cachedResponse) return cachedResponse;
-          throw error;
-        }
+        const cached = await cache.match(event.request);
+        const netPromise = fetch(event.request).then((res) => {
+          if (res && res.status === 200) cache.put(event.request, res.clone());
+          return res;
+        }).catch(() => cached);
+        return cached || netPromise;
       })
     );
     return;
   }
 
-  // Local assets: Network first for always-updated experience, cache fallback for offline
+  // Local assets: Stale-While-Revalidate (opens instantly from cache on mobile, updates in background)
   event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(event.request);
+      const netPromise = fetch(event.request).then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+          cache.put(event.request, networkResponse.clone());
         }
         return networkResponse;
-      })
-      .catch(async () => {
-        const cached = await caches.match(event.request);
+      }).catch(async () => {
         if (cached) return cached;
-        // If navigating to an HTML page, return index.html
         if (event.request.mode === 'navigate') {
           return caches.match('./index.html');
         }
-      })
+      });
+      return cached || netPromise;
+    })
   );
 });
 
