@@ -283,7 +283,9 @@ export default {
       return new Response(null, { status: 204, headers: getCorsHeaders(request) });
     }
 
+    try {
     const url = new URL(request.url);
+    let authUser = null;
 
     // Chave pública VAPID é pública por padrão do protocolo Web Push
     if (request.method === 'GET' && url.pathname === '/vapid-public-key') {
@@ -317,7 +319,7 @@ export default {
         if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
       }
 
-      request._authUser = user;
+      authUser = user;
     }
 
     if (request.method === 'GET' && url.pathname === '/search') {
@@ -370,7 +372,7 @@ export default {
       if (!body.deviceId || !body.subscription || !body.subscription.endpoint) {
         return jsonResponse({ error: 'deviceId e subscription são obrigatórios.' }, 400, request);
       }
-      const userId = request._authUser.id;
+      const userId = authUser.id;
       const key = `device:${body.deviceId}`;
       const existing = await env.KORHAVEN_PUSH_KV.get(key, { type: 'json' });
       if (existing && existing.userId && existing.userId !== userId) {
@@ -419,7 +421,7 @@ export default {
       const record = deviceId
         ? await env.KORHAVEN_PUSH_KV.get(`device:${deviceId}`, { type: 'json' })
         : null;
-      const ownRecord = (record && (!record.userId || record.userId === request._authUser.id)) ? record : null;
+      const ownRecord = (record && (!record.userId || record.userId === authUser.id)) ? record : null;
       return jsonResponse({
         ok: true,
         lastCron,
@@ -432,6 +434,9 @@ export default {
     }
 
     return jsonResponse({ ok: true, service: 'korhaven-push' }, 200, request);
+    } catch (err) {
+      return jsonResponse({ ok: false, error: String(err && err.message || err) }, 500, request);
+    }
   },
 
   async scheduled(event, env) {
