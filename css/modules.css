@@ -2354,84 +2354,178 @@
   background: rgba(255, 255, 255, 0.07);
 }
 .haven-menu-btn {
-  padding: 7px 9px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
   color: rgba(250, 250, 250, 0.88);
-  background: rgba(168, 85, 247, 0.12);
-  border: 1px solid rgba(168, 85, 247, 0.28);
+  background: rgba(15, 14, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 120ms ease;
 }
-.haven-menu-btn:hover {
-  background: rgba(168, 85, 247, 0.24);
-  border-color: rgba(192, 132, 252, 0.55);
+.haven-menu-btn:hover,
+.haven-menu-btn.is-open {
+  color: #fafafa;
+  background: rgba(168, 85, 247, 0.16);
+  border-color: rgba(168, 85, 247, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 18px rgba(168, 85, 247, 0.24);
 }
+.haven-menu-btn:active { transform: scale(0.95); }
+.haven-menu-svg .hm-line {
+  transform-origin: 12px 12px;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+}
+.haven-menu-btn.is-open .hm-top { transform: translateY(5.5px) rotate(45deg); }
+.haven-menu-btn.is-open .hm-mid { opacity: 0; transform: scaleX(0.2); }
+.haven-menu-btn.is-open .hm-bot { transform: translateY(-5.5px) rotate(-45deg); }
+
 .haven-menu-dropdown {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
-  width: 268px;
-  padding: 8px;
-  border-radius: 14px;
-  background: rgba(15, 13, 28, 0.96);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(168, 85, 247, 0.28);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), 0 0 24px rgba(139, 92, 246, 0.16);
-  display: none;
+  width: 286px;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgba(15, 14, 26, 0.94);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 22px 48px rgba(0, 0, 0, 0.72),
+    0 0 32px rgba(139, 92, 246, 0.18);
+  display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   z-index: 60;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top right;
+  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1), visibility 180ms;
 }
 .haven-menu-dropdown.open {
-  display: flex;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+.haven-menu-head {
+  padding: 4px 8px 6px;
+  font-family: var(--font-display);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(250, 250, 250, 0.45);
 }
 .haven-menu-item {
   width: 100%;
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 9px 10px;
-  border-radius: 10px;
+  padding: 8px 9px;
+  border-radius: 12px;
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   color: #fafafa;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 .haven-menu-item:hover {
-  background: rgba(168, 85, 247, 0.16);
+  background: rgba(168, 85, 247, 0.13);
+  border-color: rgba(168, 85, 247, 0.28);
+  transform: translateX(2px);
 }
 .haven-menu-item.danger:hover {
-  background: rgba(248, 113, 113, 0.16);
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.28);
 }
 .haven-menu-ico {
-  font-size: 1.05rem;
-  width: 22px;
-  text-align: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #c084fc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.haven-menu-item:hover .haven-menu-ico {
+  background: rgba(168, 85, 247, 0.18);
+  border-color: rgba(168, 85, 247, 0.35);
+  color: #e9d5ff;
+}
+.haven-menu-item.danger .haven-menu-ico {
+  color: #f87171;
+}
+.haven-menu-item.danger:hover .haven-menu-ico {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.32);
+  color: #fca5a5;
 }
 .haven-menu-text {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
 }
 .haven-menu-text strong {
   font-size: 0.84rem;
   font-weight: 600;
-  color: rgba(250, 250, 250, 0.95);
+  color: rgba(250, 250, 250, 0.94);
   line-height: 1.2;
 }
 .haven-menu-text small {
-  font-size: 0.72rem;
-  color: rgba(250, 250, 250, 0.56);
+  font-size: 0.71rem;
+  color: rgba(250, 250, 250, 0.52);
   line-height: 1.25;
-  margin-top: 1px;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.haven-menu-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: rgba(250, 250, 250, 0.72);
+  flex-shrink: 0;
+}
+.haven-menu-pill.on {
+  background: rgba(168, 85, 247, 0.18);
+  border-color: rgba(168, 85, 247, 0.38);
+  color: #e9d5ff;
 }
 .haven-menu-sep {
   height: 1px;
   background: rgba(255, 255, 255, 0.08);
   margin: 4px 6px;
 }
+[data-theme="light"] .haven-menu-dropdown {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
+}
+[data-theme="light"] .haven-menu-head { color: rgba(15, 23, 42, 0.45); }
+[data-theme="light"] .haven-menu-text strong { color: #0f172a; }
+[data-theme="light"] .haven-menu-text small { color: rgba(15, 23, 42, 0.58); }
+[data-theme="light"] .haven-menu-ico {
+  background: rgba(124, 58, 237, 0.08);
+  border-color: rgba(124, 58, 237, 0.18);
+  color: #7c3aed;
+}
+[data-theme="light"] .haven-menu-sep { background: rgba(15, 23, 42, 0.08); }
 
 /* Palco Central do Agente (Orbe 3D no meio da tela / Onda ao falar) */
 .haven-voice-stage {
