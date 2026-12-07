@@ -274,7 +274,7 @@ async function appendServerLog(env, level, category, message, detail = null) {
       detail
     });
     await env.KORHAVEN_PUSH_KV.put('meta:logs', JSON.stringify(list.slice(-80)));
-  } catch (e) {}
+  } catch (e) { }
 }
 
 export default {
@@ -284,164 +284,164 @@ export default {
     }
 
     try {
-    const url = new URL(request.url);
-    let authUser = null;
+      const url = new URL(request.url);
+      let authUser = null;
 
-    // Chave pública VAPID é pública por padrão do protocolo Web Push
-    if (request.method === 'GET' && url.pathname === '/vapid-public-key') {
-      const rl = await checkRateLimit(request, 'vapid', 30, 60);
-      if (rl.limited) return jsonResponse({ error: 'Muitas requisições. Tente em instantes.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
-      if (!env.VAPID_PUBLIC_KEY) {
-        return jsonResponse({ error: 'VAPID_PUBLIC_KEY não configurada no Worker.' }, 500, request);
-      }
-      return jsonResponse({ publicKey: env.VAPID_PUBLIC_KEY }, 200, request);
-    }
-
-    // Todas as rotas operacionais exigem JWT válido do Supabase Auth
-    const protectedRoutes = ['/search', '/sync', '/test', '/logs', '/status'];
-    let parsedPostBody = null;
-    if (protectedRoutes.includes(url.pathname)) {
-      let fallbackToken = '';
-      if (request.method === 'POST') {
-        parsedPostBody = await request.json().catch(() => null);
-        if (parsedPostBody && typeof parsedPostBody._token === 'string') {
-          fallbackToken = parsedPostBody._token;
+      // Chave pública VAPID é pública por padrão do protocolo Web Push
+      if (request.method === 'GET' && url.pathname === '/vapid-public-key') {
+        const rl = await checkRateLimit(request, 'vapid', 30, 60);
+        if (rl.limited) return jsonResponse({ error: 'Muitas requisições. Tente em instantes.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+        if (!env.VAPID_PUBLIC_KEY) {
+          return jsonResponse({ error: 'VAPID_PUBLIC_KEY não configurada no Worker.' }, 500, request);
         }
+        return jsonResponse({ publicKey: env.VAPID_PUBLIC_KEY }, 200, request);
       }
-      const user = await verifySupabaseAuth(request, env, fallbackToken);
-      if (!user) {
-        return jsonResponse({ ok: false, error: 'Não autorizado. Faça login para acessar.' }, 401, request);
+
+      // Todas as rotas operacionais exigem JWT válido do Supabase Auth
+      const protectedRoutes = ['/search', '/sync', '/test', '/logs', '/status'];
+      let parsedPostBody = null;
+      if (protectedRoutes.includes(url.pathname)) {
+        let fallbackToken = '';
+        if (request.method === 'POST') {
+          parsedPostBody = await request.json().catch(() => null);
+          if (parsedPostBody && typeof parsedPostBody._token === 'string') {
+            fallbackToken = parsedPostBody._token;
+          }
+        }
+        const user = await verifySupabaseAuth(request, env, fallbackToken);
+        if (!user) {
+          return jsonResponse({ ok: false, error: 'Não autorizado. Faça login para acessar.' }, 401, request);
+        }
+
+        if (request.method === 'GET' && url.pathname === '/search') {
+          const rl = await checkRateLimit(request, `search:${user.id}`, 30, 60);
+          if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /search.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+        } else if (request.method === 'POST' && url.pathname === '/sync') {
+          const rl = await checkRateLimit(request, `sync:${user.id}`, 20, 60);
+          if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /sync.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+        } else if (request.method === 'POST' && url.pathname === '/test') {
+          const rl = await checkRateLimit(request, `test:${user.id}`, 5, 60);
+          if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /test.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+        } else if (request.method === 'GET' && (url.pathname === '/logs' || url.pathname === '/status')) {
+          const rl = await checkRateLimit(request, `meta:${user.id}`, 25, 60);
+          if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+        }
+
+        authUser = user;
       }
 
       if (request.method === 'GET' && url.pathname === '/search') {
-        const rl = await checkRateLimit(request, `search:${user.id}`, 30, 60);
-        if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /search.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
-      } else if (request.method === 'POST' && url.pathname === '/sync') {
-        const rl = await checkRateLimit(request, `sync:${user.id}`, 20, 60);
-        if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /sync.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
-      } else if (request.method === 'POST' && url.pathname === '/test') {
-        const rl = await checkRateLimit(request, `test:${user.id}`, 5, 60);
-        if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /test.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
-      } else if (request.method === 'GET' && (url.pathname === '/logs' || url.pathname === '/status')) {
-        const rl = await checkRateLimit(request, `meta:${user.id}`, 25, 60);
-        if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+        const q = (url.searchParams.get('q') || '').trim();
+        if (!q) return jsonResponse({ ok: false, error: 'Parâmetro q obrigatório.' }, 400, request);
+        const decodeXml = (s) => String(s || '')
+          .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+          .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+          .replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+
+        const newsPromise = fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`, {
+          headers: { 'User-Agent': 'Mozilla/5.0' }
+        }).then(r => r.text()).then(xml => {
+          const out = [];
+          const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+          let m;
+          while ((m = itemRe.exec(xml)) !== null && out.length < 6) {
+            const block = m[1];
+            const title = decodeXml((block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
+            const pubDate = decodeXml((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1]);
+            if (title) out.push({ title, pubDate });
+          }
+          return out;
+        }).catch(() => []);
+
+        const ddgPromise = fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+        }).then(r => r.text()).then(html => {
+          const out = [];
+          const titleRe = /class="result__a"[^>]*>([\s\S]*?)<\/a>/gi;
+          const snipRe = /class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi;
+          const titles = [];
+          const snips = [];
+          let m;
+          while ((m = titleRe.exec(html)) !== null && titles.length < 5) titles.push(decodeXml(m[1]));
+          while ((m = snipRe.exec(html)) !== null && snips.length < 5) snips.push(decodeXml(m[1]));
+          for (let i = 0; i < titles.length; i++) {
+            out.push({ title: titles[i], snippet: snips[i] || '' });
+          }
+          return out;
+        }).catch(() => []);
+
+        const [news, web] = await Promise.all([newsPromise, ddgPromise]);
+        return jsonResponse({ ok: true, query: q, news, web }, 200, request);
       }
 
-      authUser = user;
-    }
-
-    if (request.method === 'GET' && url.pathname === '/search') {
-      const q = (url.searchParams.get('q') || '').trim();
-      if (!q) return jsonResponse({ ok: false, error: 'Parâmetro q obrigatório.' }, 400, request);
-      const decodeXml = (s) => String(s || '')
-        .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-        .replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-
-      const newsPromise = fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' }
-      }).then(r => r.text()).then(xml => {
-        const out = [];
-        const itemRe = /<item>([\s\S]*?)<\/item>/gi;
-        let m;
-        while ((m = itemRe.exec(xml)) !== null && out.length < 6) {
-          const block = m[1];
-          const title = decodeXml((block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
-          const pubDate = decodeXml((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1]);
-          if (title) out.push({ title, pubDate });
+      if (request.method === 'POST' && url.pathname === '/sync') {
+        const body = parsedPostBody || await request.json();
+        if (!body.deviceId || !body.subscription || !body.subscription.endpoint) {
+          return jsonResponse({ error: 'deviceId e subscription são obrigatórios.' }, 400, request);
         }
-        return out;
-      }).catch(() => []);
-
-      const ddgPromise = fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
-      }).then(r => r.text()).then(html => {
-        const out = [];
-        const titleRe = /class="result__a"[^>]*>([\s\S]*?)<\/a>/gi;
-        const snipRe = /class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi;
-        const titles = [];
-        const snips = [];
-        let m;
-        while ((m = titleRe.exec(html)) !== null && titles.length < 5) titles.push(decodeXml(m[1]));
-        while ((m = snipRe.exec(html)) !== null && snips.length < 5) snips.push(decodeXml(m[1]));
-        for (let i = 0; i < titles.length; i++) {
-          out.push({ title: titles[i], snippet: snips[i] || '' });
+        const userId = authUser.id;
+        const key = `device:${body.deviceId}`;
+        const existing = await env.KORHAVEN_PUSH_KV.get(key, { type: 'json' });
+        if (existing && existing.userId && existing.userId !== userId) {
+          return jsonResponse({ error: 'Acesso negado a este dispositivo.' }, 403, request);
         }
-        return out;
-      }).catch(() => []);
-
-      const [news, web] = await Promise.all([newsPromise, ddgPromise]);
-      return jsonResponse({ ok: true, query: q, news, web }, 200, request);
-    }
-
-    if (request.method === 'POST' && url.pathname === '/sync') {
-      const body = parsedPostBody || await request.json();
-      if (!body.deviceId || !body.subscription || !body.subscription.endpoint) {
-        return jsonResponse({ error: 'deviceId e subscription são obrigatórios.' }, 400, request);
+        const record = {
+          userId,
+          deviceId: body.deviceId,
+          subscription: body.subscription,
+          timezoneOffset: Number.isFinite(body.timezoneOffset) ? body.timezoneOffset : -180,
+          reminders: Array.isArray(body.reminders) ? body.reminders : [],
+          sentKeys: (existing && existing.sentKeys) ? existing.sentKeys : {},
+          updatedAt: Date.now()
+        };
+        await env.KORHAVEN_PUSH_KV.put(key, JSON.stringify(record));
+        await appendServerLog(env, 'success', 'push', `Sync recebido (${record.reminders.length} lembretes)`, { deviceId: body.deviceId });
+        return jsonResponse({ ok: true, count: record.reminders.length }, 200, request);
       }
-      const userId = authUser.id;
-      const key = `device:${body.deviceId}`;
-      const existing = await env.KORHAVEN_PUSH_KV.get(key, { type: 'json' });
-      if (existing && existing.userId && existing.userId !== userId) {
-        return jsonResponse({ error: 'Acesso negado a este dispositivo.' }, 403, request);
+
+      if (request.method === 'POST' && url.pathname === '/test') {
+        const body = parsedPostBody || await request.json();
+        if (!body.subscription || !body.subscription.endpoint) {
+          return jsonResponse({ error: 'subscription obrigatória.' }, 400, request);
+        }
+        const status = await sendWebPush(
+          body.subscription,
+          {
+            title: '⚡ Korhaven Push Conectado!',
+            body: 'Notificações em segundo plano ativas — vai tocar mesmo com o app fechado!',
+            url: './'
+          },
+          env
+        );
+        await appendServerLog(env, status >= 200 && status < 300 ? 'success' : 'error', 'push', `Push de teste -> HTTP ${status}`);
+        return jsonResponse({ ok: status >= 200 && status < 300, status }, 200, request);
       }
-      const record = {
-        userId,
-        deviceId: body.deviceId,
-        subscription: body.subscription,
-        timezoneOffset: Number.isFinite(body.timezoneOffset) ? body.timezoneOffset : -180,
-        reminders: Array.isArray(body.reminders) ? body.reminders : [],
-        sentKeys: (existing && existing.sentKeys) ? existing.sentKeys : {},
-        updatedAt: Date.now()
-      };
-      await env.KORHAVEN_PUSH_KV.put(key, JSON.stringify(record));
-      await appendServerLog(env, 'success', 'push', `Sync recebido (${record.reminders.length} lembretes)`, { deviceId: body.deviceId });
-      return jsonResponse({ ok: true, count: record.reminders.length }, 200, request);
-    }
 
-    if (request.method === 'POST' && url.pathname === '/test') {
-      const body = parsedPostBody || await request.json();
-      if (!body.subscription || !body.subscription.endpoint) {
-        return jsonResponse({ error: 'subscription obrigatória.' }, 400, request);
+      if (request.method === 'GET' && url.pathname === '/logs') {
+        const logs = await env.KORHAVEN_PUSH_KV.get('meta:logs', { type: 'json' });
+        return jsonResponse({ ok: true, logs: Array.isArray(logs) ? logs : [] }, 200, request);
       }
-      const status = await sendWebPush(
-        body.subscription,
-        {
-          title: '⚡ Korhaven Push Conectado!',
-          body: 'Notificações em segundo plano ativas — vai tocar mesmo com o app fechado!',
-          url: './'
-        },
-        env
-      );
-      await appendServerLog(env, status >= 200 && status < 300 ? 'success' : 'error', 'push', `Push de teste -> HTTP ${status}`);
-      return jsonResponse({ ok: status >= 200 && status < 300, status }, 200, request);
-    }
 
-    if (request.method === 'GET' && url.pathname === '/logs') {
-      const logs = await env.KORHAVEN_PUSH_KV.get('meta:logs', { type: 'json' });
-      return jsonResponse({ ok: true, logs: Array.isArray(logs) ? logs : [] }, 200, request);
-    }
+      if (request.method === 'GET' && url.pathname === '/status') {
+        const deviceId = url.searchParams.get('deviceId') || '';
+        const lastCron = await env.KORHAVEN_PUSH_KV.get('meta:last_cron', { type: 'json' });
+        const record = deviceId
+          ? await env.KORHAVEN_PUSH_KV.get(`device:${deviceId}`, { type: 'json' })
+          : null;
+        const ownRecord = (record && (!record.userId || record.userId === authUser.id)) ? record : null;
+        return jsonResponse({
+          ok: true,
+          lastCron,
+          device: ownRecord ? {
+            updatedAt: ownRecord.updatedAt,
+            timezoneOffset: ownRecord.timezoneOffset,
+            reminders: ownRecord.reminders || []
+          } : null
+        }, 200, request);
+      }
 
-    if (request.method === 'GET' && url.pathname === '/status') {
-      const deviceId = url.searchParams.get('deviceId') || '';
-      const lastCron = await env.KORHAVEN_PUSH_KV.get('meta:last_cron', { type: 'json' });
-      const record = deviceId
-        ? await env.KORHAVEN_PUSH_KV.get(`device:${deviceId}`, { type: 'json' })
-        : null;
-      const ownRecord = (record && (!record.userId || record.userId === authUser.id)) ? record : null;
-      return jsonResponse({
-        ok: true,
-        lastCron,
-        device: ownRecord ? {
-          updatedAt: ownRecord.updatedAt,
-          timezoneOffset: ownRecord.timezoneOffset,
-          reminders: ownRecord.reminders || []
-        } : null
-      }, 200, request);
-    }
-
-    return jsonResponse({ ok: true, service: 'korhaven-push' }, 200, request);
+      return jsonResponse({ ok: true, service: 'korhaven-push' }, 200, request);
     } catch (err) {
       return jsonResponse({ ok: false, error: String(err && err.message || err) }, 500, request);
     }
@@ -528,10 +528,17 @@ export default {
       debugDevices.push(devDebug);
     }
 
-    await env.KORHAVEN_PUSH_KV.put('meta:last_cron', JSON.stringify({
-      at: Date.now(),
-      deviceCount: list.keys.length,
-      devices: debugDevices
-    }));
+    // Só grava meta:last_cron quando disparar push, houver erro ou a cada 30 min (evita estourar limite diário de 1.000 writes do KV grátis)
+    const hadActivity = debugDevices.some(d => (d.pushes && d.pushes.length > 0) || d.error);
+    const isCheckpointMin = (new Date().getUTCMinutes() % 30) === 0;
+    if (hadActivity || isCheckpointMin) {
+      try {
+        await env.KORHAVEN_PUSH_KV.put('meta:last_cron', JSON.stringify({
+          at: Date.now(),
+          deviceCount: list.keys.length,
+          devices: debugDevices
+        }));
+      } catch (e) {}
+    }
   }
 };

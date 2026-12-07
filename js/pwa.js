@@ -546,7 +546,10 @@ const PWA = {
       })
     });
 
-    if (!res.ok) throw new Error(`SYNC_HTTP_${res.status}`);
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || `SYNC_HTTP_${res.status}`);
+    }
     this.savePushConfig({ lastSync: Date.now() });
     if (typeof KorhavenLogs !== 'undefined') {
       KorhavenLogs.success('push', `Sync Push OK (${reminders.length} lembretes)`, { deviceId: cfg.deviceId });
