@@ -494,6 +494,11 @@ const Habits = {
     App.renderCurrentPage();
   },
 
+  _getCurrentTimeStr() {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  },
+
   openModal(editId = null) {
     // Remove duplicatas antigas e garante que o modal fique direto no document.body (evita bug de fixed dentro de animate-fadeIn no iOS)
     const allModals = document.querySelectorAll('#habit-modal');
@@ -544,7 +549,7 @@ const Habits = {
         this.toggleNotifyFields(notifyToggle.checked);
       }
       if (notifyTime) {
-        notifyTime.value = reminder.time || '08:00';
+        notifyTime.value = reminder.time || this._getCurrentTimeStr();
       }
       const reminderDays = Array.isArray(reminder.days) ? reminder.days : [0, 1, 2, 3, 4, 5, 6];
       document.querySelectorAll('.notify-day-cb').forEach(cb => {
@@ -575,7 +580,7 @@ const Habits = {
         this.toggleNotifyFields(false);
       }
       const notifyTime = document.getElementById('habit-notify-time');
-      if (notifyTime) notifyTime.value = '08:00';
+      if (notifyTime) notifyTime.value = this._getCurrentTimeStr();
       document.querySelectorAll('.notify-day-cb').forEach(cb => {
         cb.checked = true;
         cb.parentElement.classList.add('is-selected', 'tag-accent');

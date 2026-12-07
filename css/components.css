@@ -454,6 +454,7 @@
 
 .modal-body {
   padding: var(--space-6);
+  overflow-x: hidden;
 }
 
 .modal-footer {
@@ -504,9 +505,13 @@ select.form-input {
 }
 input[type="time"].form-input,
 input[type="date"].form-input {
+  width: 100%;
   min-width: 0;
   max-width: 100%;
+  display: block;
   box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
 }
 .custom-select-trigger > span:first-child {
   min-width: 0;
@@ -539,6 +544,7 @@ input[type="date"].form-input {
   .modal-body {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
   }
   .modal-footer {

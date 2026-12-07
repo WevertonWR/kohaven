@@ -541,7 +541,7 @@ const Haven = {
   // ============================================
   _detectIntent(lower) {
     // Criar hábito direto (qualquer ordem de palavras, evita alucinação da IA)
-    if ((/(cri|marc|adicion|coloc|faz|bot|registr|agend|novo|nova).*(habito|rotina)/.test(lower) || /\b(habito|rotina)\b.*\b(cri|marc|adicion|coloc|faz|bot|registr|agend|alarme|notific|\d{1,2}\s*[:h]\s*\d{0,2})/.test(lower)) && !/(quais|meus|lista|ver|mostrar|como esta|conclu|marcar como feito|fiz hoje|completei)/.test(lower)) {
+    if ((/(cri|marc|adicion|coloc|faz|bot|registr|agend|novo|nova).*(habito|rotina)/.test(lower) || /\b(habito|rotina)\b.*\b(cri|marc|adicion|coloc|faz|bot|registr|agend|alarme|notific|daqui|\d{1,2}\s*[:h]\s*\d{0,2})/.test(lower)) && !/(quais|meus|lista|ver|mostrar|como esta|conclu|marcar como feito|fiz hoje|completei)/.test(lower)) {
       return 'habit_create_action';
     }
 
@@ -623,6 +623,24 @@ const Haven = {
   _normalizeTimeInput(raw) {
     const s = String(raw || '').trim().toLowerCase();
     if (!s) return '';
+
+    // Suporte a horários relativos ("daqui a 5 min", "daqui 1 hora", "em 10 minutos", "daqui meia hora")
+    const addMinutesToNow = (mins) => {
+      const d = new Date(Date.now() + mins * 60000);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+    if (/(?:daqui(?:\s+a)?|em)\s+meia\s+hora\b/.test(s)) {
+      return addMinutesToNow(30);
+    }
+    const relMin = s.match(/(?:daqui(?:\s+a)?|em|para(?:\s+daqui(?:\s+a)?)?)\s*(\d+)\s*(?:min|mins|minuto|minutos|m\b)/);
+    if (relMin) {
+      return addMinutesToNow(Math.max(1, parseInt(relMin[1], 10)));
+    }
+    const relHour = s.match(/(?:daqui(?:\s+a)?|em|para(?:\s+daqui(?:\s+a)?)?)\s*(\d+)\s*(?:h|hr|hrs|hora|horas)\b/);
+    if (relHour) {
+      return addMinutesToNow(Math.max(1, parseInt(relHour[1], 10)) * 60);
+    }
+
     const m = s.match(/(\d{1,2})\s*(?::|h|hs|hrs)\s*(\d{1,2})?/);
     if (!m) return '';
     const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
@@ -635,8 +653,9 @@ const Haven = {
     const hora = this._normalizeTimeInput(raw);
     let nome = raw
       .replace(/^\s*(?:raven|haven|ei haven|ei raven)[,:\s]+/i, '')
+      .replace(/\b(?:para\s+)?(?:daqui(?:\s+a)?|em)\s*(?:meia\s+hora|\d+\s*(?:min|mins|minuto|minutos|m|h|hr|hrs|hora|horas))\b/gi, '')
       .replace(/\b(?:às|as|para|pra|em)\s*\d{1,2}\s*(?::|h|hs|hrs)\s*\d{0,2}\b/gi, '')
-      .replace(/\b(?:no caso|para ele|pra ele|alarme|alarmar|notifica(?:r|ção|cao)|lembrete|mandar|avisar)\b/gi, ' ')
+      .replace(/\b(?:no caso|para ele|pra ele|alarme|alarmar|notifica(?:r|ção|cao)|lembrete|mandar|avisar|tocar)\b/gi, ' ')
       .replace(/^.*?\b(?:legenda(?:\s+dele|\s+dela)?|nome(?:\s+dele|\s+dela)?|chamado|com\s+o\s+t[íi]tulo|h[áa]bito(?:\s+de)?|rotina(?:\s+de)?)\b[,:\s-]*/i, '')
       .replace(/^\s*(?:de|do|da|para|pra|em|coloque(?:\s+na)?|marque(?:\s+para\s+mim)?|crie(?:\s+para\s+mim)?|um|uma)\b[,:\s]*/i, '')
       .replace(/[.,;!?]+$/g, '')
@@ -4174,11 +4193,12 @@ const HavenAI = {
     const userName = Store.settings.get().userName || 'Usuário';
     const now = new Date();
     const todayIso = Utils.today();
+    const nowTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const lines = [
       `Você é o Haven, uma inteligência artificial pessoal completa e versátil (no estilo do Jarvis), capaz de responder com profundidade e clareza sobre QUALQUER assunto: tecnologia, negócios, programação, ciência, história, finanças gerais, ideias, escrita, conselhos, esportes, cultura e acontecimentos atuais.`,
       `Seu diferencial exclusivo é conhecer o(a) ${userName} e ter acesso aos dados e ferramentas do dashboard Korhaven — use esses dados/ferramentas quando o assunto envolver a rotina, finanças, hábitos, metas, foco, mídias, evolução ou memórias dele(a). Em qualquer outro tema, atue como uma IA universal completa, sem forçar assuntos do dashboard.`,
       `Responda sempre em português do Brasil, de forma inteligente, natural, objetiva e sem enrolação.`,
-      `Data e hora atuais: ${Haven._formatMemoryDate(now.toISOString())}.`,
+      `Data e hora EXATAS agora no aparelho: ${Haven._formatMemoryDate(now.toISOString())} (Hora atual: ${nowTimeStr}). Se o usuário pedir algo "daqui a X minutos" ou "daqui a X horas", calcule o horário exato somando à hora atual ${nowTimeStr}.`,
       `Se a pergunta do usuário tiver erro de ditado por voz (ex: "N Video" = NVIDIA, "Vera Ruben/ruby" = Vera Rubin), entenda o termo real corrigido. PROIBIDO dizer "não tenho informações, posso pesquisar na web?": se não souber com 100% de certeza quem é uma pessoa, empresa, assunto ou fato recente, CHAME pesquisar_web ou buscar_noticias IMEDIATAMENTE antes de responder.`,
       `Ferramentas em tempo real disponíveis:`,
       `- buscar_noticias: use para últimas notícias do Brasil, do mundo, política, economia, esportes, tecnologia ou qualquer assunto recente.`,
