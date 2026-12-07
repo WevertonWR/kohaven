@@ -1299,7 +1299,9 @@ ${n.content || 'Nenhuma descrição adicionada.'}
           message: document.getElementById('fixa-notify-msg').value.trim() || title
         };
         if (window.PWA && 'Notification' in window && Notification.permission !== 'granted') {
-          PWA.requestAndTestNotification();
+          PWA.requestAndTestNotification().then(() => {
+            if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+          });
         }
       } else {
         data.reminder = { enabled: false };
@@ -1328,7 +1330,9 @@ ${n.content || 'Nenhuma descrição adicionada.'}
           message: data.notifyMessage
         };
         if (window.PWA && 'Notification' in window && Notification.permission !== 'granted') {
-          PWA.requestAndTestNotification();
+          PWA.requestAndTestNotification().then(() => {
+            if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+          });
         }
       } else {
         data.reminder = { enabled: false };
@@ -1357,7 +1361,9 @@ ${n.content || 'Nenhuma descrição adicionada.'}
           message: document.getElementById('prolongada-notify-message').value.trim() || title
         };
         if (window.PWA && 'Notification' in window && Notification.permission !== 'granted') {
-          PWA.requestAndTestNotification();
+          PWA.requestAndTestNotification().then(() => {
+            if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+          });
         }
       } else {
         data.reminder = { enabled: false };

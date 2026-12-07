@@ -401,6 +401,10 @@ const Cloud = {
     } finally {
       this._isApplyingCloud = false;
     }
+    if (typeof PWA !== 'undefined') {
+      if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+      if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+    }
   },
 
   async pullAndApply() {

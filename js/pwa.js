@@ -152,6 +152,7 @@ const PWA = {
           '⚡ Korhaven Conectado!',
           'Seu celular está pronto para receber notificações de metas, hábitos e conquistas.'
         );
+        this.syncRemindersToWorker(null, false).catch(() => {});
       } else {
         if (typeof Utils !== 'undefined') {
           Utils.toast('Permissão de notificação bloqueada. Libere nas configurações do navegador.', 'warning');
@@ -274,7 +275,7 @@ const PWA = {
     const norm = this._normalizeTime(targetTimeStr);
     if (!norm) return;
     const [th, tm] = norm.split(':').map(Number);
-    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), th, tm, 1, 0);
+    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), th, tm, 0, 400);
     const diff = target.getTime() - now.getTime();
     if (diff > 0 && diff <= 12 * 3600 * 1000) {
       const id = setTimeout(() => this.checkReminders(), diff);
@@ -389,6 +390,8 @@ const PWA = {
   // ============================================
   // WEB PUSH EM 2º PLANO (CLOUDFLARE WORKER)
   // ============================================
+  DEFAULT_WORKER_URL: 'https://korhaven-pus.tutuwr8.workers.dev',
+
   getPushConfig() {
     try {
       const saved = JSON.parse(localStorage.getItem('korhaven_push_config') || '{}');
@@ -397,12 +400,12 @@ const PWA = {
         localStorage.setItem('korhaven_push_config', JSON.stringify(saved));
       }
       return {
-        workerUrl: saved.workerUrl || '',
+        workerUrl: (saved.workerUrl || '').trim() || this.DEFAULT_WORKER_URL,
         deviceId: saved.deviceId,
         lastSync: saved.lastSync || 0
       };
     } catch (e) {
-      return { workerUrl: '', deviceId: 'dev_default', lastSync: 0 };
+      return { workerUrl: this.DEFAULT_WORKER_URL, deviceId: 'dev_default', lastSync: 0 };
     }
   },
 
@@ -486,10 +489,37 @@ const PWA = {
     return reminders;
   },
 
+  async _ensurePushSubscription(reg, baseUrl) {
+    if (!reg || !reg.pushManager || !('Notification' in window) || Notification.permission !== 'granted') {
+      return null;
+    }
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) return sub;
+    try {
+      const keyRes = await fetch(`${baseUrl}/vapid-public-key`);
+      if (!keyRes.ok) return null;
+      const { publicKey } = await keyRes.json();
+      if (!publicKey) return null;
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: this._urlBase64ToUint8Array(publicKey)
+      });
+      return sub;
+    } catch (e) {
+      if (typeof KorhavenLogs !== 'undefined') {
+        KorhavenLogs.error('push', `Falha ao criar inscrição Push: ${e.message || e}`);
+      }
+      return null;
+    }
+  },
+
   async syncRemindersToWorker(subscriptionOverride = null, showToast = false) {
     const cfg = this.getPushConfig();
     const baseUrl = (cfg.workerUrl || '').trim().replace(/\/+$/, '');
     if (!baseUrl) return { synced: false, reason: 'no_url' };
+    if (typeof Cloud !== 'undefined' && !Cloud.hasSession()) {
+      return { synced: false, reason: 'no_auth_session' };
+    }
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
       return { synced: false, reason: 'no_push_support' };
     }
@@ -497,7 +527,7 @@ const PWA = {
     const reg = (await navigator.serviceWorker.getRegistration()) || await navigator.serviceWorker.ready;
     if (!reg || !reg.pushManager) return { synced: false, reason: 'no_sw' };
 
-    const sub = subscriptionOverride || await reg.pushManager.getSubscription();
+    const sub = subscriptionOverride || await this._ensurePushSubscription(reg, baseUrl);
     if (!sub) return { synced: false, reason: 'no_subscription' };
 
     const reminders = this._collectRemindersPayload();

@@ -680,7 +680,9 @@ const Habits = {
         days: notifyDays.length > 0 ? notifyDays : [0, 1, 2, 3, 4, 5, 6]
       };
       if (window.PWA && 'Notification' in window && Notification.permission !== 'granted') {
-        PWA.requestAndTestNotification();
+        PWA.requestAndTestNotification().then(() => {
+          if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+        });
       }
     } else {
       data.reminder = { enabled: false };
