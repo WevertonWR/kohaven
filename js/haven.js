@@ -540,8 +540,8 @@ const Haven = {
   // DETECÇÃO DE INTENÇÃO (local)
   // ============================================
   _detectIntent(lower) {
-    // Criar hábito direto (funciona no modo local sem gastar cota e evita alucinação)
-    if (/(cri|marc|adicion|coloc|faz|novo|nova).*(habito|rotina)/.test(lower) && !/(quais|meus|lista|ver|mostrar|conclu|marcar como feito)/.test(lower)) {
+    // Criar hábito direto (qualquer ordem de palavras, evita alucinação da IA)
+    if ((/(cri|marc|adicion|coloc|faz|bot|registr|agend|novo|nova).*(habito|rotina)/.test(lower) || /\b(habito|rotina)\b.*\b(cri|marc|adicion|coloc|faz|bot|registr|agend|alarme|notific|\d{1,2}\s*[:h]\s*\d{0,2})/.test(lower)) && !/(quais|meus|lista|ver|mostrar|como esta|conclu|marcar como feito|fiz hoje|completei)/.test(lower)) {
       return 'habit_create_action';
     }
 
@@ -4069,6 +4069,12 @@ const HavenAI = {
     let textReply = parsedFinal.cleaned;
     if (!textReply && actionBadges.length > 0) {
       textReply = 'Aqui estão as informações encontradas:';
+    }
+    // Rede de segurança anti-alucinação: se a IA afirmou que criou hábito sem chamar ferramenta, cria de verdade
+    if (actionBadges.length === 0 && /(criei|adicionei|marquei|registrei|agendei)\s+(o|um)?\s*h[áa]bito/i.test(textReply || '') && Store.habits) {
+      const { nome, hora } = Haven._extractHabitFromText(userText || '');
+      const exec = await this._executeTool('criar_habito', { nome, horario_lembrete: hora || '' });
+      if (exec && exec.badgeHtml) actionBadges.push(exec.badgeHtml);
     }
     let html = textReply ? this._formatMarkdown(textReply) : 'Não recebi texto da IA nesta tentativa — tente perguntar novamente.';
     if (actionBadges.length > 0) {
