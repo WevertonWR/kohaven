@@ -37,6 +37,9 @@ const Haven = {
             <button class="haven-top-btn" onclick="Haven.openAISettings()" title="Configurar IA" aria-label="Configurar IA">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
             </button>
+            <button class="haven-top-btn" onclick="Haven.openPermissionsSettings()" title="Permissões e Preferências das Tarefas" aria-label="Permissões do Haven">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </button>
             <button class="haven-top-btn" onclick="Haven.openMemories()" title="Cérebro do Haven" aria-label="Cérebro do Haven">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>
               <span>${memories.length}</span>
@@ -344,7 +347,7 @@ const Haven = {
     }
   },
 
-  confirmSentinelAction(actionId) {
+  async confirmSentinelAction(actionId) {
     const pending = this._sentinelQueue && this._sentinelQueue[actionId];
     if (!pending) {
       Utils.toast('Esta confirmação já foi processada ou expirou.', 'info');
@@ -356,6 +359,16 @@ const Haven = {
       const sign = tx.type === 'income' ? '+' : '-';
       Utils.toast(`✅ Confirmado: ${sign}R$ ${tx.amount.toFixed(2)}`, 'success');
       this._addBotMessage(`🛡️ <strong>Sentinel confirmado:</strong> ${tx.type === 'income' ? 'Receita' : 'Despesa'} de <strong>${sign}R$ ${tx.amount.toFixed(2)}</strong> (${this._escapeHtml(tx.description)}) registrada em Finanças.`, 'ai');
+      return;
+    }
+    if (pending.type === 'tool' && typeof HavenAI !== 'undefined') {
+      const exec = await HavenAI._executeTool(pending.name, { ...(pending.args || {}), _sentinelApproved: true });
+      if (exec && exec.result && exec.result.ok) {
+        Utils.toast('✅ Ação confirmada e executada!', 'success');
+        this._addBotMessage(`🛡️ <strong>Sentinel confirmado:</strong> ${exec.badgeHtml || 'Tarefa executada com sucesso.'}`, 'ai');
+      } else {
+        Utils.toast((exec && exec.result && exec.result.error) || 'Não foi possível concluir a ação.', 'error');
+      }
     }
   },
 
@@ -1964,6 +1977,22 @@ const Haven = {
       `);
     }
 
+    // Cofrinhos & Dívidas
+    const savingGoals = Store.finances && Store.finances.getSavingGoals ? Store.finances.getSavingGoals() : [];
+    if (savingGoals.length > 0) {
+      lines.push(`COFRINHOS: ${savingGoals.map(g => `${g.title || g.name} (R$${Number(g.currentAmount || g.current || 0).toFixed(0)}/${Number(g.targetAmount || g.target || 0).toFixed(0)})`).join('; ')}`);
+    }
+    const debts = Store.finances && Store.finances.getDebts ? Store.finances.getDebts() : [];
+    if (debts.length > 0) {
+      lines.push(`DÍVIDAS: ${debts.map(d => `${d.title || d.name} (${d.paid ? 'quitada' : `R$${Number(d.paidAmount || 0).toFixed(0)}/${Number(d.totalAmount || d.amount || 0).toFixed(0)}`})`).join('; ')}`);
+    }
+
+    // Conquistas
+    const achievements = Store.achievements ? Store.achievements.getAll() : [];
+    if (achievements.length > 0) {
+      lines.push(`CONQUISTAS: ${achievements.slice(0, 8).map(a => a.title || a.name).join('; ')}`);
+    }
+
     // Metas
     const goals = Store.goals ? Store.goals.getAll() : [];
     if (goals.length > 0) {
@@ -2615,6 +2644,123 @@ const Haven = {
   // ============================================
   // CONFIGURAÇÕES DE VOZ (FLUIDEZ & ESCOLHA DE VOZ)
   // ============================================
+  _permissionItems() {
+    return [
+      { key: 'finances_write', label: 'Finanças — Lançar receitas e despesas', desc: 'Registrar gastos e ganhos por voz ou chat' },
+      { key: 'finances_manage', label: 'Finanças — Editar ou excluir transações', desc: 'Alterar valores ou apagar lançamentos existentes' },
+      { key: 'cofrinho_dividas', label: 'Cofrinhos & Dívidas', desc: 'Criar/depositar em cofrinhos e registrar pagamentos de dívidas' },
+      { key: 'habits', label: 'Hábitos', desc: 'Criar, concluir, editar ou excluir hábitos e lembretes' },
+      { key: 'goals_achievements', label: 'Metas & Conquistas', desc: 'Criar/atualizar metas, conquistas e marcos' },
+      { key: 'notes_journal', label: 'Anotações & Evolução', desc: 'Criar, editar ou apagar anotações diárias e reflexões' },
+      { key: 'timer', label: 'Cronômetro (Ao vivo & Foco)', desc: 'Iniciar, pausar, parar o relógio e registrar sessões' },
+      { key: 'media_quotes', label: 'Mídias & Frases', desc: 'Salvar vídeos, livros, artigos e frases' },
+      { key: 'navigation', label: 'Navegar pelas Abas', desc: 'Abrir qualquer página do dashboard por comando' },
+      { key: 'memories', label: 'Memórias Permanentes', desc: 'Salvar e consultar lembranças no Cérebro do Haven' },
+      { key: 'web_search', label: 'Internet em Tempo Real', desc: 'Pesquisa web, notícias, clima e cotações' }
+    ];
+  },
+
+  openPermissionsSettings() {
+    const existing = document.getElementById('haven-perms-modal');
+    if (existing) existing.remove();
+
+    const perms = Store.haven.getPermissions();
+    const items = this._permissionItems();
+
+    const modal = document.createElement('div');
+    modal.id = 'haven-perms-modal';
+    modal.className = 'modal-overlay';
+    modal.innerHTML = `
+      <div class="modal" style="max-width: 560px;">
+        <div class="modal-header">
+          <h3 class="modal-title" style="display:flex; align-items:center; gap:8px;">
+            <span>🛡️</span> Permissões e Preferências do Haven
+          </h3>
+          <button class="modal-close" onclick="Haven.closePermissionsSettings()">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+          <div class="haven-ai-info-box" style="margin-bottom: 12px;">
+            Escolha como o Haven deve agir em cada tarefa: <strong>Automático</strong> (executa na hora), <strong>Confirmar</strong> (pede sua aprovação antes) ou <strong>Bloqueado</strong> (desativado).
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+            <button type="button" class="btn btn-secondary sm" onclick="Haven.applyPermissionPreset('auto')">⚡ Tudo Automático</button>
+            <button type="button" class="btn btn-secondary sm" onclick="Haven.applyPermissionPreset('confirm')">🛡️ Tudo Confirmar</button>
+            <button type="button" class="btn btn-secondary sm" onclick="Haven.applyPermissionPreset('default')">↺ Padrão</button>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; margin-bottom:14px; background:var(--bg-surface-alt); border:1px solid var(--border); border-radius:var(--radius-md);">
+            <div>
+              <div style="font-weight:700; font-size:0.86rem; color:var(--text-primary);">Limite Sentinel em Finanças (R$)</div>
+              <div style="font-size:0.74rem; color:var(--text-muted);">Gastos/receitas acima desse valor pedem confirmação mesmo no Automático (0 = sem limite).</div>
+            </div>
+            <input type="number" id="haven-perm-sentinel-min" class="form-input" min="0" step="50" value="${Number(perms.sentinel_min_amount ?? 500)}" style="width:104px; text-align:right;">
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            ${items.map(it => {
+              const val = perms[it.key] || 'auto';
+              return `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; background:var(--bg-surface-alt); border:1px solid var(--border); border-radius:var(--radius-md);">
+                  <div style="min-width:0;">
+                    <div style="font-weight:700; font-size:0.85rem; color:var(--text-primary);">${it.label}</div>
+                    <div style="font-size:0.73rem; color:var(--text-muted);">${it.desc}</div>
+                  </div>
+                  <select class="form-select" id="haven-perm-${it.key}" style="width:146px; flex-shrink:0; font-size:0.8rem;">
+                    <option value="auto" ${val === 'auto' ? 'selected' : ''}>⚡ Automático</option>
+                    <option value="confirm" ${val === 'confirm' ? 'selected' : ''}>🛡️ Confirmar</option>
+                    <option value="deny" ${val === 'deny' ? 'selected' : ''}>⛔ Bloqueado</option>
+                  </select>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="Haven.closePermissionsSettings()">Cancelar</button>
+          <button type="button" class="btn btn-primary" onclick="Haven.savePermissionsSettings()">Salvar Preferências</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    requestAnimationFrame(() => modal.classList.add('active'));
+  },
+
+  closePermissionsSettings() {
+    const modal = document.getElementById('haven-perms-modal');
+    if (modal) {
+      modal.classList.remove('active');
+      setTimeout(() => modal.remove(), 220);
+    }
+  },
+
+  applyPermissionPreset(mode) {
+    const defaults = Store.haven.getDefaultPermissions();
+    this._permissionItems().forEach(it => {
+      const sel = document.getElementById(`haven-perm-${it.key}`);
+      if (sel) sel.value = mode === 'default' ? defaults[it.key] : mode;
+    });
+    const minEl = document.getElementById('haven-perm-sentinel-min');
+    if (minEl && mode === 'default') minEl.value = defaults.sentinel_min_amount;
+  },
+
+  savePermissionsSettings() {
+    const next = {};
+    this._permissionItems().forEach(it => {
+      const sel = document.getElementById(`haven-perm-${it.key}`);
+      if (sel) next[it.key] = sel.value;
+    });
+    const minEl = document.getElementById('haven-perm-sentinel-min');
+    next.sentinel_min_amount = Math.max(0, Number(minEl ? minEl.value : 500) || 0);
+    Store.haven.savePermissions(next);
+    this.closePermissionsSettings();
+    Utils.toast('🛡️ Permissões e preferências do Haven salvas!', 'success');
+  },
+
   openVoiceSettings() {
     const existing = document.getElementById('haven-voice-modal');
     if (existing) existing.remove();
@@ -3687,7 +3833,7 @@ const HavenAI = {
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
       `- consultar_clima: use para clima e previsão do tempo atual de qualquer cidade.`,
       `Ferramentas do dashboard Korhaven (use quando o usuário pedir ou o assunto for sobre o dashboard):`,
-      `- registrar_transacao, concluir_habito, criar_habito, criar_meta, criar_anotacao_diaria, buscar_memorias, salvar_memoria.`,
+      `- registrar_transacao, editar_ou_excluir_item, gerenciar_cofrinho, gerenciar_divida, concluir_habito, criar_habito, criar_meta, atualizar_meta, gerenciar_conquista, criar_anotacao_diaria, registrar_foco, controlar_cronometro, salvar_midia, salvar_frase, registrar_evolucao, navegar_aba, buscar_memorias, salvar_memoria.`,
       `REGRA DE MEMÓRIA AUTOMÁTICA (OBRIGATÓRIA): Toda conversa já é salva automaticamente no histórico e na memória do Haven. NUNCA pergunte ao usuário "gostaria que eu salvasse na memória?" ou "quer que eu salve isso?". Se quiser guardar um fato importante separado, chame salvar_memoria silenciosamente.`
     ];
 
@@ -3721,6 +3867,22 @@ const HavenAI = {
       const totalBalance = totalInc - totalExp;
       const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${c}: R$${v.toFixed(0)}`);
       lines.push(`FINANÇAS: Saldo acumulado na conta R$${totalBalance.toFixed(2)} | Este mês: Receitas R$${inc.toFixed(2)}, Despesas R$${exp.toFixed(2)}, Saldo do mês R$${(inc - exp).toFixed(2)}${topCats.length ? ` (Maiores gastos: ${topCats.join(', ')})` : ''}`);
+    }
+
+    // Cofrinhos & Dívidas
+    const savingGoals = Store.finances && Store.finances.getSavingGoals ? Store.finances.getSavingGoals() : [];
+    if (savingGoals.length > 0) {
+      lines.push(`COFRINHOS: ${savingGoals.map(g => `${g.title || g.name} (R$${Number(g.currentAmount || g.current || 0).toFixed(0)}/${Number(g.targetAmount || g.target || 0).toFixed(0)})`).join('; ')}`);
+    }
+    const debts = Store.finances && Store.finances.getDebts ? Store.finances.getDebts() : [];
+    if (debts.length > 0) {
+      lines.push(`DÍVIDAS: ${debts.map(d => `${d.title || d.name} (${d.paid ? 'quitada' : `R$${Number(d.paidAmount || 0).toFixed(0)}/${Number(d.totalAmount || d.amount || 0).toFixed(0)}`})`).join('; ')}`);
+    }
+
+    // Conquistas
+    const achievements = Store.achievements ? Store.achievements.getAll() : [];
+    if (achievements.length > 0) {
+      lines.push(`CONQUISTAS: ${achievements.slice(0, 8).map(a => a.title || a.name).join('; ')}`);
     }
 
     // Metas
@@ -3787,8 +3949,53 @@ const HavenAI = {
     return contents;
   },
 
+  _getPermissionKeyForTool(name, args = {}) {
+    if (name === 'registrar_transacao') return 'finances_write';
+    if (name === 'editar_ou_excluir_item') {
+      const m = String(args.modulo || '').toLowerCase();
+      if (m === 'habit' || m === 'habito') return 'habits';
+      if (m === 'goal' || m === 'meta') return 'goals_achievements';
+      if (m === 'note' || m === 'anotacao') return 'notes_journal';
+      if (m === 'media' || m === 'midia') return 'media_quotes';
+      if (m === 'memory' || m === 'memoria') return 'memories';
+      return 'finances_manage';
+    }
+    if (name === 'gerenciar_cofrinho' || name === 'gerenciar_divida') return 'cofrinho_dividas';
+    if (name === 'criar_habito' || name === 'concluir_habito') return 'habits';
+    if (name === 'criar_meta' || name === 'atualizar_meta' || name === 'gerenciar_conquista') return 'goals_achievements';
+    if (name === 'criar_anotacao_diaria' || name === 'registrar_evolucao') return 'notes_journal';
+    if (name === 'controlar_cronometro' || name === 'registrar_foco') return 'timer';
+    if (name === 'salvar_midia' || name === 'salvar_frase') return 'media_quotes';
+    if (name === 'navegar_aba') return 'navigation';
+    if (name === 'salvar_memoria' || name === 'buscar_memorias') return 'memories';
+    if (name === 'pesquisar_web' || name === 'buscar_noticias' || name === 'consultar_clima') return 'web_search';
+    return null;
+  },
+
+  _describeToolForSentinel(name, args = {}) {
+    switch (name) {
+      case 'editar_ou_excluir_item':
+        return `${args.acao === 'excluir' ? 'Excluir' : 'Editar'} em ${args.modulo || 'item'}: "${args.busca || ''}"`;
+      case 'gerenciar_cofrinho':
+        return `${args.acao || 'Atualizar'} cofrinho "${args.titulo || ''}"`;
+      case 'gerenciar_divida':
+        return `${args.acao || 'Atualizar'} dívida "${args.titulo || ''}"`;
+      case 'gerenciar_conquista':
+        return `${args.acao || 'Atualizar'} conquista "${args.titulo || ''}"`;
+      case 'controlar_cronometro':
+        return `Cronômetro: ${args.acao || 'executar'}`;
+      case 'navegar_aba':
+        return `Abrir aba "${args.aba || ''}"`;
+      default:
+        return `Executar ${name} (${args.titulo || args.nome || args.descricao || args.texto || ''})`;
+    }
+  },
+
   _toolDeclarations() {
-    return [
+    const perms = (typeof Store !== 'undefined' && Store.haven && Store.haven.getPermissions)
+      ? Store.haven.getPermissions()
+      : {};
+    const allTools = [
       {
         name: 'salvar_memoria',
         description: 'Salva uma informação, palavra nova, lembrete ou fato na memória permanente do Haven.',
@@ -3960,11 +4167,141 @@ const HavenAI = {
           },
           required: ['texto']
         }
+      },
+      {
+        name: 'navegar_aba',
+        description: 'Abre uma aba/página específica do dashboard Korhaven.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            aba: { type: 'STRING', description: 'Uma de: dashboard, achievements, timer, habits, finances, goals, journal, media, quotes, notes, haven' }
+          },
+          required: ['aba']
+        }
+      },
+      {
+        name: 'controlar_cronometro',
+        description: 'Controla o Cronômetro ao vivo (iniciar, pausar, continuar, parar_salvar, resetar).',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            acao: { type: 'STRING', description: 'iniciar, pausar, continuar, parar_salvar ou resetar' },
+            nome: { type: 'STRING', description: 'Nome opcional da sessão ao iniciar' },
+            categoria: { type: 'STRING', description: 'Categoria opcional ao iniciar' }
+          },
+          required: ['acao']
+        }
+      },
+      {
+        name: 'gerenciar_cofrinho',
+        description: 'Cria um cofrinho ou deposita/atualiza valor em um cofrinho na aba Finanças.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            acao: { type: 'STRING', description: 'criar ou depositar' },
+            titulo: { type: 'STRING', description: 'Nome do cofrinho' },
+            valor: { type: 'NUMBER', description: 'Valor a depositar ou valor atual (em R$)' },
+            meta_valor: { type: 'NUMBER', description: 'Valor objetivo do cofrinho (opcional ao criar)' }
+          },
+          required: ['acao', 'titulo']
+        }
+      },
+      {
+        name: 'gerenciar_divida',
+        description: 'Cria uma dívida ou registra pagamento/quitação de uma dívida existente.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            acao: { type: 'STRING', description: 'criar, pagar ou quitar' },
+            titulo: { type: 'STRING', description: 'Nome ou credor da dívida' },
+            valor: { type: 'NUMBER', description: 'Valor total (ao criar) ou valor pago (ao pagar)' }
+          },
+          required: ['acao', 'titulo']
+        }
+      },
+      {
+        name: 'gerenciar_conquista',
+        description: 'Cria uma conquista ou adiciona um marco na linha do tempo de uma conquista.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            acao: { type: 'STRING', description: 'criar ou marco' },
+            titulo: { type: 'STRING', description: 'Título da conquista' },
+            texto_marco: { type: 'STRING', description: 'Descrição do marco (quando acao=marco)' }
+          },
+          required: ['acao', 'titulo']
+        }
+      },
+      {
+        name: 'salvar_frase',
+        description: 'Salva uma frase motivacional ou citação na aba Frases.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            texto: { type: 'STRING', description: 'Texto da frase' },
+            autor: { type: 'STRING', description: 'Autor opcional' },
+            fixar: { type: 'BOOLEAN', description: 'Se deve fixar no topo (opcional)' }
+          },
+          required: ['texto']
+        }
+      },
+      {
+        name: 'editar_ou_excluir_item',
+        description: 'Edita ou exclui uma transação, hábito, meta, anotação ou mídia existente.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            modulo: { type: 'STRING', description: 'transaction, habit, goal, note ou media' },
+            acao: { type: 'STRING', description: 'editar ou excluir' },
+            busca: { type: 'STRING', description: 'Nome, descrição ou título do item a localizar' },
+            novo_titulo: { type: 'STRING', description: 'Novo título/nome/descrição (quando editar)' },
+            novo_valor: { type: 'NUMBER', description: 'Novo valor em R$ ou progresso % (quando editar)' },
+            nova_categoria: { type: 'STRING', description: 'Nova categoria (quando editar)' }
+          },
+          required: ['modulo', 'acao', 'busca']
+        }
       }
     ];
+    return allTools.filter(t => {
+      const pKey = this._getPermissionKeyForTool(t.name);
+      return !pKey || perms[pKey] !== 'deny';
+    });
   },
 
   async _executeTool(name, args) {
+    args = args || {};
+    const perms = (typeof Store !== 'undefined' && Store.haven && Store.haven.getPermissions)
+      ? Store.haven.getPermissions()
+      : {};
+    const permKey = this._getPermissionKeyForTool(name, args);
+    const permMode = permKey ? (perms[permKey] || 'auto') : 'auto';
+
+    if (permMode === 'deny') {
+      return {
+        result: { ok: false, error: 'Esta ação está bloqueada nas Permissões do Haven.' },
+        badgeHtml: `<div class="haven-ai-action-chip">⛔ Ação bloqueada pelas suas preferências (${Haven._escapeHtml(permKey)}).</div>`
+      };
+    }
+
+    if (permMode === 'confirm' && !args._sentinelApproved) {
+      Haven._sentinelQueue = Haven._sentinelQueue || {};
+      const actionId = `tool_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      Haven._sentinelQueue[actionId] = { type: 'tool', name, args };
+      const summary = this._describeToolForSentinel(name, args);
+      return {
+        result: { ok: true, pendingConfirmation: true, action: name },
+        badgeHtml: `
+          <div class="haven-ai-action-chip" style="display:flex; flex-direction:column; gap:8px; align-items:flex-start;">
+            <span>🛡️ <strong>Sentinel:</strong> Confirmar <strong>${Haven._escapeHtml(summary)}</strong>?</span>
+            <div style="display:flex; gap:6px;">
+              <button class="haven-inline-btn" onclick="Haven.confirmSentinelAction('${actionId}')">✅ Confirmar</button>
+              <button class="haven-inline-btn secondary" onclick="Haven.cancelSentinelAction('${actionId}')">✖ Cancelar</button>
+            </div>
+          </div>
+        `
+      };
+    }
+
     if (name === 'buscar_noticias') {
       const assunto = String(args.assunto || 'Brasil').trim();
       try {
@@ -4232,8 +4569,9 @@ const HavenAI = {
         date: args.data || Utils.today()
       };
 
-      // Modo Sentinel: valores altos (>= R$ 500) pedem confirmação rápida antes de gravar
-      if (valor >= 500) {
+      // Modo Sentinel: valores acima do limite configurado pedem confirmação antes de gravar
+      const minSentinel = Number(perms.sentinel_min_amount ?? 500);
+      if (minSentinel > 0 && valor >= minSentinel && !args._sentinelApproved) {
         Haven._sentinelQueue = Haven._sentinelQueue || {};
         const actionId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         Haven._sentinelQueue[actionId] = { type: 'transaction', payload };
@@ -4363,6 +4701,204 @@ const HavenAI = {
         result: { ok: true, id: entry.id, date: entry.date },
         badgeHtml: `<div class="haven-ai-action-chip">📓 Registrado em Evolução (${Haven._escapeHtml(entry.mood)})</div>`
       };
+    }
+
+    if (name === 'navegar_aba' && typeof App !== 'undefined' && App.navigateTo) {
+      const validPages = ['dashboard', 'achievements', 'timer', 'habits', 'finances', 'goals', 'journal', 'media', 'quotes', 'notes', 'haven'];
+      const aba = String(args.aba || '').toLowerCase().trim();
+      if (!validPages.includes(aba)) {
+        return { result: { ok: false, error: `Aba "${args.aba}" inválida.` }, badgeHtml: '' };
+      }
+      App.navigateTo(aba);
+      return {
+        result: { ok: true, page: aba },
+        badgeHtml: `<div class="haven-ai-action-chip">🧭 Navegando para: <strong>${Haven._escapeHtml(aba)}</strong></div>`
+      };
+    }
+
+    if (name === 'controlar_cronometro' && typeof Timer !== 'undefined') {
+      const acao = String(args.acao || '').toLowerCase().trim();
+      if (args.nome) Timer._sessionName = String(args.nome).trim();
+      if (args.categoria) Timer._sessionCategory = String(args.categoria).trim();
+      if (acao === 'iniciar') Timer.start();
+      else if (acao === 'pausar') Timer.pause();
+      else if (acao === 'continuar') Timer.resume();
+      else if (acao === 'parar_salvar' || acao === 'parar') Timer.stop();
+      else if (acao === 'resetar') Timer.reset();
+      else return { result: { ok: false, error: `Ação de cronômetro "${args.acao}" desconhecida.` }, badgeHtml: '' };
+      return {
+        result: { ok: true, acao, state: Timer._state },
+        badgeHtml: `<div class="haven-ai-action-chip">⏱️ Cronômetro: <strong>${Haven._escapeHtml(acao)}</strong></div>`
+      };
+    }
+
+    if (name === 'gerenciar_cofrinho' && Store.finances) {
+      const acao = String(args.acao || 'depositar').toLowerCase();
+      const q = Haven._norm(args.titulo || '');
+      const goals = Store.finances.getSavingGoals();
+      let goal = goals.find(g => Haven._norm(g.title || g.name || '').includes(q));
+      const val = Math.max(0, Number(args.valor) || 0);
+      if (acao === 'criar' || !goal) {
+        goal = Store.finances.saveSavingGoal({
+          title: String(args.titulo || 'Cofrinho').trim(),
+          currentAmount: val,
+          targetAmount: Math.max(val, Number(args.meta_valor) || 1000)
+        });
+        return {
+          result: { ok: true, id: goal.id, title: goal.title, currentAmount: goal.currentAmount },
+          badgeHtml: `<div class="haven-ai-action-chip">🐷 Cofrinho criado: "${Haven._escapeHtml(goal.title)}" (R$ ${Number(goal.currentAmount || 0).toFixed(2)})</div>`
+        };
+      }
+      goal.currentAmount = Number(goal.currentAmount || goal.current || 0) + val;
+      Store.finances.saveSavingGoal(goal);
+      return {
+        result: { ok: true, id: goal.id, title: goal.title || goal.name, currentAmount: goal.currentAmount },
+        badgeHtml: `<div class="haven-ai-action-chip">🐷 +R$ ${val.toFixed(2)} em "${Haven._escapeHtml(goal.title || goal.name)}" (Total: R$ ${goal.currentAmount.toFixed(2)})</div>`
+      };
+    }
+
+    if (name === 'gerenciar_divida' && Store.finances) {
+      const acao = String(args.acao || 'pagar').toLowerCase();
+      const q = Haven._norm(args.titulo || '');
+      const debts = Store.finances.getDebts();
+      let debt = debts.find(d => Haven._norm(d.title || d.name || '').includes(q));
+      const val = Math.max(0, Number(args.valor) || 0);
+      if (acao === 'criar' || !debt) {
+        debt = Store.finances.saveDebt({
+          title: String(args.titulo || 'Dívida').trim(),
+          totalAmount: val,
+          paidAmount: 0,
+          paid: false
+        });
+        return {
+          result: { ok: true, id: debt.id, title: debt.title, totalAmount: debt.totalAmount },
+          badgeHtml: `<div class="haven-ai-action-chip">💳 Dívida registrada: "${Haven._escapeHtml(debt.title)}" (R$ ${Number(debt.totalAmount || 0).toFixed(2)})</div>`
+        };
+      }
+      if (acao === 'quitar') {
+        debt.paid = true;
+        debt.paidAmount = Number(debt.totalAmount || debt.amount || debt.paidAmount || 0);
+      } else {
+        debt.paidAmount = Number(debt.paidAmount || 0) + val;
+        if (debt.totalAmount && debt.paidAmount >= debt.totalAmount) debt.paid = true;
+      }
+      Store.finances.saveDebt(debt);
+      return {
+        result: { ok: true, id: debt.id, title: debt.title || debt.name, paid: !!debt.paid, paidAmount: debt.paidAmount },
+        badgeHtml: `<div class="haven-ai-action-chip">💳 Dívida "${Haven._escapeHtml(debt.title || debt.name)}" atualizada (${debt.paid ? 'Quitada ✅' : `Pago R$ ${Number(debt.paidAmount || 0).toFixed(2)}`})</div>`
+      };
+    }
+
+    if (name === 'gerenciar_conquista' && Store.achievements) {
+      const acao = String(args.acao || 'criar').toLowerCase();
+      const q = Haven._norm(args.titulo || '');
+      const existing = Store.achievements.getAll().find(a => Haven._norm(a.title || a.name || '').includes(q));
+      if (acao === 'marco' && existing) {
+        Store.achievements.addTimeline(existing.id, {
+          text: String(args.texto_marco || args.titulo || 'Novo marco').trim(),
+          date: new Date().toISOString()
+        });
+        return {
+          result: { ok: true, id: existing.id, title: existing.title || existing.name },
+          badgeHtml: `<div class="haven-ai-action-chip">🏆 Marco adicionado em "${Haven._escapeHtml(existing.title || existing.name)}"</div>`
+        };
+      }
+      const ach = Store.achievements.save({
+        title: String(args.titulo || 'Nova Conquista').trim(),
+        startDate: new Date().toISOString(),
+        category: 'pessoal'
+      });
+      return {
+        result: { ok: true, id: ach.id, title: ach.title },
+        badgeHtml: `<div class="haven-ai-action-chip">🏆 Conquista criada: "${Haven._escapeHtml(ach.title)}"</div>`
+      };
+    }
+
+    if (name === 'salvar_frase' && Store.quotes) {
+      const quote = Store.quotes.save({
+        text: String(args.texto || '').trim(),
+        author: String(args.autor || 'Autor desconhecido').trim(),
+        favorite: !!args.fixar
+      });
+      if (args.fixar && Store.quotes.pinQuote) Store.quotes.pinQuote(quote.id);
+      return {
+        result: { ok: true, id: quote.id },
+        badgeHtml: `<div class="haven-ai-action-chip">💬 Frase salva${args.fixar ? ' e fixada' : ''}!</div>`
+      };
+    }
+
+    if (name === 'editar_ou_excluir_item') {
+      const mod = String(args.modulo || '').toLowerCase();
+      const acao = String(args.acao || '').toLowerCase();
+      const q = Haven._norm(args.busca || '');
+      if (!q) return { result: { ok: false, error: 'Informe o nome ou descrição do item.' }, badgeHtml: '' };
+
+      if (mod === 'transaction' && Store.finances) {
+        const list = Store.finances.getTransactions();
+        const item = [...list].reverse().find(t => Haven._norm(t.description || '').includes(q) || Haven._norm(t.category || '').includes(q));
+        if (!item) return { result: { ok: false, error: `Transação "${args.busca}" não encontrada.` }, badgeHtml: '' };
+        if (acao === 'excluir') {
+          Store.finances.deleteTransaction(item.id);
+          return { result: { ok: true, deleted: item.id }, badgeHtml: `<div class="haven-ai-action-chip">🗑️ Transação "${Haven._escapeHtml(item.description)}" excluída.</div>` };
+        }
+        if (args.novo_titulo) item.description = String(args.novo_titulo).trim();
+        if (args.novo_valor !== undefined) item.amount = Math.abs(Number(args.novo_valor) || item.amount);
+        if (args.nova_categoria) item.category = String(args.nova_categoria).trim();
+        Store.finances.saveTransaction(item);
+        return { result: { ok: true, updated: item.id }, badgeHtml: `<div class="haven-ai-action-chip">✏️ Transação "${Haven._escapeHtml(item.description)}" atualizada (R$ ${Number(item.amount).toFixed(2)}).</div>` };
+      }
+
+      if (mod === 'habit' && Store.habits) {
+        const item = Store.habits.getAll().find(h => Haven._norm(h.name || '').includes(q));
+        if (!item) return { result: { ok: false, error: `Hábito "${args.busca}" não encontrado.` }, badgeHtml: '' };
+        if (acao === 'excluir') {
+          Store.habits.delete(item.id);
+          return { result: { ok: true, deleted: item.id }, badgeHtml: `<div class="haven-ai-action-chip">🗑️ Hábito "${Haven._escapeHtml(item.name)}" excluído.</div>` };
+        }
+        if (args.novo_titulo) item.name = String(args.novo_titulo).trim();
+        if (args.nova_categoria) item.category = String(args.nova_categoria).trim();
+        Store.habits.save(item);
+        return { result: { ok: true, updated: item.id }, badgeHtml: `<div class="haven-ai-action-chip">✏️ Hábito "${Haven._escapeHtml(item.name)}" atualizado.</div>` };
+      }
+
+      if (mod === 'goal' && Store.goals) {
+        const item = Store.goals.getAll().find(g => Haven._norm(g.title || g.name || '').includes(q));
+        if (!item) return { result: { ok: false, error: `Meta "${args.busca}" não encontrada.` }, badgeHtml: '' };
+        if (acao === 'excluir') {
+          Store.goals.delete(item.id);
+          return { result: { ok: true, deleted: item.id }, badgeHtml: `<div class="haven-ai-action-chip">🗑️ Meta "${Haven._escapeHtml(item.title || item.name)}" excluída.</div>` };
+        }
+        if (args.novo_titulo) item.title = String(args.novo_titulo).trim();
+        if (args.novo_valor !== undefined) item.progress = Math.min(100, Math.max(0, Number(args.novo_valor) || 0));
+        Store.goals.save(item);
+        return { result: { ok: true, updated: item.id }, badgeHtml: `<div class="haven-ai-action-chip">✏️ Meta "${Haven._escapeHtml(item.title || item.name)}" atualizada.</div>` };
+      }
+
+      if (mod === 'note' && Store.notes) {
+        const item = Store.notes.getAll().find(n => Haven._norm(n.title || n.content || '').includes(q));
+        if (!item) return { result: { ok: false, error: `Anotação "${args.busca}" não encontrada.` }, badgeHtml: '' };
+        if (acao === 'excluir') {
+          Store.notes.delete(item.id);
+          return { result: { ok: true, deleted: item.id }, badgeHtml: `<div class="haven-ai-action-chip">🗑️ Anotação "${Haven._escapeHtml(item.title || 'Sem título')}" excluída.</div>` };
+        }
+        if (args.novo_titulo) item.title = String(args.novo_titulo).trim();
+        Store.notes.save(item);
+        return { result: { ok: true, updated: item.id }, badgeHtml: `<div class="haven-ai-action-chip">✏️ Anotação "${Haven._escapeHtml(item.title)}" atualizada.</div>` };
+      }
+
+      if (mod === 'media' && Store.media) {
+        const item = Store.media.getAll().find(m => Haven._norm(m.title || '').includes(q));
+        if (!item) return { result: { ok: false, error: `Mídia "${args.busca}" não encontrada.` }, badgeHtml: '' };
+        if (acao === 'excluir') {
+          Store.media.delete(item.id);
+          return { result: { ok: true, deleted: item.id }, badgeHtml: `<div class="haven-ai-action-chip">🗑️ Mídia "${Haven._escapeHtml(item.title)}" excluída.</div>` };
+        }
+        if (args.novo_titulo) item.title = String(args.novo_titulo).trim();
+        Store.media.save(item);
+        return { result: { ok: true, updated: item.id }, badgeHtml: `<div class="haven-ai-action-chip">✏️ Mídia "${Haven._escapeHtml(item.title)}" atualizada.</div>` };
+      }
+
+      return { result: { ok: false, error: `Módulo "${args.modulo}" não suportado.` }, badgeHtml: '' };
     }
 
     return { result: { ok: false, error: 'Ação desconhecida' }, badgeHtml: '' };

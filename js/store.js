@@ -758,6 +758,35 @@ const Store = {
       return data;
     },
 
+    getDefaultPermissions() {
+      return {
+        finances_write: 'auto',
+        finances_manage: 'confirm',
+        sentinel_min_amount: 500,
+        cofrinho_dividas: 'auto',
+        habits: 'auto',
+        goals_achievements: 'auto',
+        notes_journal: 'auto',
+        timer: 'auto',
+        media_quotes: 'auto',
+        navigation: 'auto',
+        memories: 'auto',
+        web_search: 'auto'
+      };
+    },
+
+    getPermissions() {
+      const defaults = this.getDefaultPermissions();
+      const saved = Store._get('haven_permissions') || {};
+      return { ...defaults, ...saved };
+    },
+
+    savePermissions(perms) {
+      const merged = { ...this.getPermissions(), ...(perms || {}) };
+      Store._set('haven_permissions', merged);
+      return merged;
+    },
+
     // ---- Configuração da IA (a chave NUNCA vai para o backup) ----
     getAIConfig() {
       const saved = Store._get('haven_ai_config') || {};
