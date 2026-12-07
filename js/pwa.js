@@ -531,13 +531,14 @@ const PWA = {
     if (!sub) return { synced: false, reason: 'no_subscription' };
 
     const reminders = this._collectRemindersPayload();
-    const syncHeaders = (typeof Cloud !== 'undefined' && Cloud.authHeaders)
-      ? await Cloud.authHeaders({ 'Content-Type': 'application/json' })
-      : { 'Content-Type': 'text/plain;charset=UTF-8' };
+    const token = (typeof Cloud !== 'undefined' && Cloud.ensureValidToken)
+      ? await Cloud.ensureValidToken()
+      : null;
     const res = await fetch(`${baseUrl}/sync`, {
       method: 'POST',
-      headers: syncHeaders,
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify({
+        _token: token || undefined,
         deviceId: cfg.deviceId,
         subscription: sub.toJSON ? sub.toJSON() : sub,
         timezoneOffset: -new Date().getTimezoneOffset(),
@@ -612,13 +613,16 @@ const PWA = {
     // Enviar push de teste real e verificar status do serviço FCM/APNs
     let testRes;
     try {
-      const testHeaders = (typeof Cloud !== 'undefined' && Cloud.authHeaders)
-        ? await Cloud.authHeaders({ 'Content-Type': 'application/json' })
-        : { 'Content-Type': 'text/plain;charset=UTF-8' };
+      const token = (typeof Cloud !== 'undefined' && Cloud.ensureValidToken)
+        ? await Cloud.ensureValidToken()
+        : null;
       testRes = await fetch(`${baseUrl}/test`, {
         method: 'POST',
-        headers: testHeaders,
-        body: JSON.stringify({ subscription: sub.toJSON ? sub.toJSON() : sub })
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({
+          _token: token || undefined,
+          subscription: sub.toJSON ? sub.toJSON() : sub
+        })
       });
     } catch (e) {
       if (typeof KorhavenLogs !== 'undefined') KorhavenLogs.error('push', `[4/4 Teste] ${e.message}`);

@@ -11,7 +11,8 @@ const ALLOWED_ORIGINS = [
 function getCorsHeaders(request) {
   const origin = request ? (request.headers.get('Origin') || '') : '';
   const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-  const allowOrigin = (ALLOWED_ORIGINS.includes(origin) || isLocal) ? origin : ALLOWED_ORIGINS[0];
+  const isVercel = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin);
+  const allowOrigin = (ALLOWED_ORIGINS.includes(origin) || isLocal || isVercel) ? origin : ALLOWED_ORIGINS[0];
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -27,11 +28,10 @@ function jsonResponse(data, status = 200, request = null, extraHeaders = {}) {
   });
 }
 
-async function verifySupabaseAuth(request, env) {
+async function verifySupabaseAuth(request, env, fallbackToken = '') {
   const auth = request.headers.get('Authorization') || '';
   const match = auth.match(/^Bearer\s+(.+)$/i);
-  if (!match) return null;
-  const token = match[1].trim();
+  const token = (match ? match[1] : (fallbackToken || '')).trim();
   if (!token) return null;
 
   const sbUrl = env.SUPABASE_URL || 'https://jiverhdkghqhasqiwxmu.supabase.co';
@@ -299,8 +299,16 @@ export default {
 
     // Todas as rotas operacionais exigem JWT válido do Supabase Auth
     const protectedRoutes = ['/search', '/sync', '/test', '/logs', '/status'];
+    let parsedPostBody = null;
     if (protectedRoutes.includes(url.pathname)) {
-      const user = await verifySupabaseAuth(request, env);
+      let fallbackToken = '';
+      if (request.method === 'POST') {
+        parsedPostBody = await request.json().catch(() => null);
+        if (parsedPostBody && typeof parsedPostBody._token === 'string') {
+          fallbackToken = parsedPostBody._token;
+        }
+      }
+      const user = await verifySupabaseAuth(request, env, fallbackToken);
       if (!user) {
         return jsonResponse({ ok: false, error: 'Não autorizado. Faça login para acessar.' }, 401, request);
       }
@@ -368,7 +376,7 @@ export default {
     }
 
     if (request.method === 'POST' && url.pathname === '/sync') {
-      const body = await request.json();
+      const body = parsedPostBody || await request.json();
       if (!body.deviceId || !body.subscription || !body.subscription.endpoint) {
         return jsonResponse({ error: 'deviceId e subscription são obrigatórios.' }, 400, request);
       }
@@ -393,7 +401,7 @@ export default {
     }
 
     if (request.method === 'POST' && url.pathname === '/test') {
-      const body = await request.json();
+      const body = parsedPostBody || await request.json();
       if (!body.subscription || !body.subscription.endpoint) {
         return jsonResponse({ error: 'subscription obrigatória.' }, 400, request);
       }
