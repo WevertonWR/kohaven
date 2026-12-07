@@ -17,6 +17,8 @@ const Haven = {
   // ============================================
   render() {
     const memories = Store.haven.getMemories();
+    const chats = Store.haven.getChats ? Store.haven.getChats() : [];
+    const activeChat = Store.haven.getActiveChat ? Store.haven.getActiveChat() : null;
     const chatHidden = localStorage.getItem('haven_chat_hidden') === '1';
 
     return `
@@ -81,13 +83,32 @@ const Haven = {
                 <span class="haven-menu-pill">${memories.length}</span>
               </button>
               <div class="haven-menu-sep"></div>
-              <button type="button" class="haven-menu-item" id="haven-chat-toggle-btn" onclick="Haven.toggleHavenMenu(true); Haven.toggleChatVisibility()">
+              <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); Haven.openChatsDrawer()">
                 <span class="haven-menu-ico">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/></svg>
                 </span>
                 <span class="haven-menu-text">
-                  <strong>${chatHidden ? 'Mostrar Chat' : 'Ocultar Chat'}</strong>
-                  <small>Alternar painel de mensagens</small>
+                  <strong>Chats</strong>
+                  <small>${activeChat && activeChat.title ? this._escapeHtml(activeChat.title) : 'Recentes e nova conversa'}</small>
+                </span>
+                <span class="haven-menu-pill on" id="haven-chats-count-pill">${chats.length}</span>
+              </button>
+              <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); Haven.startNewChat()">
+                <span class="haven-menu-ico">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                </span>
+                <span class="haven-menu-text">
+                  <strong>Novo Chat</strong>
+                  <small>Iniciar conversa limpa</small>
+                </span>
+              </button>
+              <button type="button" class="haven-menu-item" id="haven-chat-toggle-btn" onclick="Haven.toggleHavenMenu(true); Haven.toggleChatVisibility()">
+                <span class="haven-menu-ico">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+                </span>
+                <span class="haven-menu-text">
+                  <strong>${chatHidden ? 'Mostrar Painel do Chat' : 'Ocultar Painel do Chat'}</strong>
+                  <small>Alternar painel lateral</small>
                 </span>
               </button>
               <button type="button" class="haven-menu-item danger" onclick="Haven.toggleHavenMenu(true); Haven.clearChat()">
@@ -2171,7 +2192,7 @@ const Haven = {
     const notes = Store.notes ? Store.notes.getAll() : [];
     const goals = Store.goals ? Store.goals.getAll() : [];
     const txs = Store.finances ? Store.finances.getTransactions() : [];
-    const chatMsgs = Store.haven.getChatHistory().filter(m => m.role === 'user').length;
+    const chatMsgs = (Store.haven.getAllChatMessages ? Store.haven.getAllChatMessages() : Store.haven.getChatHistory()).filter(m => m.role === 'user').length;
     const interactionSec = this._getInteractionSec();
 
     const memByCat = (cat) => memories.filter(m => m.category === cat).length;
@@ -2219,7 +2240,8 @@ const Haven = {
 
   syncBrainDatabase() {
     const memories = Store.haven.getMemories();
-    const chat = Store.haven.getChatHistory();
+    const chats = Store.haven.getChats ? Store.haven.getChats() : [];
+    const chat = Store.haven.getAllChatMessages ? Store.haven.getAllChatMessages() : Store.haven.getChatHistory();
     const userMsgs = chat.filter(m => m.role === 'user');
     const habits = Store.habits ? Store.habits.getAll() : [];
     const goals = Store.goals ? Store.goals.getAll() : [];
@@ -2247,7 +2269,7 @@ const Haven = {
       habits:   { label: '🔥 Hábitos', count: habits.length, pct: habPct, summary: `${doneToday}/${habits.length} concluídos hoje` },
       goals:    { label: '🎯 Metas', count: goals.length, pct: goalPct, summary: `${goals.length} ativa(s) · média ${avgGoal}%` },
       notes:    { label: '📝 Anotações', count: notes.length, pct: notePct, summary: `${notes.length} registro(s) ativo(s)` },
-      chats:    { label: '💬 Conversas', count: userMsgs.length, pct: chatPct, summary: `${userMsgs.length} msg(s) · ${Math.floor(this._getInteractionSec() / 60)}m` },
+      chats:    { label: '💬 Conversas', count: userMsgs.length, pct: chatPct, summary: `${chats.length} chat(s) · ${userMsgs.length} msg(s) · ${Math.floor(this._getInteractionSec() / 60)}m` },
       memories: { label: '🧠 Memórias', count: memories.length, pct: memPct, summary: `${memories.length} fato(s) salvo(s)` }
     };
     return Store.haven.syncBrainDB({ totalItems, categories });
@@ -2527,12 +2549,142 @@ const Haven = {
   },
 
   clearChat() {
-    Utils.confirm('Limpar todo o histórico de conversa com o Haven?', () => {
+    Utils.confirm('Limpar as mensagens desta conversa atual?', () => {
       this._chatHistory = [];
       Store.haven.saveChatHistory([]);
       this._renderChatArea();
+      this._refreshChatsUI();
       Utils.toast('Chat limpo!', 'success');
     });
+  },
+
+  _refreshChatsUI() {
+    const pill = document.getElementById('haven-chats-count-pill');
+    if (pill && Store.haven.getChats) {
+      pill.textContent = String(Store.haven.getChats().length);
+    }
+    this.syncBrainDatabase();
+  },
+
+  startNewChat() {
+    if (!Store.haven.createNewChat) return;
+    Store.haven.createNewChat('Nova conversa');
+    this._chatHistory = [];
+    const shell = document.getElementById('haven-shell');
+    if (shell && shell.classList.contains('haven-chat-hidden')) {
+      this.toggleChatVisibility();
+    }
+    this._renderChatArea();
+    this._refreshChatsUI();
+    this.closeChatsDrawer();
+    const input = document.getElementById('haven-input');
+    if (input) input.focus();
+  },
+
+  selectChat(chatId) {
+    if (!Store.haven.switchChat) return;
+    const chat = Store.haven.switchChat(chatId);
+    if (!chat) return;
+    this._chatHistory = chat.messages || [];
+    const shell = document.getElementById('haven-shell');
+    if (shell && shell.classList.contains('haven-chat-hidden')) {
+      this.toggleChatVisibility();
+    }
+    this._renderChatArea();
+    this._scrollChatToBottom();
+    this._refreshChatsUI();
+    this.closeChatsDrawer();
+  },
+
+  deleteChatById(chatId, event) {
+    if (event) event.stopPropagation();
+    Utils.confirm('Excluir esta conversa do histórico?', () => {
+      const next = Store.haven.deleteChat(chatId);
+      this._chatHistory = (next && next.messages) ? next.messages : [];
+      this._renderChatArea();
+      this._refreshChatsUI();
+      const searchEl = document.getElementById('haven-chats-search');
+      this._renderChatsDrawerList(searchEl ? searchEl.value : '');
+    });
+  },
+
+  openChatsDrawer() {
+    const existing = document.getElementById('haven-chats-backdrop');
+    if (existing) existing.remove();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'haven-chats-backdrop';
+    backdrop.className = 'haven-chats-backdrop';
+    backdrop.onclick = (e) => { if (e.target === backdrop) this.closeChatsDrawer(); };
+    backdrop.innerHTML = `
+      <aside class="haven-chats-drawer" aria-label="Histórico de Chats">
+        <div class="haven-chats-header">
+          <div class="haven-chats-brand">
+            <span>CHATS</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" class="haven-chats-new-btn" onclick="Haven.startNewChat()">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              Novo chat
+            </button>
+            <button type="button" class="haven-chats-close" onclick="Haven.closeChatsDrawer()" aria-label="Fechar">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="haven-chats-search-wrap">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="haven-chats-search" class="haven-chats-search" placeholder="Buscar conversa..." oninput="Haven._renderChatsDrawerList(this.value)">
+        </div>
+        <div class="haven-chats-section-label">Recentes</div>
+        <div class="haven-chats-list" id="haven-chats-list"></div>
+      </aside>
+    `;
+    document.body.appendChild(backdrop);
+    this._renderChatsDrawerList('');
+    requestAnimationFrame(() => backdrop.classList.add('open'));
+  },
+
+  _renderChatsDrawerList(filter = '') {
+    const listEl = document.getElementById('haven-chats-list');
+    if (!listEl || !Store.haven.getChats) return;
+    const q = this._norm(filter || '');
+    const activeId = Store.haven.getActiveChatId();
+    const chats = Store.haven.getChats().filter(c => {
+      if (!q) return true;
+      if (this._norm(c.title || '').includes(q)) return true;
+      return (c.messages || []).some(m => this._norm(m.content || '').includes(q));
+    });
+
+    if (chats.length === 0) {
+      listEl.innerHTML = `<div class="haven-chats-empty">Nenhuma conversa encontrada.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = chats.map(c => {
+      const isActive = c.id === activeId;
+      const msgCount = (c.messages || []).length;
+      const title = this._escapeHtml(c.title || 'Nova conversa');
+      return `
+        <div class="haven-chat-item ${isActive ? 'active' : ''}" onclick="Haven.selectChat('${c.id}')">
+          <div class="haven-chat-item-main">
+            <span class="haven-chat-item-title">${title}</span>
+            <span class="haven-chat-item-meta">${msgCount} msg · ${this._timeAgo(c.updatedAt || c.createdAt)}</span>
+          </div>
+          <button type="button" class="haven-chat-item-del" onclick="Haven.deleteChatById('${c.id}', event)" title="Excluir chat" aria-label="Excluir chat">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          </button>
+        </div>
+      `;
+    }).join('');
+  },
+
+  closeChatsDrawer() {
+    const backdrop = document.getElementById('haven-chats-backdrop');
+    if (backdrop) {
+      backdrop.classList.remove('open');
+      setTimeout(() => backdrop.remove(), 200);
+    }
   },
 
   // ============================================
@@ -3973,6 +4125,14 @@ const HavenAI = {
     if (notes.length > 0) {
       const nList = notes.slice(0, 6).map(n => `[${n.type}] ${n.title || 'Sem título'}${n.deadlineDate ? ' (' + n.deadlineDate + ')' : ''}`);
       lines.push(`ANOTAÇÕES ATIVAS: ${nList.join('; ')}`);
+    }
+
+    // Conversas recentes (outros chats salvos para memória cruzada no Cérebro)
+    const allChats = (includeMemories && Store.haven.getChats) ? Store.haven.getChats() : [];
+    const activeChatId = (Store.haven.getActiveChatId) ? Store.haven.getActiveChatId() : null;
+    const otherChats = allChats.filter(c => c.id !== activeChatId && c.messages && c.messages.length > 0).slice(0, 8);
+    if (otherChats.length > 0) {
+      lines.push(`CONVERSAS RECENTES DO USUÁRIO: ${otherChats.map(c => `"${c.title}" (${c.messages.length} msgs)`).join('; ')}`);
     }
 
     // Memórias (só injeta quando for conversa pessoal/lembrança, evitando puxar memória em perguntas gerais ao vivo)

@@ -2527,6 +2527,219 @@
 }
 [data-theme="light"] .haven-menu-sep { background: rgba(15, 23, 42, 0.08); }
 
+/* ---- Gaveta de Histórico de Chats (estilo ChatGPT + Design Korhaven) ---- */
+.haven-chats-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(3, 1, 10, 0.58);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  justify-content: flex-end;
+  opacity: 0;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.haven-chats-backdrop.open {
+  opacity: 1;
+}
+.haven-chats-drawer {
+  width: min(330px, 90vw);
+  height: 100%;
+  background: rgba(12, 10, 22, 0.96);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-left: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    inset 1px 0 0 rgba(255, 255, 255, 0.06),
+    -18px 0 50px rgba(0, 0, 0, 0.72),
+    -4px 0 32px rgba(139, 92, 246, 0.14);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px 16px;
+  transform: translateX(24px);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.haven-chats-backdrop.open .haven-chats-drawer {
+  transform: translateX(0);
+}
+.haven-chats-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 14px;
+}
+.haven-chats-brand {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(250, 250, 250, 0.9);
+}
+.haven-chats-new-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: rgba(168, 85, 247, 0.18);
+  border: 1px solid rgba(168, 85, 247, 0.42);
+  color: #e9d5ff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+.haven-chats-new-btn:hover {
+  background: rgba(168, 85, 247, 0.28);
+}
+.haven-chats-new-btn:active { transform: scale(0.97); }
+.haven-chats-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(250, 250, 250, 0.6);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+.haven-chats-close:hover {
+  color: #fafafa;
+  background: rgba(255, 255, 255, 0.09);
+}
+.haven-chats-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.haven-chats-search-wrap svg {
+  position: absolute;
+  left: 11px;
+  color: rgba(250, 250, 250, 0.42);
+  pointer-events: none;
+}
+.haven-chats-search {
+  width: 100%;
+  padding: 8px 12px 8px 32px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #fafafa;
+  font-size: 0.8rem;
+  outline: none;
+}
+.haven-chats-search:focus {
+  border-color: rgba(168, 85, 247, 0.45);
+  background: rgba(168, 85, 247, 0.07);
+}
+.haven-chats-section-label {
+  padding: 0 8px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(250, 250, 250, 0.46);
+  letter-spacing: 0.03em;
+}
+.haven-chats-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 85, 247, 0.28) transparent;
+}
+.haven-chat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.haven-chat-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+  transform: translateX(2px);
+}
+.haven-chat-item.active {
+  background: rgba(168, 85, 247, 0.14);
+  border-color: rgba(168, 85, 247, 0.34);
+}
+.haven-chat-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.haven-chat-item-title {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: rgba(250, 250, 250, 0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.haven-chat-item.active .haven-chat-item-title {
+  font-weight: 600;
+  color: #ffffff;
+}
+.haven-chat-item-meta {
+  font-size: 0.69rem;
+  color: rgba(250, 250, 250, 0.44);
+  margin-top: 2px;
+}
+.haven-chat-item-del {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(250, 250, 250, 0.38);
+  background: transparent;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+  flex-shrink: 0;
+}
+@media (hover: none) {
+  .haven-chat-item-del { opacity: 0.75; }
+}
+.haven-chat-item:hover .haven-chat-item-del { opacity: 1; }
+.haven-chat-item-del:hover {
+  background: rgba(248, 113, 113, 0.16);
+  color: #f87171;
+}
+.haven-chats-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: rgba(250, 250, 250, 0.45);
+}
+[data-theme="light"] .haven-chats-drawer {
+  background: rgba(255, 255, 255, 0.96);
+  border-left-color: rgba(15, 23, 42, 0.12);
+}
+[data-theme="light"] .haven-chats-brand,
+[data-theme="light"] .haven-chat-item-title { color: #0f172a; }
+[data-theme="light"] .haven-chats-section-label,
+[data-theme="light"] .haven-chat-item-meta { color: rgba(15, 23, 42, 0.52); }
+[data-theme="light"] .haven-chats-search {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+
 /* Palco Central do Agente (Orbe 3D no meio da tela / Onda ao falar) */
 .haven-voice-stage {
   position: relative;

@@ -731,18 +731,137 @@ const Store = {
       );
     },
 
+    _deriveChatTitle(messages) {
+      const firstUser = (messages || []).find(m => m.role === 'user' && m.content);
+      if (!firstUser) return 'Nova conversa';
+      const clean = String(firstUser.content).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+      if (!clean) return 'Nova conversa';
+      return clean.length > 42 ? clean.slice(0, 42).trim() + '…' : clean;
+    },
+
+    getChats() {
+      let chats = Store._get('haven_chats');
+      if (!Array.isArray(chats)) {
+        const legacy = Store._get('haven_chat') || [];
+        const now = new Date().toISOString();
+        const id = 'chat_' + Store._generateId();
+        chats = legacy.length > 0 ? [{
+          id,
+          title: this._deriveChatTitle(legacy),
+          createdAt: legacy[0]?.timestamp || now,
+          updatedAt: legacy[legacy.length - 1]?.timestamp || now,
+          messages: legacy.slice(-100)
+        }] : [{
+          id,
+          title: 'Nova conversa',
+          createdAt: now,
+          updatedAt: now,
+          messages: []
+        }];
+        Store._set('haven_chats', chats);
+        Store._set('haven_active_chat_id', id);
+      }
+      return [...chats].sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+    },
+
+    getActiveChatId() {
+      const chats = this.getChats();
+      let activeId = Store._get('haven_active_chat_id');
+      if (!activeId || !chats.some(c => c.id === activeId)) {
+        activeId = chats[0]?.id || null;
+        if (activeId) Store._set('haven_active_chat_id', activeId);
+      }
+      return activeId;
+    },
+
+    getActiveChat() {
+      const chats = this.getChats();
+      const id = this.getActiveChatId();
+      return chats.find(c => c.id === id) || chats[0];
+    },
+
+    createNewChat(title = 'Nova conversa') {
+      const chats = this.getChats();
+      const now = new Date().toISOString();
+      const chat = {
+        id: 'chat_' + Store._generateId(),
+        title,
+        createdAt: now,
+        updatedAt: now,
+        messages: []
+      };
+      chats.unshift(chat);
+      Store._set('haven_chats', chats.slice(0, 50));
+      Store._set('haven_active_chat_id', chat.id);
+      Store._set('haven_chat', []);
+      return chat;
+    },
+
+    switchChat(chatId) {
+      const chats = this.getChats();
+      const target = chats.find(c => c.id === chatId);
+      if (!target) return null;
+      Store._set('haven_active_chat_id', target.id);
+      Store._set('haven_chat', target.messages || []);
+      return target;
+    },
+
+    deleteChat(chatId) {
+      let chats = this.getChats().filter(c => c.id !== chatId);
+      if (chats.length === 0) {
+        return this.createNewChat();
+      }
+      Store._set('haven_chats', chats);
+      if (Store._get('haven_active_chat_id') === chatId) {
+        Store._set('haven_active_chat_id', chats[0].id);
+        Store._set('haven_chat', chats[0].messages || []);
+      }
+      return chats[0];
+    },
+
+    getAllChatMessages() {
+      const chats = this.getChats();
+      const all = [];
+      for (const c of chats) {
+        for (const m of (c.messages || [])) {
+          all.push({ ...m, chatId: c.id, chatTitle: c.title });
+        }
+      }
+      return all;
+    },
+
     getChatHistory() {
-      return Store._get('haven_chat') || [];
+      const active = this.getActiveChat();
+      return (active && Array.isArray(active.messages)) ? active.messages : (Store._get('haven_chat') || []);
     },
 
     saveChatHistory(history) {
-      // Guardar apenas as últimas 100 mensagens para não sobrecarregar
-      const trimmed = history.slice(-100);
+      const trimmed = (history || []).slice(-100);
+      const chats = this.getChats();
+      const activeId = this.getActiveChatId();
+      const idx = chats.findIndex(c => c.id === activeId);
+      const now = new Date().toISOString();
+      if (idx !== -1) {
+        const cur = chats[idx];
+        const nextTitle = (!cur.title || cur.title === 'Nova conversa')
+          ? this._deriveChatTitle(trimmed)
+          : cur.title;
+        chats[idx] = { ...cur, title: nextTitle, updatedAt: now, messages: trimmed };
+      } else {
+        chats.unshift({
+          id: activeId || ('chat_' + Store._generateId()),
+          title: this._deriveChatTitle(trimmed),
+          createdAt: now,
+          updatedAt: now,
+          messages: trimmed
+        });
+      }
+      Store._set('haven_chats', chats.slice(0, 50));
       Store._set('haven_chat', trimmed);
     },
 
     clearChatHistory() {
-      Store._set('haven_chat', []);
+      this.saveChatHistory([]);
     },
 
     getBrainDB() {

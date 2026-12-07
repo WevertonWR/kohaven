@@ -16,7 +16,7 @@ const Cloud = {
     'saving_goals', 'debts', 'finance_categories', 'goals',
     'journal', 'settings', 'media', 'media_categories',
     'notes', 'notes_categories', 'haven_memories', 'haven_chat',
-    'haven_voice_config', 'haven_permissions'
+    'haven_chats', 'haven_active_chat_id', 'haven_voice_config', 'haven_permissions'
   ],
 
   _syncTimer: null,
