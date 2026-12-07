@@ -27,29 +27,62 @@ const Haven = {
             <span class="haven-logo-pulse" style="width: 8px; height: 8px;"></span>
             <span class="haven-topbar-title">Haven</span>
           </div>
-          <div class="haven-topbar-actions">
+          <div class="haven-topbar-actions" style="position: relative;">
             <span class="haven-ai-status ${HavenAI.isReady() ? 'on' : 'off'}" id="haven-ai-status" onclick="Haven.openAISettings()" title="Status da IA">
-              ${HavenAI.isReady() ? 'Gemini' : 'Local'}
+              ${HavenAI.isReady() ? HavenAI.getProviderMeta(Store.haven.getAIConfig().provider).label.split(' ')[0] : 'Local'}
             </span>
-            <button class="haven-top-btn" onclick="Haven.openVoiceSettings()" title="Configurar Voz" aria-label="Configurar Voz">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            <button type="button" class="haven-top-btn haven-menu-btn" id="haven-menu-btn" onclick="event.stopPropagation(); Haven.toggleHavenMenu();" title="Menu e Configurações do Haven" aria-label="Menu do Haven" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="4" y1="6" x2="20" y2="6"/>
+                <line x1="4" y1="12" x2="20" y2="12"/>
+                <line x1="4" y1="18" x2="20" y2="18"/>
+              </svg>
             </button>
-            <button class="haven-top-btn" onclick="Haven.openAISettings()" title="Configurar IA" aria-label="Configurar IA">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-            </button>
-            <button class="haven-top-btn" onclick="Haven.openPermissionsSettings()" title="Permissões e Preferências das Tarefas" aria-label="Permissões do Haven">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            </button>
-            <button class="haven-top-btn" onclick="Haven.openMemories()" title="Cérebro do Haven" aria-label="Cérebro do Haven">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></svg>
-              <span>${memories.length}</span>
-            </button>
-            <button class="haven-top-btn ${chatHidden ? 'is-active' : ''}" id="haven-chat-toggle-btn" onclick="Haven.toggleChatVisibility()" title="${chatHidden ? 'Mostrar chat' : 'Ocultar chat'}" aria-label="Ocultar ou mostrar chat">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            </button>
-            <button class="haven-top-btn" onclick="Haven.clearChat()" title="Limpar conversa" aria-label="Limpar conversa">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-            </button>
+            <div class="haven-menu-dropdown" id="haven-menu-dropdown" role="menu">
+              <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); Haven.openAISettings()">
+                <span class="haven-menu-ico">✨</span>
+                <span class="haven-menu-text">
+                  <strong>Configurar IA</strong>
+                  <small>${HavenAI.isReady() ? HavenAI.getProviderMeta(Store.haven.getAIConfig().provider).label : 'Modo local (sem chave)'}</small>
+                </span>
+              </button>
+              <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); Haven.openVoiceSettings()">
+                <span class="haven-menu-ico">🎙️</span>
+                <span class="haven-menu-text">
+                  <strong>Configurar Voz</strong>
+                  <small>Idioma, microfone e timbre</small>
+                </span>
+              </button>
+              <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); Haven.openPermissionsSettings()">
+                <span class="haven-menu-ico">🛡️</span>
+                <span class="haven-menu-text">
+                  <strong>Permissões das Tarefas</strong>
+                  <small>Automático, Sentinel ou bloqueio</small>
+                </span>
+              </button>
+              <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); Haven.openMemories()">
+                <span class="haven-menu-ico">🧠</span>
+                <span class="haven-menu-text">
+                  <strong>Cérebro & Memórias</strong>
+                  <small>${memories.length} memória(s) salva(s)</small>
+                </span>
+              </button>
+              <div class="haven-menu-sep"></div>
+              <button type="button" class="haven-menu-item" id="haven-chat-toggle-btn" onclick="Haven.toggleHavenMenu(true); Haven.toggleChatVisibility()">
+                <span class="haven-menu-ico">💬</span>
+                <span class="haven-menu-text">
+                  <strong>${chatHidden ? 'Mostrar Chat' : 'Ocultar Chat'}</strong>
+                  <small>Alternar painel de mensagens</small>
+                </span>
+              </button>
+              <button type="button" class="haven-menu-item danger" onclick="Haven.toggleHavenMenu(true); Haven.clearChat()">
+                <span class="haven-menu-ico">🔄</span>
+                <span class="haven-menu-text">
+                  <strong>Limpar Conversa</strong>
+                  <small>Começar chat do zero</small>
+                </span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -335,6 +368,27 @@ const Haven = {
     }, 450 + Math.random() * 350);
   },
 
+  toggleHavenMenu(forceClose = false) {
+    const dd = document.getElementById('haven-menu-dropdown');
+    const btn = document.getElementById('haven-menu-btn');
+    if (!dd) return;
+    const willOpen = forceClose ? false : !dd.classList.contains('open');
+    dd.classList.toggle('open', willOpen);
+    if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen && !this._menuOutsideBound) {
+      this._menuOutsideBound = true;
+      document.addEventListener('click', (e) => {
+        const menu = document.getElementById('haven-menu-dropdown');
+        const toggle = document.getElementById('haven-menu-btn');
+        if (!menu || !menu.classList.contains('open')) return;
+        if (!menu.contains(e.target) && (!toggle || !toggle.contains(e.target))) {
+          menu.classList.remove('open');
+          if (toggle) toggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+  },
+
   toggleChatVisibility() {
     const shell = document.getElementById('haven-shell');
     const btn = document.getElementById('haven-chat-toggle-btn');
@@ -342,8 +396,8 @@ const Haven = {
     const isHidden = shell.classList.toggle('haven-chat-hidden');
     try { localStorage.setItem('haven_chat_hidden', isHidden ? '1' : '0'); } catch (e) {}
     if (btn) {
-      btn.classList.toggle('is-active', isHidden);
-      btn.title = isHidden ? 'Mostrar chat' : 'Ocultar chat';
+      const strong = btn.querySelector('strong');
+      if (strong) strong.textContent = isHidden ? 'Mostrar Chat' : 'Ocultar Chat';
     }
   },
 
