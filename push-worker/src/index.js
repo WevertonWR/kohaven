@@ -60,7 +60,11 @@ function getSupabaseConfig(env) {
 }
 
 function getServiceHeaders(serviceKey, extra = {}) {
-  const h = { 'apikey': serviceKey, ...extra };
+  const h = {
+    'apikey': serviceKey,
+    'User-Agent': 'Korhaven-Push-Worker/1.0',
+    ...extra
+  };
   // Chaves sb_secret_... não são JWT; mandar Authorization: Bearer causa 401 no PostgREST
   if (serviceKey && !serviceKey.startsWith('sb_secret_')) {
     h['Authorization'] = `Bearer ${serviceKey}`;
@@ -313,7 +317,7 @@ export default {
       }
 
       // Todas as rotas operacionais exigem JWT válido do Supabase Auth
-      const protectedRoutes = ['/search', '/sync', '/test', '/logs', '/status'];
+      const protectedRoutes = ['/search', '/sync', '/test', '/logs', '/status', '/cron-debug'];
       let parsedPostBody = null;
       if (protectedRoutes.includes(url.pathname)) {
         let fallbackToken = '';
@@ -481,6 +485,40 @@ export default {
           if (hit) lastCron = await hit.json().catch(() => null);
         } catch (e) { }
         return jsonResponse({ ok: true, lastCron, device: ownRecord }, 200, request);
+      }
+
+      if (request.method === 'GET' && url.pathname === '/cron-debug') {
+        const sb = getSupabaseConfig(env);
+        let sbStatus = 0;
+        let sbErr = '';
+        let rowCount = 0;
+        if (sb.serviceKey) {
+          try {
+            const testResp = await fetch(
+              `${sb.url}/rest/v1/korhaven_push_devices?select=device_id,updated_at,sent_keys`,
+              { headers: getServiceHeaders(sb.serviceKey) }
+            );
+            sbStatus = testResp.status;
+            if (testResp.ok) {
+              const rows = await testResp.json().catch(() => []);
+              rowCount = Array.isArray(rows) ? rows.length : 0;
+            } else {
+              sbErr = (await testResp.text().catch(() => '')).slice(0, 160);
+            }
+          } catch (e) {
+            sbErr = String(e && e.message || e);
+          }
+        }
+        return jsonResponse({
+          ok: sbStatus === 200,
+          hasVapidPub: !!env.VAPID_PUBLIC_KEY,
+          hasVapidPriv: !!env.VAPID_PRIVATE_KEY,
+          hasServiceKey: !!sb.serviceKey,
+          keyPrefix: sb.serviceKey ? sb.serviceKey.slice(0, 9) : '',
+          sbStatus,
+          rowCount,
+          sbErr
+        }, 200, request);
       }
 
       return jsonResponse({ ok: true, service: 'korhaven-push' }, 200, request);
