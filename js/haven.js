@@ -627,7 +627,7 @@ const Haven = {
   },
 
   _normalizeTimeInput(raw) {
-    let s = String(raw || '').trim().toLowerCase()
+    const s = String(raw || '').trim().toLowerCase()
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     if (!s) return '';
 
@@ -636,7 +636,7 @@ const Haven = {
       'cinco': '5', 'seis': '6', 'sete': '7', 'oito': '8', 'nove': '9', 'dez': '10',
       'quinze': '15', 'vinte': '20', 'trinta': '30', 'quarenta': '40', 'cinquenta': '50'
     };
-    s = s.replace(/\b(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta)\b/g, (w) => wordNums[w] || w);
+    const toNum = (tok) => wordNums[tok] || tok;
 
     // Suporte a horários relativos ("daqui a 5 min", "daqui 1 hora", "em 10 minutos", "daqui meia hora")
     const addMinutesToNow = (mins) => {
@@ -646,19 +646,20 @@ const Haven = {
     if (/(?:daqui(?:\s+a)?|em)\s+meia\s+hora\b/.test(s)) {
       return addMinutesToNow(30);
     }
-    const relMin = s.match(/(?:daqui(?:\s+a)?|em|para(?:\s+daqui(?:\s+a)?)?)\s*(\d+)\s*(?:min|mins|minuto|minutos|m\b)/);
+    const relMin = s.match(/(?:daqui(?:\s+a)?|em|para(?:\s+daqui(?:\s+a)?)?)\s*(\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta)\s*(?:min|mins|minuto|minutos|m\b)/);
     if (relMin) {
-      return addMinutesToNow(Math.max(1, parseInt(relMin[1], 10)));
+      return addMinutesToNow(Math.max(1, parseInt(toNum(relMin[1]), 10)));
     }
-    const relHour = s.match(/(?:daqui(?:\s+a)?|em|para(?:\s+daqui(?:\s+a)?)?)\s*(\d+)\s*(?:h|hr|hrs|hora|horas)\b/);
+    const relHour = s.match(/(?:daqui(?:\s+a)?|em|para(?:\s+daqui(?:\s+a)?)?)\s*(\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\s*(?:h|hr|hrs|hora|horas)\b/);
     if (relHour) {
-      return addMinutesToNow(Math.max(1, parseInt(relHour[1], 10)) * 60);
+      return addMinutesToNow(Math.max(1, parseInt(toNum(relHour[1]), 10)) * 60);
     }
 
-    const m = s.match(/(\d{1,2})\s*(?::|h|hs|hrs)\s*(\d{1,2})?/);
+    const m = s.match(/\b(\d{1,2})\s*(?::\s*(\d{1,2})|(?:h|hs|hrs)\s*(\d{1,2})\b|(?:h|hs|hrs)\b|\s+horas?\b(?:\s+e\s+(\d{1,2}))?)/);
     if (!m) return '';
     const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
-    const mm = m[2] !== undefined ? Math.min(59, Math.max(0, parseInt(m[2], 10))) : 0;
+    const mmRaw = m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]);
+    const mm = mmRaw !== undefined ? Math.min(59, Math.max(0, parseInt(mmRaw, 10))) : 0;
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   },
 
@@ -711,16 +712,36 @@ const Haven = {
   _extractHabitFromText(text) {
     const raw = String(text || '').trim();
     const hora = this._normalizeTimeInput(raw);
-    let nome = raw
-      .replace(/^\s*(?:raven|haven|ei haven|ei raven)[,:\s]+/i, '')
-      .replace(/\b(?:para\s+)?(?:daqui(?:\s+a)?|em)\s*(?:meia\s+hora|\d+\s*(?:min|mins|minuto|minutos|m|h|hr|hrs|hora|horas))\b/gi, '')
-      .replace(/\b(?:às|as|para|pra|em)\s*\d{1,2}\s*(?::|h|hs|hrs)\s*\d{0,2}\b/gi, '')
-      .replace(/\b(?:no caso|para ele|pra ele|alarme|alarmar|notifica(?:r|ção|cao)|lembrete|mandar|avisar|tocar)\b/gi, ' ')
-      .replace(/^.*?\b(?:legenda(?:\s+dele|\s+dela)?|nome(?:\s+dele|\s+dela)?|chamado|com\s+o\s+t[íi]tulo|h[áa]bito(?:\s+de)?|rotina(?:\s+de)?)\b[,:\s-]*/i, '')
-      .replace(/^\s*(?:de|do|da|para|pra|em|coloque(?:\s+na)?|marque(?:\s+para\s+mim)?|crie(?:\s+para\s+mim)?|um|uma)\b[,:\s]*/i, '')
-      .replace(/[.,;!?]+$/g, '')
+
+    // 1. Tenta extrair trecho explícito após "com o nome ...", "o nome ...", "legenda ...", "chamado ..."
+    let nome = '';
+    const explicitMatch = raw.match(/(?:com\s+o\s+nome(?:\s+de)?|o\s+nome(?:\s+dele|\s+dela)?|nome(?:\s+dele|\s+dela)?|na\s+legenda(?:\s+dele|\s+dela)?|legenda(?:\s+dele|\s+dela)?|chamado|t[íi]tulo(?:\s+de)?)\s*[,:\s-]+([\s\S]+)/i);
+    if (explicitMatch && explicitMatch[1]) {
+      nome = explicitMatch[1]
+        .split(/\b(?:e\s+(?:marque|coloque|ative|bota|bote|crie|adicion|me\s+avis|me\s+lembr)|para\s+(?:ele|ela|alarmar|notificar|mandar|daqui)|pra\s+(?:ele|ela|daqui)|com\s+(?:alarme|notifica|lembrete)|daqui\s+(?:a\s+)?(?:\d+|meia|um|uma|dois|tres|três|quatro|cinco|dez|quinze|vinte|trinta)|(?:[àa]s|as)\s+\d{1,2}\s*(?::|h|horas?))\b/i)[0]
+        .trim();
+    }
+
+    // 2. Caso contrário, limpa comandos, horários e conectores de alarme do texto inteiro
+    if (!nome || nome.length < 2) {
+      nome = raw
+        .replace(/^\s*(?:raven|haven|ei\s+haven|ei\s+raven)[,:\s]+/i, '')
+        .replace(/\b(?:para\s+)?(?:daqui(?:\s+a)?|em)\s*(?:meia\s+hora|(?:\d+|um|uma|dois|duas|tr[êe]s|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta)\s*(?:min|mins|minuto|minutos|m|h|hr|hrs|hora|horas))\b/gi, ' ')
+        .replace(/(?:(?:para|pra)\s+)?(?:[àa]s|as)?\s*\b\d{1,2}\s*(?::\s*\d{1,2}|(?:h|hs|hrs)\b\s*\d{0,2}|\s+horas?\b)/gi, ' ')
+        .replace(/\b(?:e\s+)?(?:marque|marca|crie|cria|coloque|coloca|adicione|adiciona|bote|bota|registre|registra|agende|agenda)(?:\s+(?:para\s+mim|pra\s+mim|o|a))?\b/gi, ' ')
+        .replace(/\b(?:no\s+caso|para\s+ele|pra\s+ele|para\s+mim|pra\s+mim|alarme|alarmar|notifica(?:r|ção|cao)|lembrete|mandar|avisar|tocar)\b/gi, ' ')
+        .replace(/\b(?:um|uma|o|a|novo|nova)?\s*(?:h[áa]bito|rotina)(?:\s+de)?\b/gi, ' ')
+        .replace(/\b(?:com\s+o\s+nome|o\s+nome|na\s+legenda|legenda(?:\s+dele|\s+dela)?)\b/gi, ' ');
+    }
+
+    nome = nome
+      .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '')
+      .replace(/^(?:e|de|do|da|para|pra|em|o|a|às|as)\s+/i, '')
+      .replace(/\s+(?:e|de|do|da|para|pra|em|o|a|às|as)$/i, '')
       .replace(/\s+/g, ' ')
+      .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '')
       .trim();
+
     if (!nome || nome.length < 2) nome = 'Novo Hábito';
     nome = nome.charAt(0).toUpperCase() + nome.slice(1);
     return { nome, hora };

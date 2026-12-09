@@ -701,14 +701,24 @@ const PWA = {
       const fb = document.getElementById('pwa-push-feedback');
       const base = cfg.workerUrl.trim().replace(/\/+$/, '');
       Promise.resolve((typeof Cloud !== 'undefined' && Cloud.authHeaders) ? Cloud.authHeaders() : {})
-        .then(statusHeaders => fetch(`${base}/status?deviceId=${encodeURIComponent(cfg.deviceId)}`, { headers: statusHeaders }))
-        .then(r => r.json())
-        .then(st => {
+        .then(async (statusHeaders) => {
+          const [stRes, dbgRes] = await Promise.all([
+            fetch(`${base}/status?deviceId=${encodeURIComponent(cfg.deviceId)}`, { headers: statusHeaders }),
+            fetch(`${base}/cron-debug`, { headers: statusHeaders }).catch(() => null)
+          ]);
+          const st = await stRes.json().catch(() => ({}));
+          const dbg = dbgRes ? await dbgRes.json().catch(() => null) : null;
           if (!fb || !st.ok) return;
           const cronTxt = st.lastCron?.at ? new Date(st.lastCron.at).toLocaleTimeString('pt-BR') : 'aguardando';
           const rems = st.device?.reminders || [];
           const listTxt = rems.map(r => `${r.time} (${r.kind === 'habit' ? 'Hábito' : r.date})`).join(', ');
-          fb.innerHTML = `Worker ativo · Último Cron: <strong>${cronTxt}</strong><br>No servidor: <strong>${rems.length}</strong> lembrete(s)${listTxt ? ` — ${listTxt}` : ''}`;
+          let dbgHtml = '';
+          if (dbg) {
+            if (!dbg.hasServiceKey) dbgHtml = `<br><span style="color:#f87171;">⚠️ Falta SUPABASE_SERVICE_ROLE_KEY no Worker</span>`;
+            else if (dbg.sbStatus !== 200) dbgHtml = `<br><span style="color:#f87171;">⚠️ Cron Supabase HTTP ${dbg.sbStatus}: ${dbg.sbErr || 'erro'}</span>`;
+            else dbgHtml = `<br><span style="color:#34d399;">✅ Cron Supabase OK (${dbg.rowCount} dispositivo(s))</span>`;
+          }
+          fb.innerHTML = `Worker ativo · Último Cron: <strong>${cronTxt}</strong><br>No servidor: <strong>${rems.length}</strong> lembrete(s)${listTxt ? ` — ${listTxt}` : ''}${dbgHtml}`;
         })
         .catch(() => {});
     }
