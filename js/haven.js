@@ -522,7 +522,7 @@ const Haven = {
       this._forceLocalOnce = false;
       return false;
     }
-    if (intent === 'habit_create_action' || intent === 'finance_action') {
+    if (intent === 'habit_create_action' || intent === 'reminder_create_action' || intent === 'finance_action') {
       return false;
     }
     return true;
@@ -543,6 +543,11 @@ const Haven = {
     // Criar hábito direto (qualquer ordem de palavras, evita alucinação da IA)
     if ((/(cri|marc|adicion|coloc|faz|bot|registr|agend|novo|nova).*(habito|rotina)/.test(lower) || /\b(habito|rotina)\b.*\b(cri|marc|adicion|coloc|faz|bot|registr|agend|alarme|notific|daqui|\d{1,2}\s*[:h]\s*\d{0,2})/.test(lower)) && !/(quais|meus|lista|ver|mostrar|como esta|conclu|marcar como feito|fiz hoje|completei)/.test(lower)) {
       return 'habit_create_action';
+    }
+
+    // Alarme / Lembrete com horário relativo ("daqui a 5 min") ou explícito ("me lembra de X às 21:00")
+    if (/(?:daqui(?:\s+a)?|em)\s*(?:meia\s+hora|(?:\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta)\s*(?:min|mins|minuto|minutos|h|hr|hrs|hora|horas))\b/.test(lower) && /(alarme|alarmar|notific|avisa|lembr|despert|tocar|para|pra|cri|marc|coloc|faz)/.test(lower)) {
+      return 'reminder_create_action';
     }
 
     // Ação financeira direta com valor (funciona até no modo local sem gastar cota)
@@ -598,6 +603,7 @@ const Haven = {
 
     switch (this._detectIntent(lower)) {
       case 'habit_create_action': return this._handleHabitCreateAction(text, lower);
+      case 'reminder_create_action': return this._handleReminderCreateAction(text, lower);
       case 'finance_action': return this._handleFinanceAction(text, lower);
       case 'finance_ask_amount': return 'Qual o valor e a descrição? Ex: <em>"gastei 250 no mercado"</em> ou <em>"recebi 500 de freela"</em>.';
       case 'recall': return this._handleRecall(text, lower);
@@ -621,8 +627,16 @@ const Haven = {
   },
 
   _normalizeTimeInput(raw) {
-    const s = String(raw || '').trim().toLowerCase();
+    let s = String(raw || '').trim().toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     if (!s) return '';
+
+    const wordNums = {
+      'um': '1', 'uma': '1', 'dois': '2', 'duas': '2', 'tres': '3', 'quatro': '4',
+      'cinco': '5', 'seis': '6', 'sete': '7', 'oito': '8', 'nove': '9', 'dez': '10',
+      'quinze': '15', 'vinte': '20', 'trinta': '30', 'quarenta': '40', 'cinquenta': '50'
+    };
+    s = s.replace(/\b(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta)\b/g, (w) => wordNums[w] || w);
 
     // Suporte a horários relativos ("daqui a 5 min", "daqui 1 hora", "em 10 minutos", "daqui meia hora")
     const addMinutesToNow = (mins) => {
@@ -646,6 +660,52 @@ const Haven = {
     const hh = Math.min(23, Math.max(0, parseInt(m[1], 10)));
     const mm = m[2] !== undefined ? Math.min(59, Math.max(0, parseInt(m[2], 10))) : 0;
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  },
+
+  _handleReminderCreateAction(text, lower) {
+    const hora = this._normalizeTimeInput(text);
+    if (!hora) return 'Qual horário você quer o alarme? Ex: <em>"me lembra de beber água daqui a 5 minutos"</em>.';
+    let titulo = String(text || '')
+      .replace(/^\s*(?:raven|haven|ei haven|ei raven)[,:\s]+/i, '')
+      .replace(/\b(?:para\s+)?(?:daqui(?:\s+a)?|em)\s*(?:meia\s+hora|(?:\d+|um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta)\s*(?:min|mins|minuto|minutos|m|h|hr|hrs|hora|horas))\b/gi, '')
+      .replace(/\b(?:me\s+)?(?:lembra(?:r)?|avisa(?:r)?|notifica(?:r)?|alarme|alarmar|despertar|coloque|marque|crie|para\s+mim|pra\s+mim|um|uma)\b/gi, ' ')
+      .replace(/^\s*(?:de|do|da|para|pra|que)\b[,:\s]*/i, '')
+      .replace(/[.,;!?]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!titulo || titulo.length < 2) titulo = 'Alarme do Haven';
+    titulo = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+
+    if (Store.notes) {
+      const today = Utils.today();
+      const note = Store.notes.save({
+        type: 'diaria',
+        category: 'Geral',
+        title: titulo,
+        content: titulo,
+        importance: 'importante',
+        date: today,
+        time: hora,
+        deadlineDate: today,
+        deadlineTime: hora,
+        notifyMessage: titulo,
+        expired: false,
+        reminder: { enabled: true, date: today, time: hora, message: titulo }
+      });
+      if (window.PWA) {
+        if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+      }
+      if (typeof App !== 'undefined' && App.currentPage === 'notes') App.renderCurrentPage();
+      this.syncBrainDatabase();
+      return `
+        Pronto! ⏰ Alarme marcado para as <strong>${hora}</strong>: <strong>"${this._escapeHtml(note.title)}"</strong>.
+        <div class="haven-ai-actions-box">
+          <div class="haven-ai-action-chip">⏰ Lembrete agendado para ${hora}: "${this._escapeHtml(note.title)}"</div>
+        </div>
+      `;
+    }
+    return this._handleHabitCreateAction(text, lower);
   },
 
   _extractHabitFromText(text) {
@@ -4906,23 +4966,30 @@ const HavenAI = {
     if (name === 'criar_anotacao_diaria' && Store.notes) {
       const imp = ['normal', 'importante', 'super'].includes(args.importancia) ? args.importancia : 'normal';
       const today = Utils.today();
+      const targetDate = args.prazo_data || today;
+      const targetTime = Haven._normalizeTimeInput(args.prazo_hora || '') || '';
+      const titleText = String(args.titulo || 'Anotação do Haven').trim();
       const note = Store.notes.save({
         type: 'diaria',
         category: 'Geral',
-        title: String(args.titulo || 'Anotação do Haven').trim(),
-        content: String(args.conteudo || args.titulo || '').trim(),
+        title: titleText,
+        content: String(args.conteudo || titleText).trim(),
         importance: imp,
         date: today,
-        time: '09:00',
-        deadlineDate: args.prazo_data || today,
-        deadlineTime: args.prazo_hora || '23:59',
-        notifyMessage: String(args.titulo || '').trim(),
+        time: targetTime || '09:00',
+        deadlineDate: targetDate,
+        deadlineTime: targetTime || '23:59',
+        notifyMessage: titleText,
         expired: false,
-        reminder: { enabled: false }
+        reminder: targetTime ? { enabled: true, date: targetDate, time: targetTime, message: titleText } : { enabled: false }
       });
+      if (targetTime && window.PWA) {
+        if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+      }
       return {
-        result: { ok: true, id: note.id, title: note.title },
-        badgeHtml: `<div class="haven-ai-action-chip">📝 Anotação diária criada: "${Haven._escapeHtml(note.title)}"</div>`
+        result: { ok: true, id: note.id, title: note.title, reminderTime: targetTime || null },
+        badgeHtml: `<div class="haven-ai-action-chip">📝 Anotação diária criada: "${Haven._escapeHtml(note.title)}"${targetTime ? ` (alarme às ${targetTime})` : ''}</div>`
       };
     }
 
