@@ -579,9 +579,7 @@ export default {
 
             const variants = Array.isArray(rem.variants) && rem.variants.length > 0 ? rem.variants : null;
             const picked = variants ? variants[slot % variants.length] : { title: rem.title, body: rem.body };
-            const bodyTxt = slot >= 1
-              ? `${picked.body} (Lembrete #${slot + 1} · a cada 10 min até concluir ou adiar)`
-              : picked.body;
+            const bodyTxt = picked.body || rem.body;
 
             const status = await sendWebPush(
               row.subscription,

@@ -158,7 +158,7 @@ const PWA = {
           '🎉 Tudo certo por aqui!',
           'Seu celular já está pronto pra receber seus lembretes na hora certa! 🔔'
         );
-        this.syncRemindersToWorker(null, false).catch(() => {});
+        this.syncRemindersToWorker(null, false).catch(() => { });
       } else {
         if (typeof Utils !== 'undefined') {
           Utils.toast('Permissão de notificação bloqueada. Libere nas configurações do navegador.', 'warning');
@@ -183,7 +183,7 @@ const PWA = {
       };
       setTimeout(narrateOnce, 900);
       document.addEventListener('pointerdown', narrateOnce, { once: true });
-    } catch (e) {}
+    } catch (e) { }
   },
 
   async sendNotification(title, body, url = './', noteId = null, tag = null) {
@@ -254,7 +254,7 @@ const PWA = {
     this._triggeredReminders[key] = true;
     try {
       localStorage.setItem('korhaven_triggered_reminders', JSON.stringify(this._triggeredReminders));
-    } catch (e) {}
+    } catch (e) { }
   },
 
   _getLocalTodayStr(now = new Date()) {
@@ -288,7 +288,7 @@ const PWA = {
       if (!document.hidden) this.checkReminders();
     });
     window.addEventListener('focus', () => this.checkReminders());
-    this.syncRemindersToWorker().catch(() => {});
+    this.syncRemindersToWorker().catch(() => { });
   },
 
   _clearScheduledTimers() {
@@ -315,63 +315,56 @@ const PWA = {
 
     if (/(agua|beber|hidrat)/.test(low)) {
       return [
-        { title: `💧 Ei, hora de beber água!`, body: `Faz uma pausa de 10 segundos pra se hidratar — seu corpo sente a diferença.` },
-        { title: `💧 Já tomou água agora?`, body: `Enche o copo rapidinho e garante seu check em "${rawName}"!` },
-        { title: `💧 Lembrete de hidratação`, body: `Não esquece da sua água! Mente e corpo rendem bem mais hidratados.` },
-        { title: `💧 Passando pra lembrar: ${rawName}`, body: `Bora matar esse copo d'água agora? Só um golinho já conta!` }
+        { title: `💧 ${rawName}`, body: `Faz uma pausa de 10s pra se hidratar — seu corpo sente a diferença.` },
+        { title: `💧 Já tomou água?`, body: `Enche o copo rapidinho e marca no app!` },
+        { title: `💧 Hora de hidratar`, body: `Mente e corpo rendem bem mais com água em dia.` },
+        { title: `💧 Passando pra lembrar`, body: `Bora matar esse copo d'água agora?` }
       ];
     }
     if (/(dente|escovar|fio dental)/.test(low)) {
       return [
-        { title: `🪥 Hora de cuidar do sorriso!`, body: `Corre lá fazer "${rawName}" rapidinho antes que o sono bata.` },
-        { title: `🪥 Ei, não pula "${rawName}"!`, body: `São só 2 minutinhos — faz agora e já marca como feito no app.` },
-        { title: `🪥 Lembrete rápido: ${rawName}`, body: `Lembrando com carinho pra você ir lá escovar os dentes agora!` },
-        { title: `🪥 Passando de novo: ${rawName}`, body: `Já foi ou quer pedir pro Haven segurar mais uns minutinhos?` }
+        { title: `🪥 ${rawName}`, body: `Corre lá rapidinho antes que o sono bata.` },
+        { title: `🪥 Não pula hoje!`, body: `São só 2 minutinhos — faz agora e garante o check.` },
+        { title: `🪥 Cuida do sorriso`, body: `Lembrando pra você ir lá escovar os dentes agora!` },
+        { title: `🪥 Ainda tô por aqui`, body: `Já foi ou quer pedir pro Haven segurar mais um tempo?` }
       ];
     }
     if (/(remedio|magnesio|suplemento|vitamina|creatina|omega|capsula|comprimido|tomar)/.test(low)) {
       return [
-        { title: `💊 Hora da sua dose: ${rawName}`, body: `Não deixa passar — toma agora com um copo d'água e garante seu dia!` },
-        { title: `💊 Lembrete de saúde: ${rawName}`, body: `Leva só 10 segundos! Cuida da sua saúde agora e marca o check.` },
-        { title: `💊 Ei, já tomou "${rawName}"?`, body: `Tô te avisando pra você não esquecer da sua rotina de hoje.` },
-        { title: `💊 Ainda por aqui: ${rawName}`, body: `Se já tomou, marca feito; se precisar de mais tempo, avisa o Haven!` }
+        { title: `💊 ${rawName}`, body: `Toma agora com um copo d'água e cuida da sua saúde!` },
+        { title: `💊 Lembrete de saúde`, body: `Leva só 10 segundos! Não deixa passar hoje.` },
+        { title: `💊 Já tomou hoje?`, body: `Tô te avisando pra não quebrar sua rotina.` },
+        { title: `💊 Ainda pendente`, body: `Se já tomou, marca feito; se precisar de prazo, avisa o Haven!` }
       ];
     }
     if (/(treino|academia|correr|corrida|caminhar|exercicio|flexao|abdominal)/.test(low)) {
       return [
-        { title: `🏋️ Bora mexer o corpo: ${rawName}!`, body: `O mais difícil é dar o primeiro passo — vai lá fazer acontecer!` },
-        { title: `🔥 Hora de treinar: ${rawName}`, body: `Disciplina é fazer mesmo sem vontade. Bora suar a camisa hoje!` },
-        { title: `💪 Ei, tá na hora de "${rawName}"`, body: `Seu eu de amanhã vai agradecer demais por esse treino hoje.` },
-        { title: `⚡ Seguindo firme: ${rawName}`, body: `Já começou? Marca feito quando terminar ou pede pro Haven segurar!` }
+        { title: `🏋️ ${rawName}`, body: `O mais difícil é começar — bora fazer acontecer!` },
+        { title: `🔥 Hora de treinar`, body: `Disciplina é fazer mesmo sem vontade. Bora!` },
+        { title: `💪 Vai pra cima`, body: `Seu eu de amanhã vai agradecer demais por esse treino.` },
+        { title: `⚡ Seguindo firme`, body: `Já começou? Marca feito quando terminar!` }
       ];
     }
     if (/(ler|leitura|livro|estudar|estudo|ingles|curso|meditar|oracao|rezar)/.test(low)) {
       return [
-        { title: `📚 Seu momento de foco: ${rawName}`, body: `Desliga as distrações por uns minutinhos e mergulha nisso agora!` },
-        { title: `🧠 Hora de evoluir: ${rawName}`, body: `Um pouquinho todo dia muda tudo no fim do mês. Bora!` },
-        { title: `✨ Passando pra lembrar: ${rawName}`, body: `Separa um tempinho tranquilo agora e garante o check de hoje.` },
-        { title: `⏳ Lembrete ativo: ${rawName}`, body: `Se estiver ocupado agora, pede pro Haven adiar mais uns minutos!` }
+        { title: `📚 ${rawName}`, body: `Desliga as distrações por uns minutinhos e foca nisso!` },
+        { title: `🧠 Hora de evoluir`, body: `Um pouquinho todo dia muda tudo no fim do mês.` },
+        { title: `✨ Seu momento`, body: `Separa um tempinho tranquilo agora e garante o check.` },
+        { title: `⏳ Lembrete ativo`, body: `Se estiver ocupado, pede pro Haven segurar mais uns minutos!` }
       ];
     }
     return [
-      { title: `✨ Hora de: ${rawName}`, body: `Chegou o momento combinado — bora resolver isso agora e seguir leve!` },
-      { title: `🔥 Não esquece: ${rawName}`, body: `Um check a mais hoje faz toda a diferença na sua sequência.` },
-      { title: `👋 Ei, lembra de "${rawName}"!`, body: `Passando aqui pra te dar aquele empurrãozinho amigo de hoje.` },
-      { title: `⏰ Ainda pendente: ${rawName}`, body: `Já conseguiu fazer? Marca no app ou pede pro Haven segurar mais um tempo!` }
+      { title: `✨ ${rawName}`, body: `Chegou a hora combinada — bora resolver isso agora!` },
+      { title: `🔥 Não esquece`, body: `Um check a mais em "${rawName}" faz diferença hoje.` },
+      { title: `👋 Ei, lembra disso`, body: `Passando pra te dar aquele empurrãozinho amigo!` },
+      { title: `⏰ Ainda pendente`, body: `Já fez "${rawName}"? Marca no app ou pede mais prazo!` }
     ];
   },
 
   _buildHabitNotification(h, slot = 0) {
     const variants = this._buildHabitNotificationVariants(h);
     const seed = String(h.id || h.name || '').split('').reduce((s, c) => s + c.charCodeAt(0), 0);
-    const picked = variants[(seed + slot) % variants.length];
-    if (slot >= 1) {
-      return {
-        title: picked.title,
-        body: `${picked.body} (Lembrete #${slot + 1} · a cada 10 min até concluir ou adiar)`
-      };
-    }
-    return picked;
+    return variants[(seed + slot) % variants.length];
   },
 
   _buildNoteNotification(n) {
@@ -436,7 +429,7 @@ const PWA = {
 
         const targetTime = this._normalizeTime(h.reminder.time);
         const targetMinutes = this._toMinutes(targetTime);
-        const targetDays = Array.isArray(h.reminder.days) ? h.reminder.days : [0,1,2,3,4,5,6];
+        const targetDays = Array.isArray(h.reminder.days) ? h.reminder.days : [0, 1, 2, 3, 4, 5, 6];
         if (!targetTime || targetMinutes < 0 || !targetDays.includes(dayOfWeek)) return;
 
         const diff = nowMinutes - targetMinutes;
@@ -531,7 +524,7 @@ const PWA = {
     const next = { ...cur, ...patch };
     try {
       localStorage.setItem('korhaven_push_config', JSON.stringify(next));
-    } catch (e) {}
+    } catch (e) { }
     return next;
   },
 
@@ -814,7 +807,7 @@ const PWA = {
           }
           fb.innerHTML = `Worker ativo · Último Cron: <strong>${cronTxt}</strong><br>No servidor: <strong>${rems.length}</strong> lembrete(s)${listTxt ? ` — ${listTxt}` : ''}${dbgHtml}`;
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   },
 
