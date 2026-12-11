@@ -675,6 +675,7 @@ const PWA = {
       : null;
     const res = await fetch(`${baseUrl}/sync`, {
       method: 'POST',
+      keepalive: true,
       headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify({
         _token: token || undefined,
