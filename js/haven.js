@@ -522,7 +522,7 @@ const Haven = {
       this._forceLocalOnce = false;
       return false;
     }
-    if (intent === 'habit_create_action' || intent === 'reminder_create_action' || intent === 'finance_action') {
+    if (intent === 'habit_create_action' || intent === 'habit_snooze_action' || intent === 'reminder_create_action' || intent === 'finance_action') {
       return false;
     }
     return true;
@@ -540,6 +540,11 @@ const Haven = {
   // DETECÇÃO DE INTENÇÃO (local)
   // ============================================
   _detectIntent(lower) {
+    // Segurar, adiar ou dispensar/marcar como não feito um hábito
+    if (/(segur[ae]|adi[ae]|esper[ae]|paus[ae]|para\s+de\s+notific|nao\s+fiz|não\s+fiz|dispens[ae]|mais\s+um\s+tempo|prazo)/.test(lower) && /(habito|hábito|rotina|notific|alarme|lembrete|esse|essa|isso|magn[eé]sio|agua|água|dente)/.test(lower)) {
+      return 'habit_snooze_action';
+    }
+
     // Lembrete / Alarme variado (prioridade sobre recall e habit_create quando for "me lembre / me lembra / me mande um lembrete")
     const isExplicitReminder = /(?:me\s+lembr[ae]|me\s+mand[ae]\s+(?:um\s+)?lembrete|me\s+avis[ae]|cri[ae]\s+(?:um\s+)?lembrete|coloc[ae]\s+(?:um\s+)?lembrete|agend[ae]\s+(?:um\s+)?lembrete|bot[ae]\s+(?:um\s+)?lembrete|alarme\s+para|alarmar\s+para)/.test(lower);
     const isPastMemoryAsk = /(qual (era|foi|e)|que eu (ouvi|falei|disse|salvei|anotei|guardei|te (falei|disse|contei|pedi))|o que eu (ouvi|falei|disse|salvei|anotei|guardei)|voce lembra|esqueci|o que (te )?(falei|contei|disse))/.test(lower);
@@ -605,6 +610,7 @@ const Haven = {
 
     switch (this._detectIntent(lower)) {
       case 'habit_create_action': return this._handleHabitCreateAction(text, lower);
+      case 'habit_snooze_action': return this._handleHabitSnoozeAction(text, lower);
       case 'reminder_create_action': return this._handleReminderCreateAction(text, lower);
       case 'finance_action': return this._handleFinanceAction(text, lower);
       case 'finance_ask_amount': return 'Qual o valor e a descrição? Ex: <em>"gastei 250 no mercado"</em> ou <em>"recebi 500 de freela"</em>.';
@@ -828,6 +834,57 @@ const Haven = {
     if (!nome || nome.length < 2) nome = 'Novo Hábito';
     nome = nome.charAt(0).toUpperCase() + nome.slice(1);
     return { nome, hora };
+  },
+
+  _handleHabitSnoozeAction(text, lower) {
+    if (!Store.habits) return 'Módulo de Hábitos indisponível.';
+    const habits = Store.habits.getAll().filter(h => h.reminder && h.reminder.enabled);
+    if (habits.length === 0) return 'Não encontrei nenhum hábito com notificação ativa.';
+
+    let match = habits.find(h => lower.includes(this._norm(h.name || '')));
+    if (!match) {
+      // Tenta achar por palavra-chave parcial do hábito
+      const words = lower.split(/\s+/).filter(w => w.length >= 4 && !/segur|adi|esper|paus|habito|notific|alarme|lembrete|minuto|hora|tempo|prazo/.test(w));
+      match = habits.find(h => words.some(w => this._norm(h.name || '').includes(w)));
+    }
+    if (!match) match = habits[habits.length - 1];
+
+    const isDismiss = /(nao\s+fiz|não\s+fiz|dispens|parar\s+por\s+hoje|para\s+de\s+notific|cancela\s+hoje)/.test(lower);
+    const today = Utils.today();
+
+    if (isDismiss) {
+      match.reminder = { ...match.reminder, dismissedDate: today };
+      Store.habits.save(match);
+      if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+      return `
+        Tudo bem! ✋ Parei as cobranças de <strong>"${this._escapeHtml(match.name)}"</strong> por hoje. Amanhã ele volta normalmente!
+        <div class="haven-ai-actions-box">
+          <div class="haven-ai-action-chip">✋ "${this._escapeHtml(match.name)}" dispensado hoje</div>
+        </div>
+      `;
+    }
+
+    // Extrai minutos para segurar (padrão 30 min se não informar)
+    let mins = 30;
+    const minM = lower.match(/(\d+)\s*(?:min|mins|minuto|minutos|m\b)/);
+    const hrM = lower.match(/(\d+)\s*(?:h|hr|hrs|hora|horas)\b/);
+    if (/meia\s+hora/.test(lower)) mins = 30;
+    else if (minM) mins = Math.max(5, parseInt(minM[1], 10));
+    else if (hrM) mins = Math.max(10, parseInt(hrM[1], 10) * 60);
+
+    const until = Date.now() + mins * 60000;
+    const d = new Date(until);
+    const untilStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    match.reminder = { ...match.reminder, snoozeUntil: until };
+    Store.habits.save(match);
+    if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+
+    return `
+      Combinado! ⏳ Vou segurar as notificações de <strong>"${this._escapeHtml(match.name)}"</strong> por <strong>${mins} minutos</strong> (volto a te lembrar às <strong>${untilStr}</strong>).
+      <div class="haven-ai-actions-box">
+        <div class="haven-ai-action-chip">⏳ "${this._escapeHtml(match.name)}" adiado até ${untilStr}</div>
+      </div>
+    `;
   },
 
   _handleHabitCreateAction(text, lower) {
@@ -5161,6 +5218,9 @@ const HavenAI = {
       const today = Utils.today();
       const already = !!(match.checks && match.checks[today]);
       if (!already) Store.habits.toggleCheck(match.id, today, true);
+      if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') {
+        PWA.syncRemindersToWorker().catch(() => {});
+      }
       return {
         result: { ok: true, id: match.id, name: match.name, alreadyDone: already },
         badgeHtml: `<div class="haven-ai-action-chip">🔥 Hábito "${Haven._escapeHtml(match.name)}" marcado como feito hoje!</div>`

@@ -491,6 +491,9 @@ const Habits = {
 
   toggleCheck(habitId, date) {
     Store.habits.toggleCheck(habitId, date);
+    if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') {
+      PWA.syncRemindersToWorker().catch(() => {});
+    }
     App.renderCurrentPage();
   },
 

@@ -564,16 +564,28 @@ export default {
         let removed = false;
         for (const rem of row.reminders) {
           if (rem.kind === 'habit') {
+            if (rem.doneToday === todayStr || rem.dismissedToday === todayStr) continue;
+            if (rem.snoozeUntil && Date.now() < Number(rem.snoozeUntil)) continue;
+
             const days = (Array.isArray(rem.days) ? rem.days : [0, 1, 2, 3, 4, 5, 6]).map(Number);
             const targetMin = toMinutes(rem.time);
             const diff = nowMinutes - targetMin;
-            if (!days.includes(dayOfWeek) || targetMin < 0 || diff < 0 || diff > 2) continue;
-            const sentKey = `habit_${rem.id}_${todayStr}_${rem.time}`;
+            if (!days.includes(dayOfWeek) || targetMin < 0 || diff < 0 || diff > 720) continue;
+            // Dispara no horário e depois a cada 10 minutos (0, 10, 20, 30...) até concluir, dispensar ou adiar
+            if ((diff % 10) > 1) continue;
+            const slot = Math.floor(diff / 10);
+            const sentKey = `habit_${rem.id}_${todayStr}_${rem.time}_s${slot}`;
             if (sentKeys[sentKey]) continue;
+
+            const variants = Array.isArray(rem.variants) && rem.variants.length > 0 ? rem.variants : null;
+            const picked = variants ? variants[slot % variants.length] : { title: rem.title, body: rem.body };
+            const bodyTxt = slot >= 1
+              ? `${picked.body} (Lembrete #${slot + 1} · a cada 10 min até concluir ou adiar)`
+              : picked.body;
 
             const status = await sendWebPush(
               row.subscription,
-              { title: rem.title, body: rem.body, url: '#habits' },
+              { title: picked.title || rem.title, body: bodyTxt, url: '#habits' },
               env
             );
             devDebug.pushes.push({ kind: 'habit', time: rem.time, status });
