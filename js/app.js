@@ -491,11 +491,8 @@ const App = {
     authScreen.classList.remove('hidden');
     
     if (typeof Cloud !== 'undefined' && Cloud.hasSession()) {
-      // Usuário já autenticado na nuvem: entra direto no dashboard sem travar na tela de login
-      this.updateProfileUI();
-      this.renderCurrentPage();
-      this.unlockApp();
-      return;
+      // Usuário já autenticado na nuvem: mostra entrada rápida 1-toque
+      this.showQuickLoginForm();
     } else if (Store.auth.isSetup()) {
       // Conta local existente: mostra login/cadastro na nuvem para proteger e sincronizar
       this.showFullLoginForm();
