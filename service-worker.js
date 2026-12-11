@@ -1,5 +1,5 @@
 // KORHAVEN — Service Worker
-const CACHE_NAME = 'korhaven-v6.15';
+const CACHE_NAME = 'korhaven-v6.16';
 
 const PRECACHE_ASSETS = [
   './',
@@ -119,6 +119,7 @@ self.addEventListener('push', (event) => {
     icon: 'assets/icon-192.png',
     badge: 'assets/icon-192.png',
     vibrate: [100, 50, 100],
+    ...(data.tag ? { tag: data.tag } : {}),
     data: {
       url: data.url || './',
       noteId: data.noteId || null,

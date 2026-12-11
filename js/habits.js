@@ -705,9 +705,23 @@ const Habits = {
       data.reminder = { enabled: false };
     }
 
-    Store.habits.save(data);
+    const savedHabit = Store.habits.save(data);
     if (window.PWA && typeof PWA.checkReminders === 'function') PWA.checkReminders();
     if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker(null, true).catch(() => {});
+
+    // Gera variações contextuais com IA em segundo plano (se configurada) e re-sincroniza
+    if (savedHabit && savedHabit.reminder && savedHabit.reminder.enabled && typeof HavenAI !== 'undefined' && HavenAI.isReady()) {
+      HavenAI.generateReminderVariants(savedHabit.name, 'habit').then((variants) => {
+        if (!variants || !variants.length) return;
+        const latest = Store.habits.getAll().find(h => h.id === savedHabit.id);
+        if (!latest || !latest.reminder || !latest.reminder.enabled) return;
+        latest.reminder.customVariants = variants;
+        Store.habits.save(latest);
+        if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') {
+          PWA.syncRemindersToWorker(null, false).catch(() => {});
+        }
+      }).catch(() => {});
+    }
     this.closeModal();
     Utils.toast(editId ? 'Hábito atualizado!' : 'Hábito criado! ✅', 'success');
     App.renderCurrentPage();

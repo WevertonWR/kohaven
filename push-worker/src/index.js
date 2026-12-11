@@ -571,8 +571,8 @@ export default {
             const targetMin = toMinutes(rem.time);
             const diff = nowMinutes - targetMin;
             if (!days.includes(dayOfWeek) || targetMin < 0 || diff < 0 || diff > 720) continue;
-            // Dispara no horário e depois a cada 10 minutos (0, 10, 20, 30...) até concluir, dispensar ou adiar
-            if ((diff % 10) > 1) continue;
+            // Dispara no horário exato e depois a cada 10 minutos (0, 10, 20, 30...) até concluir, dispensar ou adiar
+            if ((diff % 10) !== 0) continue;
             const slot = Math.floor(diff / 10);
             const sentKey = `habit_${rem.id}_${todayStr}_${rem.time}_s${slot}`;
             if (sentKeys[sentKey]) continue;
@@ -583,7 +583,7 @@ export default {
 
             const status = await sendWebPush(
               row.subscription,
-              { title: picked.title || rem.title, body: bodyTxt, url: '#habits' },
+              { title: picked.title || rem.title, body: bodyTxt, url: '#habits', tag: sentKey },
               env
             );
             devDebug.pushes.push({ kind: 'habit', time: rem.time, status });
@@ -606,7 +606,7 @@ export default {
 
             const status = await sendWebPush(
               row.subscription,
-              { title: rem.title, body: rem.body, url: `./#notes?noteId=${encodeURIComponent(rem.id)}` },
+              { title: rem.title, body: rem.body, url: `./#notes?noteId=${encodeURIComponent(rem.id)}`, tag: sentKey },
               env
             );
             devDebug.pushes.push({ kind: 'note', time: rem.time, status });

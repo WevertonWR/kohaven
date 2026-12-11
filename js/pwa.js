@@ -311,60 +311,100 @@ const PWA = {
 
   _buildHabitNotificationVariants(h) {
     const rawName = String(h.name || 'seu hábito').trim();
+    if (h.reminder && Array.isArray(h.reminder.customVariants) && h.reminder.customVariants.length >= 2) {
+      return h.reminder.customVariants
+        .filter(v => v && (v.title || v.body))
+        .map(v => ({
+          title: String(v.title || `🔥 ${rawName}`).slice(0, 70),
+          body: String(v.body || `Bora executar ${rawName} agora!`).slice(0, 160)
+        }));
+    }
+
     const low = rawName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
+    if (/(jiu|bjj|muay|boxe|karate|judo|taekwondo|mma|luta|tatame|kimono|grappling|wrestling)/.test(low)) {
+      return [
+        { title: `🥋 Hora do tatame: ${rawName}`, body: `Bota a armadura, amarra a faixa e vai amassar no treino! Oss 🔥` },
+        { title: `🥋 Tatame te esperando!`, body: `Disciplina em "${rawName}" hoje é o que separa quem evolui de quem fica parado 💪` },
+        { title: `🔥 Energia máxima!`, body: `Aquecimento na mente, foco total em "${rawName}". Bora pra guerra!` },
+        { title: `⚡ Já foi pro treino?`, body: `Se já destruiu em "${rawName}", marca feito! Se tá indo ainda, avisa o Haven 👊` }
+      ];
+    }
+    if (/(trein|academia|muscul|crossfit|funcional|corr|caminh|pedalar|bike|ciclism|natac|nadar|futebol|basquete|volei|esporte|exerc|flexao|abdom|cardio)/.test(low)) {
+      return [
+        { title: `🏋️ Bora treinar: ${rawName}`, body: `Corpo em movimento, mente blindada. O mais difícil é começar — vai! 🔥` },
+        { title: `💪 Sem desculpa hoje!`, body: `Disciplina é fazer "${rawName}" mesmo sem vontade. Bora pra cima!` },
+        { title: `🔥 Foco no shape e na saúde`, body: `Seu eu de amanhã vai agradecer demais por você ter ido em "${rawName}" hoje ⚡` },
+        { title: `⚡ Já deu o gás hoje?`, body: `Terminou "${rawName}"? Marca o check! Precisa de mais tempo? Pede pro Haven 👊` }
+      ];
+    }
     if (/(agua|beber|hidrat)/.test(low)) {
       return [
-        { title: `💧 ${rawName}`, body: `Faz uma pausa de 10s pra se hidratar — seu corpo sente a diferença.` },
-        { title: `💧 Já tomou água?`, body: `Enche o copo rapidinho e marca no app!` },
-        { title: `💧 Hora de hidratar`, body: `Mente e corpo rendem bem mais com água em dia.` },
-        { title: `💧 Passando pra lembrar`, body: `Bora matar esse copo d'água agora?` }
+        { title: `💧 Hora de hidratar: ${rawName}`, body: `Pausa rápida de 10s pra beber água — seu corpo e foco agradecem ⚡` },
+        { title: `💧 Já tomou água?`, body: `Enche o copo agora, mata esse gole e garante o check!` },
+        { title: `💧 Combustível pro cérebro`, body: `Mente e corpo rendem muito mais com água em dia. Bora! 💪` },
+        { title: `💧 Lembrete ativo`, body: `Já bebeu água? Marca no app pra manter a sequência viva!` }
       ];
     }
-    if (/(dente|escovar|fio dental)/.test(low)) {
+    if (/(dente|escovar|fio dental|banho|skincare|lavar o rosto)/.test(low)) {
       return [
-        { title: `🪥 ${rawName}`, body: `Corre lá rapidinho antes que o sono bata.` },
-        { title: `🪥 Não pula hoje!`, body: `São só 2 minutinhos — faz agora e garante o check.` },
-        { title: `🪥 Cuida do sorriso`, body: `Lembrando pra você ir lá escovar os dentes agora!` },
-        { title: `🪥 Ainda tô por aqui`, body: `Já foi ou quer pedir pro Haven segurar mais um tempo?` }
+        { title: `🪥 ${rawName}`, body: `Corre lá rapidinho agora — 2 minutinhos e você já garante o check!` },
+        { title: `🪥 Não pula hoje!`, body: `Cuidado pessoal em dia mantém a mente limpa. Bora fazer "${rawName}"!` },
+        { title: `✨ Hora do cuidado`, body: `Passando pra lembrar de "${rawName}" antes que o cansaço bata!` },
+        { title: `⏰ Ainda tô por aqui`, body: `Já fez "${rawName}"? Marca no app ou pede pro Haven segurar um pouco!` }
       ];
     }
-    if (/(remedio|magnesio|suplemento|vitamina|creatina|omega|capsula|comprimido|tomar)/.test(low)) {
+    if (/(remedio|magnesio|suplement|vitamina|creatina|omega|capsula|comprimido|whey|proteina|tomar)/.test(low)) {
       return [
-        { title: `💊 ${rawName}`, body: `Toma agora com um copo d'água e cuida da sua saúde!` },
-        { title: `💊 Lembrete de saúde`, body: `Leva só 10 segundos! Não deixa passar hoje.` },
-        { title: `💊 Já tomou hoje?`, body: `Tô te avisando pra não quebrar sua rotina.` },
-        { title: `💊 Ainda pendente`, body: `Se já tomou, marca feito; se precisar de prazo, avisa o Haven!` }
+        { title: `💊 Hora de tomar: ${rawName}`, body: `Pega um copo d'água e manda pra dentro agora — 10 segundos! ⚡` },
+        { title: `💊 Saúde em dia`, body: `Consistência em "${rawName}" é o que dá resultado no longo prazo 💪` },
+        { title: `💊 Já tomou hoje?`, body: `Tô te lembrando pra não quebrar sua sequência!` },
+        { title: `⏰ Ainda pendente`, body: `Se já tomou "${rawName}", marca feito! Se precisar de prazo, avisa o Haven!` }
       ];
     }
-    if (/(treino|academia|correr|corrida|caminhar|exercicio|flexao|abdominal)/.test(low)) {
+    if (/(ler|leitura|livro|estud|ingles|idioma|curso|aula|medit|oracao|rezar|biblia|devocional|programar|codigo)/.test(low)) {
       return [
-        { title: `🏋️ ${rawName}`, body: `O mais difícil é começar — bora fazer acontecer!` },
-        { title: `🔥 Hora de treinar`, body: `Disciplina é fazer mesmo sem vontade. Bora!` },
-        { title: `💪 Vai pra cima`, body: `Seu eu de amanhã vai agradecer demais por esse treino.` },
-        { title: `⚡ Seguindo firme`, body: `Já começou? Marca feito quando terminar!` }
+        { title: `📚 Hora de evoluir: ${rawName}`, body: `Desliga as distrações por uns minutinhos e mergulha em "${rawName}"! 🧠` },
+        { title: `🧠 Mente afiada`, body: `Um pouquinho todo dia em "${rawName}" constrói resultado gigante no mês 🔥` },
+        { title: `✨ Seu momento de foco`, body: `Separa esse bloco tranquilo agora e garante mais um check!` },
+        { title: `⏳ Lembrete ativo`, body: `Se estiver no meio de algo, pede pro Haven adiar alguns minutos!` }
       ];
     }
-    if (/(ler|leitura|livro|estudar|estudo|ingles|curso|meditar|oracao|rezar)/.test(low)) {
+    if (/(trabalh|reuniao|call|cliente|venda|anuncio|campanha|oferta|criativo|projeto|entreg|email|relatorio|foco|deep work)/.test(low)) {
       return [
-        { title: `📚 ${rawName}`, body: `Desliga as distrações por uns minutinhos e foca nisso!` },
-        { title: `🧠 Hora de evoluir`, body: `Um pouquinho todo dia muda tudo no fim do mês.` },
-        { title: `✨ Seu momento`, body: `Separa um tempinho tranquilo agora e garante o check.` },
-        { title: `⏳ Lembrete ativo`, body: `Se estiver ocupado, pede pro Haven segurar mais uns minutos!` }
+        { title: `🚀 Modo execução: ${rawName}`, body: `Foco total em "${rawName}" agora — bora fazer acontecer! ⚡` },
+        { title: `💼 Olho no resultado`, body: `Cada ação em "${rawName}" te aproxima das suas metas. Vai pra cima! 🔥` },
+        { title: `🎯 Sem distrações`, body: `Fecha as abas extras e resolve "${rawName}" de uma vez!` },
+        { title: `⏰ Check de progresso`, body: `Já concluiu "${rawName}"? Marca no app ou pede mais prazo pro Haven!` }
+      ];
+    }
+    if (/(dormir|sono|deitar|acordar|despertar|alongar|alongamento)/.test(low)) {
+      return [
+        { title: `🌙 Rotina: ${rawName}`, body: `Hora de cuidar da sua energia — bora fazer "${rawName}" agora! ✨` },
+        { title: `⚡ Corpo descansado rende mais`, body: `Não empurra "${rawName}" com a barriga — cuida da sua rotina hoje!` },
+        { title: `🎯 Hora combinada`, body: `Passando pra te ajudar a manter o ritmo em "${rawName}"!` },
+        { title: `⏰ Ainda pendente`, body: `Já fez "${rawName}"? Marca no app ou pede mais prazo pro Haven!` }
+      ];
+    }
+    if (/(limpar|arrumar|organizar|louca|roupa|mercado|compra|lixo|quarto)/.test(low)) {
+      return [
+        { title: `🧹 Bora resolver: ${rawName}`, body: `Ambiente organizado, mente tranquila. Faz rapidinho agora! ⚡` },
+        { title: `⚡ 5 minutos de ação`, body: `Mata "${rawName}" agora pra ficar livre o resto do dia!` },
+        { title: `🔥 Sem acumular`, body: `Bora tirar "${rawName}" da frente e garantir esse check!` },
+        { title: `⏰ Tá pendente`, body: `Já resolveu "${rawName}"? Marca feito ou pede pro Haven adiar!` }
       ];
     }
     return [
-      { title: `✨ ${rawName}`, body: `Chegou a hora combinada — bora resolver isso agora!` },
-      { title: `🔥 Não esquece`, body: `Um check a mais em "${rawName}" faz diferença hoje.` },
-      { title: `👋 Ei, lembra disso`, body: `Passando pra te dar aquele empurrãozinho amigo!` },
-      { title: `⏰ Ainda pendente`, body: `Já fez "${rawName}"? Marca no app ou pede mais prazo!` }
+      { title: `🔥 Bora pra cima: ${rawName}`, body: `Chegou a hora de "${rawName}"! Levanta e faz acontecer agora ⚡` },
+      { title: `⚡ Foco total em ${rawName}`, body: `Não deixa pra depois — atitude agora resolve "${rawName}"!` },
+      { title: `👊 Ei, hora de ${rawName}!`, body: `Mantém sua sequência viva! Faz "${rawName}" agora e garante o check 🔥` },
+      { title: `⏰ Tá pendente: ${rawName}`, body: `Já resolveu "${rawName}"? Marca no app ou pede mais prazo pro Haven!` }
     ];
   },
 
   _buildHabitNotification(h, slot = 0) {
     const variants = this._buildHabitNotificationVariants(h);
-    const seed = String(h.id || h.name || '').split('').reduce((s, c) => s + c.charCodeAt(0), 0);
-    return variants[(seed + slot) % variants.length];
+    return variants[slot % variants.length];
   },
 
   _buildNoteNotification(n) {

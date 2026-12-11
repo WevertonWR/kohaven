@@ -5520,6 +5520,55 @@ const HavenAI = {
     return { result: { ok: false, error: 'Ação desconhecida' }, badgeHtml: '' };
   },
 
+  async generateReminderVariants(title, kind = 'habit') {
+    try {
+      if (!title || !this.isReady() || !this.canUse()) return null;
+      const cfg = Store.haven.getAIConfig();
+      const meta = this.getProviderMeta(cfg.provider);
+      const model = cfg.model || meta.defaultModels[0];
+      const prompt = `Gere exatamente 4 variações curtas, humanas e cheias de energia em português (Brasil) para notificações push no celular sobre a atividade "${String(title).trim()}" (${kind === 'habit' ? 'hábito diário' : 'lembrete'}).
+Regras:
+- Entenda o contexto real da atividade (ex: se for jiu-jítsu, fale de tatame/faixa/treino; se for estudo, foco/evolução; se for água, hidratação; etc.).
+- Nunca seja robótico nem genérico.
+- Cada item deve ter "title" (máx 42 chars, com 1 emoji relevante) e "body" (máx 110 chars, motivador e direto).
+- Responda APENAS com um JSON array válido de 4 objetos: [{"title":"...","body":"..."},...]`;
+
+      let rawText = '';
+      if (meta.type === 'openai') {
+        const res = await this._callOpenAIAutoModel({
+          messages: [
+            { role: 'system', content: 'Você gera notificações motivadoras e contextuais em JSON puro, sem markdown.' },
+            { role: 'user', content: prompt }
+          ],
+          temperature: 0.85,
+          max_tokens: 450
+        }, cfg.apiKey, model, meta);
+        rawText = res?.data?.choices?.[0]?.message?.content || '';
+      } else {
+        const res = await this._callGeminiAutoModel({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.85, maxOutputTokens: 450 }
+        }, cfg.apiKey, model);
+        rawText = res?.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+
+      const match = String(rawText).match(/\[[\s\S]*\]/);
+      if (!match) return null;
+      const parsed = JSON.parse(match[0]);
+      if (!Array.isArray(parsed) || parsed.length < 2) return null;
+      const cleaned = parsed
+        .filter(v => v && v.title && v.body)
+        .slice(0, 4)
+        .map(v => ({
+          title: String(v.title).trim().slice(0, 60),
+          body: String(v.body).trim().slice(0, 150)
+        }));
+      return cleaned.length >= 2 ? cleaned : null;
+    } catch (e) {
+      return null;
+    }
+  },
+
   _formatMarkdown(md) {
     let safe = Haven._escapeHtml(md);
     // Negrito, itálico e código inline
