@@ -27,17 +27,23 @@ const PWA = {
       this.showInstallUI();
     });
 
-    // 3. Listen for Service Worker Messages (e.g. notification click redirection to Fichário)
+    // 3. Listen for Service Worker Messages (e.g. notification click redirection & Haven voice narration)
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', (event) => {
-        if (event.data && (event.data.type === 'OPEN_FICHARIO' || event.data.noteId)) {
+        if (event.data && (event.data.type === 'OPEN_FICHARIO' || event.data.noteId || event.data.speakTitle || event.data.speakBody)) {
           const noteId = event.data.noteId;
           if (noteId && typeof App !== 'undefined') {
             App.navigate(`notes?noteId=${encodeURIComponent(noteId)}`);
           }
+          if ((event.data.speakTitle || event.data.speakBody) && typeof Haven !== 'undefined' && Haven.narrateReminder) {
+            Haven.narrateReminder(event.data.speakTitle || '', event.data.speakBody || '');
+          }
         }
       });
     }
+
+    // Se o app foi aberto pelo clique em uma notificação Push com narração pendente
+    this._checkPendingNarrationFromUrl();
 
     window.addEventListener('appinstalled', () => {
       console.log('[PWA] Korhaven foi instalado com sucesso!');
@@ -163,10 +169,30 @@ const PWA = {
     }
   },
 
+  _checkPendingNarrationFromUrl() {
+    try {
+      const hash = window.location.hash || '';
+      const qIdx = hash.indexOf('?');
+      const params = new URLSearchParams(qIdx !== -1 ? hash.slice(qIdx + 1) : window.location.search);
+      const speak = params.get('speak');
+      if (!speak) return;
+      const narrateOnce = () => {
+        if (typeof Haven !== 'undefined' && Haven.narrateReminder) {
+          Haven.narrateReminder(speak, '');
+        }
+      };
+      setTimeout(narrateOnce, 900);
+      document.addEventListener('pointerdown', narrateOnce, { once: true });
+    } catch (e) {}
+  },
+
   async sendNotification(title, body, url = './', noteId = null, tag = null) {
     // Sempre mostrar aviso visual dentro do app também
     if (typeof Utils !== 'undefined') {
       Utils.toast(`${title}: ${body || ''}`, 'info');
+    }
+    if (tag && typeof Haven !== 'undefined' && typeof Haven.narrateReminder === 'function') {
+      Haven.narrateReminder(title, body);
     }
 
     if (!('Notification' in window) || Notification.permission !== 'granted') return;

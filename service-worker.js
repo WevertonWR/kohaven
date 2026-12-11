@@ -1,5 +1,5 @@
 // KORHAVEN — Service Worker
-const CACHE_NAME = 'korhaven-v6.12';
+const CACHE_NAME = 'korhaven-v6.13';
 
 const PRECACHE_ASSETS = [
   './',
@@ -121,7 +121,9 @@ self.addEventListener('push', (event) => {
     vibrate: [100, 50, 100],
     data: {
       url: data.url || './',
-      noteId: data.noteId || null
+      noteId: data.noteId || null,
+      speakTitle: data.title || 'Korhaven',
+      speakBody: data.body || ''
     }
   };
 
@@ -137,9 +139,10 @@ self.addEventListener('notificationclick', (event) => {
   const noteId = data.noteId;
   const scopeUrl = self.registration.scope || new URL('./', self.location.href).href;
 
+  const speakText = [data.speakTitle, data.speakBody].filter(Boolean).join('. ');
   let targetUrl = scopeUrl;
   if (noteId) {
-    targetUrl = `${scopeUrl}#notes?noteId=${encodeURIComponent(noteId)}`;
+    targetUrl = `${scopeUrl}#notes?noteId=${encodeURIComponent(noteId)}${speakText ? `&speak=${encodeURIComponent(speakText)}` : ''}`;
   } else if (data.url && data.url !== './') {
     const raw = String(data.url);
     if (raw.startsWith('#')) {
@@ -149,6 +152,11 @@ self.addEventListener('notificationclick', (event) => {
     } else {
       targetUrl = new URL(raw, scopeUrl).href;
     }
+    if (speakText && targetUrl.includes('#')) {
+      targetUrl += (targetUrl.includes('?') ? '&' : '?') + `speak=${encodeURIComponent(speakText)}`;
+    }
+  } else if (speakText) {
+    targetUrl = `${scopeUrl}#haven?speak=${encodeURIComponent(speakText)}`;
   }
 
   event.waitUntil(
@@ -159,7 +167,9 @@ self.addEventListener('notificationclick', (event) => {
           client.postMessage({
             type: 'OPEN_FICHARIO',
             noteId: noteId,
-            url: targetUrl
+            url: targetUrl,
+            speakTitle: data.speakTitle || '',
+            speakBody: data.speakBody || ''
           });
           if ('navigate' in client) {
             return client.navigate(targetUrl).catch(() => { });

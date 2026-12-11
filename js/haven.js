@@ -540,14 +540,16 @@ const Haven = {
   // DETECÇÃO DE INTENÇÃO (local)
   // ============================================
   _detectIntent(lower) {
+    // Lembrete / Alarme variado (prioridade sobre recall e habit_create quando for "me lembre / me lembra / me mande um lembrete")
+    const isExplicitReminder = /(?:me\s+lembr[ae]|me\s+mand[ae]\s+(?:um\s+)?lembrete|me\s+avis[ae]|cri[ae]\s+(?:um\s+)?lembrete|coloc[ae]\s+(?:um\s+)?lembrete|agend[ae]\s+(?:um\s+)?lembrete|bot[ae]\s+(?:um\s+)?lembrete|alarme\s+para|alarmar\s+para)/.test(lower);
+    const isPastMemoryAsk = /(qual (era|foi|e)|que eu (ouvi|falei|disse|salvei|anotei|guardei|te (falei|disse|contei|pedi))|o que eu (ouvi|falei|disse|salvei|anotei|guardei)|voce lembra|esqueci|o que (te )?(falei|contei|disse))/.test(lower);
+    if ((isExplicitReminder && !isPastMemoryAsk) || (/(?:daqui(?:\s+a)?|em)\s*(?:meia\s+hora|(?:\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta)\s*(?:min|mins|minuto|minutos|h|hr|hrs|hora|horas))\b/.test(lower) && /(alarme|alarmar|notific|avisa|lembr|despert|tocar)/.test(lower) && !/(cri|marc|adicion|coloc|faz|bot|novo|nova).*(habito|rotina)/.test(lower))) {
+      return 'reminder_create_action';
+    }
+
     // Criar hábito direto (qualquer ordem de palavras, evita alucinação da IA)
     if ((/(cri|marc|adicion|coloc|faz|bot|registr|agend|novo|nova).*(habito|rotina)/.test(lower) || /\b(habito|rotina)\b.*\b(cri|marc|adicion|coloc|faz|bot|registr|agend|alarme|notific|daqui|\d{1,2}\s*[:h]\s*\d{0,2})/.test(lower)) && !/(quais|meus|lista|ver|mostrar|como esta|conclu|marcar como feito|fiz hoje|completei)/.test(lower)) {
       return 'habit_create_action';
-    }
-
-    // Alarme / Lembrete com horário relativo ("daqui a 5 min") ou explícito ("me lembra de X às 21:00")
-    if (/(?:daqui(?:\s+a)?|em)\s*(?:meia\s+hora|(?:\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta)\s*(?:min|mins|minuto|minutos|h|hr|hrs|hora|horas))\b/.test(lower) && /(alarme|alarmar|notific|avisa|lembr|despert|tocar|para|pra|cri|marc|coloc|faz)/.test(lower)) {
-      return 'reminder_create_action';
     }
 
     // Ação financeira direta com valor (funciona até no modo local sem gastar cota)
@@ -663,26 +665,90 @@ const Haven = {
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   },
 
+  _extractAllTimes(raw) {
+    const times = [];
+    const s = String(raw || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const addRel = (mins) => {
+      const d = new Date(Date.now() + mins * 60000);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+    const relRe = /(?:daqui(?:\s+a)?|em|para(?:\s+daqui(?:\s+a)?)?)\s*(meia\s+hora|(?:\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta)\s*(?:min|mins|minuto|minutos|m\b|h|hr|hrs|hora|horas)\b)/g;
+    const wordNums = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50 };
+    let rm;
+    while ((rm = relRe.exec(s)) !== null) {
+      const chunk = rm[1];
+      if (/meia\s+hora/.test(chunk)) { times.push(addRel(30)); continue; }
+      const nm = chunk.match(/^(\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta)\s*(h|hr|hrs|hora|horas)?/);
+      if (nm) {
+        const val = wordNums[nm[1]] || parseInt(nm[1], 10);
+        times.push(addRel(nm[2] ? val * 60 : val));
+      }
+    }
+    const absRe = /\b(\d{1,2})\s*(?::\s*(\d{1,2})|(?:h|hs|hrs)\s*(\d{1,2})\b|(?:h|hs|hrs)\b|\s+horas?\b(?:\s+e\s+(\d{1,2}))?)/g;
+    let am;
+    while ((am = absRe.exec(s)) !== null) {
+      const hh = Math.min(23, Math.max(0, parseInt(am[1], 10)));
+      const mmRaw = am[2] !== undefined ? am[2] : (am[3] !== undefined ? am[3] : am[4]);
+      const mm = mmRaw !== undefined ? Math.min(59, Math.max(0, parseInt(mmRaw, 10))) : 0;
+      times.push(`${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
+    }
+    return Array.from(new Set(times));
+  },
+
   _handleReminderCreateAction(text, lower) {
-    const hora = this._normalizeTimeInput(text);
-    if (!hora) return 'Qual horário você quer o alarme? Ex: <em>"me lembra de beber água daqui a 5 minutos"</em>.';
+    const times = this._extractAllTimes(text);
+    const isDefaultTime = times.length === 0;
+    if (isDefaultTime) {
+      const d = new Date(Date.now() + 15 * 60000);
+      times.push(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+    }
+
+    // Se mencionar um hábito existente ("esse hábito", "desse hábito" ou o nome de um hábito)
+    if (/(?:habito|hábito|rotina)/.test(lower) && Store.habits) {
+      const habits = Store.habits.getAll();
+      if (habits.length > 0) {
+        let match = habits.find(h => lower.includes(this._norm(h.name || '')));
+        if (!match && /(?:esse|desse|deste|este|ultimo|último)/.test(lower)) {
+          match = habits[habits.length - 1];
+        }
+        if (match) {
+          match.reminder = { enabled: true, time: times[0], days: (match.reminder && Array.isArray(match.reminder.days) && match.reminder.days.length) ? match.reminder.days : [0, 1, 2, 3, 4, 5, 6] };
+          Store.habits.save(match);
+          if (window.PWA) {
+            if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+            if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+          }
+          if (typeof App !== 'undefined' && App.currentPage === 'habits') App.renderCurrentPage();
+          return `
+            Combinado! ⏰ Atualizei o alarme do hábito <strong>"${this._escapeHtml(match.name)}"</strong> para as <strong>${times[0]}</strong>.
+            <div class="haven-ai-actions-box">
+              <div class="haven-ai-action-chip">⏰ Alarme de hábito atualizado: "${this._escapeHtml(match.name)}" (${times[0]})</div>
+            </div>
+          `;
+        }
+      }
+    }
+
     let titulo = String(text || '')
-      .replace(/^\s*(?:raven|haven|ei haven|ei raven)[,:\s]+/i, '')
-      .replace(/\b(?:para\s+)?(?:daqui(?:\s+a)?|em)\s*(?:meia\s+hora|(?:\d+|um|uma|dois|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta)\s*(?:min|mins|minuto|minutos|m|h|hr|hrs|hora|horas))\b/gi, '')
-      .replace(/\b(?:me\s+)?(?:lembra(?:r)?|avisa(?:r)?|notifica(?:r)?|alarme|alarmar|despertar|coloque|marque|crie|para\s+mim|pra\s+mim|um|uma)\b/gi, ' ')
-      .replace(/^\s*(?:de|do|da|para|pra|que)\b[,:\s]*/i, '')
-      .replace(/[.,;!?]+$/g, '')
+      .replace(/^\s*(?:raven|haven|ei\s+haven|ei\s+raven)[,:\s]+/i, '')
+      .replace(/\b(?:para\s+)?(?:daqui(?:\s+a)?|em)\s*(?:meia\s+hora|(?:\d+|um|uma|dois|duas|tr[êe]s|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta)\s*(?:min|mins|minuto|minutos|m|h|hr|hrs|hora|horas))\b/gi, ' ')
+      .replace(/(?:(?:para|pra)\s+)?(?:[àa]s|as)?\s*\b\d{1,2}\s*(?::\s*\d{1,2}|(?:h|hs|hrs)\s*\d{0,2}|\s+horas?\b)/gi, ' ')
+      .replace(/\b(?:e\s+)?(?:me\s+)?(?:lembrete|lembr[ae]r?|avisa(?:r)?|notifica(?:r|ção|cao)?|alarme|alarmar|despertar|mand[ae]|coloque|marque|crie|agende|bote|para\s+mim|pra\s+mim|um|uma)\b/gi, ' ')
+      .replace(/\b(?:e\s+etc\.?|etc\.?)\b/gi, ' ')
+      .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '')
+      .replace(/^(?:de|do|da|para|pra|que|sobre|o|a)\s+/i, '')
+      .replace(/\s+(?:de|do|da|para|pra|que|e|o|a)$/i, '')
       .replace(/\s+/g, ' ')
       .trim();
-    if (!titulo || titulo.length < 2) titulo = 'Alarme do Haven';
+    if (!titulo || titulo.length < 2) titulo = 'Lembrete do Haven';
     titulo = titulo.charAt(0).toUpperCase() + titulo.slice(1);
 
     if (Store.notes) {
       const today = Utils.today();
-      const note = Store.notes.save({
+      const created = times.map((hora) => Store.notes.save({
         type: 'diaria',
         category: 'Geral',
-        title: titulo,
+        title: times.length > 1 ? `${titulo} (${hora})` : titulo,
         content: titulo,
         importance: 'importante',
         date: today,
@@ -692,21 +758,38 @@ const Haven = {
         notifyMessage: titulo,
         expired: false,
         reminder: { enabled: true, date: today, time: hora, message: titulo }
-      });
+      }));
       if (window.PWA) {
         if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
         if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
       }
       if (typeof App !== 'undefined' && App.currentPage === 'notes') App.renderCurrentPage();
       this.syncBrainDatabase();
+      const horasTxt = times.join(', ');
       return `
-        Pronto! ⏰ Alarme marcado para as <strong>${hora}</strong>: <strong>"${this._escapeHtml(note.title)}"</strong>.
+        Pronto! ⏰ Agendei ${times.length > 1 ? `<strong>${times.length} lembretes</strong>` : 'o lembrete'} para <strong>${horasTxt}</strong>${isDefaultTime ? ' (daqui a 15 min — se quiser outro horário, é só me falar)' : ''}: <strong>"${this._escapeHtml(titulo)}"</strong>. Vou te notificar e narrar na hora!
         <div class="haven-ai-actions-box">
-          <div class="haven-ai-action-chip">⏰ Lembrete agendado para ${hora}: "${this._escapeHtml(note.title)}"</div>
+          ${created.map((n, i) => `<div class="haven-ai-action-chip">⏰ Lembrete ${times[i]}: "${this._escapeHtml(titulo)}"</div>`).join('')}
         </div>
       `;
     }
     return this._handleHabitCreateAction(text, lower);
+  },
+
+  narrateReminder(title, body) {
+    const clean = (s) => String(s || '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const t = clean(title);
+    const b = clean(body);
+    const speech = b && !b.toLowerCase().includes(t.toLowerCase())
+      ? `Lembrete do Korhaven: ${t}. ${b}`
+      : `Lembrete do Korhaven: ${t || b}`;
+    if (!speech || typeof this._speakText !== 'function') return;
+    try {
+      this._speakText(speech);
+    } catch (e) {}
   },
 
   _extractHabitFromText(text) {
