@@ -13,6 +13,18 @@ const Timer = {
   _sessionCategory: '',
   _sessionHabitId: null,
   _startIso: null,
+  _presetMinutes: 0,
+
+  setPreset(mins) {
+    this._presetMinutes = mins || 0;
+    const lbl = document.getElementById('timer-preset-badge');
+    if (lbl) {
+      lbl.textContent = mins > 0 ? `🎯 Meta da sessão: ${mins} min` : '⏱️ Sessão livre';
+    }
+    document.querySelectorAll('.timer-preset-pill').forEach(el => {
+      el.classList.toggle('active', Number(el.dataset.mins) === this._presetMinutes);
+    });
+  },
 
   render() {
     const stats = Store.timer.getStats();
@@ -33,18 +45,37 @@ const Timer = {
         </div>
 
         <!-- Timer Display -->
-        <div class="card card-degrade-escuro" style="margin-bottom: var(--space-8);">
-          <div class="timer-display">
-            <div class="timer-clock ${this._state}" id="timer-clock">${displayTime}</div>
-            <div class="timer-label" id="timer-state-label">
-              ${this._state === 'running' ? '● Gravando sessão' : this._state === 'paused' ? '⏸ Pausado' : 'Pronto para começar'}
+        <div class="kh-hero-panel" style="margin-bottom: var(--space-7);">
+          <div class="timer-display" style="padding: var(--space-4) 0;">
+            <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: var(--space-3); flex-wrap: wrap;">
+              <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: ${this._state === 'running' ? 'rgba(52, 211, 153, 0.14)' : this._state === 'paused' ? 'rgba(251, 191, 36, 0.14)' : 'rgba(147, 51, 234, 0.14)'}; color: ${this._state === 'running' ? '#34d399' : this._state === 'paused' ? '#fbbf24' : '#d8b4fe'}; border: 1px solid rgba(255,255,255,0.08);" id="timer-label">
+                ${this._state === 'running' ? '● Gravando sessão' : this._state === 'paused' ? '⏸ Pausado' : '● Pronto para focar'}
+              </span>
+              <span id="timer-preset-badge" style="font-size: 0.74rem; color: var(--text-muted); font-weight: 600;">
+                ${this._presetMinutes > 0 ? `🎯 Meta da sessão: ${this._presetMinutes} min` : '⏱️ Sessão livre'}
+              </span>
             </div>
 
-            <input type="text" class="timer-session-input" id="timer-session-name"
-                   placeholder="Nome da sessão (opcional)"
-                   value="${this._sessionName || ''}"
-                   oninput="Timer._sessionName = this.value">
-            <div class="custom-select-wrapper" id="timer-category-wrapper" style="margin: 0 auto; max-width: 320px; text-align: left;">
+            <div class="timer-clock ${this._state}" id="timer-clock" style="margin-bottom: var(--space-3);">${displayTime}</div>
+
+            <div class="kh-pill-group" style="margin-bottom: var(--space-5);">
+              ${[
+                { mins: 0, label: 'Livre' },
+                { mins: 25, label: '25m Pomodoro' },
+                { mins: 50, label: '50m Deep Work' },
+                { mins: 90, label: '90m Flow' }
+              ].map(p => `
+                <button type="button" class="kh-pill-btn timer-preset-pill ${this._presetMinutes === p.mins ? 'active' : ''}" data-mins="${p.mins}" onclick="Timer.setPreset(${p.mins})">${p.label}</button>
+              `).join('')}
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; max-width: 620px; margin: 0 auto var(--space-5);">
+              <input type="text" class="timer-session-input" id="timer-session-name"
+                     style="margin: 0; flex: 1 1 240px; max-width: 300px; text-align: left;"
+                     placeholder="O que você vai focar agora?"
+                     value="${this._sessionName || ''}"
+                     oninput="Timer._sessionName = this.value">
+              <div class="custom-select-wrapper" id="timer-category-wrapper" style="margin: 0; flex: 1 1 220px; max-width: 280px; text-align: left;">
               <div class="custom-select-trigger" onclick="Timer.toggleCategoryDropdown()">
                 <span id="timer-category-trigger-text">${this._sessionCategory || 'Selecione uma Categoria ou Hábito...'}</span>
                 <span style="opacity: 0.5;">▼</span>
@@ -64,6 +95,7 @@ const Timer = {
                   `).join('')}
                 ` : ''}
               </div>
+            </div>
             </div>
 
             <div class="timer-controls">
@@ -97,36 +129,27 @@ const Timer = {
           </div>
         </div>
 
-        <!-- Stats Cards -->
-        <div class="grid-4 stagger" style="margin-bottom: var(--space-8);">
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Hoje</div>
-              <div class="stat-card-value">${Utils.formatHours(stats.today)}</div>
-            </div>
-            <div class="stat-card-icon accent">${Utils.icon('timer')}</div>
+        <!-- Unified Telemetry Strip -->
+        <div class="kh-telemetry-bar stagger">
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Hoje</span>${Utils.icon('timer')}</div>
+            <div class="kh-telemetry-val">${Utils.formatHours(stats.today)}</div>
+            <div class="kh-telemetry-sub">Foco registrado hoje</div>
           </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Semana</div>
-              <div class="stat-card-value">${Utils.formatHours(stats.week)}</div>
-            </div>
-            <div class="stat-card-icon accent">${Utils.icon('barChart')}</div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Semana</span>${Utils.icon('barChart')}</div>
+            <div class="kh-telemetry-val">${Utils.formatHours(stats.week)}</div>
+            <div class="kh-telemetry-sub">Últimos 7 dias</div>
           </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Mês</div>
-              <div class="stat-card-value">${Utils.formatHours(stats.month)}</div>
-            </div>
-            <div class="stat-card-icon success">${Utils.icon('trendUp')}</div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Mês</span>${Utils.icon('trendUp')}</div>
+            <div class="kh-telemetry-val">${Utils.formatHours(stats.month)}</div>
+            <div class="kh-telemetry-sub">Acumulado mensal</div>
           </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Total Geral</div>
-              <div class="stat-card-value">${Utils.formatHours(stats.total)}</div>
-              <div class="stat-card-change up">${stats.totalSessions} sessões</div>
-            </div>
-            <div class="stat-card-icon warning">${Utils.icon('zap')}</div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Total Geral</span>${Utils.icon('zap')}</div>
+            <div class="kh-telemetry-val" style="color: var(--accent-hover);">${Utils.formatHours(stats.total)}</div>
+            <div class="kh-telemetry-sub">${stats.totalSessions} sessões concluídas</div>
           </div>
         </div>
 

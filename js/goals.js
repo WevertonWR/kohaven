@@ -43,35 +43,27 @@ const Goals = {
           </div>
         </div>
 
-        <!-- Stats -->
-        <div class="grid-4 stagger" style="margin-bottom: var(--space-8);">
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Metas Ativas</div>
-              <div class="stat-card-value">${totalActive}</div>
-            </div>
-            <div class="stat-card-icon accent">${Utils.icon('goals')}</div>
+        <!-- Unified Telemetry Strip -->
+        <div class="kh-telemetry-bar stagger">
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Metas Ativas</span>${Utils.icon('goals')}</div>
+            <div class="kh-telemetry-val">${totalActive}</div>
+            <div class="kh-telemetry-sub">Em andamento agora</div>
           </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Concluídas</div>
-              <div class="stat-card-value">${totalCompleted}</div>
-            </div>
-            <div class="stat-card-icon success">${Utils.icon('check')}</div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Concluídas</span>${Utils.icon('check')}</div>
+            <div class="kh-telemetry-val" style="color: var(--success);">${totalCompleted}</div>
+            <div class="kh-telemetry-sub">Objetivos alcançados</div>
           </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Melhor Streak</div>
-              <div class="stat-card-value">${bestStreak} dias</div>
-            </div>
-            <div class="stat-card-icon warning">${Utils.icon('flame')}</div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Melhor Streak</span>${Utils.icon('flame')}</div>
+            <div class="kh-telemetry-val" style="color: #fbbf24;">${bestStreak} dias</div>
+            <div class="kh-telemetry-sub">Recorde pessoal</div>
           </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Streaks Ativos</div>
-              <div class="stat-card-value">${activeStreaks.length}</div>
-            </div>
-            <div class="stat-card-icon accent">${Utils.icon('zap')}</div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Streaks Ativos</span>${Utils.icon('zap')}</div>
+            <div class="kh-telemetry-val" style="color: var(--accent-hover);">${activeStreaks.length}</div>
+            <div class="kh-telemetry-sub">Sistemas contínuos</div>
           </div>
         </div>
 

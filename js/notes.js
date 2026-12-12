@@ -145,9 +145,11 @@ const Notes = {
                   : 'Crie uma nova anotação fixa, diária ou prolongada para começar a organizar suas ideias e metas.'}
               </p>
               ${this._typeFilter !== 'expiradas' ? `
-                <button class="btn btn-primary" onclick="Notes.openModal()">
-                  ${Utils.icon('plus')} Criar Anotação Agora
-                </button>
+                <div class="kh-pill-group" style="margin-top: 4px;">
+                  <button class="btn btn-primary" onclick="Notes.openModal()">
+                    ${Utils.icon('plus')} Criar Anotação Agora
+                  </button>
+                </div>
               ` : ''}
             </div>
           </div>

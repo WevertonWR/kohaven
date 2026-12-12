@@ -40,37 +40,60 @@ const Finances = {
           </div>
         </div>
 
-        <!-- Stat Cards -->
-        <div class="grid-4 stagger" style="margin-bottom: var(--space-8);">
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Receitas (mês)</div>
-              <div class="stat-card-value" style="color:var(--success);">${Utils.formatCurrency(income)}</div>
+        <!-- Asymmetric Fintech Hero -->
+        ${(() => {
+          const spendRatio = income > 0 ? Math.min(100, Math.round((expenses / income) * 100)) : (expenses > 0 ? 100 : 0);
+          return `
+            <div class="kh-finance-hero stagger">
+              <div class="kh-hero-panel" style="display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-4);">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
+                  <div>
+                    <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700; margin-bottom: 6px;">Saldo Líquido do Mês</div>
+                    <div style="font-size: clamp(1.9rem, 3vw, 2.5rem); font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: ${balance >= 0 ? 'var(--text-primary)' : 'var(--danger)'};">
+                      ${Utils.formatCurrency(balance)}
+                    </div>
+                  </div>
+                  <span style="padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; background: ${balance >= 0 ? 'rgba(52, 211, 153, 0.14)' : 'rgba(248, 113, 113, 0.14)'}; color: ${balance >= 0 ? 'var(--success)' : 'var(--danger)'}; border: 1px solid rgba(255,255,255,0.06);">
+                    ${balance >= 0 ? '● Positivo' : '● Negativo'}
+                  </span>
+                </div>
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 6px;">
+                    <span>Comprometimento das receitas</span>
+                    <strong style="color: var(--text-primary); font-variant-numeric: tabular-nums;">${spendRatio}%</strong>
+                  </div>
+                  <div class="progress-bar" style="height: 8px; background: rgba(255,255,255,0.07);">
+                    <div class="progress-bar-fill" style="width: ${spendRatio}%; background: ${spendRatio > 85 ? 'var(--danger)' : 'linear-gradient(90deg, var(--accent), #a855f7)'};"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="kh-finance-mini-grid">
+                <div class="stat-card card-degrade-azul" style="padding: var(--space-4) var(--space-5);">
+                  <div class="stat-card-info">
+                    <div class="stat-card-label">Receitas (mês)</div>
+                    <div class="stat-card-value" style="color:var(--success); font-size: 1.35rem;">${Utils.formatCurrency(income)}</div>
+                  </div>
+                  <div class="stat-card-icon success">${Utils.icon('trendUp')}</div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3);">
+                  <div class="stat-card card-degrade-azul" style="padding: var(--space-4);">
+                    <div class="stat-card-info">
+                      <div class="stat-card-label">Despesas (mês)</div>
+                      <div class="stat-card-value" style="color:var(--danger); font-size: 1.2rem;">${Utils.formatCurrency(expenses)}</div>
+                    </div>
+                  </div>
+                  <div class="stat-card card-degrade-azul" style="padding: var(--space-4);">
+                    <div class="stat-card-info">
+                      <div class="stat-card-label">Dívidas</div>
+                      <div class="stat-card-value" style="font-size: 1.2rem;">${Utils.formatCurrency(totalDebt)}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="stat-card-icon success">${Utils.icon('trendUp')}</div>
-          </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Despesas (mês)</div>
-              <div class="stat-card-value" style="color:var(--danger);">${Utils.formatCurrency(expenses)}</div>
-            </div>
-            <div class="stat-card-icon danger">${Utils.icon('trendDown')}</div>
-          </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Saldo do Mês</div>
-              <div class="stat-card-value" style="color:${balance >= 0 ? 'var(--success)' : 'var(--danger)'};">${Utils.formatCurrency(balance)}</div>
-            </div>
-            <div class="stat-card-icon accent">${Utils.icon('finances')}</div>
-          </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Dívidas</div>
-              <div class="stat-card-value">${Utils.formatCurrency(totalDebt)}</div>
-            </div>
-            <div class="stat-card-icon warning">${Utils.icon('shield')}</div>
-          </div>
-        </div>
+          `;
+        })()}
 
         ${this._view === 'overview' ? this._renderOverview(transactions, monthTx, income, expenses, savingGoals) : ''}
         ${this._view === 'transactions' ? this._renderTransactions(transactions, categories) : ''}
@@ -225,7 +248,14 @@ const Finances = {
                 </div>
               </div>
             `;
-          }).join('') : '<p class="text-muted" style="padding:var(--space-4);">Nenhuma meta de poupança</p>'}
+          }).join('') : `
+            <div class="kh-empty-box">
+              <div class="kh-empty-icon">🐷</div>
+              <div style="font-weight: 600; color: var(--text-primary); font-size: 0.92rem;">Nenhuma meta de poupança</div>
+              <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 260px;">Defina um objetivo financeiro para acompanhar seu progresso mensal.</div>
+              <button class="btn btn-sm btn-primary" style="margin-top: 4px;" onclick="Finances.openSavingModal()">+ Criar primeira meta</button>
+            </div>
+          `}
         </div>
       </div>
     `;
