@@ -3922,7 +3922,7 @@ const HavenAI = {
       form.append('model', whisperModel);
       form.append('language', 'pt');
       form.append('temperature', '0');
-      form.append('prompt', 'Conversa em português do Brasil com termos de tecnologia e atualidades: NVIDIA, Vera Rubin, RTX, Groq, ChatGPT, Gemini, iPhone, Korhaven, Ouricuri, Pernambuco, hábitos, finanças, metas.');
+      form.append('prompt', 'Conversa em português do Brasil com o assistente Haven no app Korhaven: Haven, Korhaven, creatina, suplemento, proteína, magnésio, ômega 3, jiu-jítsu, treino, academia, corrida, hábito, lembrete, finanças, metas, NVIDIA, Groq, Gemini, iPhone.');
       form.append('response_format', 'json');
 
       const controller = new AbortController();
@@ -3942,7 +3942,9 @@ const HavenAI = {
           throw err;
         }
         const data = await resp.json();
-        return String(data?.text || '').trim();
+        let txt = String(data?.text || '').trim();
+        txt = txt.replace(/^(?:howie|heaven|rave|reven|havin|aven|raven|reive|rêive|kevin)\b([\s,.:!?]*)/i, 'Haven$1');
+        return txt;
       } catch (err) {
         clearTimeout(timer);
         throw err;
@@ -4329,7 +4331,9 @@ const HavenAI = {
           : this._toOpenAITools());
     Store.haven.incrementAIUsage();
 
-    const firstPayload = { messages, tools, tool_choice: 'auto', temperature: 0.7 };
+    const wantsDetail = /\b(detalh|explica melhor|aprofund|passo a passo|completo|tudo sobre|me explica tudo)\b/i.test(userLower || '');
+    const maxTok = wantsDetail ? 650 : 240;
+    const firstPayload = { messages, tools, tool_choice: 'auto', temperature: 0.7, max_tokens: maxTok };
     if (meta.id === 'groq') firstPayload.parallel_tool_calls = false;
 
     let first;
@@ -4337,7 +4341,7 @@ const HavenAI = {
       first = await this._callOpenAIAutoModel(firstPayload, apiKey, model, meta);
     } catch (err) {
       if (err && err.status === 400 && /tool|function|schema|call/i.test(err.message || '')) {
-        first = await this._callOpenAIAutoModel({ messages, temperature: 0.7 }, apiKey, model, meta);
+        first = await this._callOpenAIAutoModel({ messages, temperature: 0.7, max_tokens: maxTok }, apiKey, model, meta);
       } else {
         throw err;
       }
@@ -4379,7 +4383,7 @@ const HavenAI = {
         ...toolResults
       ];
 
-      const nextRes = await this._callOpenAIAutoModel({ messages: nextMessages, temperature: 0.7 }, apiKey, model, meta);
+      const nextRes = await this._callOpenAIAutoModel({ messages: nextMessages, temperature: 0.7, max_tokens: maxTok }, apiKey, model, meta);
       data = nextRes.data;
       model = nextRes.model;
     } else if (inlineParsed.calls.length > 0) {
@@ -4396,7 +4400,7 @@ const HavenAI = {
         { role: 'user', content: `Use estes dados reais obtidos agora para responder à pergunta anterior em português natural (sem mostrar tags XML ou JSON):\n${inlineSummaries.join('\n')}` }
       ];
 
-      const nextRes = await this._callOpenAIAutoModel({ messages: nextMessages, temperature: 0.7 }, apiKey, model, meta);
+      const nextRes = await this._callOpenAIAutoModel({ messages: nextMessages, temperature: 0.7, max_tokens: maxTok }, apiKey, model, meta);
       data = nextRes.data;
       model = nextRes.model;
     }
@@ -4534,7 +4538,7 @@ const HavenAI = {
       `ESTILO DE CONVERSA (OBRIGATÓRIO):`,
       `- Fale em português do Brasil natural, fluido e humano (tom de conversa direta, sem formalidade nem jeito de robô).`,
       `- NUNCA repita ou parafraseie a pergunta do usuário no início da resposta (proibido começar com "Você perguntou sobre...", "Sobre o que você disse...", "Entendi que você quer..."). Vá direto à resposta na primeira frase.`,
-      `- SIMPLIFIQUE por padrão: responda de forma curta e clara (2 a 4 frases na maioria dos casos). Não mande textão nem listas gigantes, a menos que o usuário peça para detalhar.`,
+      `- REGRA DE OURO (SIMPLICIDADE MÁXIMA): Responda em NO MÁXIMO 2 frases curtas e diretas (cerca de 20 a 40 palavras). Fale como quem manda um áudio rápido no WhatsApp. NUNCA dê aula, introdução ou explicação longa, a menos que o usuário peça explicitamente "explica melhor" ou "detalha".`,
       `- Use os dados do dashboard Korhaven apenas quando o assunto tiver relação com a rotina, finanças, hábitos, metas ou memórias dele(a). Em outros temas, responda normalmente sobre qualquer assunto.`,
       `Data e hora EXATAS agora no aparelho: ${Haven._formatMemoryDate(now.toISOString())} (Hora atual: ${nowTimeStr}). Se o usuário pedir algo "daqui a X minutos" ou "daqui a X horas", calcule o horário exato somando à hora atual ${nowTimeStr}.`,
       `Se a mensagem vier com gírias, abreviações ou erro de ditado por voz (ex: "N Video" = NVIDIA, "Vera Ruben/ruby" = Vera Rubin), entenda pelo contexto sem ficar pedindo para repetir. PROIBIDO dizer "não tenho informações, posso pesquisar na web?": se não souber com 100% de certeza quem é uma pessoa, empresa, assunto ou fato recente, CHAME pesquisar_web ou buscar_noticias IMEDIATAMENTE antes de responder.`,
@@ -5809,17 +5813,34 @@ const HavenOrb = {
 
   _startLoop() {
     if (this._raf) cancelAnimationFrame(this._raf);
-    const loop = () => {
+    let lastDraw = 0;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const loop = (ts) => {
       const orbCanvas = this._orbCanvasId ? document.getElementById(this._orbCanvasId) : null;
       const waveCanvas = this._waveCanvasId ? document.getElementById(this._waveCanvasId) : null;
       if (!orbCanvas && !waveCanvas) {
+        if (this._orbVideo) this._orbVideo.pause();
         this._raf = null;
         return;
       }
 
       const overlayOpen = document.getElementById('haven-memory-screen') || document.getElementById('haven-vault-screen');
-      if (!overlayOpen && orbCanvas) {
-        this._drawOrb(orbCanvas);
+      if (document.hidden || overlayOpen) {
+        if (this._orbVideo && !this._orbVideo.paused) this._orbVideo.pause();
+        this._raf = requestAnimationFrame(loop);
+        return;
+      }
+
+      if (this._orbVideo && this._orbVideo.paused) {
+        this._orbVideo.play().catch(() => {});
+      }
+
+      // Limita FPS para evitar aquecimento/bateria no celular (16fps parado, 30fps falando/ouvindo)
+      const active = this._state === 'speaking' || this._state === 'listening' || this._state === 'thinking';
+      const minInterval = isMobile ? (active ? 33 : 62) : (active ? 16 : 33);
+      if (!lastDraw || ts - lastDraw >= minInterval) {
+        lastDraw = ts;
+        if (orbCanvas) this._drawOrb(orbCanvas);
       }
 
       this._raf = requestAnimationFrame(loop);
@@ -5830,7 +5851,8 @@ const HavenOrb = {
   _glassReady: true,
 
   _drawOrb(canvas) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
     const size = Math.min(canvas.clientWidth || 260, canvas.clientHeight || 260);
     if (canvas.width !== Math.round(size * dpr) || canvas.height !== Math.round(size * dpr)) {
       canvas.width = Math.round(size * dpr);
@@ -5884,7 +5906,8 @@ const HavenOrb = {
   },
 
   _drawWave(canvas) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isMobileDpr = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileDpr ? 1.25 : 2);
     const w = canvas.clientWidth || 340;
     const h = canvas.clientHeight || 130;
     if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
@@ -6867,7 +6890,7 @@ const HavenBrain = {
     this.stop();
     let lastDraw = 0;
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    const minInterval = isMobile ? 22 : 14;
+    const minInterval = isMobile ? 42 : 16;
     const loop = (ts) => {
       const canvas = this._canvasId ? document.getElementById(this._canvasId) : null;
       if (!canvas) { this._raf = null; return; }
@@ -6881,7 +6904,8 @@ const HavenBrain = {
   },
 
   _draw(canvas) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isMobileDpr = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileDpr ? 1.25 : 2);
     const w = canvas.clientWidth || window.innerWidth || 390;
     const h = canvas.clientHeight || window.innerHeight || 700;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -7506,7 +7530,7 @@ const HavenVaultAnim = {
     this.stop();
     let lastDraw = 0;
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    const minInterval = isMobile ? 22 : 14;
+    const minInterval = isMobile ? 42 : 16;
     const loop = (ts) => {
       const canvas = this._canvasId ? document.getElementById(this._canvasId) : null;
       if (!canvas) { this._raf = null; return; }
@@ -7520,7 +7544,8 @@ const HavenVaultAnim = {
   },
 
   _draw(canvas) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const isMobileDpr = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobileDpr ? 1.25 : 2);
     const w = canvas.clientWidth || window.innerWidth || 390;
     const h = canvas.clientHeight || window.innerHeight || 700;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
