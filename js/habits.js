@@ -91,73 +91,77 @@ const Habits = {
       <div class="modal-overlay" id="habit-modal">
         <div class="modal">
           <div class="modal-header">
-            <h3 class="modal-title" id="habit-modal-title">Novo Hábito</h3>
+            <div class="kh-modal-title-wrap">
+              <span class="kh-modal-icon-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
+              </span>
+              <h3 class="modal-title" id="habit-modal-title">Novo Hábito</h3>
+            </div>
             <button class="modal-close" onclick="Habits.closeModal()">${Utils.icons.x}</button>
           </div>
           <div class="modal-body">
             <input type="hidden" id="habit-edit-id" value="">
+            <input type="hidden" id="habit-category" value="saúde">
+            <input type="hidden" id="habit-type" value="do">
+            <input type="hidden" id="habit-frequency" value="daily">
+
             <div class="form-group">
               <label class="form-label">Nome do Hábito</label>
-              <input type="text" class="form-input" id="habit-name" placeholder="Ex: Meditar 10 min, Exercício, Leitura...">
+              <input type="text" class="form-input" id="habit-name" placeholder="Ex: Treinar jiu-jítsu, Ler 15 min...">
             </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label class="form-label">Categoria</label>
-                <input type="hidden" id="habit-category" value="saúde">
-                <div class="custom-select-wrapper" id="habit-category-wrapper">
-                  <div class="custom-select-trigger" onclick="Habits.toggleDropdown('habit-category')">
-                    <span id="habit-category-display">Saúde</span>
-                    <span style="opacity: 0.5;">▼</span>
-                  </div>
-                  <div class="custom-select-options">
-                    <div class="custom-select-option" onclick="Habits.selectOption('habit-category', 'saúde', 'Saúde')">Saúde</div>
-                    <div class="custom-select-option" onclick="Habits.selectOption('habit-category', 'higiene', 'Higiene')">Higiene</div>
-                    <div class="custom-select-option" onclick="Habits.selectOption('habit-category', 'produtividade', 'Produtividade')">Produtividade</div>
-                    <div class="custom-select-option" onclick="Habits.selectOption('habit-category', 'mente', 'Mente')">Mente</div>
-                    <div class="custom-select-option" onclick="Habits.selectOption('habit-category', 'finanças', 'Finanças')">Finanças</div>
-                    <div class="custom-select-option" onclick="Habits.selectOption('habit-category', 'relacionamentos', 'Relacionamentos')">Relacionamentos</div>
-                    <div class="custom-select-option" onclick="Habits.selectOption('habit-category', 'outro', 'Outro')">Outro</div>
-                  </div>
-                </div>
+
+            <div class="form-group">
+              <label class="form-label">Categoria</label>
+              <div class="kh-chip-row" id="habit-category-chips">
+                ${[
+                  { id: 'saúde', label: 'Saúde' },
+                  { id: 'higiene', label: 'Higiene' },
+                  { id: 'produtividade', label: 'Produtividade' },
+                  { id: 'mente', label: 'Mente' },
+                  { id: 'finanças', label: 'Finanças' },
+                  { id: 'outro', label: 'Outro' }
+                ].map((c, i) => `
+                  <button type="button" class="kh-chip habit-cat-chip ${i === 0 ? 'active' : ''}" data-val="${c.id}" onclick="Habits.selectOption('habit-category', '${c.id}', '${c.label}')">${c.label}</button>
+                `).join('')}
               </div>
-              <div class="form-group">
-                <label class="form-label">Tipo</label>
-                <input type="hidden" id="habit-type" value="do">
-                <div class="custom-select-wrapper" id="habit-type-wrapper">
-                  <div class="custom-select-trigger" onclick="Habits.toggleDropdown('habit-type')">
-                    <span id="habit-type-display">✅ Fazer (marcar = sucesso)</span>
-                    <span style="opacity: 0.5;">▼</span>
-                  </div>
-                  <div class="custom-select-options">
-                    <div class="custom-select-option" onclick="Habits.selectOption('habit-type', 'do', '✅ Fazer (marcar = sucesso)')">✅ Fazer (marcar = sucesso)</div>
-                    <div class="custom-select-option" onclick="Habits.selectOption('habit-type', 'dont', '🚫 Não fazer (não marcar = sucesso)')">🚫 Não fazer (não marcar = sucesso)</div>
-                    <div class="custom-select-option" onclick="Habits.selectOption('habit-type', 'time', '⏳ Por tempo (medido no cronômetro)')">⏳ Por tempo (medido no cronômetro)</div>
-                  </div>
-                </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Modo do Hábito</label>
+              <div class="kh-choice-grid" id="habit-type-cards">
+                <button type="button" class="kh-choice-card habit-type-card active" data-val="do" onclick="Habits.selectOption('habit-type', 'do', 'Fazer')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Fazer</span>
+                </button>
+                <button type="button" class="kh-choice-card habit-type-card" data-val="dont" onclick="Habits.selectOption('habit-type', 'dont', 'Evitar')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                  <span>Evitar</span>
+                </button>
+                <button type="button" class="kh-choice-card habit-type-card" data-val="time" onclick="Habits.selectOption('habit-type', 'time', 'Por Tempo')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                  <span>Por Tempo</span>
+                </button>
               </div>
             </div>
 
             <!-- New field for duration -->
-            <div class="form-group" id="habit-duration-group" style="display: none; margin-top: var(--space-4);">
+            <div class="form-group" id="habit-duration-group" style="display: none;">
               <label class="form-label">Meta de Tempo Diário (Minutos)</label>
               <input type="number" class="form-input" id="habit-duration-target" placeholder="Ex: 30" min="1">
               <div class="form-hint">O hábito será concluído automaticamente quando o cronômetro atingir essa meta.</div>
             </div>
-            
-            <div class="form-group" style="margin-top: var(--space-4);">
+
+            <div class="form-group">
               <label class="form-label">Frequência</label>
-              <input type="hidden" id="habit-frequency" value="daily">
-              <div class="custom-select-wrapper" id="habit-frequency-wrapper">
-                <div class="custom-select-trigger" onclick="Habits.toggleDropdown('habit-frequency')">
-                  <span id="habit-frequency-display">📅 Diário (Todos os dias)</span>
-                  <span style="opacity: 0.5;">▼</span>
-                </div>
-                <div class="custom-select-options">
-                  <div class="custom-select-option" onclick="Habits.selectOption('habit-frequency', 'daily', '📅 Diário (Todos os dias)')">📅 Diário (Todos os dias)</div>
-                  <div class="custom-select-option" onclick="Habits.selectOption('habit-frequency', 'specific', '🎯 Dias Específicos')">🎯 Dias Específicos</div>
-                  <div class="custom-select-option" onclick="Habits.selectOption('habit-frequency', 'weekly', '🗓️ Semanal (1x por semana)')">🗓️ Semanal (1x por semana)</div>
-                  <div class="custom-select-option" onclick="Habits.selectOption('habit-frequency', 'monthly', '🌙 Mensal (1x por mês)')">🌙 Mensal (1x por mês)</div>
-                </div>
+              <div class="kh-chip-row" id="habit-freq-chips">
+                ${[
+                  { id: 'daily', label: 'Diário' },
+                  { id: 'specific', label: 'Dias Específicos' },
+                  { id: 'weekly', label: 'Semanal' },
+                  { id: 'monthly', label: 'Mensal' }
+                ].map((f, i) => `
+                  <button type="button" class="kh-chip habit-freq-chip ${i === 0 ? 'active' : ''}" data-val="${f.id}" onclick="Habits.selectOption('habit-frequency', '${f.id}', '${f.label}')">${f.label}</button>
+                `).join('')}
               </div>
             </div>
             
@@ -607,13 +611,24 @@ const Habits = {
   },
 
   selectOption(id, value, displayText) {
-    document.getElementById(id).value = value;
-    document.getElementById(`${id}-display`).textContent = displayText;
+    const inp = document.getElementById(id);
+    if (inp) inp.value = value;
+    const disp = document.getElementById(`${id}-display`);
+    if (disp && displayText) disp.textContent = displayText;
     const wrapper = document.getElementById(`${id}-wrapper`);
     if (wrapper) wrapper.classList.remove('open');
-    
-    if (id === 'habit-frequency') this.toggleFrequencyOptions();
-    if (id === 'habit-type') this.toggleTypeOptions();
+
+    if (id === 'habit-category') {
+      document.querySelectorAll('.habit-cat-chip').forEach(el => el.classList.toggle('active', el.dataset.val === value));
+    }
+    if (id === 'habit-type') {
+      document.querySelectorAll('.habit-type-card').forEach(el => el.classList.toggle('active', el.dataset.val === value));
+      this.toggleTypeOptions();
+    }
+    if (id === 'habit-frequency') {
+      document.querySelectorAll('.habit-freq-chip').forEach(el => el.classList.toggle('active', el.dataset.val === value));
+      this.toggleFrequencyOptions();
+    }
   },
 
   toggleTypeOptions() {

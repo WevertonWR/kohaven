@@ -616,6 +616,184 @@
   font-size: 1.15rem;
 }
 
+/* ---- Animated SVG & Interactive Modal Controls (v6.27) ---- */
+@keyframes khFloatIcon {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes khPulseRing {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.32); }
+  50% { box-shadow: 0 0 0 5px rgba(168, 85, 247, 0); }
+}
+
+.kh-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kh-modal-icon-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(109, 40, 217, 0.14));
+  border: 1px solid rgba(168, 85, 247, 0.42);
+  color: #e9d5ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  animation: khFloatIcon 3s ease-in-out infinite, khPulseRing 2.8s ease-out infinite;
+}
+
+.kh-modal-icon-badge svg {
+  width: 17px;
+  height: 17px;
+}
+
+.kh-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kh-choice-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kh-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 8px;
+  border-radius: 12px;
+  background: rgba(12, 10, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.kh-choice-card:active {
+  transform: scale(0.95);
+}
+
+.kh-choice-card:hover {
+  border-color: rgba(168, 85, 247, 0.4);
+  background: rgba(147, 51, 234, 0.1);
+  color: var(--text-primary);
+}
+
+.kh-choice-card.active {
+  background: linear-gradient(155deg, rgba(147, 51, 234, 0.24), rgba(109, 40, 217, 0.12));
+  border-color: #a855f7;
+  color: #f3e8ff;
+  box-shadow: 0 6px 18px rgba(147, 51, 234, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.kh-choice-card svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.2s ease;
+}
+
+.kh-choice-card.active svg {
+  transform: scale(1.1);
+  color: #d8b4fe;
+}
+
+.kh-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kh-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.kh-chip:active {
+  transform: scale(0.94);
+}
+
+.kh-chip:hover {
+  border-color: rgba(168, 85, 247, 0.45);
+  color: var(--text-primary);
+}
+
+.kh-chip.active {
+  background: rgba(147, 51, 234, 0.24);
+  border-color: #a855f7;
+  color: #f3e8ff;
+  box-shadow: 0 0 12px rgba(147, 51, 234, 0.22);
+}
+
+.kh-chip svg {
+  width: 13px;
+  height: 13px;
+}
+
+.kh-seg-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  background: rgba(10, 8, 18, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+
+.kh-seg-3-btn {
+  padding: 7px 6px;
+  border-radius: 9px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.kh-seg-3-btn.active {
+  background: rgba(147, 51, 234, 0.24);
+  border-color: rgba(168, 85, 247, 0.55);
+  color: #f3e8ff;
+}
+
+.kh-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.kh-dot.green { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.6); }
+.kh-dot.amber { background: #fbbf24; box-shadow: 0 0 8px rgba(251, 191, 36, 0.6); }
+.kh-dot.red   { background: #f87171; box-shadow: 0 0 8px rgba(248, 113, 113, 0.65); }
+
 /* ---- Custom Range Sliders & Browser Surfaces ---- */
 input[type="range"] {
   -webkit-appearance: none;

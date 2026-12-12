@@ -104,21 +104,40 @@ const Finances = {
       <div class="modal-overlay" id="tx-modal">
         <div class="modal">
           <div class="modal-header">
-            <h3 class="modal-title">Nova Transação</h3>
+            <div class="kh-modal-title-wrap">
+              <span class="kh-modal-icon-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+              </span>
+              <h3 class="modal-title">Nova Transação</h3>
+            </div>
             <button class="modal-close" onclick="Finances.closeTxModal()">${Utils.icons.x}</button>
           </div>
           <div class="modal-body">
             <input type="hidden" id="tx-type" value="expense">
+            <input type="hidden" id="tx-category" value="${categories[0] || 'Moradia'}">
             <div class="form-group">
               <div class="kh-seg-switch">
-                <button type="button" class="kh-seg-btn active-expense" id="tx-btn-expense" onclick="Finances.setTxType('expense')">💸 Despesa</button>
-                <button type="button" class="kh-seg-btn" id="tx-btn-income" onclick="Finances.setTxType('income')">💰 Receita</button>
+                <button type="button" class="kh-seg-btn active-expense" id="tx-btn-expense" onclick="Finances.setTxType('expense')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+                  Despesa
+                </button>
+                <button type="button" class="kh-seg-btn" id="tx-btn-income" onclick="Finances.setTxType('income')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                  Receita
+                </button>
               </div>
             </div>
             <div class="form-group">
-              <div class="kh-amount-box">
-                <span style="font-size: 1.05rem; font-weight: 700; color: #c084fc;">R$</span>
-                <input type="number" class="form-input" id="tx-amount" placeholder="0,00" step="0.01" min="0">
+              <div class="kh-amount-box" style="flex-direction: column; gap: 10px;">
+                <div style="display: flex; align-items: center; justify-content: center; gap: 6px;">
+                  <span style="font-size: 1.05rem; font-weight: 700; color: #c084fc;">R$</span>
+                  <input type="number" class="form-input" id="tx-amount" placeholder="0,00" step="0.01" min="0">
+                </div>
+                <div class="kh-chip-row" style="justify-content: center;">
+                  ${[20, 50, 100, 200].map(v => `
+                    <button type="button" class="kh-chip" onclick="Finances.addQuickAmount(${v})">+R$ ${v}</button>
+                  `).join('')}
+                </div>
               </div>
             </div>
             <div class="form-row">
@@ -133,9 +152,11 @@ const Finances = {
             </div>
             <div class="form-group" style="margin-bottom: 0;">
               <label class="form-label">Categoria</label>
-              <select class="form-input" id="tx-category">
-                ${categories.map(c => `<option value="${c}">${c}</option>`).join('')}
-              </select>
+              <div class="kh-chip-row" id="tx-category-chips">
+                ${categories.map((c, idx) => `
+                  <button type="button" class="kh-chip tx-cat-chip ${idx === 0 ? 'active' : ''}" data-val="${c}" onclick="Finances.setTxCategory('${c.replace(/'/g, "\\'")}')">${c}</button>
+                `).join('')}
+              </div>
             </div>
           </div>
           <div class="modal-footer">
@@ -344,6 +365,21 @@ const Finances = {
   setView(view) {
     this._view = view;
     App.renderCurrentPage();
+  },
+
+  addQuickAmount(delta) {
+    const inp = document.getElementById('tx-amount');
+    if (!inp) return;
+    const cur = parseFloat(inp.value) || 0;
+    inp.value = (cur + delta).toFixed(2);
+  },
+
+  setTxCategory(cat) {
+    const inp = document.getElementById('tx-category');
+    if (inp) inp.value = cat;
+    document.querySelectorAll('.tx-cat-chip').forEach(el => {
+      el.classList.toggle('active', el.dataset.val === cat);
+    });
   },
 
   setTxType(type) {

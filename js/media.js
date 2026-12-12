@@ -56,17 +56,46 @@ const Media = {
       <div class="modal-overlay" id="media-modal" style="z-index: 9999;">
         <div class="modal" style="max-width: 500px;">
           <div class="modal-header">
-            <h3 class="modal-title" id="media-modal-title">Nova Mídia</h3>
+            <div class="kh-modal-title-wrap">
+              <span class="kh-modal-icon-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>
+              </span>
+              <h3 class="modal-title" id="media-modal-title">Nova Mídia</h3>
+            </div>
             <button class="modal-close" onclick="Media.closeModal()">
               ${Utils.icons.x}
             </button>
           </div>
           <div class="modal-body">
             <input type="hidden" id="media-id">
-            
+            <input type="hidden" id="media-type" value="video">
+            <input type="hidden" id="media-status" value="${this.currentFilter || 'to_watch'}">
+
+            <div class="form-group">
+              <label class="form-label">Tipo de Conteúdo</label>
+              <div class="kh-choice-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+                <button type="button" class="kh-choice-card media-type-card active" data-val="video" onclick="Media.setType('video')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+                  <span>Vídeo</span>
+                </button>
+                <button type="button" class="kh-choice-card media-type-card" data-val="article" onclick="Media.setType('article')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                  <span>Artigo</span>
+                </button>
+                <button type="button" class="kh-choice-card media-type-card" data-val="course" onclick="Media.setType('course')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                  <span>Curso</span>
+                </button>
+                <button type="button" class="kh-choice-card media-type-card" data-val="book" onclick="Media.setType('book')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                  <span>Livro</span>
+                </button>
+              </div>
+            </div>
+
             <div class="form-group">
               <label class="form-label">Título</label>
-              <input type="text" id="media-title" class="form-input" placeholder="Ex: Tutorial de JavaScript">
+              <input type="text" id="media-title" class="form-input" placeholder="Ex: Masterclass de Copywriting">
             </div>
 
             <div class="form-group">
@@ -75,27 +104,17 @@ const Media = {
             </div>
 
             <div class="form-group">
-              <label class="form-label">Tipo</label>
-              <select id="media-type" class="form-input" style="width: 100%;">
-                <option value="video">Vídeo</option>
-                <option value="article">Artigo</option>
-                <option value="course">Curso</option>
-                <option value="book">Livro</option>
-                <option value="podcast">Podcast</option>
-                <option value="other">Outro</option>
-              </select>
-            </div>
-
-            <div class="form-group">
               <label class="form-label">Status</label>
-              <select id="media-status" class="form-input" style="width: 100%;">
-                ${Store.media.getCategories().map(c => `<option value="${c.id}">${c.label}</option>`).join('')}
-              </select>
+              <div class="kh-chip-row" id="media-status-chips">
+                ${Store.media.getCategories().map(c => `
+                  <button type="button" class="kh-chip media-status-chip ${c.id === (this.currentFilter || 'to_watch') ? 'active' : ''}" data-val="${c.id}" onclick="Media.setStatus('${c.id}')">${c.label}</button>
+                `).join('')}
+              </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label">Anotações / Notas (opcional)</label>
-              <textarea id="media-notes" class="form-input" rows="3" placeholder="Por que quer ver isso? O que aprendeu?"></textarea>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label">Anotações (opcional)</label>
+              <textarea id="media-notes" class="form-input" rows="2" placeholder="Por que quer ver isso? O que aprendeu?"></textarea>
             </div>
           </div>
           <div class="modal-footer">
@@ -248,6 +267,22 @@ const Media = {
     `;
   },
 
+  setType(val) {
+    const inp = document.getElementById('media-type');
+    if (inp) inp.value = val || 'video';
+    document.querySelectorAll('.media-type-card').forEach(el => {
+      el.classList.toggle('active', el.dataset.val === val);
+    });
+  },
+
+  setStatus(val) {
+    const inp = document.getElementById('media-status');
+    if (inp) inp.value = val || 'to_watch';
+    document.querySelectorAll('.media-status-chip').forEach(el => {
+      el.classList.toggle('active', el.dataset.val === val);
+    });
+  },
+
   openModal() {
     const modal = document.getElementById('media-modal');
     if (!modal) return;
@@ -256,8 +291,8 @@ const Media = {
     document.getElementById('media-id').value = '';
     document.getElementById('media-title').value = '';
     document.getElementById('media-link').value = '';
-    document.getElementById('media-type').value = 'video';
-    document.getElementById('media-status').value = this.currentFilter;
+    this.setType('video');
+    this.setStatus(this.currentFilter || 'to_watch');
     document.getElementById('media-notes').value = '';
     
     modal.classList.add('active');
@@ -274,8 +309,8 @@ const Media = {
     document.getElementById('media-id').value = item.id;
     document.getElementById('media-title').value = item.title || '';
     document.getElementById('media-link').value = item.link || '';
-    document.getElementById('media-type').value = item.type || 'video';
-    document.getElementById('media-status').value = item.status || 'to_watch';
+    this.setType(item.type || 'video');
+    this.setStatus(item.status || 'to_watch');
     document.getElementById('media-notes').value = item.notes || '';
     
     modal.classList.add('active');

@@ -1551,7 +1551,8 @@
   .timer-clock { font-size: 48px; }
   .achievement-counter-value { font-size: var(--font-4xl); }
   .habit-checks { overflow-x: auto; }
-  .modal-note-type-selector { grid-template-columns: 1fr; }
+  .modal-note-type-selector { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .modal-type-btn { padding: 10px 6px; font-size: 0.72rem; }
   .fichario-modal-container { max-height: 94vh; }
 }
 

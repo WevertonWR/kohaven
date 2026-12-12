@@ -162,31 +162,36 @@ const Notes = {
       <div class="modal-overlay" id="note-modal">
         <div class="modal" style="max-width: 640px;">
           <div class="modal-header">
-            <h3 class="modal-title" id="note-modal-title">Nova Anotação</h3>
+            <div class="kh-modal-title-wrap">
+              <span class="kh-modal-icon-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </span>
+              <h3 class="modal-title" id="note-modal-title">Nova Anotação</h3>
+            </div>
             <button class="modal-close" onclick="Notes.closeModal()">${Utils.icons.x}</button>
           </div>
           <div class="modal-body">
             <input type="hidden" id="note-edit-id" value="">
 
             <!-- Seletor dos 3 Tipos de Anotação -->
-            <label class="form-label" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent);">
-              Escolha o Tipo de Anotação:
+            <label class="form-label" style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent);">
+              Tipo de Anotação
             </label>
             <div class="modal-note-type-selector">
               <button type="button" class="modal-type-btn ${this._modalSelectedType === 'fixa' ? 'active' : ''}" 
                       id="type-btn-fixa" onclick="Notes.setModalType('fixa')">
-                <span style="font-size: 1.2rem;">📌</span>
-                <span>Anotação Fixa</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+                <span>Fixa</span>
               </button>
               <button type="button" class="modal-type-btn ${this._modalSelectedType === 'diaria' ? 'active' : ''}" 
                       id="type-btn-diaria" onclick="Notes.setModalType('diaria')">
-                <span style="font-size: 1.2rem;">📅</span>
-                <span>Anotação Diária</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span>Diária</span>
               </button>
               <button type="button" class="modal-type-btn ${this._modalSelectedType === 'prolongada' ? 'active' : ''}" 
                       id="type-btn-prolongada" onclick="Notes.setModalType('prolongada')">
-                <span style="font-size: 1.2rem;">📈</span>
-                <span>Anotação Prolongada</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                <span>Prolongada</span>
               </button>
             </div>
 
@@ -295,17 +300,17 @@ const Notes = {
                 <div class="importance-selector-grid">
                   <button type="button" class="importance-opt-btn ${this._modalImportance === 'normal' ? 'active' : ''}" 
                           data-imp="normal" onclick="Notes.setModalImportance('normal')">
-                    <span>🟢</span>
+                    <span class="kh-dot green"></span>
                     <span>Normal</span>
                   </button>
                   <button type="button" class="importance-opt-btn ${this._modalImportance === 'importante' ? 'active' : ''}" 
                           data-imp="importante" onclick="Notes.setModalImportance('importante')">
-                    <span>🟡</span>
+                    <span class="kh-dot amber"></span>
                     <span>Importante</span>
                   </button>
                   <button type="button" class="importance-opt-btn ${this._modalImportance === 'super' ? 'active' : ''}" 
                           data-imp="super" onclick="Notes.setModalImportance('super')">
-                    <span>🔴</span>
+                    <span class="kh-dot red"></span>
                     <span>Super Importante</span>
                   </button>
                 </div>

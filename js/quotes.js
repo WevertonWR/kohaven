@@ -83,24 +83,32 @@ const Quotes = {
       <div class="modal-overlay" id="quote-modal">
         <div class="modal">
           <div class="modal-header">
-            <h3 class="modal-title" id="quote-modal-title">Nova Frase</h3>
+            <div class="kh-modal-title-wrap">
+              <span class="kh-modal-icon-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
+              </span>
+              <h3 class="modal-title" id="quote-modal-title">Nova Frase</h3>
+            </div>
             <button class="modal-close" onclick="Quotes.closeModal()">${Utils.icons.x}</button>
           </div>
           <div class="modal-body">
             <input type="hidden" id="quote-edit-id" value="">
             <div class="form-group">
               <label class="form-label">Frase / Citação</label>
-              <textarea class="form-input" id="quote-text" rows="3" placeholder="Digite a frase..."></textarea>
+              <textarea class="form-input" id="quote-text" rows="3" placeholder="Escreva uma frase que te move..." style="font-style: italic; line-height: 1.5;"></textarea>
             </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label class="form-label">Autor (opcional)</label>
-                <input type="text" class="form-input" id="quote-author" placeholder="Quem disse isso?">
+            <div class="form-group">
+              <label class="form-label">Autor (opcional)</label>
+              <input type="text" class="form-input" id="quote-author" placeholder="Quem disse isso?">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label">Tags (toque ou digite)</label>
+              <div class="kh-chip-row" style="margin-bottom: 8px;">
+                ${['Foco', 'Disciplina', 'Mentalidade', 'Treino', 'Sucesso'].map(t => `
+                  <button type="button" class="kh-chip" onclick="Quotes.toggleQuickTag('${t}')">+ ${t}</button>
+                `).join('')}
               </div>
-              <div class="form-group">
-                <label class="form-label">Tags (separadas por vírgula)</label>
-                <input type="text" class="form-input" id="quote-tags" placeholder="motivação, foco, vida">
-              </div>
+              <input type="text" class="form-input" id="quote-tags" placeholder="motivação, foco, vida">
             </div>
           </div>
           <div class="modal-footer">
@@ -113,6 +121,16 @@ const Quotes = {
   },
 
   afterRender() {},
+
+  toggleQuickTag(tag) {
+    const inp = document.getElementById('quote-tags');
+    if (!inp) return;
+    const parts = inp.value.split(',').map(s => s.trim()).filter(Boolean);
+    const idx = parts.findIndex(p => p.toLowerCase() === tag.toLowerCase());
+    if (idx >= 0) parts.splice(idx, 1);
+    else parts.push(tag);
+    inp.value = parts.join(', ');
+  },
 
   setFilter(filter) {
     this._filter = filter;
