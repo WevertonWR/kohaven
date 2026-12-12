@@ -917,27 +917,53 @@ const Store = {
     // ---- Configuração da IA (a chave NUNCA vai para o backup) ----
     getAIConfig() {
       const saved = Store._get('haven_ai_config') || {};
-      const key = String(saved.apiKey || '').trim();
+      const legacyKey = String(saved.apiKey || '').trim();
       let provider = saved.provider;
       if (!provider) {
-        if (key.startsWith('AIza')) provider = 'gemini';
-        else if (key.startsWith('sk-or-')) provider = 'openrouter';
+        if (legacyKey.startsWith('AIza')) provider = 'gemini';
+        else if (legacyKey.startsWith('sk-or-')) provider = 'openrouter';
         else provider = 'groq';
       }
+      const apiKeys = {
+        groq: '',
+        openrouter: '',
+        gemini: '',
+        ...(saved.apiKeys || {})
+      };
+      if (legacyKey && !apiKeys[provider]) {
+        apiKeys[provider] = legacyKey;
+      }
+      const activeKey = String(apiKeys[provider] || legacyKey || '').trim();
       return {
         provider,
-        apiKey: '',
+        apiKey: activeKey,
+        apiKeys,
         tavilyKey: '',
         model: '',
         enabled: false,
         dailyLimit: 50,
         ...saved,
-        provider
+        provider,
+        apiKeys,
+        apiKey: activeKey
       };
     },
 
     saveAIConfig(cfg) {
-      Store._set('haven_ai_config', { ...this.getAIConfig(), ...cfg });
+      const prev = this.getAIConfig();
+      const nextProvider = cfg.provider || prev.provider;
+      const nextKeys = { ...(prev.apiKeys || {}), ...(cfg.apiKeys || {}) };
+      if (typeof cfg.apiKey === 'string') {
+        nextKeys[nextProvider] = cfg.apiKey.trim();
+      }
+      const activeKey = String(nextKeys[nextProvider] || '').trim();
+      Store._set('haven_ai_config', {
+        ...prev,
+        ...cfg,
+        provider: nextProvider,
+        apiKeys: nextKeys,
+        apiKey: activeKey
+      });
     },
 
     getAIUsage() {
@@ -957,6 +983,7 @@ const Store = {
       return {
         provider: 'auto',
         geminiVoice: 'Charon',
+        geminiVoiceKey: '',
         elevenLabsKey: '',
         elevenLabsVoiceId: 'pNInz6obpgDQGcFmaJgB',
         elevenLabsVoices: [],

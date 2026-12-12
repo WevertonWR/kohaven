@@ -1322,27 +1322,48 @@ const Haven = {
     const cfg = overrideCfg || Store.haven.getVoiceConfig();
     const aiCfg = Store.haven.getAIConfig();
     const hasElevenKey = !!(cfg.elevenLabsKey && cfg.elevenLabsKey.trim().length > 10);
-    const isGeminiAI = aiCfg.provider === 'gemini' || String(aiCfg.apiKey || '').trim().startsWith('AIza');
-    const canUseGeminiVoice = !!(isGeminiAI && aiCfg.apiKey && aiCfg.apiKey.trim());
+    const geminiVoiceKey = String(
+      cfg.geminiVoiceKey ||
+      aiCfg.apiKeys?.gemini ||
+      ((aiCfg.provider === 'gemini' || String(aiCfg.apiKey || '').trim().startsWith('AIza')) ? aiCfg.apiKey : '')
+    ).trim();
+    const canUseGeminiVoice = geminiVoiceKey.length > 10;
+    const elevenCooldownUntil = parseInt(localStorage.getItem('haven_eleven_cooldown_until') || '0', 10);
+    const elevenOnCooldown = elevenCooldownUntil > Date.now();
 
-    const useEleven = (cfg.provider === 'elevenlabs' && hasElevenKey) ||
-                      (cfg.provider === 'auto' && hasElevenKey);
+    const useEleven = hasElevenKey && !elevenOnCooldown && (cfg.provider === 'elevenlabs' || cfg.provider === 'auto');
     const useGemini = !useEleven && canUseGeminiVoice && (
                       cfg.provider === 'gemini' ||
-                      (cfg.provider === 'auto' && HavenAI.isReady()));
+                      cfg.provider === 'auto' ||
+                      (cfg.provider === 'elevenlabs' && elevenOnCooldown));
 
     if (useEleven) {
       this._speakWithElevenLabs(plain, cfg, token).catch((err) => {
         console.warn('[Haven TTS ElevenLabs]', err);
         if (token === this._speechToken) {
-          if (typeof Utils !== 'undefined') {
-            Utils.toast(`ElevenLabs indisponível (${err?.message || 'verifique chave'}) — usando voz alternativa.`, 'warning');
-          }
-          if (canUseGeminiVoice && !(parseInt(localStorage.getItem('haven_tts_cooldown_until') || '0', 10) > Date.now())) {
-            this._speakWithGemini(plain, cfg, token).catch(() => {
+          const isQuota = !!(err && err.isQuota);
+          const geminiCooldown = parseInt(localStorage.getItem('haven_tts_cooldown_until') || '0', 10) > Date.now();
+          if (canUseGeminiVoice && !geminiCooldown) {
+            if (typeof Utils !== 'undefined') {
+              Utils.toast(
+                isQuota
+                  ? 'Créditos da ElevenLabs acabaram — trocando para Gemini Neural ✨'
+                  : `ElevenLabs indisponível (${err?.message || 'erro'}) — usando Gemini Neural ✨`,
+                'warning'
+              );
+            }
+            this._speakWithGemini(plain, cfg, token, geminiVoiceKey).catch(() => {
               if (token === this._speechToken) this._speakWithBrowser(plain, cfg, token);
             });
           } else {
+            if (typeof Utils !== 'undefined') {
+              Utils.toast(
+                isQuota
+                  ? 'Créditos da ElevenLabs acabaram — usando voz do aparelho.'
+                  : `ElevenLabs indisponível (${err?.message || 'verifique chave'}) — usando voz do aparelho.`,
+                'warning'
+              );
+            }
             this._speakWithBrowser(plain, cfg, token);
           }
         }
@@ -1356,7 +1377,7 @@ const Haven = {
         this._speakWithBrowser(plain, cfg, token);
         return;
       }
-      this._speakWithGemini(plain, cfg, token).catch((err) => {
+      this._speakWithGemini(plain, cfg, token, geminiVoiceKey).catch((err) => {
         console.warn('[Haven TTS Gemini]', err);
         if (token === this._speechToken) {
           if (typeof Utils !== 'undefined') {
@@ -1407,7 +1428,13 @@ const Haven = {
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       const msg = errBody?.detail?.message || errBody?.detail?.status || `HTTP ${res.status}`;
-      throw new Error(msg);
+      const err = new Error(msg);
+      err.status = res.status;
+      if (res.status === 401 || res.status === 402 || res.status === 429 || /quota|credit|exceed|limit/i.test(msg)) {
+        err.isQuota = true;
+        try { localStorage.setItem('haven_eleven_cooldown_until', String(Date.now() + 30 * 60 * 1000)); } catch (e) {}
+      }
+      throw err;
     }
 
     const costHeader = parseInt(res.headers.get('character-cost') || '0', 10);
@@ -1445,9 +1472,9 @@ const Haven = {
     return new Blob([buffer], { type: 'audio/wav' });
   },
 
-  async _speakWithGemini(plain, cfg, token) {
+  async _speakWithGemini(plain, cfg, token, overrideKey = '') {
     const aiCfg = Store.haven.getAIConfig();
-    const apiKey = (aiCfg.apiKey || '').trim();
+    const apiKey = String(overrideKey || cfg.geminiVoiceKey || aiCfg.apiKeys?.gemini || aiCfg.apiKey || '').trim();
     if (!apiKey) throw new Error('NO_KEY');
 
     if (typeof HavenOrb !== 'undefined') HavenOrb.setState('thinking');
@@ -3097,7 +3124,14 @@ const Haven = {
 
         <div class="modal-body">
           <div class="haven-ai-info-box">
-            <strong>Modo Híbrido:</strong> Comandos locais (resumo, finanças, hábitos, salvar) continuam instantâneos e grátis. A IA entra só quando você faz perguntas abertas ou precisa de ajuda inteligente.
+            <strong>Modo Híbrido + Troca Automática:</strong> Você pode salvar chaves de vários provedores (Groq, OpenRouter, Gemini) — trocando o provedor abaixo, cada chave fica guardada e o Haven troca sozinho se algum atingir limite.
+            <div style="margin-top: 6px; font-size: 0.75rem; color: var(--text-secondary);">
+              Conectados agora: ${['groq', 'openrouter', 'gemini'].map(p => {
+                const ok = !!(cfg.apiKeys && cfg.apiKeys[p] && cfg.apiKeys[p].trim().length > 10);
+                const lbl = HavenAI.getProviderMeta(p).label;
+                return `<span style="margin-right: 8px;">${ok ? '✅' : '⚪'} ${this._escapeHtml(lbl)}</span>`;
+              }).join('')}
+            </div>
           </div>
 
           <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--bg-surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md);">
@@ -3428,12 +3462,13 @@ const Haven = {
           </div>
 
           <div class="form-group">
-            <label class="form-label">Voz Neural (Gemini)</label>
-            <select class="form-select" id="haven-voice-gemini">
+            <label class="form-label">Voz Neural (Gemini — Backup automático)</label>
+            <select class="form-select" id="haven-voice-gemini" style="margin-bottom: 8px;">
               ${geminiVoices.map(gv => `
                 <option value="${gv.id}" ${(cfg.geminiVoice || 'Kore') === gv.id ? 'selected' : ''}>${gv.label}</option>
               `).join('')}
             </select>
+            <input type="password" class="form-input" id="haven-voice-gemini-key" value="${this._escapeHtml(cfg.geminiVoiceKey || '')}" placeholder="${Store.haven.getAIConfig().apiKeys?.gemini ? 'Já conectada via ⚙️ Configurar IA (opcional sobrescrever)' : 'Opcional: cole chave Gemini AIza... para backup automático'}" autocomplete="off">
           </div>
 
           <div class="form-group">
@@ -3531,6 +3566,7 @@ const Haven = {
       elevenLabsKey: (document.getElementById('haven-voice-eleven-key')?.value || '').trim(),
       elevenLabsVoiceId: document.getElementById('haven-voice-eleven-id')?.value || 'pNInz6obpgDQGcFmaJgB',
       geminiVoice: document.getElementById('haven-voice-gemini')?.value || 'Charon',
+      geminiVoiceKey: (document.getElementById('haven-voice-gemini-key')?.value || '').trim(),
       voiceName: document.getElementById('haven-voice-name')?.value || '',
       rate: parseFloat(document.getElementById('haven-voice-rate')?.value || '1.0'),
       pitch: parseFloat(document.getElementById('haven-voice-pitch')?.value || '1.0'),
@@ -3580,6 +3616,7 @@ const Haven = {
   saveVoiceSettings() {
     const cfg = this._readVoiceModalValues();
     Store.haven.saveVoiceConfig(cfg);
+    try { localStorage.removeItem('haven_eleven_cooldown_until'); } catch (e) {}
     this.closeVoiceSettings();
     Utils.toast('Configurações de voz salvas!', 'success');
   },
@@ -3595,6 +3632,7 @@ const Haven = {
 
   onAIProviderChange(provider) {
     const meta = HavenAI.getProviderMeta(provider);
+    const cfg = Store.haven.getAIConfig();
     const keyLabel = document.getElementById('haven-ai-key-label');
     const keyLink = document.getElementById('haven-ai-key-link');
     const keyInput = document.getElementById('haven-ai-key');
@@ -3604,7 +3642,10 @@ const Haven = {
 
     if (keyLabel) keyLabel.textContent = meta.keyLabel;
     if (keyLink) keyLink.href = meta.keyUrl;
-    if (keyInput) keyInput.placeholder = meta.placeholder;
+    if (keyInput) {
+      keyInput.value = (cfg.apiKeys && cfg.apiKeys[provider]) ? cfg.apiKeys[provider] : '';
+      keyInput.placeholder = meta.placeholder;
+    }
     if (hint) hint.textContent = meta.hint;
     if (select) {
       select.innerHTML = meta.defaultModels.map((m, idx) => `<option value="${this._escapeHtml(m)}" ${idx === 0 ? 'selected' : ''}>${this._escapeHtml(m)}</option>`).join('');
@@ -4136,11 +4177,45 @@ const HavenAI = {
 
   async ask(userText, userLower, audioPart = null) {
     const cfg = Store.haven.getAIConfig();
-    const meta = this.getProviderMeta(cfg.provider);
-    if (meta.type === 'openai') {
-      return this._askOpenAI(cfg, meta, userText, userLower);
+    const keys = cfg.apiKeys || {};
+    const primary = this.getProviderMeta(cfg.provider).id;
+    const candidates = [primary, ...['groq', 'openrouter', 'gemini'].filter(p => p !== primary)]
+      .filter((p) => {
+        const k = p === primary ? (cfg.apiKey || keys[p] || '') : (keys[p] || '');
+        return String(k).trim().length > 10;
+      });
+
+    if (candidates.length === 0) {
+      const meta = this.getProviderMeta(primary);
+      return meta.type === 'openai'
+        ? this._askOpenAI(cfg, meta, userText, userLower)
+        : this._askGemini(cfg, userText, userLower, audioPart);
     }
-    return this._askGemini(cfg, userText, userLower, audioPart);
+
+    let lastErr = null;
+    for (const pid of candidates) {
+      const meta = this.getProviderMeta(pid);
+      const pKey = (pid === primary ? (cfg.apiKey || keys[pid] || '') : (keys[pid] || '')).trim();
+      const pCfg = {
+        ...cfg,
+        provider: pid,
+        apiKey: pKey,
+        model: pid === primary ? cfg.model : meta.defaultModels[0]
+      };
+      try {
+        if (meta.type === 'openai') {
+          return await this._askOpenAI(pCfg, meta, userText, userLower);
+        }
+        return await this._askGemini(pCfg, userText, userLower, audioPart);
+      } catch (err) {
+        lastErr = err;
+        const msg = String(err?.message || '').toLowerCase();
+        const shouldFailover = !err?.status || [401, 402, 403, 404, 429, 500, 502, 503].includes(err.status) || /quota|credit|limit|rate|capacity/.test(msg);
+        if (!shouldFailover) throw err;
+        console.warn(`[HavenAI Failover] ${meta.label} falhou (${err.status || err.message}), tentando próximo provedor...`);
+      }
+    }
+    throw lastErr;
   },
 
   _extractInlineToolCalls(text) {
