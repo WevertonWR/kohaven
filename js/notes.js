@@ -69,18 +69,11 @@ const Notes = {
         <!-- Header da Página -->
         <div class="page-header" style="flex-wrap: wrap; gap: var(--space-4);">
           <div class="page-header-left">
-            <h1 class="page-title" style="display: flex; align-items: center; gap: 10px;">
-              <span>Anotações</span>
-              <span style="font-size: 0.8rem; padding: 2px 8px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-weight: 700;">Korhaven 2.0</span>
-            </h1>
-            <p class="page-subtitle">Anotações Fixas, Diárias com Prazos e Ofertas Prolongadas</p>
+            <h1 class="page-title">Anotações</h1>
+            <p class="page-subtitle">Anotações fixas, diárias com prazos e ofertas prolongadas</p>
           </div>
           <div class="page-header-right" style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
-            <button class="btn btn-secondary" onclick="Picker.openDemo()" style="gap: 6px; border-color: rgba(168, 85, 247, 0.4); box-shadow: 0 0 12px rgba(168, 85, 247, 0.12);" title="Ver e Testar Protótipo">
-              <span style="font-size: 1.1rem;">🗓️</span>
-              <span>Protótipo Calendário & Relógio</span>
-            </button>
-            <button class="btn btn-primary" onclick="Notes.openModal()" style="box-shadow: 0 4px 15px var(--accent-glow);">
+            <button class="btn btn-primary" onclick="Notes.openModal()">
               ${Utils.icon('plus')} Nova Anotação
             </button>
           </div>

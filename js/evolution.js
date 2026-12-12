@@ -57,12 +57,18 @@ yufjhtgdbsAiojgfds
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">Energia (1-5)</label>
-                <input type="range" id="journal-energy" min="1" max="5" value="3" style="width:100%;">
+                <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
+                  <span>Energia</span>
+                  <span id="journal-energy-val" style="color: var(--accent-hover); font-weight: 700;">3/5</span>
+                </label>
+                <input type="range" id="journal-energy" min="1" max="5" value="3" oninput="document.getElementById('journal-energy-val').textContent=this.value+'/5'">
               </div>
               <div class="form-group">
-                <label class="form-label">Estresse (1-5)</label>
-                <input type="range" id="journal-stress" min="1" max="5" value="3" style="width:100%;">
+                <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
+                  <span>Estresse</span>
+                  <span id="journal-stress-val" style="color: var(--accent-hover); font-weight: 700;">3/5</span>
+                </label>
+                <input type="range" id="journal-stress" min="1" max="5" value="3" oninput="document.getElementById('journal-stress-val').textContent=this.value+'/5'">
               </div>
             </div>
             <div class="form-group">

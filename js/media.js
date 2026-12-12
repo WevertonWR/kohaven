@@ -7,10 +7,10 @@ const Media = {
 
   render() {
     return `
-      <div class="module-header" style="margin-bottom: 22px; gap: 16px;">
+      <div class="module-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 22px; gap: 16px;">
         <div>
-          <h2 class="module-title">Mídias</h2>
-          <p class="module-subtitle">Sua biblioteca de vídeos, artigos e conteúdos para estudar ou consumir depois.</p>
+          <h2 class="module-title" style="font-size: var(--font-2xl); font-weight: 700; margin-bottom: 4px;">Mídias</h2>
+          <p class="module-subtitle" style="color: var(--text-secondary); font-size: var(--font-sm);">Sua biblioteca de vídeos, artigos e conteúdos para estudar ou consumir depois.</p>
         </div>
         <button class="btn btn-primary" onclick="Media.openModal()">
           ${Utils.icons.plus} Adicionar Mídia
@@ -229,7 +229,7 @@ const Media = {
         ${item.notes ? `<p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; flex-grow: 1;">${item.notes}</p>` : '<div style="flex-grow: 1;"></div>'}
 
         ${item.link ? `
-          <a href="${item.link}" target="_blank" style="display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: ${isYoutube ? 'rgba(239, 68, 68, 0.1)' : 'var(--surface-hover)'}; color: ${isYoutube ? '#ef4444' : 'var(--accent)'}; border-radius: var(--radius-md); text-decoration: none; font-size: 0.85rem; font-weight: 500; transition: background 0.2s; margin-top: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
+          <a href="${item.link}" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); color: var(--text-primary); border-radius: var(--radius-md); text-decoration: none; font-size: 0.84rem; font-weight: 500; transition: border-color 0.2s, background 0.2s; margin-top: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
             ${isYoutube ? 'Abrir no YouTube' : (hostname || 'Acessar Link')}
           </a>

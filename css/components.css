@@ -408,8 +408,10 @@
   border-radius: var(--radius-xl);
   width: 100%;
   max-width: 560px;
-  max-height: 90vh;
-  overflow-y: auto;
+  max-height: min(88vh, 840px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   transform: translateY(20px) scale(0.97);
   transition: transform var(--duration-base) var(--ease-spring);
   box-shadow: var(--shadow-xl);
@@ -423,8 +425,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-6);
+  padding: var(--space-5) var(--space-6);
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .modal-title {
@@ -454,7 +457,10 @@
 
 .modal-body {
   padding: var(--space-6);
+  overflow-y: auto;
   overflow-x: hidden;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .modal-footer {
@@ -464,6 +470,51 @@
   gap: var(--space-3);
   padding: var(--space-4) var(--space-6);
   border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+/* ---- Custom Range Sliders & Browser Surfaces ---- */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.1);
+  accent-color: var(--accent);
+  cursor: pointer;
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #f5f3ff;
+  box-shadow: 0 2px 8px rgba(147, 51, 234, 0.45);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #f5f3ff;
+  box-shadow: 0 2px 8px rgba(147, 51, 234, 0.45);
+}
+
+::selection {
+  background: rgba(147, 51, 234, 0.35);
+  color: #ffffff;
 }
 
 /* ---- Form Groups ---- */
@@ -561,7 +612,10 @@ input[type="date"].form-input {
 
 /* ---- Tabs ---- */
 .tabs {
-  display: flex;
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
   gap: var(--space-1);
   background: var(--bg-primary);
   padding: 4px;
