@@ -451,6 +451,7 @@ const App = {
     }
 
     contentEl.innerHTML = `<div class="main-content-inner">${module.render()}</div>`;
+    this._portalPageModals(contentEl);
 
     // Call afterRender for chart initialization etc.
     if (module.afterRender) {
@@ -459,6 +460,18 @@ const App = {
 
     // Update sidebar
     this.renderSidebar();
+  },
+
+  _portalPageModals(contentEl) {
+    document.querySelectorAll('body > .modal-overlay[data-page-portal="1"]').forEach(el => el.remove());
+    if (!contentEl) return;
+    contentEl.querySelectorAll('.modal-overlay').forEach(overlay => {
+      if (overlay.id) {
+        document.querySelectorAll(`body > #${CSS.escape(overlay.id)}`).forEach(dup => dup.remove());
+      }
+      overlay.setAttribute('data-page-portal', '1');
+      document.body.appendChild(overlay);
+    });
   },
 
   // ============================================
