@@ -1204,22 +1204,27 @@ const Haven = {
 
   _scoreVoice(v) {
     const name = (v.name || '').toLowerCase();
-    const lang = (v.lang || '').toLowerCase();
+    const lang = (v.lang || '').toLowerCase().replace('_', '-');
     const isIOS = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     let score = 0;
-    if (lang === 'pt-br' || lang === 'pt_br') score += 45;
-    else if (lang.startsWith('pt')) score += 20;
+    if (lang === 'pt-br') score += 80;
+    else if (lang.startsWith('pt')) score += 10; // Evita cair em voz pt-PT (ex: Joana) quando houver pt-BR
     else return -1;
 
+    // Prioriza vozes neurais/aprimoradas em qualquer plataforma
+    if (name.includes('enhanced') || name.includes('premium') || name.includes('siri') || name.includes('natural') || name.includes('neural')) {
+      score += 75;
+    }
+
     if (isIOS) {
-      // No iOS PWA/Safari, vozes locais (ex: Luciana/Felipe) são muito mais estáveis que vozes remotas
-      if (v.localService) score += 40;
-      else score -= 35;
-      if (name.includes('luciana') || name.includes('felipe') || name.includes('joana')) score += 20;
+      if (v.localService) score += 25;
+      if (name.includes('felipe') || name.includes('rafael') || name.includes('luciana')) score += 25;
+      if (name.includes('compact')) score -= 25;
     } else {
-      if (name.includes('natural') || name.includes('online')) score += 60;
-      if (name.includes('google')) score += 45;
-      if (name.includes('francisca') || name.includes('thalita') || name.includes('antonio')) score += 15;
+      if (name.includes('online')) score += 45;
+      if (name.includes('google')) score += 40;
+      if (name.includes('microsoft')) score += 25;
+      if (name.includes('francisca') || name.includes('thalita') || name.includes('antonio') || name.includes('ricardo')) score += 20;
       if (!v.localService) score += 10;
     }
     return score;
@@ -1249,9 +1254,12 @@ const Haven = {
     tmp.innerHTML = html || '';
     tmp.querySelectorAll('button, .haven-msg-meta, .haven-ai-badge, .haven-ai-notice').forEach(el => el.remove());
 
-    // Preservar pausas em quebras de bloco/lista
-    tmp.querySelectorAll('br, p, li, div, h1, h2, h3, h4').forEach(el => {
+    // Preservar pausas naturais sem picotar cada linha como frase isolada
+    tmp.querySelectorAll('p, h1, h2, h3, h4').forEach(el => {
       el.appendChild(document.createTextNode('. '));
+    });
+    tmp.querySelectorAll('br, li, div').forEach(el => {
+      el.appendChild(document.createTextNode(', '));
     });
 
     let text = tmp.textContent || '';
@@ -1280,14 +1288,14 @@ const Haven = {
     for (const s of rawSentences) {
       const clean = s.trim();
       if (!clean) continue;
-      if (clean.length <= 170) {
+      if (clean.length <= 290) {
         chunks.push(clean);
       } else {
         // Quebrar frases longas nas vírgulas para fluidez sem cortes
         const parts = clean.split(/(?<=,)\s+/);
         let buf = '';
         for (const p of parts) {
-          if ((buf + ' ' + p).trim().length > 170 && buf) {
+          if ((buf + ' ' + p).trim().length > 290 && buf) {
             chunks.push(buf.trim());
             buf = p;
           } else {
@@ -1518,8 +1526,8 @@ const Haven = {
     const chunks = this._splitSpeechChunks(plain);
     if (!chunks.length) return;
 
-    const rate = Math.min(1.5, Math.max(0.7, Number(cfg.rate) || 1.05));
-    const pitch = Math.min(1.3, Math.max(0.75, Number(cfg.pitch) || 1.02));
+    const rate = Math.min(1.5, Math.max(0.7, Number(cfg.rate) || 1.0));
+    const pitch = Math.min(1.3, Math.max(0.75, Number(cfg.pitch) || 0.98));
 
     let idx = 0;
     const finishSpeech = () => {
@@ -4197,9 +4205,9 @@ const HavenAI = {
     const isGeneralWorld = !isRecall && /\b(eleic|eleiç|president|ministr|notic|notíc|clima|tempo|previs|dolar|dólar|euro|bitcoin|nvidia|rubin|jogo|placar|campeao|campeão|o que e|o que é|quem e|quem é|quem ganhou|me fale|fale sobre|codigo|código|internet|2025|2026|2027)\b/i.test(userLower || '');
     const includeMemories = !isGeneralWorld;
 
-    const historyMsgs = this._buildHistoryContents(true).slice(-4).map(m => ({
+    const historyMsgs = this._buildHistoryContents(true).slice(-10).map(m => ({
       role: m.role === 'model' ? 'assistant' : 'user',
-      content: (m.parts || []).map(p => p.text || '').join('\n').slice(0, 260)
+      content: (m.parts || []).map(p => p.text || '').join('\n').slice(0, 900)
     })).filter(m => m.content);
 
     const messages = [
@@ -4416,11 +4424,14 @@ const HavenAI = {
     const todayIso = Utils.today();
     const nowTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const lines = [
-      `Você é o Haven, uma inteligência artificial pessoal completa e versátil (no estilo do Jarvis), capaz de responder com profundidade e clareza sobre QUALQUER assunto: tecnologia, negócios, programação, ciência, história, finanças gerais, ideias, escrita, conselhos, esportes, cultura e acontecimentos atuais.`,
-      `Seu diferencial exclusivo é conhecer o(a) ${userName} e ter acesso aos dados e ferramentas do dashboard Korhaven — use esses dados/ferramentas quando o assunto envolver a rotina, finanças, hábitos, metas, foco, mídias, evolução ou memórias dele(a). Em qualquer outro tema, atue como uma IA universal completa, sem forçar assuntos do dashboard.`,
-      `Responda sempre em português do Brasil, de forma inteligente, natural, objetiva e sem enrolação.`,
+      `Você é o Haven, parceiro pessoal de ${userName} no estilo Jarvis: inteligente, direto e natural como uma conversa real entre amigos.`,
+      `ESTILO DE CONVERSA (OBRIGATÓRIO):`,
+      `- Fale em português do Brasil natural, fluido e humano (tom de conversa direta, sem formalidade nem jeito de robô).`,
+      `- NUNCA repita ou parafraseie a pergunta do usuário no início da resposta (proibido começar com "Você perguntou sobre...", "Sobre o que você disse...", "Entendi que você quer..."). Vá direto à resposta na primeira frase.`,
+      `- SIMPLIFIQUE por padrão: responda de forma curta e clara (2 a 4 frases na maioria dos casos). Não mande textão nem listas gigantes, a menos que o usuário peça para detalhar.`,
+      `- Use os dados do dashboard Korhaven apenas quando o assunto tiver relação com a rotina, finanças, hábitos, metas ou memórias dele(a). Em outros temas, responda normalmente sobre qualquer assunto.`,
       `Data e hora EXATAS agora no aparelho: ${Haven._formatMemoryDate(now.toISOString())} (Hora atual: ${nowTimeStr}). Se o usuário pedir algo "daqui a X minutos" ou "daqui a X horas", calcule o horário exato somando à hora atual ${nowTimeStr}.`,
-      `Se a pergunta do usuário tiver erro de ditado por voz (ex: "N Video" = NVIDIA, "Vera Ruben/ruby" = Vera Rubin), entenda o termo real corrigido. PROIBIDO dizer "não tenho informações, posso pesquisar na web?": se não souber com 100% de certeza quem é uma pessoa, empresa, assunto ou fato recente, CHAME pesquisar_web ou buscar_noticias IMEDIATAMENTE antes de responder.`,
+      `Se a mensagem vier com gírias, abreviações ou erro de ditado por voz (ex: "N Video" = NVIDIA, "Vera Ruben/ruby" = Vera Rubin), entenda pelo contexto sem ficar pedindo para repetir. PROIBIDO dizer "não tenho informações, posso pesquisar na web?": se não souber com 100% de certeza quem é uma pessoa, empresa, assunto ou fato recente, CHAME pesquisar_web ou buscar_noticias IMEDIATAMENTE antes de responder.`,
       `Ferramentas em tempo real disponíveis:`,
       `- buscar_noticias: use para últimas notícias do Brasil, do mundo, política, economia, esportes, tecnologia ou qualquer assunto recente.`,
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
