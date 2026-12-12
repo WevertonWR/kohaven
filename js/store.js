@@ -265,6 +265,10 @@ const Store = {
         all.push(habit);
       }
       Store._set('habits', all);
+      if (window.PWA) {
+        if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+      }
       return habit;
     },
 
@@ -302,6 +306,10 @@ const Store = {
       }
       
       Store._set('habits', all);
+      if (window.PWA) {
+        if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+      }
       return habit;
     },
 
