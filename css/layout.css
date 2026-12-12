@@ -964,9 +964,10 @@ body.mobile-drawer-open {
 
   /* Modals on mobile */
   .modal {
-    width: 100% !important;
-    max-width: 100% !important;
-    max-height: calc(100dvh - 110px) !important;
+    width: 90% !important;
+    max-width: 372px !important;
+    max-height: 76dvh !important;
+    border-radius: 18px !important;
     margin: 0 !important;
     padding: 0 !important;
   }

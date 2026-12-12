@@ -94,8 +94,8 @@ const Achievements = {
           <div class="modal-body">
             <input type="hidden" id="achievement-edit-id" value="">
             <div class="form-group">
-              <label class="form-label">Ícone</label>
-              <div style="display: flex; gap: var(--space-2); flex-wrap: wrap;" id="achievement-emoji-grid">
+              <label class="form-label">Ícone (deslize para ver mais)</label>
+              <div class="kh-emoji-strip" id="achievement-emoji-grid">
                 ${Utils.achievementEmojis.map((e, i) => `
                   <button class="mood-btn ${i === 0 ? 'selected' : ''}" data-emoji="${e}" onclick="Achievements.selectEmoji(this)">${e}</button>
                 `).join('')}

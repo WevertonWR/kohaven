@@ -108,28 +108,30 @@ const Finances = {
             <button class="modal-close" onclick="Finances.closeTxModal()">${Utils.icons.x}</button>
           </div>
           <div class="modal-body">
+            <input type="hidden" id="tx-type" value="expense">
             <div class="form-group">
-              <label class="form-label">Tipo</label>
-              <select class="form-input" id="tx-type">
-                <option value="expense">💸 Despesa</option>
-                <option value="income">💰 Receita</option>
-              </select>
+              <div class="kh-seg-switch">
+                <button type="button" class="kh-seg-btn active-expense" id="tx-btn-expense" onclick="Finances.setTxType('expense')">💸 Despesa</button>
+                <button type="button" class="kh-seg-btn" id="tx-btn-income" onclick="Finances.setTxType('income')">💰 Receita</button>
+              </div>
             </div>
             <div class="form-group">
-              <label class="form-label">Descrição</label>
-              <input type="text" class="form-input" id="tx-name" placeholder="Ex: Almoço, Salário, Netflix...">
+              <div class="kh-amount-box">
+                <span style="font-size: 1.05rem; font-weight: 700; color: #c084fc;">R$</span>
+                <input type="number" class="form-input" id="tx-amount" placeholder="0,00" step="0.01" min="0">
+              </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">Valor (R$)</label>
-                <input type="number" class="form-input" id="tx-amount" placeholder="0.00" step="0.01" min="0">
+                <label class="form-label">Descrição</label>
+                <input type="text" class="form-input" id="tx-name" placeholder="Almoço, Salário...">
               </div>
               <div class="form-group">
                 <label class="form-label">Data</label>
                 <input type="date" class="form-input" id="tx-date" value="${Utils.today()}">
               </div>
             </div>
-            <div class="form-group">
+            <div class="form-group" style="margin-bottom: 0;">
               <label class="form-label">Categoria</label>
               <select class="form-input" id="tx-category">
                 ${categories.map(c => `<option value="${c}">${c}</option>`).join('')}
@@ -342,6 +344,16 @@ const Finances = {
   setView(view) {
     this._view = view;
     App.renderCurrentPage();
+  },
+
+  setTxType(type) {
+    const val = type === 'income' ? 'income' : 'expense';
+    const inp = document.getElementById('tx-type');
+    if (inp) inp.value = val;
+    const expBtn = document.getElementById('tx-btn-expense');
+    const incBtn = document.getElementById('tx-btn-income');
+    if (expBtn) expBtn.className = `kh-seg-btn ${val === 'expense' ? 'active-expense' : ''}`;
+    if (incBtn) incBtn.className = `kh-seg-btn ${val === 'income' ? 'active-income' : ''}`;
   },
 
   openTxModal() {
