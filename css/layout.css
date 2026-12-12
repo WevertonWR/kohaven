@@ -966,7 +966,7 @@ body.mobile-drawer-open {
   .modal {
     width: 100% !important;
     max-width: 100% !important;
-    max-height: calc(100dvh - 32px) !important;
+    max-height: calc(100dvh - 110px) !important;
     margin: 0 !important;
     padding: 0 !important;
   }

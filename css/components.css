@@ -392,7 +392,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  padding: max(52px, calc(env(safe-area-inset-top) + 14px)) 16px max(24px, calc(env(safe-area-inset-bottom) + 14px));
   opacity: 0;
   visibility: hidden;
   transition: all var(--duration-base) var(--ease-out);
@@ -462,9 +462,12 @@
 .modal-close svg { width: 18px; height: 18px; }
 
 .modal-body {
-  padding: var(--space-6);
+  padding: var(--space-5) var(--space-6);
   overflow-y: auto;
   overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   flex: 1 1 auto;
   min-height: 0;
 }
