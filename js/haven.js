@@ -3228,6 +3228,9 @@ const Haven = {
           credEl.innerHTML = `Créditos ElevenLabs: <strong>${used.toLocaleString('pt-BR')} / ${limit.toLocaleString('pt-BR')}</strong> usados${lc ? ` · Última fala: ~${lc}` : ''}`;
         })
         .catch(() => {});
+      if (!cfg.elevenLabsVoices || cfg.elevenLabsVoices.length === 0) {
+        this.loadElevenLabsVoices(true).catch(() => {});
+      }
     }
   },
 
@@ -3374,18 +3377,39 @@ const Haven = {
       { id: 'Fenrir', label: '👨 Fenrir — Masculina firme e marcante' },
       { id: 'Orus', label: '👨 Orus — Masculina equilibrada e natural' },
       { id: 'Puck', label: '👨 Puck — Masculina leve e descontraída' },
+      { id: 'Alnilam', label: '👨 Alnilam — Masculina direta e energética' },
+      { id: 'Enceladus', label: '👨 Enceladus — Masculina suave e moderna' },
+      { id: 'Schedar', label: '👨 Schedar — Masculina calma e confiante' },
       { id: 'Kore', label: '👩 Kore — Feminina firme e clara' },
       { id: 'Aoede', label: '👩 Aoede — Feminina suave e envolvente' },
-      { id: 'Zephyr', label: '👩 Zephyr — Feminina leve e conversacional' }
+      { id: 'Zephyr', label: '👩 Zephyr — Feminina leve e conversacional' },
+      { id: 'Leda', label: '👩 Leda — Feminina jovem e expressiva' },
+      { id: 'Sulafat', label: '👩 Sulafat — Feminina acolhedora e natural' }
     ];
 
     const elevenDefaultVoices = [
-      { id: 'pNInz6obpgDQGcFmaJgB', label: '👨 Adam — Masculina firme e natural' },
-      { id: 'TxGEqnHWrfWFTfGW9XjX', label: '👨 Josh — Masculina jovem e fluida' },
-      { id: 'ErXwobaYiN019PkySvjV', label: '👨 Antoni — Masculina calma e clara' },
-      { id: 'VR6AewLTigWG4xSOukaG', label: '👨 Arnold — Masculina grave e marcante' },
-      { id: '21m00Tcm4TlvDq8ikWAM', label: '👩 Rachel — Feminina clara e natural' },
-      { id: 'EXAVITQu4vr4xnSDxMaL', label: '👩 Bella — Feminina suave' }
+      { id: 'nPczCjzI2devNBz1zQrb', label: '👨 Brian — Masculina grave, calma e natural' },
+      { id: 'onwK4e9ZLuTAKqWW03F9', label: '👨 Daniel — Masculina firme e articulada' },
+      { id: 'iP95p4xoKVk53GoZ742B', label: '👨 Chris — Masculina casual e conversacional' },
+      { id: 'cjVigY5qzO86Huf0OWal', label: '👨 Eric — Masculina amigável e natural' },
+      { id: 'bIHbv24MWmeRgasZH58o', label: '👨 Will — Masculina jovem e envolvente' },
+      { id: 'TX3LPaxmHKxFdv7VOQHJ', label: '👨 Liam — Masculina clara e moderna' },
+      { id: 'IKne3meq5aSn9XLyUdCD', label: '👨 Charlie — Masculina leve e rápida' },
+      { id: 'JBFqnCBsd6RMkjVDRZzb', label: '👨 George — Masculina madura e marcante' },
+      { id: 'N2lVS1w4EtoT3dr4eOWO', label: '👨 Callum — Masculina intensa' },
+      { id: 'CwhRBWXzGAHq8TQ4Fs17', label: '👨 Roger — Masculina confiante' },
+      { id: 'pqHfZKP75CvOlQylNhV4', label: '👨 Bill — Masculina forte e séria' },
+      { id: 'pNInz6obpgDQGcFmaJgB', label: '👨 Adam — Masculina clássica' },
+      { id: 'TxGEqnHWrfWFTfGW9XjX', label: '👨 Josh — Masculina jovem' },
+      { id: 'EXAVITQu4vr4xnSDxMaL', label: '👩 Sarah — Feminina suave e natural' },
+      { id: 'FGY2WhTYpPnrIDTdsKH5', label: '👩 Laura — Feminina jovem e animada' },
+      { id: 'Xb7hH8MSUJpSbSDYk0k2', label: '👩 Alice — Feminina clara e confiante' },
+      { id: 'XrExE9yKIg1WjnnlVkGX', label: '👩 Matilda — Feminina calorosa e expressiva' },
+      { id: 'cgSgspJ2msm6clMCkdW9', label: '👩 Jessica — Feminina moderna e leve' },
+      { id: 'pFZP5JQG7iQjIQuC4Bku', label: '👩 Lily — Feminina elegante' },
+      { id: 'XB0fDUnXU5powFXDhCwa', label: '👩 Charlotte — Feminina envolvente' },
+      { id: '21m00Tcm4TlvDq8ikWAM', label: '👩 Rachel — Feminina clássica' },
+      { id: 'SAz9YHcvj6GT2YYXdXww', label: '🎙️ River — Neutra calma e natural' }
     ];
     const customEleven = Array.isArray(cfg.elevenLabsVoices) && cfg.elevenLabsVoices.length > 0
       ? cfg.elevenLabsVoices
@@ -3458,6 +3482,9 @@ const Haven = {
                 const lc = localStorage.getItem('haven_eleven_last_cost');
                 return lc ? `Última fala: ~${lc} crédito(s) (1 letra ≈ 0,5 crédito).` : 'Modelo rápido PT-BR: ~0,5 crédito por letra.';
               })()}
+            </div>
+            <div style="font-size: 0.71rem; color: var(--text-muted); margin-top: 4px; line-height: 1.35;">
+              🇧🇷 Quer vozes 100% brasileiras? Adicione na <a href="https://elevenlabs.io/app/voice-library?language=pt" target="_blank" rel="noopener" style="color: var(--accent);">Biblioteca PT-BR da ElevenLabs ↗</a> e toque em <strong>🔄 Minhas Vozes</strong>.
             </div>
           </div>
 
@@ -3549,6 +3576,9 @@ const Haven = {
           credEl.innerHTML = `Créditos ElevenLabs: <strong>${used.toLocaleString('pt-BR')} / ${limit.toLocaleString('pt-BR')}</strong> usados${lc ? ` · Última fala: ~${lc}` : ''}`;
         })
         .catch(() => {});
+      if (!cfg.elevenLabsVoices || cfg.elevenLabsVoices.length === 0) {
+        this.loadElevenLabsVoices(true).catch(() => {});
+      }
     }
   },
 
@@ -3574,10 +3604,10 @@ const Haven = {
     };
   },
 
-  async loadElevenLabsVoices() {
+  async loadElevenLabsVoices(silent = false) {
     const key = (document.getElementById('haven-voice-eleven-key')?.value || '').trim();
     if (!key) {
-      Utils.toast('Cole sua chave da ElevenLabs primeiro.', 'warning');
+      if (!silent) Utils.toast('Cole sua chave da ElevenLabs primeiro.', 'warning');
       return;
     }
     const btn = document.getElementById('haven-eleven-refresh-btn');
@@ -3590,18 +3620,19 @@ const Haven = {
       const data = await res.json();
       const list = (data.voices || []).map(v => ({
         id: v.voice_id,
-        label: `${v.labels?.gender === 'female' ? '👩' : '👨'} ${v.name}${v.labels?.accent ? ` (${v.labels.accent})` : ''}`
+        label: `${v.labels?.gender === 'female' ? '👩' : '👨'} ${v.name}${v.labels?.accent ? ` (${v.labels.accent})` : v.labels?.description ? ` — ${v.labels.description}` : ''}`
       }));
       if (list.length > 0) {
         Store.haven.saveVoiceConfig({ elevenLabsVoices: list, elevenLabsKey: key });
         const sel = document.getElementById('haven-voice-eleven-id');
         if (sel) {
-          sel.innerHTML = list.map(v => `<option value="${this._escapeHtml(v.id)}">${this._escapeHtml(v.label)}</option>`).join('');
+          const current = sel.value;
+          sel.innerHTML = list.map(v => `<option value="${this._escapeHtml(v.id)}" ${v.id === current ? 'selected' : ''}>${this._escapeHtml(v.label)}</option>`).join('');
         }
-        Utils.toast(`${list.length} voz(es) carregada(s) da sua conta ElevenLabs!`, 'success');
+        if (!silent) Utils.toast(`${list.length} voz(es) carregada(s) da sua conta ElevenLabs!`, 'success');
       }
     } catch (err) {
-      Utils.toast('Erro ao buscar vozes da ElevenLabs — confira sua chave.', 'error');
+      if (!silent) Utils.toast('Erro ao buscar vozes da ElevenLabs — confira sua chave.', 'error');
     } finally {
       if (btn) btn.disabled = false;
     }
