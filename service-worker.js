@@ -1,5 +1,5 @@
 // KORHAVEN — Service Worker
-const CACHE_NAME = 'korhaven-v6.30';
+const CACHE_NAME = 'korhaven-v6.31';
 
 const PRECACHE_ASSETS = [
   './',
@@ -114,12 +114,14 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  const dedupTag = data.tag || `kh_${String(data.title || 'alert').slice(0, 24)}_${Math.floor(Date.now() / 120000)}`;
   const options = {
     body: data.body,
     icon: 'assets/icon-192.png',
     badge: 'assets/icon-192.png',
     vibrate: [100, 50, 100],
-    ...(data.tag ? { tag: data.tag } : {}),
+    tag: dedupTag,
+    renotify: true,
     data: {
       url: data.url || './',
       noteId: data.noteId || null,
