@@ -277,26 +277,42 @@ const SpotifyBridge = {
       ? { uris: [chosen.item.uri] }
       : { context_uri: chosen.item.uri };
 
-    const playRes = await this._api('/me/player/play', {
+    let playRes = await this._api('/me/player/play', {
       method: 'PUT',
       body: JSON.stringify(body)
     });
+
+    // Se 404 (nenhum dispositivo ativo selecionado), tenta selecionar automaticamente o primeiro dispositivo disponível
+    if (!playRes.ok && playRes.status === 404) {
+      const devRes = await this._api('/me/player/devices');
+      const devices = (devRes.ok && devRes.data && Array.isArray(devRes.data.devices)) ? devRes.data.devices : [];
+      const targetDev = devices.find(d => d.is_active) || devices[0];
+      if (targetDev && targetDev.id) {
+        playRes = await this._api(`/me/player/play?device_id=${encodeURIComponent(targetDev.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify(body)
+        });
+      }
+    }
 
     const title = chosen.kind === 'track'
       ? `${chosen.item.name} — ${chosen.item.artists?.[0]?.name || ''}`.trim()
       : chosen.item.name;
 
     if (playRes.ok) {
-      return { ok: true, mode: 'api', title, message: `Tocando ${title} no Spotify.` };
+      return { ok: true, mode: 'api', title, url: chosen.item.external_urls?.spotify || '', message: `Tocando ${title} no Spotify.` };
     }
 
-    // Sem dispositivo ativo (404) ou conta Free (403) → abre direto na música exata no app do Spotify!
+    // Sem dispositivo aberto no iPhone (404) ou conta Free (403) → mostra botão clicável direto na música exata
     const extUrl = chosen.item.external_urls?.spotify || `https://open.spotify.com/search/${encodeURIComponent(q)}`;
-    window.open(extUrl, '_blank', 'noopener,noreferrer');
+    let win = null;
+    try { win = window.open(extUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
     const reason = playRes.status === 404
-      ? `Abri ${title} no Spotify (deixe o app do Spotify aberto no aparelho para tocar automático).`
-      : `Abri ${title} direto no Spotify.`;
-    return { ok: true, mode: 'fallback', url: extUrl, title, message: reason };
+      ? `Encontrei ${title}! Como o Spotify estava fechado no aparelho, toque no botão verde abaixo para abrir direto na música.`
+      : (playRes.status === 403
+        ? `Encontrei ${title}! Toque no botão verde abaixo para abrir no Spotify.`
+        : `Encontrei ${title}! Toque no botão verde abaixo para abrir no Spotify.`);
+    return { ok: true, mode: 'fallback', blocked: !win, url: extUrl, title, message: reason };
   },
 
   async pause() {

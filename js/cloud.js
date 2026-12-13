@@ -17,7 +17,7 @@ const Cloud = {
     'saving_goals', 'debts', 'finance_categories', 'goals',
     'journal', 'books', 'settings', 'media', 'media_categories',
     'notes', 'notes_categories', 'haven_memories', 'haven_chat',
-    'haven_chats', 'haven_active_chat_id', 'haven_voice_config', 'haven_permissions'
+    'haven_chats', 'haven_active_chat_id', 'haven_voice_config', 'haven_ai_config', 'haven_permissions'
   ],
 
   _syncTimer: null,
@@ -402,6 +402,18 @@ const Cloud = {
               ...payload[key],
               elevenLabsKey: payload[key].elevenLabsKey || localVoice.elevenLabsKey || '',
               geminiVoiceKey: payload[key].geminiVoiceKey || localVoice.geminiVoiceKey || ''
+            });
+          } else if (key === 'haven_ai_config' && payload[key] && typeof payload[key] === 'object') {
+            const localAI = Store._get('haven_ai_config') || {};
+            const mergedKeys = { ...(localAI.apiKeys || {}), ...(payload[key].apiKeys || {}) };
+            Object.keys(localAI.apiKeys || {}).forEach(p => {
+              if (!mergedKeys[p] && localAI.apiKeys[p]) mergedKeys[p] = localAI.apiKeys[p];
+            });
+            Store._set(key, {
+              ...payload[key],
+              apiKeys: mergedKeys,
+              apiKey: payload[key].apiKey || localAI.apiKey || mergedKeys[payload[key].provider || localAI.provider || 'groq'] || '',
+              tavilyKey: payload[key].tavilyKey || localAI.tavilyKey || ''
             });
           } else {
             Store._set(key, payload[key]);

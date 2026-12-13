@@ -1068,12 +1068,13 @@ const Store = {
         apiKeys,
         tavilyKey: '',
         model: '',
-        enabled: false,
+        enabled: activeKey.length > 10 && saved.enabled !== false,
         dailyLimit: 50,
         ...saved,
         provider,
         apiKeys,
-        apiKey: activeKey
+        apiKey: activeKey,
+        enabled: saved.enabled !== undefined ? !!saved.enabled : (activeKey.length > 10)
       };
     },
 
