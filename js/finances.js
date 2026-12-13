@@ -33,16 +33,16 @@ const Finances = {
               <div class="tab-item ${this._view === 'overview' ? 'active' : ''}" onclick="Finances.setView('overview')">Visão Geral</div>
               <div class="tab-item ${this._view === 'transactions' ? 'active' : ''}" onclick="Finances.setView('transactions')">Transações</div>
               <div class="tab-item ${this._view === 'loans' ? 'active' : ''}" onclick="Finances.setView('loans')">Empréstimos</div>
-              <div class="tab-item ${this._view === 'savings' ? 'active' : ''}" onclick="Finances.setView('savings')">Metas</div>
+              <div class="tab-item ${this._view === 'investments' ? 'active' : ''}" onclick="Finances.setView('investments')">Investimentos</div>
             </div>
-            <button class="btn btn-primary" onclick="${this._view === 'loans' ? 'Finances.openLoanModal()' : 'Finances.openTxModal()'}">
-              ${Utils.icon('plus')} ${this._view === 'loans' ? 'Novo Empréstimo' : 'Nova Transação'}
+            <button class="btn btn-primary" onclick="${this._view === 'loans' ? 'Finances.openLoanModal()' : this._view === 'investments' ? 'Finances.openInvestModal()' : 'Finances.openTxModal()'}">
+              ${Utils.icon('plus')} ${this._view === 'loans' ? 'Novo Empréstimo' : this._view === 'investments' ? 'Novo Investimento' : 'Nova Transação'}
             </button>
           </div>
         </div>
 
         <!-- Asymmetric Executive Financial Hero: Faturamento, Custo, Lucro & ROI -->
-        ${(() => {
+        ${(this._view === 'overview' || this._view === 'transactions') ? (() => {
           const spendRatio = income > 0 ? Math.min(100, Math.round((expenses / income) * 100)) : (expenses > 0 ? 100 : 0);
           const roi = expenses > 0 ? Math.round((balance / expenses) * 100) : (income > 0 ? 100 : 0);
           return `
@@ -98,12 +98,134 @@ const Finances = {
               </div>
             </div>
           `;
-        })()}
+        })() : ''}
 
         ${this._view === 'overview' ? this._renderOverview(transactions, monthTx, income, expenses, savingGoals) : ''}
         ${this._view === 'transactions' ? this._renderTransactions(transactions, categories) : ''}
         ${this._view === 'loans' ? this._renderLoans(Store.finances.getLoans()) : ''}
-        ${this._view === 'savings' ? this._renderSavings(savingGoals) : ''}
+        ${this._view === 'investments' ? this._renderInvestments() : ''}
+      </div>
+
+      <!-- Image Viewer -->
+      <div class="modal-overlay" id="fin-image-viewer" onclick="if(event.target===this)this.classList.remove('active')">
+        <div class="modal" style="max-width: 520px;">
+          <div class="modal-header">
+            <h3 class="modal-title" id="fin-image-viewer-title">Comprovante</h3>
+            <button class="modal-close" onclick="document.getElementById('fin-image-viewer').classList.remove('active')">${Utils.icons.x}</button>
+          </div>
+          <div class="modal-body" style="display:flex;justify-content:center;">
+            <img id="fin-image-viewer-img" src="" alt="Imagem" style="max-width:100%;max-height:70dvh;border-radius:12px;object-fit:contain;">
+          </div>
+        </div>
+      </div>
+
+      <!-- Investment Modal -->
+      <div class="modal-overlay" id="invest-modal">
+        <div class="modal" style="max-width: 560px;">
+          <div class="modal-header">
+            <div class="kh-modal-title-wrap">
+              <span class="kh-modal-icon-badge" style="background: radial-gradient(circle at 50% 72%, rgba(52, 211, 153, 0.4), rgba(14, 22, 20, 0.96) 76%); color:#a7f3d0;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+              </span>
+              <h3 class="modal-title" id="invest-modal-title">Novo Investimento</h3>
+            </div>
+            <button class="modal-close" onclick="Finances.closeInvestModal()">${Utils.icons.x}</button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="inv-edit-id" value="">
+            <input type="hidden" id="inv-type" value="cdb">
+            <div class="form-group">
+              <label class="form-label">Tipo de Investimento</label>
+              <div class="kh-inv-type-grid">
+                ${this._investTypes().map((t, i) => `
+                  <button type="button" class="kh-inv-type ${i === 0 ? 'active' : ''}" data-val="${t.id}" style="--inv-c:${t.color};" onclick="Finances.setInvestType('${t.id}')">
+                    <span class="kh-inv-type-dot"></span>${t.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nome do Investimento</label>
+              <input type="text" class="form-input" id="inv-name" placeholder="Ex: CDB 110% CDI, Reserva de emergência...">
+            </div>
+            <div class="kh-inv-amount">
+              <div>
+                <span class="kh-inv-amount-label">Vou investir agora</span>
+                <div class="kh-inv-amount-row"><span>R$</span><input type="number" id="inv-amount" placeholder="0,00" step="0.01" min="0" oninput="Finances.updateInvestPreview()"></div>
+              </div>
+              <div>
+                <span class="kh-inv-amount-label">Quero chegar em</span>
+                <div class="kh-inv-amount-row"><span>R$</span><input type="number" id="inv-target" placeholder="10.000" step="0.01" min="0" oninput="Finances.updateInvestPreview()"></div>
+              </div>
+            </div>
+            <div class="form-row" style="margin-top: 12px;">
+              <div class="form-group">
+                <label class="form-label">Rendimento (% ao ano)</label>
+                <input type="number" class="form-input" id="inv-rate" placeholder="12" step="0.1" min="0" oninput="Finances.updateInvestPreview()">
+                <div class="kh-chip-row" style="margin-top:6px;">
+                  ${[6.2, 10.5, 12, 13.5].map(r => `<button type="button" class="kh-chip" style="padding:3px 9px;font-size:0.7rem;" onclick="document.getElementById('inv-rate').value='${r}';Finances.updateInvestPreview()">${String(r).replace('.', ',')}%</button>`).join('')}
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Aporte mensal planejado</label>
+                <input type="number" class="form-input" id="inv-monthly" placeholder="0,00" step="0.01" min="0" oninput="Finances.updateInvestPreview()">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Onde está investido</label>
+                <input type="text" class="form-input" id="inv-institution" list="inv-institution-list" placeholder="Nubank, Inter, XP...">
+                <datalist id="inv-institution-list">
+                  ${Store.finances.getAccounts().map(a => `<option value="${a.name}">`).join('')}
+                </datalist>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Data do aporte</label>
+                <input type="date" class="form-input" id="inv-date" value="${Utils.today()}">
+              </div>
+            </div>
+            <div class="kh-inv-projection" id="inv-projection">
+              <div><span>Em 12 meses</span><strong id="inv-proj-total">R$ 0,00</strong></div>
+              <div><span>Lucro estimado</span><strong id="inv-proj-profit" style="color:#34d399;">+R$ 0,00</strong></div>
+              <div><span>Juros / mês</span><strong id="inv-proj-month">R$ 0,00</strong></div>
+              <div><span>Meta atingida em</span><strong id="inv-proj-eta">—</strong></div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="Finances.closeInvestModal()">Cancelar</button>
+            <button class="btn btn-primary" onclick="Finances.saveInvestment()">Salvar Investimento</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Investment Movement Modal -->
+      <div class="modal-overlay" id="invest-move-modal">
+        <div class="modal" style="max-width: 420px;">
+          <div class="modal-header">
+            <h3 class="modal-title" id="inv-move-title">Novo Aporte</h3>
+            <button class="modal-close" onclick="document.getElementById('invest-move-modal').classList.remove('active')">${Utils.icons.x}</button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="inv-move-id" value="">
+            <input type="hidden" id="inv-move-type" value="aporte">
+            <div class="kh-seg-switch" style="margin-bottom: 12px;">
+              <button type="button" class="kh-seg-btn active-income" id="inv-move-btn-aporte" onclick="Finances.setMoveType('aporte')">Aporte</button>
+              <button type="button" class="kh-seg-btn" id="inv-move-btn-saque" onclick="Finances.setMoveType('saque')">Saque</button>
+            </div>
+            <div class="kh-amount-box" style="margin-bottom: 12px;">
+              <span style="font-size: 1.05rem; font-weight: 700; color: #c084fc;">R$</span>
+              <input type="number" class="form-input" id="inv-move-amount" placeholder="0,00" step="0.01" min="0">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Data</label>
+              <input type="date" class="form-input" id="inv-move-date" value="${Utils.today()}">
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="document.getElementById('invest-move-modal').classList.remove('active')">Cancelar</button>
+            <button class="btn btn-primary" onclick="Finances.saveMovement()">Confirmar</button>
+          </div>
+        </div>
       </div>
 
       <!-- Bank Accounts Modal -->
@@ -120,14 +242,25 @@ const Finances = {
           </div>
           <div class="modal-body">
             <input type="hidden" id="acc-edit-id" value="">
+            <div id="acc-preview" style="margin-bottom: 14px; display:flex; justify-content:center;"></div>
+            <div class="form-group">
+              <label class="form-label">Escolha seu banco</label>
+              <div class="kh-chip-row">
+                ${['Nubank', 'C6 Bank', 'Inter', 'XP', 'Mercado Pago', 'Itaú', 'Bradesco', 'Banco do Brasil', 'Santander', 'Caixa', 'PicPay', 'PagBank'].map(b => `
+                  <button type="button" class="kh-chip" style="padding:4px 10px;font-size:0.72rem;" onclick="document.getElementById('acc-name').value='${b}';Finances.previewAccount()">
+                    <span class="kh-dot" style="background:${this._bankBrand(b).dot};"></span>${b}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
             <div class="form-group">
               <label class="form-label">Banco / Nome do Cartão</label>
-              <input type="text" class="form-input" id="acc-name" placeholder="Ex: Nubank, Inter, Itaú, Cartão PJ...">
+              <input type="text" class="form-input" id="acc-name" placeholder="Ex: Nubank, Inter, Itaú, Cartão PJ..." oninput="Finances.previewAccount()">
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">Tipo</label>
-                <select class="form-input" id="acc-type">
+                <select class="form-input" id="acc-type" onchange="Finances.previewAccount()">
                   <option value="conta">Conta Bancária</option>
                   <option value="cartao">Cartão / Limite</option>
                   <option value="carteira">Dinheiro / Reserva</option>
@@ -135,11 +268,11 @@ const Finances = {
               </div>
               <div class="form-group">
                 <label class="form-label">Saldo Disponível (R$)</label>
-                <input type="number" class="form-input" id="acc-balance" placeholder="0.00" step="0.01">
+                <input type="number" class="form-input" id="acc-balance" placeholder="0.00" step="0.01" oninput="Finances.previewAccount()">
               </div>
             </div>
             <div class="form-group" style="margin-bottom: 0;">
-              <label class="form-label">Cor do Card</label>
+              <label class="form-label">Cor do Card (usada se o banco não for reconhecido)</label>
               <div class="kh-chip-row" id="acc-color-chips">
                 ${[
                   { id: '#8b5cf6', label: 'Roxo' },
@@ -176,33 +309,61 @@ const Finances = {
             <button class="modal-close" onclick="Finances.closeLoanModal()">${Utils.icons.x}</button>
           </div>
           <div class="modal-body">
+            <input type="hidden" id="loan-edit-id" value="">
+            <input type="hidden" id="loan-photo" value="">
+            <input type="hidden" id="loan-receipt" value="">
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;">
+              <label class="kh-loan-avatar-pick" title="Foto de quem pegou">
+                <img id="loan-photo-preview" src="" alt="" style="display:none;">
+                <span id="loan-photo-ph">${Utils.icons.plus}<small>Foto</small></span>
+                <input type="file" accept="image/*" style="display:none;" onchange="Finances.pickLoanImage(this, 'photo')">
+              </label>
+              <div style="flex:1;display:grid;gap:8px;">
+                <input type="text" class="form-input" id="loan-borrower" placeholder="Quem pegou emprestado?">
+                <input type="tel" class="form-input" id="loan-phone" placeholder="Telefone / contato (opcional)">
+              </div>
+            </div>
+            <div class="kh-amount-box" style="flex-direction:column;gap:8px;margin-bottom:12px;">
+              <span style="font-size:0.72rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">Valor emprestado</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size: 1.05rem; font-weight: 700; color: #c084fc;">R$</span>
+                <input type="number" class="form-input" id="loan-principal" placeholder="0,00" step="0.01" min="0" oninput="Finances.updateLoanPreview()">
+              </div>
+            </div>
             <div class="form-group">
-              <label class="form-label">Quem pegou emprestado?</label>
-              <input type="text" class="form-input" id="loan-borrower" placeholder="Nome da pessoa ou cliente...">
+              <label class="form-label">Juros (%)</label>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input type="number" class="form-input" id="loan-rate" placeholder="20" step="0.5" min="0" value="20" oninput="Finances.updateLoanPreview()" style="max-width:96px;">
+                <div class="kh-chip-row">
+                  ${[10, 15, 20, 30, 50].map(r => `<button type="button" class="kh-chip" style="padding:4px 10px;" onclick="document.getElementById('loan-rate').value=${r};Finances.updateLoanPreview()">${r}%</button>`).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="kh-inv-projection" style="margin-bottom:12px;">
+              <div><span>Total a receber</span><strong id="loan-preview-total">R$ 0,00</strong></div>
+              <div><span>Lucro (juros)</span><strong id="loan-preview-profit" style="color:#34d399;">+R$ 0,00</strong></div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">Valor Emprestado (R$)</label>
-                <input type="number" class="form-input" id="loan-principal" placeholder="0.00" step="0.01" min="0" oninput="Finances.updateLoanPreview()">
+                <label class="form-label">Data que pegou</label>
+                <input type="date" class="form-input" id="loan-date" value="${Utils.today()}">
               </div>
               <div class="form-group">
-                <label class="form-label">Juros (%)</label>
-                <input type="number" class="form-input" id="loan-rate" placeholder="20" step="0.5" min="0" value="20" oninput="Finances.updateLoanPreview()">
+                <label class="form-label">Vai pagar em</label>
+                <input type="date" class="form-input" id="loan-due" value="${Utils.today()}">
               </div>
             </div>
-            <div class="kh-hero-panel" style="padding: 12px 14px; margin-bottom: var(--space-4);">
-              <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;">
-                <span>Faturamento (a receber):</span>
-                <strong id="loan-preview-total" style="color: #ffffff;">R$ 0,00</strong>
-              </div>
-              <div style="display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--text-secondary);">
-                <span>Lucro líquido (juros):</span>
-                <strong id="loan-preview-profit" style="color: #34d399;">+R$ 0,00</strong>
-              </div>
+            <div class="form-group">
+              <label class="form-label">Comprovante (Pix / transferência)</label>
+              <label class="kh-receipt-pick">
+                <img id="loan-receipt-preview" src="" alt="" style="display:none;">
+                <span id="loan-receipt-ph">${Utils.icons.plus} Anexar imagem do comprovante</span>
+                <input type="file" accept="image/*" style="display:none;" onchange="Finances.pickLoanImage(this, 'receipt')">
+              </label>
             </div>
             <div class="form-group" style="margin-bottom: 0;">
-              <label class="form-label">Data de Vencimento</label>
-              <input type="date" class="form-input" id="loan-due" value="${Utils.today()}">
+              <label class="form-label">Observações</label>
+              <textarea class="form-input" id="loan-notes" rows="2" placeholder="Combinados, forma de pagamento, parcelas..."></textarea>
             </div>
           </div>
           <div class="modal-footer">
@@ -318,6 +479,8 @@ const Finances = {
       this._renderTxChart();
     } else if (this._view === 'loans') {
       this._renderLoansChart();
+    } else if (this._view === 'investments') {
+      this._renderInvestCharts();
     }
   },
 
@@ -381,60 +544,44 @@ const Finances = {
               `;
             }
             return `
-              <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 8px;">
-                ${accounts.map(a => `
-                  <div style="position: relative; padding: 14px; border-radius: 14px; background: radial-gradient(circle at 90% 10%, ${a.color || '#8b5cf6'}28, rgba(14,12,24,0.96) 65%); border: 1px solid ${a.color || '#8b5cf6'}44; display: flex; flex-direction: column; gap: 10px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                      <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #cbd5e1;">${a.type === 'cartao' ? 'Cartão' : a.type === 'carteira' ? 'Reserva' : 'Conta'}</span>
-                      <div style="display: flex; gap: 4px;">
-                        <button class="btn btn-icon btn-ghost sm" onclick="Finances.openAccountModal('${a.id}')" title="Editar">${Utils.icons.edit}</button>
-                        <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteAccount('${a.id}')" title="Excluir">${Utils.icons.trash}</button>
-                      </div>
-                    </div>
-                    <div style="font-weight: 700; font-size: 0.96rem; color: #ffffff;">${a.name}</div>
-                    <div style="font-size: 1.25rem; font-weight: 800; color: ${(a.balance || 0) >= 0 ? '#34d399' : '#fca5a5'}; font-variant-numeric: tabular-nums;">
-                      ${Utils.formatCurrency(a.balance || 0)}
-                    </div>
-                  </div>
-                `).join('')}
+              <div class="kh-bank-grid">
+                ${accounts.map(a => this._renderBankCard(a)).join('')}
               </div>
             `;
           })()}
         </div>
 
-        <!-- Saving Goals -->
+        <!-- Investments Snapshot -->
         <div class="card card-degrade-azul">
           <div class="card-header">
-            <h3 class="card-title">Metas de Poupança</h3>
-            <button class="btn btn-sm btn-secondary" onclick="Finances.openSavingModal()">
-              ${Utils.icon('plus')} Nova
-            </button>
+            <h3 class="card-title">Investimentos</h3>
+            <span class="section-action" onclick="Finances.setView('investments')">Ver tudo →</span>
           </div>
-          ${savingGoals.length > 0 ? savingGoals.map(g => {
-            const pct = g.target > 0 ? Math.min(100, Math.round((g.current / g.target) * 100)) : 0;
+          ${(() => {
+            const s = this._investSummary();
+            if (s.list.length === 0) {
+              return `
+                <div class="kh-empty-box">
+                  <div class="kh-squircle emerald">${Utils.icons.trendUp}</div>
+                  <div style="font-weight: 600; color: var(--text-primary); font-size: 0.92rem;">Nenhum investimento</div>
+                  <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 260px;">Registre CDB, caixinhas, fundos e acompanhe quanto está rendendo.</div>
+                  <button class="btn btn-sm btn-primary" style="margin-top: 4px;" onclick="Finances.setView('investments'); setTimeout(() => Finances.openInvestModal(), 60)">+ Novo investimento</button>
+                </div>
+              `;
+            }
             return `
-              <div style="margin-bottom: var(--space-4);">
-                <div class="progress-info">
-                  <span class="progress-label">${g.name}</span>
-                  <span class="progress-value">${pct}%</span>
-                </div>
-                <div class="progress-bar">
-                  <div class="progress-bar-fill" style="width: ${pct}%"></div>
-                </div>
-                <div style="display:flex;justify-content:space-between;margin-top:4px;">
-                  <span style="font-size:var(--font-xs);color:var(--text-muted);">${Utils.formatCurrency(g.current)}</span>
-                  <span style="font-size:var(--font-xs);color:var(--text-muted);">${Utils.formatCurrency(g.target)}</span>
-                </div>
+              <div style="display:grid;gap:10px;">
+                <div style="font-size:1.5rem;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;">${Utils.formatCurrency(s.current)}</div>
+                <div style="font-size:0.8rem;color:${s.yieldPct >= 0 ? '#34d399' : '#fca5a5'};font-weight:700;">${s.yieldPct >= 0 ? '+' : ''}${s.yieldPct.toFixed(2).replace('.', ',')}% · ${Utils.formatCurrency(s.profit)} de rendimento</div>
+                ${s.list.slice(0, 3).map(i => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);">
+                    <span style="display:flex;align-items:center;gap:8px;color:#e2e8f0;font-weight:600;"><span class="kh-dot" style="background:${this._investType(i.type).color};"></span>${i.name}</span>
+                    <span style="color:#fff;font-weight:700;font-variant-numeric:tabular-nums;">${Utils.formatCurrency(i._current)}</span>
+                  </div>
+                `).join('')}
               </div>
             `;
-          }).join('') : `
-            <div class="kh-empty-box">
-              <div class="kh-squircle emerald">${Utils.icons.finances}</div>
-              <div style="font-weight: 600; color: var(--text-primary); font-size: 0.92rem;">Nenhuma meta de poupança</div>
-              <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 260px;">Defina um objetivo financeiro para acompanhar seu progresso mensal.</div>
-              <button class="btn btn-sm btn-primary" style="margin-top: 4px;" onclick="Finances.openSavingModal()">+ Criar primeira meta</button>
-            </div>
-          `}
+          })()}
         </div>
       </div>
     `;
@@ -522,33 +669,53 @@ const Finances = {
         `}
       </div>
 
-      ${loans.length > 0 ? `
-        <div class="card">
-          <div class="card-header">
-            <h3 class="card-title">Carteira de Empréstimos</h3>
-          </div>
-          <div style="display: grid; gap: 10px;">
-            ${[...loans].reverse().map(l => `
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid ${l.paid ? 'rgba(52,211,153,0.28)' : 'rgba(255,255,255,0.07)'}; flex-wrap: wrap;">
-                <div>
-                  <div style="font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
-                    <span>${l.borrower}</span>
-                    <span style="font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; background: ${l.paid ? 'rgba(52,211,153,0.15)' : 'rgba(251,191,36,0.14)'}; color: ${l.paid ? '#34d399' : '#fbbf24'};">${l.paid ? 'Pago' : `${l.rate || 0}% juros`}</span>
-                  </div>
-                  <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 3px;">
-                    Emprestado: ${Utils.formatCurrency(l.principal)} · Receber: <strong style="color:#e9d5ff;">${Utils.formatCurrency(l.totalReturn)}</strong> · Venc.: ${Utils.formatDate(l.dueDate)}
-                  </div>
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <span style="font-weight: 700; color: #34d399; font-size: 0.9rem;">+${Utils.formatCurrency(l.profit)}</span>
-                  <button class="btn btn-sm ${l.paid ? 'btn-secondary' : 'btn-primary'}" onclick="Finances.toggleLoanPaid('${l.id}')">${l.paid ? 'Reabrir' : 'Marcar Pago'}</button>
-                  <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteLoan('${l.id}')">${Utils.icons.trash}</button>
-                </div>
-              </div>
-            `).join('')}
+      <div class="card" style="margin-top: var(--space-5);">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Quem está me devendo</h3>
+            <p style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">${loans.length} empréstimo(s) registrado(s)</p>
           </div>
         </div>
-      ` : ''}
+        ${loans.length === 0 ? `<p style="font-size:0.84rem;color:var(--text-muted);padding:8px 0;">A lista aparece aqui assim que você registrar o primeiro empréstimo.</p>` : `
+          <div class="kh-loan-list">
+            ${[...loans].sort((a, b) => (a.paid === b.paid ? (a.dueDate || '').localeCompare(b.dueDate || '') : a.paid ? 1 : -1)).map(l => {
+              const overdue = !l.paid && l.dueDate && l.dueDate < Utils.today();
+              const status = l.paid ? { t: 'Pago', c: '#34d399', bg: 'rgba(52,211,153,0.14)' } : overdue ? { t: 'Atrasado', c: '#f87171', bg: 'rgba(248,113,113,0.14)' } : { t: 'Em aberto', c: '#fbbf24', bg: 'rgba(251,191,36,0.14)' };
+              const initials = String(l.borrower || '?').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+              return `
+                <div class="kh-loan-row" style="border-color:${status.c}33;">
+                  <div class="kh-loan-head">
+                    <div class="kh-loan-avatar" ${l.photo ? `onclick="Finances.viewLoanImage('${l.id}','photo')"` : ''}>
+                      ${l.photo ? `<img src="${l.photo}" alt="">` : initials}
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                      <div style="font-weight:700;color:#fff;font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${l.borrower}</div>
+                      ${l.phone ? `<div style="font-size:0.72rem;color:var(--text-muted);">${l.phone}</div>` : ''}
+                    </div>
+                    <span style="font-size:0.7rem;font-weight:700;padding:3px 9px;border-radius:999px;background:${status.bg};color:${status.c};">${status.t}</span>
+                  </div>
+                  <div class="kh-loan-grid">
+                    <div><span>Pegou</span><strong>${Utils.formatCurrency(l.principal)}</strong></div>
+                    <div><span>Data</span><strong>${l.borrowedDate ? Utils.formatDate(l.borrowedDate) : '—'}</strong></div>
+                    <div><span>Paga em</span><strong style="color:${overdue ? '#f87171' : '#fff'};">${l.dueDate ? Utils.formatDate(l.dueDate) : '—'}</strong></div>
+                    <div><span>Juros</span><strong style="color:#fbbf24;">${l.rate || 0}% · +${Utils.formatCurrency(l.profit)}</strong></div>
+                  </div>
+                  <div class="kh-loan-foot">
+                    <span style="font-size:0.78rem;color:var(--text-secondary);">Total a receber <strong style="color:#e9d5ff;font-size:0.9rem;">${Utils.formatCurrency(l.totalReturn)}</strong></span>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                      ${l.receipt ? `<button class="kh-chip" style="padding:4px 10px;" onclick="Finances.viewLoanImage('${l.id}','receipt')">Comprovante</button>` : ''}
+                      <button class="btn btn-sm ${l.paid ? 'btn-secondary' : 'btn-primary'}" onclick="Finances.toggleLoanPaid('${l.id}')">${l.paid ? 'Reabrir' : 'Recebi'}</button>
+                      <button class="btn btn-icon btn-ghost sm" onclick="Finances.openLoanModal('${l.id}')" title="Editar">${Utils.icons.edit}</button>
+                      <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteLoan('${l.id}')" title="Excluir">${Utils.icons.trash}</button>
+                    </div>
+                  </div>
+                  ${l.notes ? `<div style="font-size:0.76rem;color:var(--text-muted);padding-top:6px;">${l.notes}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </div>
     `;
   },
 
@@ -593,20 +760,42 @@ const Finances = {
     `;
   },
 
+  _txCategoryIcon(cat) {
+    const P = (d, c) => ({ d, c });
+    const map = {
+      'Moradia': P('<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-6h6v6"/>', '#a78bfa'),
+      'Alimentação': P('<path d="M4 3v8a3 3 0 0 0 6 0V3"/><path d="M7 3v18"/><path d="M17 3c-2 2-2 6 0 8v10"/>', '#fb923c'),
+      'Transporte': P('<path d="M5 17h14l-1.5-6.5A2 2 0 0 0 15.6 9H8.4a2 2 0 0 0-1.9 1.5z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/>', '#38bdf8'),
+      'Saúde': P('<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>', '#f472b6'),
+      'Educação': P('<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>', '#60a5fa'),
+      'Lazer': P('<rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4M8 10v4"/><circle cx="16" cy="11" r="1"/><circle cx="18" cy="13" r="1"/>', '#c084fc'),
+      'Assinaturas': P('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>', '#f87171'),
+      'Roupas': P('<path d="M16 3 12 5 8 3 3 6l2 5 3-1v11h8V10l3 1 2-5z"/>', '#facc15'),
+      'Fatura': P('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>', '#f87171'),
+      'Investimentos': P('<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>', '#34d399'),
+      'Salário': P('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>', '#34d399'),
+      'Freelance': P('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/>', '#2dd4bf')
+    };
+    return map[cat] || P('<circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/>', '#94a3b8');
+  },
+
   _renderTxItem(t, showDelete = false) {
-    const catEmojis = { 'Moradia':'🏠', 'Alimentação':'🍔', 'Transporte':'🚗', 'Saúde':'💊', 'Educação':'📚', 'Lazer':'🎮', 'Assinaturas':'📺', 'Roupas':'👕', 'Fatura':'💳', 'Investimentos':'📈', 'Salário':'💼', 'Freelance':'💻', 'Outros':'📌' };
+    const ic = this._txCategoryIcon(t.category);
+    const isIn = t.type === 'income';
     return `
-      <div class="transaction-item">
-        <div class="transaction-icon">${catEmojis[t.category] || '📌'}</div>
-        <div class="transaction-info">
-          <div class="transaction-name">${t.name || 'Sem descrição'}</div>
-          <div class="transaction-date">${Utils.formatDate(t.date)} • ${t.category || 'Outros'}</div>
+      <div class="kh-tx-row">
+        <div class="kh-tx-icon" style="--tx-c:${ic.c};">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ic.d}</svg>
         </div>
-        <div class="transaction-amount ${t.type}">
-          ${t.type === 'income' ? '+' : '-'}${Utils.formatCurrency(t.amount)}
+        <div class="kh-tx-info">
+          <div class="kh-tx-name">${t.name || 'Sem descrição'}</div>
+          <div class="kh-tx-meta"><span class="kh-tx-cat" style="color:${ic.c};">${t.category || 'Outros'}</span> · ${Utils.formatDate(t.date)}</div>
+        </div>
+        <div class="kh-tx-amount" style="color:${isIn ? '#34d399' : '#f87171'};">
+          ${isIn ? '+' : '−'}${Utils.formatCurrency(t.amount)}
         </div>
         ${showDelete ? `
-          <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteTx('${t.id}')" style="opacity:0.5;">
+          <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteTx('${t.id}')" style="opacity:0.7;" title="Excluir">
             ${Utils.icons.trash}
           </button>
         ` : ''}
@@ -839,8 +1028,8 @@ const Finances = {
     incomeGrad.addColorStop(1, 'rgba(124, 58, 237, 0.2)');
 
     const expenseGrad = ctx.createLinearGradient(0, 0, 0, 300);
-    expenseGrad.addColorStop(0, '#7c3aed');
-    expenseGrad.addColorStop(1, 'rgba(124, 58, 237, 0.2)');
+    expenseGrad.addColorStop(0, '#f87171');
+    expenseGrad.addColorStop(1, 'rgba(248, 113, 113, 0.2)');
 
     if (window._finCashFlowChart) window._finCashFlowChart.destroy();
     window._finCashFlowChart = new Chart(canvas, {
@@ -923,7 +1112,74 @@ const Finances = {
     document.getElementById('acc-type').value = acc ? (acc.type || 'conta') : 'conta';
     document.getElementById('acc-balance').value = acc ? (acc.balance || 0) : '';
     this.setAccountColor(acc ? (acc.color || '#8b5cf6') : '#8b5cf6');
+    this.previewAccount();
     document.getElementById('account-modal').classList.add('active');
+  },
+
+  _bankBrand(name) {
+    const n = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const B = (key, label, bg, fg, dot, logo) => ({ key, label, bg, fg, dot, logo });
+    if (/nubank|\bnu\b|roxinho/.test(n)) return B('nubank', 'Nubank', 'linear-gradient(135deg,#9a1ad1 0%,#820ad1 45%,#5b0a91 100%)', '#ffffff', '#820ad1', '<span style="font-weight:800;font-size:1.5rem;letter-spacing:-0.06em;">nu</span>');
+    if (/\bc6\b|c6 ?bank/.test(n)) return B('c6', 'C6 Bank', 'linear-gradient(135deg,#2b2b2b 0%,#121212 55%,#000 100%)', '#f5f5f5', '#242424', '<span style="font-weight:800;font-size:1.25rem;">C6</span><span style="font-size:0.6rem;letter-spacing:0.2em;margin-left:4px;opacity:0.8;">BANK</span>');
+    if (/inter/.test(n)) return B('inter', 'Inter', 'linear-gradient(135deg,#ff8a1f 0%,#ff7a00 50%,#ea5b0c 100%)', '#ffffff', '#ff7a00', '<span style="font-weight:800;font-size:1.3rem;letter-spacing:-0.03em;">inter</span>');
+    if (/\bxp\b|xp invest/.test(n)) return B('xp', 'XP', 'linear-gradient(135deg,#1f1f1f 0%,#0b0b0b 100%)', '#ffffff', '#ffd400', '<span style="font-weight:900;font-size:1.4rem;color:#ffd400;">XP</span>');
+    if (/mercado ?livre/.test(n)) return B('ml', 'Mercado Livre', 'linear-gradient(135deg,#fff159 0%,#ffe600 100%)', '#2d3277', '#ffe600', '<span style="font-weight:800;font-size:0.95rem;color:#2d3277;">mercado livre</span>');
+    if (/mercado ?pago|\bmp\b/.test(n)) return B('mp', 'Mercado Pago', 'linear-gradient(135deg,#00b1ea 0%,#009ee3 55%,#0a77c9 100%)', '#ffffff', '#009ee3', '<span style="font-weight:800;font-size:0.95rem;">mercado pago</span>');
+    if (/itau/.test(n)) return B('itau', 'Itaú', 'linear-gradient(135deg,#ff8a00 0%,#ec7000 100%)', '#ffffff', '#ec7000', '<span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:#003399;color:#ffd400;font-weight:900;font-size:0.8rem;">itaú</span>');
+    if (/bradesco/.test(n)) return B('bradesco', 'Bradesco', 'linear-gradient(135deg,#e1173f 0%,#cc092f 55%,#9d0624 100%)', '#ffffff', '#cc092f', '<span style="font-weight:800;font-size:1.05rem;">bradesco</span>');
+    if (/banco do brasil|\bbb\b/.test(n)) return B('bb', 'Banco do Brasil', 'linear-gradient(135deg,#fcfc30 0%,#f8d117 100%)', '#28348a', '#fcfc30', '<span style="font-weight:900;font-size:1.3rem;color:#28348a;">BB</span>');
+    if (/santander/.test(n)) return B('santander', 'Santander', 'linear-gradient(135deg,#ff1a1a 0%,#ec0000 55%,#b30000 100%)', '#ffffff', '#ec0000', '<span style="font-weight:800;font-size:1.05rem;">Santander</span>');
+    if (/caixa/.test(n)) return B('caixa', 'Caixa', 'linear-gradient(135deg,#1a6fc2 0%,#005ca9 100%)', '#ffffff', '#005ca9', '<span style="font-weight:900;font-size:1.1rem;">CAIXA</span><span style="display:inline-block;width:10px;height:10px;background:#f39200;margin-left:5px;transform:rotate(45deg);"></span>');
+    if (/picpay/.test(n)) return B('picpay', 'PicPay', 'linear-gradient(135deg,#21c25e 0%,#11a84f 100%)', '#ffffff', '#21c25e', '<span style="font-weight:800;font-size:1.1rem;">PicPay</span>');
+    if (/pagbank|pagseguro/.test(n)) return B('pagbank', 'PagBank', 'linear-gradient(135deg,#2bd1a4 0%,#1bb99a 100%)', '#0b2b25', '#1bb99a', '<span style="font-weight:800;font-size:1.05rem;">PagBank</span>');
+    if (/neon/.test(n)) return B('neon', 'Neon', 'linear-gradient(135deg,#00e5ff 0%,#0099ff 100%)', '#ffffff', '#00e5ff', '<span style="font-weight:800;font-size:1.2rem;">neon</span>');
+    if (/next/.test(n)) return B('next', 'Next', 'linear-gradient(135deg,#1a1a1a 0%,#000 100%)', '#00ff5f', '#00ff5f', '<span style="font-weight:900;font-size:1.2rem;color:#00ff5f;">next</span>');
+    return null;
+  },
+
+  _renderBankCard(a, preview = false) {
+    const brand = this._bankBrand(a.name);
+    const color = a.color || '#8b5cf6';
+    const bg = brand ? brand.bg : `linear-gradient(135deg, ${color} 0%, ${color}aa 45%, #120f1e 100%)`;
+    const fg = brand ? brand.fg : '#ffffff';
+    const typeLabel = a.type === 'cartao' ? 'Crédito' : a.type === 'carteira' ? 'Reserva' : 'Conta';
+    const logo = brand ? brand.logo : `<span style="font-weight:800;font-size:1.05rem;">${a.name || 'Seu banco'}</span>`;
+    return `
+      <div class="kh-bank-card" style="background:${bg};color:${fg};">
+        <div class="kh-bank-card-shine"></div>
+        <div class="kh-bank-card-top">
+          <div class="kh-bank-logo">${logo}</div>
+          ${preview ? `<span class="kh-bank-type">${typeLabel}</span>` : `
+            <div style="display:flex;gap:2px;">
+              <button class="kh-bank-btn" onclick="Finances.openAccountModal('${a.id}')" title="Editar">${Utils.icons.edit}</button>
+              <button class="kh-bank-btn" onclick="Finances.deleteAccount('${a.id}')" title="Excluir">${Utils.icons.trash}</button>
+            </div>
+          `}
+        </div>
+        <div class="kh-bank-chip">
+          <svg viewBox="0 0 40 30" width="36" height="27"><rect x="1" y="1" width="38" height="28" rx="5" fill="#e8c76a" stroke="#b8962e"/><path d="M1 10h12M1 20h12M27 10h12M27 20h12M13 1v28M27 1v28" stroke="#b8962e" stroke-width="1.2" fill="none"/></svg>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.75;"><path d="M8.5 16.5a5 5 0 0 0 0-9"/><path d="M12 19a9 9 0 0 0 0-14"/><path d="M5 14a1.5 1.5 0 0 0 0-4"/></svg>
+        </div>
+        <div class="kh-bank-card-bottom">
+          <div>
+            <div class="kh-bank-label">${typeLabel === 'Crédito' ? 'Limite disponível' : 'Saldo disponível'}</div>
+            <div class="kh-bank-balance">${Utils.formatCurrency(a.balance || 0)}</div>
+          </div>
+          <div class="kh-bank-name">${brand ? brand.label : (a.name || '')}</div>
+        </div>
+      </div>
+    `;
+  },
+
+  previewAccount() {
+    const box = document.getElementById('acc-preview');
+    if (!box) return;
+    box.innerHTML = this._renderBankCard({
+      name: document.getElementById('acc-name')?.value || '',
+      type: document.getElementById('acc-type')?.value || 'conta',
+      balance: parseFloat(document.getElementById('acc-balance')?.value) || 0,
+      color: document.getElementById('acc-color')?.value || '#8b5cf6'
+    }, true);
   },
 
   closeAccountModal() {
@@ -936,6 +1192,7 @@ const Finances = {
     document.querySelectorAll('.acc-color-chip').forEach(el => {
       el.classList.toggle('active', el.dataset.val === color);
     });
+    this.previewAccount();
   },
 
   saveAccount() {
@@ -958,11 +1215,59 @@ const Finances = {
     });
   },
 
-  openLoanModal() {
-    document.getElementById('loan-borrower').value = '';
-    document.getElementById('loan-principal').value = '';
-    document.getElementById('loan-rate').value = '20';
-    document.getElementById('loan-due').value = Utils.today();
+  _compressImage(file, maxW, cb) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL('image/jpeg', 0.75));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  },
+
+  _setLoanImage(kind, src) {
+    const inp = document.getElementById(kind === 'photo' ? 'loan-photo' : 'loan-receipt');
+    const prev = document.getElementById(kind === 'photo' ? 'loan-photo-preview' : 'loan-receipt-preview');
+    const ph = document.getElementById(kind === 'photo' ? 'loan-photo-ph' : 'loan-receipt-ph');
+    if (inp) inp.value = src || '';
+    if (prev) { prev.src = src || ''; prev.style.display = src ? 'block' : 'none'; }
+    if (ph) ph.style.display = src ? 'none' : '';
+  },
+
+  pickLoanImage(input, kind) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    this._compressImage(file, kind === 'photo' ? 320 : 900, (data) => this._setLoanImage(kind, data));
+  },
+
+  viewLoanImage(id, kind) {
+    const l = Store.finances.getLoans().find(x => x.id === id);
+    const src = l ? (kind === 'photo' ? l.photo : l.receipt) : '';
+    if (!src) return;
+    document.getElementById('fin-image-viewer-title').textContent = kind === 'photo' ? l.borrower : `Comprovante — ${l.borrower}`;
+    document.getElementById('fin-image-viewer-img').src = src;
+    document.getElementById('fin-image-viewer').classList.add('active');
+  },
+
+  openLoanModal(editId = null) {
+    const l = editId ? Store.finances.getLoans().find(x => x.id === editId) : null;
+    document.getElementById('loan-edit-id').value = l ? l.id : '';
+    document.getElementById('loan-borrower').value = l ? l.borrower : '';
+    document.getElementById('loan-phone').value = l ? (l.phone || '') : '';
+    document.getElementById('loan-principal').value = l ? l.principal : '';
+    document.getElementById('loan-rate').value = l ? (l.rate || 0) : '20';
+    document.getElementById('loan-date').value = l ? (l.borrowedDate || Utils.today()) : Utils.today();
+    document.getElementById('loan-due').value = l ? (l.dueDate || Utils.today()) : Utils.today();
+    document.getElementById('loan-notes').value = l ? (l.notes || '') : '';
+    this._setLoanImage('photo', l ? (l.photo || '') : '');
+    this._setLoanImage('receipt', l ? (l.receipt || '') : '');
     this.updateLoanPreview();
     document.getElementById('loan-modal').classList.add('active');
   },
@@ -992,18 +1297,341 @@ const Finances = {
       return;
     }
     const profit = principal * (rate / 100);
+    const editId = document.getElementById('loan-edit-id')?.value || '';
+    const existing = editId ? Store.finances.getLoans().find(x => x.id === editId) : null;
     Store.finances.saveLoan({
+      id: editId || undefined,
       borrower,
+      phone: (document.getElementById('loan-phone')?.value || '').trim(),
       principal,
       rate,
       profit,
       totalReturn: principal + profit,
+      borrowedDate: document.getElementById('loan-date')?.value || Utils.today(),
       dueDate,
-      paid: false
+      notes: (document.getElementById('loan-notes')?.value || '').trim(),
+      photo: document.getElementById('loan-photo')?.value || '',
+      receipt: document.getElementById('loan-receipt')?.value || '',
+      paid: existing ? !!existing.paid : false
     });
     this.closeLoanModal();
-    Utils.toast('Empréstimo registrado!', 'success');
+    Utils.toast(editId ? 'Empréstimo atualizado!' : 'Empréstimo registrado!', 'success');
     App.renderCurrentPage();
+  },
+
+  // ============ INVESTIMENTOS ============
+  _investTypes() {
+    return [
+      { id: 'cdb', label: 'CDB', color: '#a855f7' },
+      { id: 'caixinha', label: 'Caixinha', color: '#34d399' },
+      { id: 'tesouro', label: 'Tesouro', color: '#38bdf8' },
+      { id: 'fundos', label: 'Fundos', color: '#fbbf24' },
+      { id: 'poupanca', label: 'Poupança', color: '#94a3b8' },
+      { id: 'lci', label: 'LCI/LCA', color: '#2dd4bf' },
+      { id: 'acoes', label: 'Ações/FII', color: '#f472b6' },
+      { id: 'cripto', label: 'Cripto', color: '#fb923c' }
+    ];
+  },
+
+  _investType(id) {
+    return this._investTypes().find(t => t.id === id) || { id, label: id || 'Outro', color: '#94a3b8' };
+  },
+
+  _monthsBetween(fromIso, to = new Date()) {
+    if (!fromIso) return 0;
+    const d = new Date(fromIso + 'T12:00:00');
+    return Math.max(0, (to - d) / (30.44 * 86400000));
+  },
+
+  _investValue(inv) {
+    const mRate = Math.pow(1 + (Number(inv.rate) || 0) / 100, 1 / 12) - 1;
+    let value = 0, net = 0, deposited = 0, withdrawn = 0;
+    (inv.movements || []).forEach(m => {
+      const f = Math.pow(1 + mRate, this._monthsBetween(m.date));
+      if (m.type === 'saque') { value -= m.amount * f; net -= m.amount; withdrawn += m.amount; }
+      else { value += m.amount * f; net += m.amount; deposited += m.amount; }
+    });
+    value = Math.max(0, value);
+    return { value, net, deposited, withdrawn, profit: value - net, mRate };
+  },
+
+  _investSummary() {
+    const list = (Store.finances.getInvestments ? Store.finances.getInvestments() : []).map(i => {
+      const v = this._investValue(i);
+      return { ...i, _current: v.value, _net: v.net, _profit: v.profit, _dep: v.deposited, _wd: v.withdrawn, _mRate: v.mRate };
+    });
+    const current = list.reduce((s, i) => s + i._current, 0);
+    const net = list.reduce((s, i) => s + i._net, 0);
+    const profit = current - net;
+    const withdrawn = list.reduce((s, i) => s + i._wd, 0);
+    const monthlyYield = list.reduce((s, i) => s + i._current * i._mRate, 0);
+    return { list, current, net, profit, withdrawn, monthlyYield, yieldPct: net > 0 ? (profit / net) * 100 : 0 };
+  },
+
+  _renderInvestments() {
+    const s = this._investSummary();
+    return `
+      <div class="kh-telemetry-bar stagger">
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Patrimônio</span>${Utils.icon('finances')}</div>
+          <div class="kh-telemetry-val">${Utils.formatCurrency(s.current)}</div>
+          <div class="kh-telemetry-sub">${s.list.length} investimento(s)</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Rendimento</span>${Utils.icon('trendUp')}</div>
+          <div class="kh-telemetry-val" style="color:${s.profit >= 0 ? '#34d399' : '#f87171'};">${s.yieldPct >= 0 ? '+' : ''}${s.yieldPct.toFixed(2).replace('.', ',')}%</div>
+          <div class="kh-telemetry-sub">${Utils.formatCurrency(s.profit)} de lucro</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Juros / mês</span>${Utils.icon('zap')}</div>
+          <div class="kh-telemetry-val" style="color:#fbbf24;">${Utils.formatCurrency(s.monthlyYield)}</div>
+          <div class="kh-telemetry-sub">Estimativa atual</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Sacado</span>${Utils.icon('trendDown')}</div>
+          <div class="kh-telemetry-val" style="color:#f87171;">${Utils.formatCurrency(s.withdrawn)}</div>
+          <div class="kh-telemetry-sub">Total resgatado</div>
+        </div>
+      </div>
+
+      ${s.list.length === 0 ? `
+        <div class="kh-hero-panel">
+          <div class="kh-empty-box">
+            <div class="kh-squircle emerald">${Utils.icons.trendUp}</div>
+            <div style="font-weight:700;color:#fff;">Comece sua carteira de investimentos</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);max-width:320px;">Registre CDB, caixinhas, Tesouro, fundos ou poupança. O Korhaven calcula o rendimento e o Haven passa a conhecer seus investimentos.</div>
+            <button class="btn btn-sm btn-primary" onclick="Finances.openInvestModal()">+ Novo Investimento</button>
+          </div>
+        </div>
+      ` : `
+        <div class="kh-finance-hero">
+          <div class="kh-hero-panel">
+            <div class="card-header" style="padding:0 0 12px 0;border-bottom:1px solid rgba(255,255,255,0.06);margin-bottom:12px;">
+              <div>
+                <h3 class="card-title">Aportes vs Saques</h3>
+                <p style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Quanto você investiu e resgatou por mês</p>
+              </div>
+            </div>
+            <div style="height:200px;"><canvas id="invest-flow-chart"></canvas></div>
+          </div>
+          <div class="kh-hero-panel">
+            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:10px;">Distribuição da Carteira</div>
+            <div style="height:190px;"><canvas id="invest-alloc-chart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="kh-invest-grid">
+          ${s.list.map(i => {
+            const t = this._investType(i.type);
+            const pct = i.target > 0 ? Math.min(100, Math.round((i._current / i.target) * 100)) : 0;
+            const yPct = i._net > 0 ? (i._profit / i._net) * 100 : 0;
+            return `
+              <div class="kh-invest-card" style="--inv-c:${t.color};">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <span class="kh-invest-tag">${t.label}</span>
+                    <div style="font-weight:700;color:#fff;font-size:0.98rem;margin-top:6px;">${i.name}</div>
+                    <div style="font-size:0.74rem;color:var(--text-muted);">${i.institution || 'Instituição não informada'} · ${String(i.rate || 0).replace('.', ',')}% a.a.</div>
+                  </div>
+                  <div style="display:flex;gap:2px;">
+                    <button class="btn btn-icon btn-ghost sm" onclick="Finances.openInvestModal('${i.id}')" title="Editar">${Utils.icons.edit}</button>
+                    <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteInvestment('${i.id}')" title="Excluir">${Utils.icons.trash}</button>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:10px;">
+                  <div style="font-size:1.4rem;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;">${Utils.formatCurrency(i._current)}</div>
+                  <div style="font-size:0.78rem;font-weight:700;color:${yPct >= 0 ? '#34d399' : '#f87171'};">${yPct >= 0 ? '+' : ''}${yPct.toFixed(2).replace('.', ',')}%</div>
+                </div>
+                ${i.target > 0 ? `
+                  <div style="margin-top:8px;">
+                    <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--text-muted);margin-bottom:4px;"><span>Meta ${Utils.formatCurrency(i.target)}</span><span>${pct}%</span></div>
+                    <div class="progress-bar" style="height:6px;"><div class="progress-bar-fill" style="width:${pct}%;background:${t.color};"></div></div>
+                  </div>
+                ` : ''}
+                <div class="kh-loan-grid" style="margin-top:10px;">
+                  <div><span>Investido</span><strong>${Utils.formatCurrency(i._dep)}</strong></div>
+                  <div><span>Sacado</span><strong style="color:#f87171;">${Utils.formatCurrency(i._wd)}</strong></div>
+                  <div><span>Lucro</span><strong style="color:#34d399;">${Utils.formatCurrency(i._profit)}</strong></div>
+                  <div><span>Aporte/mês</span><strong>${Utils.formatCurrency(i.monthly || 0)}</strong></div>
+                </div>
+                <div style="display:flex;gap:8px;margin-top:12px;">
+                  <button class="btn btn-sm btn-primary" style="flex:1;" onclick="Finances.openMovement('${i.id}','aporte')">+ Aporte</button>
+                  <button class="btn btn-sm btn-secondary" style="flex:1;" onclick="Finances.openMovement('${i.id}','saque')">Saque</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+  },
+
+  setInvestType(id) {
+    const inp = document.getElementById('inv-type');
+    if (inp) inp.value = id;
+    document.querySelectorAll('.kh-inv-type').forEach(el => el.classList.toggle('active', el.dataset.val === id));
+    const rateEl = document.getElementById('inv-rate');
+    const defaults = { cdb: 12, caixinha: 11.5, tesouro: 11, fundos: 10, poupanca: 6.2, lci: 10.5, acoes: 12, cripto: 15 };
+    if (rateEl && !rateEl.value) rateEl.value = defaults[id] || '';
+    this.updateInvestPreview();
+  },
+
+  openInvestModal(editId = null) {
+    const i = editId ? Store.finances.getInvestments().find(x => x.id === editId) : null;
+    document.getElementById('invest-modal-title').textContent = i ? 'Editar Investimento' : 'Novo Investimento';
+    document.getElementById('inv-edit-id').value = i ? i.id : '';
+    document.getElementById('inv-name').value = i ? i.name : '';
+    document.getElementById('inv-amount').value = i ? '' : '';
+    document.getElementById('inv-amount').placeholder = i ? 'Use + Aporte no card' : '0,00';
+    document.getElementById('inv-amount').disabled = !!i;
+    document.getElementById('inv-target').value = i ? (i.target || '') : '';
+    document.getElementById('inv-rate').value = i ? (i.rate || '') : '';
+    document.getElementById('inv-monthly').value = i ? (i.monthly || '') : '';
+    document.getElementById('inv-institution').value = i ? (i.institution || '') : '';
+    document.getElementById('inv-date').value = i ? (i.startDate || Utils.today()) : Utils.today();
+    this.setInvestType(i ? (i.type || 'cdb') : 'cdb');
+    this.updateInvestPreview();
+    document.getElementById('invest-modal').classList.add('active');
+  },
+
+  closeInvestModal() {
+    document.getElementById('invest-modal').classList.remove('active');
+  },
+
+  updateInvestPreview() {
+    const editId = document.getElementById('inv-edit-id')?.value;
+    const existing = editId ? Store.finances.getInvestments().find(x => x.id === editId) : null;
+    const base = existing ? this._investValue(existing).value : (parseFloat(document.getElementById('inv-amount')?.value) || 0);
+    const rate = parseFloat(document.getElementById('inv-rate')?.value) || 0;
+    const monthly = parseFloat(document.getElementById('inv-monthly')?.value) || 0;
+    const target = parseFloat(document.getElementById('inv-target')?.value) || 0;
+    const mRate = Math.pow(1 + rate / 100, 1 / 12) - 1;
+    let v = base, invested = base;
+    for (let m = 0; m < 12; m++) { v = v * (1 + mRate) + monthly; invested += monthly; }
+    let eta = '—';
+    if (target > 0) {
+      let x = base, months = 0;
+      while (x < target && months < 600 && (monthly > 0 || mRate > 0) && x + monthly > 0) { x = x * (1 + mRate) + monthly; months++; }
+      if (x >= target) eta = months <= 0 ? 'Já atingida' : months < 12 ? `${months} meses` : `${(months / 12).toFixed(1).replace('.', ',')} anos`;
+    }
+    const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    set('inv-proj-total', Utils.formatCurrency(v));
+    set('inv-proj-profit', '+' + Utils.formatCurrency(v - invested));
+    set('inv-proj-month', Utils.formatCurrency(base * mRate));
+    set('inv-proj-eta', eta);
+  },
+
+  saveInvestment() {
+    const editId = document.getElementById('inv-edit-id').value;
+    const name = (document.getElementById('inv-name').value || '').trim();
+    const amount = parseFloat(document.getElementById('inv-amount').value) || 0;
+    if (!name) { Utils.toast('Dê um nome ao investimento.', 'warning'); return; }
+    if (!editId && amount <= 0) { Utils.toast('Informe quanto vai investir.', 'warning'); return; }
+    const date = document.getElementById('inv-date').value || Utils.today();
+    const existing = editId ? Store.finances.getInvestments().find(x => x.id === editId) : null;
+    Store.finances.saveInvestment({
+      id: editId || undefined,
+      name,
+      type: document.getElementById('inv-type').value || 'cdb',
+      institution: (document.getElementById('inv-institution').value || '').trim(),
+      rate: parseFloat(document.getElementById('inv-rate').value) || 0,
+      target: parseFloat(document.getElementById('inv-target').value) || 0,
+      monthly: parseFloat(document.getElementById('inv-monthly').value) || 0,
+      startDate: existing ? existing.startDate : date,
+      movements: existing ? existing.movements : [{ type: 'aporte', amount, date }]
+    });
+    this.closeInvestModal();
+    Utils.toast(editId ? 'Investimento atualizado!' : 'Investimento registrado!', 'success');
+    App.renderCurrentPage();
+  },
+
+  deleteInvestment(id) {
+    Utils.confirm('Excluir este investimento e seu histórico?', () => {
+      Store.finances.deleteInvestment(id);
+      App.renderCurrentPage();
+    });
+  },
+
+  setMoveType(type) {
+    document.getElementById('inv-move-type').value = type;
+    document.getElementById('inv-move-title').textContent = type === 'saque' ? 'Registrar Saque' : 'Novo Aporte';
+    document.getElementById('inv-move-btn-aporte').className = `kh-seg-btn ${type === 'aporte' ? 'active-income' : ''}`;
+    document.getElementById('inv-move-btn-saque').className = `kh-seg-btn ${type === 'saque' ? 'active-expense' : ''}`;
+  },
+
+  openMovement(id, type) {
+    document.getElementById('inv-move-id').value = id;
+    document.getElementById('inv-move-amount').value = '';
+    document.getElementById('inv-move-date').value = Utils.today();
+    this.setMoveType(type);
+    document.getElementById('invest-move-modal').classList.add('active');
+  },
+
+  saveMovement() {
+    const id = document.getElementById('inv-move-id').value;
+    const amount = parseFloat(document.getElementById('inv-move-amount').value) || 0;
+    if (amount <= 0) { Utils.toast('Informe o valor.', 'warning'); return; }
+    const inv = Store.finances.getInvestments().find(x => x.id === id);
+    if (!inv) return;
+    const movements = [...(inv.movements || []), { type: document.getElementById('inv-move-type').value, amount, date: document.getElementById('inv-move-date').value || Utils.today() }];
+    Store.finances.saveInvestment({ id, movements });
+    document.getElementById('invest-move-modal').classList.remove('active');
+    Utils.toast('Movimentação registrada!', 'success');
+    App.renderCurrentPage();
+  },
+
+  _renderInvestCharts() {
+    const s = this._investSummary();
+    if (s.list.length === 0) return;
+    const flow = document.getElementById('invest-flow-chart');
+    if (flow) {
+      const months = [];
+      const now = new Date();
+      for (let k = 5; k >= 0; k--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - k, 1);
+        months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+      }
+      const all = s.list.flatMap(i => i.movements || []);
+      const dep = months.map(m => all.filter(x => x.type !== 'saque' && (x.date || '').startsWith(m)).reduce((a, x) => a + x.amount, 0));
+      const wd = months.map(m => all.filter(x => x.type === 'saque' && (x.date || '').startsWith(m)).reduce((a, x) => a + x.amount, 0));
+      if (window._invFlowChart) window._invFlowChart.destroy();
+      window._invFlowChart = new Chart(flow, {
+        type: 'bar',
+        data: {
+          labels: months.map(m => Utils.months[parseInt(m.split('-')[1], 10) - 1]),
+          datasets: [
+            { label: 'Aportes', data: dep, backgroundColor: '#34d399', borderRadius: 6 },
+            { label: 'Saques', data: wd, backgroundColor: '#f87171', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#e2e8f0', usePointStyle: true } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', callback: v => 'R$' + v } }
+          }
+        }
+      });
+    }
+    const alloc = document.getElementById('invest-alloc-chart');
+    if (alloc) {
+      const byType = {};
+      s.list.forEach(i => { byType[i.type] = (byType[i.type] || 0) + i._current; });
+      const keys = Object.keys(byType);
+      if (window._invAllocChart) window._invAllocChart.destroy();
+      window._invAllocChart = new Chart(alloc, {
+        type: 'doughnut',
+        data: {
+          labels: keys.map(k => this._investType(k).label),
+          datasets: [{ data: keys.map(k => Math.round(byType[k] * 100) / 100), backgroundColor: keys.map(k => this._investType(k).color), borderWidth: 0 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '66%',
+          plugins: { legend: { position: 'right', labels: { color: '#cbd5e1', usePointStyle: true, font: { size: 11 } } } }
+        }
+      });
+    }
   },
 
   toggleLoanPaid(id) {
@@ -1041,7 +1669,7 @@ const Finances = {
         labels,
         datasets: [
           { label: 'Receitas', data: incomeData, borderColor: '#34d399', backgroundColor: 'rgba(52, 211, 153, 0.14)', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 4 },
-          { label: 'Despesas', data: expenseData, borderColor: '#a855f7', backgroundColor: 'rgba(168, 85, 247, 0.14)', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 4 }
+          { label: 'Despesas', data: expenseData, borderColor: '#f87171', backgroundColor: 'rgba(248, 113, 113, 0.14)', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 4 }
         ]
       },
       options: {

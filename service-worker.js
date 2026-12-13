@@ -1,5 +1,5 @@
 // KORHAVEN — Service Worker
-const CACHE_NAME = 'korhaven-v6.33';
+const CACHE_NAME = 'korhaven-v6.34';
 
 const PRECACHE_ASSETS = [
   './',
@@ -114,25 +114,31 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  const dedupTag = data.tag || `kh_${String(data.title || 'alert').slice(0, 24)}_${Math.floor(Date.now() / 120000)}`;
-  const options = {
-    body: data.body,
-    icon: 'assets/icon-192.png',
-    badge: 'assets/icon-192.png',
-    vibrate: [100, 50, 100],
-    tag: dedupTag,
-    renotify: true,
-    data: {
-      url: data.url || './',
-      noteId: data.noteId || null,
-      speakTitle: data.title || 'Korhaven',
-      speakBody: data.body || ''
-    }
-  };
-
-  event.waitUntil(
-    self.registration.showNotification(data.title || 'Korhaven', options)
-  );
+  event.waitUntil((async () => {
+    // Deduplicação forte: se já existe notificação com o mesmo título/corpo nos últimos minutos, substitui em vez de empilhar
+    let tag = data.tag || '';
+    try {
+      const existing = await self.registration.getNotifications();
+      const same = existing.find(n => n.title === (data.title || 'Korhaven') && (n.body || '') === (data.body || ''));
+      if (same && same.tag) tag = same.tag;
+    } catch (e) {}
+    if (!tag) tag = `kh_${String(data.title || 'alert').slice(0, 32)}`;
+    const options = {
+      body: data.body,
+      icon: 'assets/icon-192.png',
+      badge: 'assets/icon-192.png',
+      vibrate: [100, 50, 100],
+      tag,
+      renotify: false,
+      data: {
+        url: data.url || './',
+        noteId: data.noteId || null,
+        speakTitle: data.title || 'Korhaven',
+        speakBody: data.body || ''
+      }
+    };
+    return self.registration.showNotification(data.title || 'Korhaven', options);
+  })());
 });
 
 // Notification click

@@ -70,7 +70,7 @@ const Notes = {
         <div class="page-header" style="flex-wrap: wrap; gap: var(--space-4);">
           <div class="page-header-left">
             <h1 class="page-title">Anotações</h1>
-            <p class="page-subtitle">Anotações fixas, diárias com prazos e ofertas prolongadas</p>
+            <p class="page-subtitle">Caderno organizado por notas Mensais, Diárias e Anotações livres</p>
           </div>
           <div class="page-header-right" style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
             <button class="btn btn-primary" onclick="Notes.openModal()">
@@ -79,67 +79,72 @@ const Notes = {
           </div>
         </div>
 
-        <!-- Abas por Tipo de Anotação (Segmented Pills) -->
-        <div style="margin-bottom: var(--space-4);">
-          <div class="notes-type-tabs">
-            <div class="notes-type-tab-item ${this._typeFilter === 'all' ? 'active' : ''}" onclick="Notes.setTypeFilter('all')">
-              <span>Todas</span>
-              <span class="tab-counter">${counts.all}</span>
-            </div>
-            <div class="notes-type-tab-item ${this._typeFilter === 'fixa' ? 'active' : ''}" onclick="Notes.setTypeFilter('fixa')">
-              <span style="display:inline-flex;align-items:center;gap:5px;">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
-                Fixas
+        <!-- Destaque dos Tipos de Anotação com Contadores Separados -->
+        <div class="kh-notes-type-grid">
+          <button type="button" class="kh-notes-type-card ${this._typeFilter === 'all' ? 'active' : ''}" onclick="Notes.setTypeFilter('all')">
+            <div class="kh-ntc-top">
+              <span class="kh-ntc-icon all">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
               </span>
-              <span class="tab-counter">${counts.fixa}</span>
+              <span class="kh-ntc-num">${counts.all}</span>
             </div>
-            <div class="notes-type-tab-item ${this._typeFilter === 'diaria' ? 'active' : ''}" onclick="Notes.setTypeFilter('diaria')">
-              <span style="display:inline-flex;align-items:center;gap:5px;">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                Diárias
+            <span class="kh-ntc-label">Todas</span>
+          </button>
+
+          <button type="button" class="kh-notes-type-card mensal ${this._typeFilter === 'fixa' ? 'active' : ''}" onclick="Notes.setTypeFilter('fixa')">
+            <div class="kh-ntc-top">
+              <span class="kh-ntc-icon mensal">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               </span>
-              <span class="tab-counter">${counts.diaria}</span>
+              <span class="kh-ntc-num">${counts.fixa}</span>
             </div>
-            <div class="notes-type-tab-item ${this._typeFilter === 'prolongada' ? 'active' : ''}" onclick="Notes.setTypeFilter('prolongada')">
-              <span style="display:inline-flex;align-items:center;gap:5px;">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-                Prolongadas
+            <span class="kh-ntc-label">Mensal</span>
+          </button>
+
+          <button type="button" class="kh-notes-type-card diaria ${this._typeFilter === 'diaria' ? 'active' : ''}" onclick="Notes.setTypeFilter('diaria')">
+            <div class="kh-ntc-top">
+              <span class="kh-ntc-icon diaria">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
               </span>
-              <span class="tab-counter">${counts.prolongada}</span>
+              <span class="kh-ntc-num">${counts.diaria}</span>
             </div>
-            <div class="notes-type-tab-item ${this._typeFilter === 'expiradas' ? 'active' : ''}" onclick="Notes.setTypeFilter('expiradas')">
-              <span style="display:inline-flex;align-items:center;gap:5px;">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-                Expiradas
+            <span class="kh-ntc-label">Diária</span>
+          </button>
+
+          <button type="button" class="kh-notes-type-card livre ${this._typeFilter === 'prolongada' ? 'active' : ''}" onclick="Notes.setTypeFilter('prolongada')">
+            <div class="kh-ntc-top">
+              <span class="kh-ntc-icon livre">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               </span>
-              <span class="tab-counter">${counts.expiradas}</span>
+              <span class="kh-ntc-num">${counts.prolongada}</span>
             </div>
-          </div>
+            <span class="kh-ntc-label">Anotações</span>
+          </button>
+
+          <button type="button" class="kh-notes-type-card expiradas ${this._typeFilter === 'expiradas' ? 'active' : ''}" onclick="Notes.setTypeFilter('expiradas')">
+            <div class="kh-ntc-top">
+              <span class="kh-ntc-icon expiradas">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              </span>
+              <span class="kh-ntc-num">${counts.expiradas}</span>
+            </div>
+            <span class="kh-ntc-label">Expiradas</span>
+          </button>
         </div>
 
-        <!-- Barra Secundária: Categorias & Busca Rápida -->
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-6); flex-wrap: wrap;">
-          <div class="tabs" style="overflow-x: auto; max-width: 100%; white-space: nowrap; scrollbar-width: none;">
-            <div class="tab-item ${this._categoryFilter === 'all' ? 'active' : ''}" onclick="Notes.setCategoryFilter('all')">Todas Categorias</div>
-            ${categories.map(cat => `
-              <div class="tab-item ${this._categoryFilter === cat ? 'active' : ''}" onclick="Notes.setCategoryFilter('${cat}')">${cat}</div>
-            `).join('')}
-            <div class="tab-item" onclick="Notes.promptAddCategory()" style="color: var(--accent); font-weight: 600;">+ Nova Categoria</div>
-          </div>
-          
-          <div style="position: relative; min-width: 220px; flex-grow: 1; max-width: 320px;">
-            <input type="text" class="form-input" style="padding-left: 36px; padding-top: 6px; padding-bottom: 6px; font-size: 0.85rem;" 
-                   placeholder="Buscar anotação..." value="${this._searchQuery}" oninput="Notes.handleSearch(this.value)">
-            <svg style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted);" 
-                 width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-          </div>
+        <!-- Barra de Busca Limpa -->
+        <div style="margin-bottom: var(--space-5); max-width: 420px; position: relative;">
+          <input type="text" class="form-input" style="padding-left: 38px; font-size: 0.88rem;" 
+                 placeholder="Buscar por título ou texto no caderno..." value="${this._searchQuery}" oninput="Notes.handleSearch(this.value)">
+          <svg style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted);" 
+               width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
         </div>
 
-        <!-- Grid de Anotações -->
+        <!-- Grid de Folhas de Caderno -->
         ${filtered.length > 0 ? `
-          <div class="notes-grid stagger">
+          <div class="kh-notebook-grid stagger">
             ${filtered.map(n => this.renderNoteCard(n)).join('')}
           </div>
         ` : `
@@ -149,17 +154,17 @@ const Notes = {
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               </div>
               <h3 class="empty-state-title">
-                ${this._typeFilter === 'expiradas' ? 'Nenhuma anotação expirada' : 'Nenhuma anotação encontrada'}
+                ${this._typeFilter === 'expiradas' ? 'Nenhuma anotação expirada' : 'Nenhuma folha no caderno'}
               </h3>
               <p class="empty-state-text" style="max-width: 440px; margin: 0 auto var(--space-4);">
                 ${this._typeFilter === 'expiradas' 
-                  ? 'Anotações diárias cujo prazo vencer aparecerão automaticamente nesta categoria.' 
-                  : 'Crie uma nova anotação fixa, diária ou prolongada para começar a organizar suas ideias e metas.'}
+                  ? 'Anotações diárias cujo prazo vencer aparecerão automaticamente aqui.' 
+                  : 'Crie uma folha Mensal, Diária ou uma Anotação livre com texto e imagens.'}
               </p>
               ${this._typeFilter !== 'expiradas' ? `
                 <div class="kh-pill-group" style="margin-top: 4px;">
                   <button class="btn btn-primary" onclick="Notes.openModal()">
-                    ${Utils.icon('plus')} Criar Anotação Agora
+                    ${Utils.icon('plus')} Criar Anotação
                   </button>
                 </div>
               ` : ''}
@@ -172,7 +177,7 @@ const Notes = {
       <!-- MODAL DE CRIAÇÃO / EDIÇÃO DE ANOTAÇÃO        -->
       <!-- ============================================ -->
       <div class="modal-overlay" id="note-modal">
-        <div class="modal" style="max-width: 640px;">
+        <div class="modal" style="max-width: 600px;">
           <div class="modal-header">
             <div class="kh-modal-title-wrap">
               <span class="kh-modal-icon-badge">
@@ -185,63 +190,56 @@ const Notes = {
           <div class="modal-body">
             <input type="hidden" id="note-edit-id" value="">
 
-            <!-- Seletor dos 3 Tipos de Anotação -->
+            <!-- Seletor dos 3 Tipos Simplificados -->
             <label class="form-label" style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent);">
-              Tipo de Anotação
+              Tipo de Folha
             </label>
             <div class="modal-note-type-selector">
               <button type="button" class="modal-type-btn ${this._modalSelectedType === 'fixa' ? 'active' : ''}" 
                       id="type-btn-fixa" onclick="Notes.setModalType('fixa')">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
-                <span>Fixa</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span>Mensal</span>
               </button>
               <button type="button" class="modal-type-btn ${this._modalSelectedType === 'diaria' ? 'active' : ''}" 
                       id="type-btn-diaria" onclick="Notes.setModalType('diaria')">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 <span>Diária</span>
               </button>
               <button type="button" class="modal-type-btn ${this._modalSelectedType === 'prolongada' ? 'active' : ''}" 
                       id="type-btn-prolongada" onclick="Notes.setModalType('prolongada')">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-                <span>Prolongada</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                <span>Anotações</span>
               </button>
             </div>
 
             <!-- TÍTULO (Comum a todos) -->
             <div class="form-group">
-              <label class="form-label">Título da Anotação <span style="color: var(--danger);">*</span></label>
-              <input type="text" class="form-input" id="note-title" placeholder="Ex: Regras de Ouro, Fechar Projeto, Oferta X...">
+              <label class="form-label">Título <span style="color: var(--danger);">*</span></label>
+              <input type="text" class="form-input" id="note-title" placeholder="Ex: Planejamento de Abril, Compromisso de Hoje, Ideias...">
             </div>
 
-            <!-- CATEGORIA (Comum a todos) -->
-            <div class="form-group">
-              <label class="form-label">Categoria</label>
-              <select class="form-input" id="note-category">
-                ${categories.map(cat => `<option value="${cat}">${cat}</option>`).join('')}
-              </select>
-            </div>
+            <!-- CATEGORIA (Oculta / opcional simplificada) -->
+            <input type="hidden" id="note-category" value="Geral">
 
             <!-- ===================================== -->
-            <!-- CAMPOS ESPECÍFICOS: ANOTAÇÃO FIXA     -->
+            <!-- CAMPOS ESPECÍFICOS: MENSAL (fixa)     -->
             <!-- ===================================== -->
             <div id="fields-type-fixa" style="display: ${this._modalSelectedType === 'fixa' ? 'block' : 'none'};">
-              <!-- Upload de Imagem para Bater o Olho e Entender -->
               <div class="form-group">
                 <label class="form-label" style="display: flex; align-items: center; justify-content: space-between;">
-                  <span>Imagem de Destaque (Visual rápido)</span>
-                  <span style="font-size: 0.75rem; color: var(--accent);">Bata o olho e entenda</span>
+                  <span>Imagem na Folha (opcional)</span>
+                  <span style="font-size: 0.72rem; color: var(--accent);">Aparece direto no card</span>
                 </label>
                 
                 <div class="image-upload-zone" onclick="document.getElementById('note-file-input').click()">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
                     <circle cx="8.5" cy="8.5" r="1.5"></circle>
                     <polyline points="21 15 16 10 5 21"></polyline>
                   </svg>
-                  <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">
-                    Clique para escolher imagem ou tirar foto no celular
+                  <div style="font-size: 0.86rem; font-weight: 600; color: var(--text-primary);">
+                    Escolher imagem da galeria ou câmera
                   </div>
-                  <div class="form-hint" style="margin-top: 0;">JPG, PNG, WebP do seu computador ou smartphone</div>
                 </div>
                 <input type="file" id="note-file-input" accept="image/*" style="display: none;" onchange="Notes.handleFileSelect(event)">
 
@@ -251,22 +249,20 @@ const Notes = {
                 </div>
 
                 <div style="margin-top: var(--space-2);">
-                  <input type="url" class="form-input" id="note-image-url-input" placeholder="Ou se preferir, cole o link direto da imagem aqui..." oninput="Notes.handleUrlInput(this.value)">
+                  <input type="url" class="form-input" id="note-image-url-input" placeholder="Ou cole o link direto de uma imagem..." oninput="Notes.handleUrlInput(this.value)">
                 </div>
               </div>
 
-              <!-- Descrição -->
               <div class="form-group">
-                <label class="form-label">Descrição da Anotação Fixa</label>
-                <textarea class="form-input" id="note-content-fixa" rows="5" placeholder="Escreva a descrição, regras ou pontos-chave que você sempre quer ver..."></textarea>
+                <label class="form-label">Planejamento / Pontos do Mês</label>
+                <textarea class="form-input" id="note-content-fixa" rows="5" placeholder="Escreva os focos, compromissos ou lembretes importantes deste mês..."></textarea>
               </div>
 
-              <!-- Notificação da Fixa -->
               <div class="form-group" style="background: rgba(168, 85, 247, 0.04); border: 1px solid rgba(168, 85, 247, 0.2); padding: var(--space-4); border-radius: var(--radius-md);">
                 <div style="display: flex; align-items: center; justify-content: space-between;">
                   <label class="form-label" style="margin-bottom: 0; cursor: pointer; display: flex; align-items: center; gap: 8px;" onclick="document.getElementById('fixa-notify-toggle').click()">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                    <span style="font-weight: 700; color: var(--text-primary);">Notificar no celular?</span>
+                    <span style="font-weight: 700; color: var(--text-primary);">Agendar lembrete no celular?</span>
                   </label>
                   <input type="checkbox" id="fixa-notify-toggle" onchange="Notes.toggleFixaNotifyFields(this.checked)" style="width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer;">
                 </div>
@@ -274,7 +270,7 @@ const Notes = {
                 <div id="fixa-notify-fields" style="display: none; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid rgba(255,255,255,0.08);">
                   <div class="form-row">
                     <div class="form-group">
-                      <label class="form-label">Data para Notificação</label>
+                      <label class="form-label">Data</label>
                       <div class="korhaven-picker-trigger" onclick="Picker.openDate('fixa-notify-date')">
                         <div class="trigger-icon">
                           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -296,19 +292,18 @@ const Notes = {
                   </div>
                   <div class="form-group" style="margin-bottom: 0;">
                     <label class="form-label">Mensagem do Alerta (Opcional)</label>
-                    <input type="text" class="form-input" id="fixa-notify-msg" placeholder="Ex: Hora de revisar as anotações fixas!">
+                    <input type="text" class="form-input" id="fixa-notify-msg" placeholder="Ex: Revisar planejamento do mês">
                   </div>
                 </div>
               </div>
             </div>
 
             <!-- ===================================== -->
-            <!-- CAMPOS ESPECÍFICOS: ANOTAÇÃO DIÁRIA   -->
+            <!-- CAMPOS ESPECÍFICOS: DIÁRIA            -->
             <!-- ===================================== -->
             <div id="fields-type-diaria" style="display: ${this._modalSelectedType === 'diaria' ? 'block' : 'none'};">
-              <!-- Nível de Importância -->
               <div class="form-group">
-                <label class="form-label">Grau de Importância</label>
+                <label class="form-label">Prioridade</label>
                 <div class="importance-selector-grid">
                   <button type="button" class="importance-opt-btn ${this._modalImportance === 'normal' ? 'active' : ''}" 
                           data-imp="normal" onclick="Notes.setModalImportance('normal')">
@@ -323,15 +318,14 @@ const Notes = {
                   <button type="button" class="importance-opt-btn ${this._modalImportance === 'super' ? 'active' : ''}" 
                           data-imp="super" onclick="Notes.setModalImportance('super')">
                     <span class="kh-dot red"></span>
-                    <span>Super Importante</span>
+                    <span>Urgente</span>
                   </button>
                 </div>
               </div>
 
-              <!-- Horário e Data da Anotação Diária -->
               <div class="form-row">
                 <div class="form-group">
-                  <label class="form-label">Horário do Dia</label>
+                  <label class="form-label">Horário</label>
                   <div class="korhaven-picker-trigger" onclick="Picker.openTime('diaria-time')">
                     <div class="trigger-icon">
                       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
@@ -341,7 +335,7 @@ const Notes = {
                   </div>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Data de Realização</label>
+                  <label class="form-label">Data</label>
                   <div class="korhaven-picker-trigger" onclick="Picker.openDate('diaria-date')">
                     <div class="trigger-icon">
                       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -352,17 +346,13 @@ const Notes = {
                 </div>
               </div>
 
-              <!-- PRAZO DA ANOTAÇÃO (Com Auto-Expiração) -->
-              <div class="form-group" style="background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.3); padding: var(--space-4); border-radius: var(--radius-md);">
+              <div class="form-group" style="background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.28); padding: var(--space-4); border-radius: var(--radius-md);">
                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: var(--space-2);">
-                  <span style="font-size: 1.2rem;">⏳</span>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#c4b5fd" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                   <label class="form-label" style="margin-bottom: 0; font-weight: 700; color: #c4b5fd;">
-                    Definir Prazo Limite (Auto-Expiração)
+                    Prazo Limite (Auto-Expiração)
                   </label>
                 </div>
-                <p style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: var(--space-3); line-height: 1.4;">
-                  Ao vencer este prazo, a anotação se apagará da lista ativa e irá automaticamente para a categoria <strong>Expiradas / Histórico</strong>.
-                </p>
                 <div class="form-row">
                   <div class="form-group" style="margin-bottom: 0;">
                     <label class="form-label">Data do Prazo</label>
@@ -387,16 +377,14 @@ const Notes = {
                 </div>
               </div>
 
-              <!-- Notificação & Edição de Mensagem do App -->
               <div class="form-group" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); padding: var(--space-4); border-radius: var(--radius-md);">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2);">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
                   <label class="form-label" style="margin-bottom: 0; cursor: pointer; display: flex; align-items: center; gap: 8px;" onclick="document.getElementById('diaria-notify-toggle').click()">
-                    <span style="font-size: 1.2rem;">📲</span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                     <span style="font-weight: 700; color: var(--text-primary);">Notificar no Celular</span>
                   </label>
                   <input type="checkbox" id="diaria-notify-toggle" checked onchange="Notes.toggleDiariaNotifyFields(this.checked)" style="width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer;">
                 </div>
-                <div class="form-hint">Receba o alerta na tela do smartphone com o texto exato que desejar.</div>
 
                 <div id="diaria-notify-fields" style="margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border);">
                   <div class="form-row">
@@ -422,109 +410,60 @@ const Notes = {
                     </div>
                   </div>
                   <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label">Mensagem da Notificação do App</label>
-                    <input type="text" class="form-input" id="diaria-notify-msg" placeholder="Ex: Atenção! Concluir tarefa super importante até o fim do dia!">
-                    <div class="form-hint">Este texto aparecerá na barra de notificações do seu celular.</div>
+                    <label class="form-label">Mensagem da Notificação</label>
+                    <input type="text" class="form-input" id="diaria-notify-msg" placeholder="Ex: Concluir tarefa importante de hoje">
                   </div>
                 </div>
               </div>
 
-              <!-- Anotações do Dia -->
               <div class="form-group">
-                <label class="form-label">Anotações / Detalhes</label>
-                <textarea class="form-input" id="note-content-diaria" rows="5" placeholder="Escreva os detalhes, tarefas ou instruções do dia..."></textarea>
+                <label class="form-label">Detalhes do Dia</label>
+                <textarea class="form-input" id="note-content-diaria" rows="5" placeholder="Escreva os detalhes, passos ou observações do dia..."></textarea>
               </div>
             </div>
 
             <!-- ===================================== -->
-            <!-- CAMPOS ESPECÍFICOS: ANOTAÇÃO PROLONGADA -->
+            <!-- CAMPOS ESPECÍFICOS: ANOTAÇÕES LIVRES  -->
             <!-- ===================================== -->
             <div id="fields-type-prolongada" style="display: ${this._modalSelectedType === 'prolongada' ? 'block' : 'none'};">
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label">Link do Anúncio (FB Ads Library) (Opcional)</label>
-                  <input type="url" class="form-input" id="prolongada-ad-url" placeholder="https://www.facebook.com/ads/library/...">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Link do Site / Oferta (Destino) (Opcional)</label>
-                  <input type="url" class="form-input" id="prolongada-url" placeholder="https://...">
-                </div>
-              </div>
-
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label">Data de Observação (Opcional)</label>
-                  <div class="korhaven-picker-trigger" onclick="Picker.openDate('prolongada-obs-date')">
-                    <div class="trigger-icon">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                    </div>
-                    <span class="trigger-value" id="prolongada-obs-date-display">15/11/2026</span>
-                    <input type="hidden" id="prolongada-obs-date" value="2026-11-15">
+              <div class="form-group">
+                <label class="form-label">Anexar Imagem na Folha (opcional)</label>
+                <div class="image-upload-zone" onclick="document.getElementById('prolongada-file-input').click()">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <polyline points="21 15 16 10 5 21"></polyline>
+                  </svg>
+                  <div style="font-size: 0.86rem; font-weight: 600; color: var(--text-primary);">
+                    Subir imagem ou foto para esta anotação
                   </div>
                 </div>
-                <div class="form-group">
-                  <label class="form-label">Ticket (Preço)</label>
-                  <select class="form-input" id="prolongada-ticket">
-                    <option value="">Não classificar</option>
-                    <option value="Low Ticket">Low Ticket</option>
-                    <option value="Mid Ticket">Mid Ticket</option>
-                    <option value="High Ticket">High Ticket</option>
-                  </select>
-                </div>
+                <input type="file" id="prolongada-file-input" accept="image/*" style="display: none;" onchange="Notes.handleFileSelect(event)">
               </div>
 
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label">Formato</label>
-                  <select class="form-input" id="prolongada-format">
-                    <option value="">Não classificar</option>
-                    <option value="VSL">VSL</option>
-                    <option value="Página de Vendas">Página de Vendas</option>
-                    <option value="Quiz">Quiz</option>
-                    <option value="X1 (WhatsApp)">X1 (WhatsApp)</option>
-                    <option value="Advertorial">Advertorial</option>
-                    <option value="Outro">Outro</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Upload de Imagem do Anúncio</label>
-                  <button type="button" class="btn btn-secondary" style="width: 100%; justify-content: center; gap: 6px;" onclick="document.getElementById('prolongada-file-input').click()">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                    Subir Imagem do Dispositivo
-                  </button>
-                  <input type="file" id="prolongada-file-input" accept="image/*" style="display: none;" onchange="Notes.handleFileSelect(event)">
-                </div>
-              </div>
-
-              <!-- Preview e URL Imagem Prolongada -->
               <div id="prolongada-img-preview-container" class="image-upload-preview-box" style="display: none;">
                 <img id="prolongada-img-preview-element" src="" alt="Preview">
                 <button type="button" class="remove-btn" title="Remover imagem" onclick="Notes.removeSelectedImage()">✕</button>
               </div>
 
               <div class="form-group">
-                <label class="form-label">Ou Cole a URL da Imagem do Anúncio (Opcional)</label>
-                <input type="url" class="form-input" id="prolongada-img-url" placeholder="Cole o link da imagem aqui..." oninput="Notes.handleUrlInput(this.value)">
+                <input type="url" class="form-input" id="prolongada-img-url" placeholder="Ou cole a URL da imagem (opcional)..." oninput="Notes.handleUrlInput(this.value)">
               </div>
 
               <div class="form-group">
-                <label class="form-label">Anotações / Copy</label>
-                <textarea class="form-input" id="note-content-prolongada" rows="6" placeholder="Cole aqui a copy, detalhes da oferta, promessa, ganchos ou suas ideias..."></textarea>
+                <label class="form-label">Conteúdo da Anotação</label>
+                <textarea class="form-input" id="note-content-prolongada" rows="6" placeholder="Escreva livremente suas ideias, estudos, resumos ou listas..."></textarea>
               </div>
 
-              <!-- Lembrete Prolongada -->
-              <div class="form-group" style="margin-top: var(--space-4); border-top: 1px solid var(--border); padding-top: var(--space-4);">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-2);">
+              <!-- Lembrete opcional -->
+              <div class="form-group" style="margin-top: var(--space-3); border-top: 1px solid var(--border); padding-top: var(--space-3);">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
                   <label class="form-label" style="margin-bottom: 0; display: flex; align-items: center; gap: var(--space-2); cursor: pointer;" onclick="document.getElementById('prolongada-notify-toggle').click()">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                    </svg>
-                    Lembrete / Notificação (Reunião, Prazo ou Compromisso)
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--accent)" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    Agendar lembrete (opcional)
                   </label>
                   <input type="checkbox" id="prolongada-notify-toggle" onchange="Notes.toggleProlongadaNotifyFields(this.checked)" style="width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer;">
                 </div>
-                <div class="form-hint">Receba um alerta na barra de notificações com data, horário e mensagem personalizada.</div>
 
                 <div id="prolongada-notify-fields" style="display: none; margin-top: var(--space-3); background: rgba(255,255,255,0.03); padding: var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border);">
                   <div class="form-row">
@@ -550,8 +489,8 @@ const Notes = {
                     </div>
                   </div>
                   <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label">Como a notificação vai aparecer no celular?</label>
-                    <input type="text" class="form-input" id="prolongada-notify-message" placeholder="Ex: Analisar métricas desta oferta hoje!">
+                    <label class="form-label">Mensagem da Notificação</label>
+                    <input type="text" class="form-input" id="prolongada-notify-message" placeholder="Ex: Revisar esta anotação">
                   </div>
                 </div>
               </div>
@@ -560,7 +499,7 @@ const Notes = {
           </div>
           <div class="modal-footer">
             <button class="btn btn-secondary" onclick="Notes.closeModal()">Cancelar</button>
-            <button class="btn btn-primary" onclick="Notes.saveFromModal()">Salvar Anotação</button>
+            <button class="btn btn-primary" onclick="Notes.saveFromModal()">Salvar Folha</button>
           </div>
         </div>
       </div>
@@ -577,161 +516,101 @@ const Notes = {
   },
 
   // ============================================
-  // RENDERIZAÇÃO DOS CARDS POR TIPO
+  // RENDERIZAÇÃO EM FOLHA DE CADERNO
   // ============================================
   renderNoteCard(n) {
     const isExpired = !!n.expired || n.category === 'Expiradas';
     const type = n.type || 'prolongada';
 
-    // Determina badge do tipo
-    let typeBadgeHtml = '';
-    let cardClass = 'note-card';
-
+    let typeLabel = 'Anotação';
+    let typeCls = 'livre';
     if (isExpired) {
-      cardClass += ' card-expirada';
-      typeBadgeHtml = `<span class="badge-note-type badge-note-expirada">⚠️ Expirada</span>`;
+      typeLabel = 'Expirada';
+      typeCls = 'expirada';
     } else if (type === 'fixa') {
-      cardClass += ' card-fixa';
-      typeBadgeHtml = `<span class="badge-note-type badge-note-fixa">📌 Anotação Fixa</span>`;
+      typeLabel = 'Mensal';
+      typeCls = 'mensal';
     } else if (type === 'diaria') {
-      const isSuper = n.importance === 'super';
-      cardClass += isSuper ? ' card-diaria card-diaria-super' : ' card-diaria';
-      typeBadgeHtml = `<span class="badge-note-type badge-note-diaria">📅 Anotação Diária</span>`;
-    } else {
-      cardClass += ' card-prolongada';
-      typeBadgeHtml = `<span class="badge-note-type badge-note-prolongada">📈 Prolongada</span>`;
+      typeLabel = 'Diária';
+      typeCls = 'diaria';
     }
 
-    // Importância (para diária)
     let importanceBadge = '';
     if (type === 'diaria') {
       if (n.importance === 'super') {
-        importanceBadge = `<span class="importance-tag importance-super">🔴 Super Importante</span>`;
+        importanceBadge = `<span class="kh-nb-pill red"><span class="kh-dot red"></span>Urgente</span>`;
       } else if (n.importance === 'importante') {
-        importanceBadge = `<span class="importance-tag importance-importante">🟡 Importante</span>`;
+        importanceBadge = `<span class="kh-nb-pill amber"><span class="kh-dot amber"></span>Importante</span>`;
       } else {
-        importanceBadge = `<span class="importance-tag importance-normal">🟢 Normal</span>`;
+        importanceBadge = `<span class="kh-nb-pill green"><span class="kh-dot green"></span>Normal</span>`;
       }
     }
 
-    // Prazo e Horário
     let deadlineHtml = '';
     if (type === 'diaria' && n.deadlineDate) {
       const dlTime = n.deadlineTime || '23:59';
       const deadlineObj = new Date(`${n.deadlineDate}T${dlTime}:00`);
-      const now = new Date();
-      const diffMs = deadlineObj - now;
+      const diffMs = deadlineObj - new Date();
       const hoursLeft = Math.floor(diffMs / (1000 * 60 * 60));
-
-      if (isExpired || diffMs <= 0) {
-        deadlineHtml = `
-          <div class="note-deadline-box expired">
-            <span>⚠️ Prazo Vencido (${Utils.formatDate(n.deadlineDate)} às ${dlTime})</span>
-          </div>
-        `;
-      } else if (hoursLeft < 12) {
-        deadlineHtml = `
-          <div class="note-deadline-box urgent">
-            <span>⏳ Expira em breve: ${hoursLeft <= 1 ? 'Menos de 1h' : `${hoursLeft} horas`} (${dlTime})</span>
-          </div>
-        `;
-      } else {
-        deadlineHtml = `
-          <div class="note-deadline-box active-countdown">
-            <span>⏳ Prazo: ${Utils.formatDate(n.deadlineDate)} às ${dlTime}</span>
-          </div>
-        `;
-      }
+      const dlCls = (isExpired || diffMs <= 0) ? 'expired' : (hoursLeft < 12 ? 'urgent' : 'active-countdown');
+      const dlText = (isExpired || diffMs <= 0)
+        ? `Prazo vencido (${Utils.formatDate(n.deadlineDate)} às ${dlTime})`
+        : (hoursLeft < 12 ? `Expira em ${hoursLeft <= 1 ? 'menos de 1h' : `${hoursLeft}h`} (${dlTime})` : `Prazo: ${Utils.formatDate(n.deadlineDate)} às ${dlTime}`);
+      deadlineHtml = `<div class="note-deadline-box ${dlCls}"><span>${dlText}</span></div>`;
     }
 
-    // Imagem da anotação (especialmente para Fixa onde é destaque)
     const imgUrl = n.imageUrl || '';
-    const imageHtml = imgUrl ? `
-      <div class="note-card-img-wrap" onclick="Notes.openFichario('${n.id}')" title="Clique para abrir fichário">
-        <img src="${imgUrl}" alt="${n.title}" referrerpolicy="no-referrer" loading="lazy">
-      </div>
-    ` : '';
+    const dateLabel = n.date ? Utils.formatDate(n.date) : (n.createdAt ? Utils.formatDate(n.createdAt) : '');
 
     return `
-      <div class="${cardClass}">
-        <!-- Topo do Card: Badges -->
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap;">
-          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-            ${typeBadgeHtml}
-            ${importanceBadge}
+      <article class="kh-notebook-card ${typeCls}">
+        <div class="kh-nb-holes" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="kh-nb-sheet">
+          <div class="kh-nb-head">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="kh-nb-type ${typeCls}">${typeLabel}</span>
+              ${importanceBadge}
+            </div>
+            <span class="kh-nb-date">${dateLabel}${n.time ? ` · ${n.time}` : ''}</span>
           </div>
-          <span class="tag" style="font-size: 0.7rem; background: rgba(255,255,255,0.05);">${n.category}</span>
-        </div>
 
-        <!-- Imagem se houver -->
-        ${imageHtml}
+          <h3 class="kh-nb-title" onclick="Notes.openFichario('${n.id}')">${n.title}</h3>
 
-        <!-- Título -->
-        <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); cursor: pointer; line-height: 1.3;" 
-            onclick="Notes.openFichario('${n.id}')">
-          ${n.title}
-        </h3>
+          ${imgUrl ? `
+            <div class="kh-nb-photo" onclick="Notes.openFichario('${n.id}')">
+              <img src="${imgUrl}" alt="${n.title}" referrerpolicy="no-referrer" loading="lazy">
+            </div>
+          ` : ''}
 
-        <!-- Prazos e Lembretes -->
-        ${deadlineHtml}
+          ${deadlineHtml}
 
-        ${n.time ? `
-          <div style="font-size: 0.8rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 5px;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            <span>Horário: <strong>${n.time}</strong></span>
+          ${n.reminder && n.reminder.enabled ? `
+            <div class="kh-nb-reminder">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span>Alerta ${Utils.formatDate(n.reminder.date)} às ${n.reminder.time}</span>
+            </div>
+          ` : ''}
+
+          <div class="kh-nb-lines" onclick="Notes.openFichario('${n.id}')">
+            <p>${n.content || ''}</p>
           </div>
-        ` : ''}
 
-        ${n.reminder && n.reminder.enabled ? `
-          <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 8px; font-size: 0.78rem; color: var(--accent);">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-            <span>Alerta: ${Utils.formatDate(n.reminder.date)} às ${n.reminder.time} ${n.reminder.message ? `— "${n.reminder.message}"` : ''}</span>
-          </div>
-        ` : ''}
-
-        <!-- Detalhes de Oferta FB Ads (se Prolongada) -->
-        ${type === 'prolongada' ? `
-          <div style="display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem;">
-            ${n.url ? `<div><span style="color: var(--text-muted); font-size: 0.7rem; text-transform: uppercase; font-weight: bold;">Site:</span> <a href="${n.url}" target="_blank" style="color: var(--accent); text-decoration: underline; word-break: break-all;">${n.url}</a></div>` : ''}
-            ${n.adUrl ? `<div><span style="color: var(--text-muted); font-size: 0.7rem; text-transform: uppercase; font-weight: bold;">FB Ads:</span> <a href="${n.adUrl}" target="_blank" style="color: var(--accent); text-decoration: underline; word-break: break-all;">${n.adUrl}</a></div>` : ''}
-            ${n.observationDate ? `
-              <div style="display: inline-flex; align-items: center; gap: 6px; color: var(--warning); font-size: 0.8rem; font-weight: 600;">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                <span>${Math.max(0, Math.floor((new Date() - new Date(n.observationDate)) / (1000 * 60 * 60 * 24)))} dias observando</span>
-              </div>
-            ` : ''}
-          </div>
-        ` : ''}
-
-        <!-- Texto / Descrição (Truncado para visualização agradável) -->
-        <p style="font-size: 0.9rem; color: var(--text-secondary); opacity: 0.9; white-space: pre-wrap; flex-grow: 1; line-height: 1.5; margin: var(--space-1) 0; max-height: 120px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;">
-          ${n.content}
-        </p>
-
-        <!-- Tags e Rodapé com Ações -->
-        <div style="margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap;">
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <button class="btn btn-secondary sm" onclick="Notes.openFichario('${n.id}')" style="font-size: 0.78rem; padding: 4px 10px; gap: 5px;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-              Ver Fichário
+          <div class="kh-nb-foot">
+            <button class="btn btn-secondary sm" onclick="Notes.openFichario('${n.id}')" style="font-size:0.76rem;padding:4px 10px;">
+              Abrir folha
             </button>
             ${isExpired ? `
-              <button class="btn sm" onclick="Notes.promptReactivate('${n.id}')" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; font-size: 0.78rem; padding: 4px 10px;">
-                🔄 Reativar
+              <button class="btn sm" onclick="Notes.promptReactivate('${n.id}')" style="background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);font-size:0.76rem;padding:4px 10px;">
+                Reativar
               </button>
             ` : ''}
-          </div>
-
-          <div style="display: flex; align-items: center; gap: 4px;">
-            <button class="btn btn-icon btn-ghost sm" title="Editar" onclick="Notes.openModal('${n.id}')">
-              ${Utils.icons.edit}
-            </button>
-            <button class="btn btn-icon btn-ghost sm" title="Excluir" onclick="Notes.confirmDelete('${n.id}')">
-              ${Utils.icons.trash}
-            </button>
+            <div style="display:flex;align-items:center;gap:4px;margin-left:auto;">
+              <button class="btn btn-icon btn-ghost sm" title="Editar" onclick="Notes.openModal('${n.id}')">${Utils.icons.edit}</button>
+              <button class="btn btn-icon btn-ghost sm" title="Excluir" onclick="Notes.confirmDelete('${n.id}')">${Utils.icons.trash}</button>
+            </div>
           </div>
         </div>
-      </div>
+      </article>
     `;
   },
 
@@ -753,18 +632,16 @@ const Notes = {
     const isExpired = !!n.expired || n.category === 'Expiradas';
     const type = n.type || 'prolongada';
 
-    let typeTitle = 'Anotação Prolongada';
-    let typeIcon = '📈';
+    let typeTitle = 'Anotações';
+    let typeIcon = '';
     let typeColor = '#10b981';
 
     if (type === 'fixa') {
-      typeTitle = 'Anotação Fixa';
-      typeIcon = '📌';
+      typeTitle = 'Mensal';
       typeColor = '#a855f7';
     } else if (type === 'diaria') {
-      typeTitle = 'Anotação Diária';
-      typeIcon = '📅';
-      typeColor = '#8b5cf6';
+      typeTitle = 'Diária';
+      typeColor = '#38bdf8';
     }
 
     let importanceTag = '';
@@ -1196,13 +1073,9 @@ ${n.content || 'Nenhuma descrição adicionada.'}
         Picker.setTrigger('diaria-notify-time', rem.time || '09:00', 'time');
         document.getElementById('diaria-notify-msg').value = n.notifyMessage || rem.message || '';
       } else {
-        // Prolongada
-        document.getElementById('prolongada-ad-url').value = n.adUrl || '';
-        document.getElementById('prolongada-url').value = n.url || '';
-        Picker.setTrigger('prolongada-obs-date', n.observationDate || localToday, 'date');
-        document.getElementById('prolongada-ticket').value = n.ticket || '';
-        document.getElementById('prolongada-format').value = n.format || '';
-        document.getElementById('prolongada-img-url').value = n.imageUrl && !n.imageUrl.startsWith('data:') ? n.imageUrl : '';
+        // Anotações livres (prolongada)
+        const elImgUrl = document.getElementById('prolongada-img-url');
+        if (elImgUrl) elImgUrl.value = n.imageUrl && !n.imageUrl.startsWith('data:') ? n.imageUrl : '';
         document.getElementById('note-content-prolongada').value = n.content || '';
 
         const rem = n.reminder || {};
@@ -1250,12 +1123,8 @@ ${n.content || 'Nenhuma descrição adicionada.'}
       document.getElementById('diaria-notify-msg').value = '';
       document.getElementById('note-content-diaria').value = '';
 
-      document.getElementById('prolongada-ad-url').value = '';
-      document.getElementById('prolongada-url').value = '';
-      Picker.setTrigger('prolongada-obs-date', localToday, 'date');
-      document.getElementById('prolongada-ticket').value = '';
-      document.getElementById('prolongada-format').value = '';
-      document.getElementById('prolongada-img-url').value = '';
+      const elImgUrl = document.getElementById('prolongada-img-url');
+      if (elImgUrl) elImgUrl.value = '';
       document.getElementById('note-content-prolongada').value = '';
       document.getElementById('prolongada-notify-toggle').checked = false;
       this.toggleProlongadaNotifyFields(false);
@@ -1350,19 +1219,14 @@ ${n.content || 'Nenhuma descrição adicionada.'}
         data.reminder = { enabled: false };
       }
     } else {
-      // Prolongada (Ofertas FB Ads)
+      // Anotações livres (prolongada)
       content = document.getElementById('note-content-prolongada').value.trim();
       if (!content) {
-        Utils.toast('O campo de anotações / copy não pode estar vazio.', 'warning');
+        Utils.toast('Escreva o conteúdo da anotação.', 'warning');
         return;
       }
       data.content = content;
-      data.ticket = document.getElementById('prolongada-ticket').value;
-      data.format = document.getElementById('prolongada-format').value;
-      data.adUrl = document.getElementById('prolongada-ad-url').value.trim();
-      data.url = document.getElementById('prolongada-url').value.trim();
-      data.observationDate = document.getElementById('prolongada-obs-date').value;
-      data.imageUrl = this._tempUploadedImage || document.getElementById('prolongada-img-url').value.trim();
+      data.imageUrl = this._tempUploadedImage || (document.getElementById('prolongada-img-url')?.value || '').trim();
 
       const notifyToggle = document.getElementById('prolongada-notify-toggle');
       if (notifyToggle && notifyToggle.checked) {

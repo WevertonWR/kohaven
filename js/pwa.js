@@ -197,6 +197,14 @@ const PWA = {
 
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
 
+    // Se o Push em 2º plano (servidor) estiver ativo, ele é o único responsável pelas notificações
+    // de hábitos/anotações — o app só mostra o aviso interno, evitando a notificação DUPLICADA.
+    try {
+      const pcfg = this.getPushConfig ? this.getPushConfig() : {};
+      const pushActive = !!(pcfg && pcfg.workerUrl && pcfg.lastSync && (Date.now() - Number(pcfg.lastSync)) < 3 * 86400000);
+      if (pushActive && tag && /^(habit_|note_)/.test(String(tag))) return;
+    } catch (e) {}
+
     const options = {
       body: body || 'Lembrete do seu Dashboard Korhaven',
       icon: 'assets/icon-192.png',

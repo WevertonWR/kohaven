@@ -424,6 +424,28 @@ const Store = {
       Store._set('bank_accounts', this.getAccounts().filter(a => a.id !== id));
     },
 
+    getInvestments() {
+      return Store._get('investments') || [];
+    },
+
+    saveInvestment(inv) {
+      const all = this.getInvestments();
+      if (inv.id) {
+        const idx = all.findIndex(i => i.id === inv.id);
+        if (idx !== -1) all[idx] = { ...all[idx], ...inv };
+      } else {
+        inv.id = Store._generateId();
+        inv.createdAt = new Date().toISOString();
+        all.push(inv);
+      }
+      Store._set('investments', all);
+      return inv;
+    },
+
+    deleteInvestment(id) {
+      Store._set('investments', this.getInvestments().filter(i => i.id !== id));
+    },
+
     getSavingGoals() {
       return Store._get('saving_goals') || [];
     },

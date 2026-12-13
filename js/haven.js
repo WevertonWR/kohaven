@@ -2471,6 +2471,17 @@ const Haven = {
       `);
     }
 
+    // Investimentos & Empréstimos
+    const investments = (Store.finances && Store.finances.getInvestments) ? Store.finances.getInvestments() : [];
+    if (investments.length > 0) {
+      const totalInv = investments.reduce((s, i) => s + (Number(i.current) || 0), 0);
+      lines.push(`INVESTIMENTOS (Total R$${totalInv.toFixed(2)}): ${investments.map(i => `${i.name} [${i.type || 'CDB'}${i.institution ? ' · ' + i.institution : ''}] R$${Number(i.current || 0).toFixed(2)} (${Number(i.yieldRate || 0)}% a.a.${i.target ? `, meta R$${Number(i.target).toFixed(0)}` : ''})`).join('; ')}`);
+    }
+    const loans = (Store.finances && Store.finances.getLoans) ? Store.finances.getLoans() : [];
+    if (loans.length > 0) {
+      lines.push(`EMPRÉSTIMOS: ${loans.map(l => `${l.person || 'Pessoa'} (R$${Number(l.amount || 0).toFixed(0)}, juros ${Number(l.interestRate || 0)}%, ${l.status === 'paid' ? 'quitado' : 'em aberto'}${l.dueDate ? ', vence ' + l.dueDate : ''})`).join('; ')}`);
+    }
+
     // Cofrinhos & Dívidas
     const savingGoals = Store.finances && Store.finances.getSavingGoals ? Store.finances.getSavingGoals() : [];
     if (savingGoals.length > 0) {
@@ -4616,6 +4627,17 @@ const HavenAI = {
       const totalBalance = totalInc - totalExp;
       const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${c}: R$${v.toFixed(0)}`);
       lines.push(`FINANÇAS: Saldo acumulado na conta R$${totalBalance.toFixed(2)} | Este mês: Receitas R$${inc.toFixed(2)}, Despesas R$${exp.toFixed(2)}, Saldo do mês R$${(inc - exp).toFixed(2)}${topCats.length ? ` (Maiores gastos: ${topCats.join(', ')})` : ''}`);
+    }
+
+    // Investimentos & Empréstimos
+    const investments = (Store.finances && Store.finances.getInvestments) ? Store.finances.getInvestments() : [];
+    if (investments.length > 0) {
+      const totalInv = investments.reduce((s, i) => s + (Number(i.current) || 0), 0);
+      lines.push(`INVESTIMENTOS (Total R$${totalInv.toFixed(2)}): ${investments.map(i => `${i.name} [${i.type || 'CDB'}${i.institution ? ' · ' + i.institution : ''}] R$${Number(i.current || 0).toFixed(2)} (${Number(i.yieldRate || 0)}% a.a.${i.target ? `, meta R$${Number(i.target).toFixed(0)}` : ''})`).join('; ')}`);
+    }
+    const loans = (Store.finances && Store.finances.getLoans) ? Store.finances.getLoans() : [];
+    if (loans.length > 0) {
+      lines.push(`EMPRÉSTIMOS: ${loans.map(l => `${l.person || 'Pessoa'} (R$${Number(l.amount || 0).toFixed(0)}, juros ${Number(l.interestRate || 0)}%, ${l.status === 'paid' ? 'quitado' : 'em aberto'}${l.dueDate ? ', vence ' + l.dueDate : ''})`).join('; ')}`);
     }
 
     // Cofrinhos & Dívidas
