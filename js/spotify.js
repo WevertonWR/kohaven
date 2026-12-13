@@ -211,12 +211,19 @@ const SpotifyBridge = {
     const url = q
       ? `https://open.spotify.com/search/${encodeURIComponent(q)}`
       : 'https://open.spotify.com';
-    window.open(url, '_blank', 'noopener,noreferrer');
+    let win = null;
+    try {
+      win = window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (e) {}
+    const blocked = !win;
     return {
       ok: true,
       mode: 'direct',
+      blocked,
       url,
-      message: q ? `Abri "${q}" no Spotify.` : 'Abri o Spotify.'
+      message: blocked
+        ? (q ? `Encontrei "${q}" no Spotify — toque no botão verde abaixo para abrir (o iPhone bloqueia abertura automática sem OAuth).` : 'Toque no botão verde abaixo para abrir o Spotify.')
+        : (q ? `Abri "${q}" no Spotify.` : 'Abri o Spotify.')
     };
   },
 

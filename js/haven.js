@@ -5560,9 +5560,15 @@ const HavenAI = {
       } else {
         res = await SpotifyBridge.playQuery(busca, acao === 'playlist');
       }
+      const spUrl = (res && res.url) ? res.url : (busca ? `https://open.spotify.com/search/${encodeURIComponent(busca)}` : 'https://open.spotify.com');
+      const spLabel = (res && res.title) ? res.title : (busca || acao);
+      const isDirectLink = !res || res.mode !== 'api';
+      const badgeHtml = isDirectLink
+        ? `<div style="margin-top:8px;"><a href="${Haven._escapeHtml(spUrl)}" target="_blank" rel="noopener noreferrer" class="haven-ai-action-chip" style="display:inline-flex;align-items:center;gap:8px;padding:8px 14px;background:rgba(29,185,84,0.18);border:1px solid rgba(29,185,84,0.55);color:#4ade80;text-decoration:none;font-weight:700;border-radius:12px;">▶ Abrir "${Haven._escapeHtml(spLabel)}" no Spotify ↗</a></div>`
+        : `<div class="haven-ai-action-chip" style="margin-top:8px;border-color:rgba(29,185,84,0.45);color:#4ade80;">▶ Tocando no Spotify: <strong>${Haven._escapeHtml(spLabel)}</strong></div>`;
       return {
         result: res || { ok: false, message: 'Não consegui acionar o Spotify.' },
-        badgeHtml: `<div class="haven-ai-action-chip" style="border-color:rgba(29,185,84,0.4);color:#4ade80;">Spotify: <strong>${Haven._escapeHtml(busca || acao)}</strong></div>`
+        badgeHtml
       };
     }
 
