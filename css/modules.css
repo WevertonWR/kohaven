@@ -4071,11 +4071,266 @@
 }
 .kh-loan-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+}
+.kh-loan-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.kh-loan-grid > div span {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+  font-weight: 600;
+}
+.kh-loan-grid > div strong {
+  font-size: 0.88rem;
+  color: #f8fafc;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================
+   FINTECH BALANCE GROWTH CARD (Img 2) &
+   GROUPED BORROWER CARDS + iPHONE GPU OPT
+   ============================================ */
+.kh-fintech-top-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 18px;
+}
+@media (max-width: 900px) {
+  .kh-fintech-top-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+.kh-balance-growth-card {
+  position: relative;
+  border-radius: 22px;
+  padding: 22px;
+  background:
+    radial-gradient(circle at 80% 10%, rgba(168, 85, 247, 0.22) 0%, transparent 55%),
+    linear-gradient(160deg, #171728 0%, #0d0e1a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 16px 34px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+.kh-bgc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kh-bgc-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #94a3b8;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.kh-bgc-value {
+  font-size: clamp(1.9rem, 4vw, 2.5rem);
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums;
+}
+.kh-bgc-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kh-bgc-delta.pos { color: #34d399; }
+.kh-bgc-delta.neg { color: #f87171; }
+.kh-bgc-pct { opacity: 0.85; font-weight: 600; }
+.kh-bgc-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #d8b4fe;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.32);
+}
+.kh-bgc-chart-wrap {
+  height: 150px;
+  width: 100%;
+}
+.kh-recent-tx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kh-recent-tx-list .kh-tx-row {
+  margin-bottom: 0;
+}
+.kh-tx-icon.kh-tx-brand {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+/* Grouped Borrowers Grid & Picker (Img 3 & Img 4) */
+.kh-borrower-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.kh-borrower-card {
+  padding: 16px;
+  border-radius: 16px;
+  background: #131320;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: 132px;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.kh-borrower-card:hover {
+  border-color: rgba(168, 85, 247, 0.45);
+  transform: translateY(-2px);
+}
+.kh-borrower-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.kh-borrower-name {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kh-borrower-sub {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+.kh-borrower-status {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.kh-borrower-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(0, 0, 0, 0.24);
+  background: rgba(0, 0, 0, 0.26);
+}
+.kh-borrower-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.kh-borrower-metrics span {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+  font-weight: 600;
+}
+.kh-borrower-metrics strong {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kh-borrower-picker {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.kh-borrower-picker::-webkit-scrollbar { display: none; }
+.kh-borrower-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.kh-borrower-chip.active {
+  background: rgba(168, 85, 247, 0.22);
+  border-color: #a855f7;
+  color: #ffffff;
+}
+.kh-bc-av {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(168, 85, 247, 0.3);
+  color: #e9d5ff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.kh-bc-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* iPhone / Mobile GPU Thermal Optimization — prevent backdrop-filter overheating */
+@media (max-width: 768px) {
+  .kh-loan-row,
+  .kh-borrower-card,
+  .kh-tx-row,
+  .kh-invest-card,
+  .kh-book-card,
+  .kh-notebook-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .kh-loan-row,
+  .kh-tx-row {
+    content-visibility: auto;
+    contain-intrinsic-size: 84px;
+  }
+  .kh-bank-card {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 22px rgba(0, 0, 0, 0.35);
+  }
 }
 .kh-loan-foot {
   display: flex;

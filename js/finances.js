@@ -296,6 +296,11 @@ const Finances = {
         </div>
       </div>
 
+      <!-- Borrower History Modal -->
+      <div class="modal-overlay" id="borrower-history-modal" onclick="if(event.target===this)Finances.closeBorrowerHistory()">
+        <div class="modal" style="max-width: 600px;" id="borrower-history-body"></div>
+      </div>
+
       <!-- Loan Modal -->
       <div class="modal-overlay" id="loan-modal">
         <div class="modal">
@@ -304,14 +309,16 @@ const Finances = {
               <span class="kh-modal-icon-badge">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
               </span>
-              <h3 class="modal-title">Novo Empréstimo</h3>
+              <h3 class="modal-title" id="loan-modal-title">Novo Empréstimo</h3>
             </div>
             <button class="modal-close" onclick="Finances.closeLoanModal()">${Utils.icons.x}</button>
           </div>
           <div class="modal-body">
             <input type="hidden" id="loan-edit-id" value="">
+            <input type="hidden" id="loan-borrower-id" value="">
             <input type="hidden" id="loan-photo" value="">
             <input type="hidden" id="loan-receipt" value="">
+            <div id="loan-saved-borrowers-wrap" style="margin-bottom:12px;"></div>
             <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;">
               <label class="kh-loan-avatar-pick" title="Foto de quem pegou">
                 <img id="loan-photo-preview" src="" alt="" style="display:none;">
@@ -473,6 +480,7 @@ const Finances = {
 
   afterRender() {
     if (this._view === 'overview') {
+      this._renderBalanceGrowthChart();
       this._renderExpenseChart();
       this._renderCashFlowChart();
     } else if (this._view === 'transactions') {
@@ -484,71 +492,113 @@ const Finances = {
     }
   },
 
-  _renderOverview(allTx, monthTx, income, expenses, savingGoals) {
-    // Category breakdown for this month
-    const expenseTx = monthTx.filter(t => t.type === 'expense');
-    const categoryTotals = {};
-    expenseTx.forEach(t => {
-      categoryTotals[t.category || 'Outros'] = (categoryTotals[t.category || 'Outros'] || 0) + t.amount;
+  _computeBalanceSeries(allTx) {
+    const accounts = Store.finances.getAccounts() || [];
+    const accountsTotal = accounts.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+    const months = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({
+        key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+        label: Utils.months[d.getMonth()].slice(0, 3).toUpperCase()
+      });
+    }
+    const netByMonth = months.map(m => {
+      const inc = allTx.filter(t => t.type === 'income' && t.date && t.date.startsWith(m.key)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const exp = allTx.filter(t => t.type === 'expense' && t.date && t.date.startsWith(m.key)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      return inc - exp;
     });
+    let running = 0;
+    const cumulative = netByMonth.map(v => {
+      running += v;
+      return running;
+    });
+    const currentTotal = accountsTotal > 0 ? accountsTotal : cumulative[cumulative.length - 1];
+    const offset = accountsTotal > 0 ? (accountsTotal - cumulative[cumulative.length - 1]) : 0;
+    const series = cumulative.map(v => Math.round((v + offset) * 100) / 100);
+    const prev = series.length >= 2 ? series[series.length - 2] : 0;
+    const diff = currentTotal - prev;
+    const pct = Math.abs(prev) > 0.01 ? (diff / Math.abs(prev)) * 100 : (diff > 0 ? 100 : 0);
+    return { months, series, currentTotal, diff, pct };
+  },
+
+  _renderOverview(allTx, monthTx, income, expenses, savingGoals) {
+    const bal = this._computeBalanceSeries(allTx);
+    const recentTx = [...allTx].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+    const accounts = Store.finances.getAccounts() || [];
 
     return `
-      <div class="grid-2" style="margin-bottom: var(--space-8);">
-        <!-- Cash Flow Chart -->
-        <div class="card card-degrade-escuro">
-          <div class="card-header">
-            <h3 class="card-title">Fluxo de Caixa</h3>
+      <!-- Saldo Total + Crescimento no Tempo (Ref Img 2) + Contas & Transações (Ref Img 1) -->
+      <div class="kh-fintech-top-grid" style="margin-bottom: var(--space-6);">
+        <!-- Balance Growth Card (Hushline Style) -->
+        <div class="kh-balance-growth-card">
+          <div class="kh-bgc-head">
+            <div>
+              <div class="kh-bgc-eyebrow">SALDO TOTAL</div>
+              <div class="kh-bgc-value">${Utils.formatCurrency(bal.currentTotal)}</div>
+              <div class="kh-bgc-delta ${bal.diff >= 0 ? 'pos' : 'neg'}">
+                <span>${bal.diff >= 0 ? '+' : ''}${Utils.formatCurrency(bal.diff)}</span>
+                <span class="kh-bgc-pct">(${bal.pct >= 0 ? '+' : ''}${bal.pct.toFixed(1)}%)</span>
+              </div>
+            </div>
+            <span class="kh-bgc-pill">6 meses</span>
           </div>
-          <div class="chart-container">
-            <canvas id="finance-cashflow-chart"></canvas>
+          <div class="kh-bgc-chart-wrap">
+            <canvas id="finance-balance-growth-chart"></canvas>
           </div>
         </div>
-        <!-- Expense Breakdown -->
-        <div class="card card-degrade-escuro">
+
+        <!-- Recent Transactions with App/Subscription Logos (Aura Bank Style) -->
+        <div class="card card-degrade-escuro" style="display:flex;flex-direction:column;">
           <div class="card-header">
-            <h3 class="card-title">Despesas por Categoria</h3>
+            <div>
+              <h3 class="card-title">Transações Recentes</h3>
+              <p style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Assinaturas e movimentações</p>
+            </div>
+            <span class="section-action" onclick="Finances.setView('transactions')">Ver tudo →</span>
           </div>
-          <div class="chart-container">
-            <canvas id="finance-expense-chart"></canvas>
+          <div class="kh-recent-tx-list">
+            ${recentTx.length > 0 ? recentTx.map(t => this._renderTxItem(t, false)).join('') : `
+              <div class="kh-empty-box" style="padding:24px 12px;">
+                <div style="font-weight:600;color:var(--text-primary);font-size:0.9rem;">Sem transações ainda</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);">Registre receitas ou assinaturas (Spotify, Netflix, iFood...) para vê-las com logo aqui.</div>
+                <button class="btn btn-sm btn-primary" onclick="Finances.openTxModal()">+ Nova Transação</button>
+              </div>
+            `}
           </div>
         </div>
       </div>
 
-      <!-- Contas Bancárias / Cartões + Metas de Poupança -->
-      <div class="grid-2-1">
+      <!-- Contas Bancárias / Cartões + Investimentos -->
+      <div class="grid-2-1" style="margin-bottom: var(--space-6);">
         <!-- Bank Accounts & Cards -->
         <div class="card card-degrade-escuro">
           <div class="card-header">
             <div>
               <h3 class="card-title">Contas & Cartões</h3>
               <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">
-                Total disponível: <strong style="color: #34d399;">${Utils.formatCurrency((Store.finances.getAccounts() || []).reduce((s, a) => s + (a.balance || 0), 0))}</strong>
+                Total disponível: <strong style="color: #34d399;">${Utils.formatCurrency(accounts.reduce((s, a) => s + (a.balance || 0), 0))}</strong>
               </p>
             </div>
             <button class="btn btn-sm btn-primary" onclick="Finances.openAccountModal()">
               ${Utils.icon('plus')} Adicionar
             </button>
           </div>
-          ${(() => {
-            const accounts = Store.finances.getAccounts();
-            if (accounts.length === 0) {
-              return `
-                <div class="kh-empty-box">
-                  <div class="kh-squircle violet">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                  </div>
-                  <div style="font-weight: 600; color: var(--text-primary); font-size: 0.92rem;">Nenhuma conta ou cartão cadastrado</div>
-                  <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 280px;">Adicione seus bancos e cartões para ver o saldo disponível de cada um em um só lugar.</div>
-                  <button class="btn btn-sm btn-primary" onclick="Finances.openAccountModal()">+ Cadastrar Conta / Cartão</button>
-                </div>
-              `;
-            }
-            return `
-              <div class="kh-bank-grid">
-                ${accounts.map(a => this._renderBankCard(a)).join('')}
+          ${accounts.length === 0 ? `
+            <div class="kh-empty-box">
+              <div class="kh-squircle violet">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
               </div>
-            `;
-          })()}
+              <div style="font-weight: 600; color: var(--text-primary); font-size: 0.92rem;">Nenhuma conta ou cartão cadastrado</div>
+              <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 280px;">Adicione seus bancos e cartões para ver o saldo disponível de cada um em um só lugar.</div>
+              <button class="btn btn-sm btn-primary" onclick="Finances.openAccountModal()">+ Cadastrar Conta / Cartão</button>
+            </div>
+          ` : `
+            <div class="kh-bank-grid">
+              ${accounts.map(a => this._renderBankCard(a)).join('')}
+            </div>
+          `}
         </div>
 
         <!-- Investments Snapshot -->
@@ -584,6 +634,27 @@ const Finances = {
           })()}
         </div>
       </div>
+
+      <div class="grid-2">
+        <!-- Cash Flow Chart -->
+        <div class="card card-degrade-escuro">
+          <div class="card-header">
+            <h3 class="card-title">Fluxo de Caixa</h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="finance-cashflow-chart"></canvas>
+          </div>
+        </div>
+        <!-- Expense Breakdown -->
+        <div class="card card-degrade-escuro">
+          <div class="card-header">
+            <h3 class="card-title">Despesas por Categoria</h3>
+          </div>
+          <div class="chart-container">
+            <canvas id="finance-expense-chart"></canvas>
+          </div>
+        </div>
+      </div>
     `;
   },
 
@@ -615,6 +686,98 @@ const Finances = {
     `;
   },
 
+  _normBorrowerKey(name) {
+    return String(name || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  },
+
+  _groupLoansByBorrower(loans) {
+    const savedBorrowers = (Store.finances.getBorrowers ? Store.finances.getBorrowers() : []);
+    const byKey = new Map();
+    const today = Utils.today();
+
+    // Seed with saved borrowers so even profile photo/phone are kept consistent
+    savedBorrowers.forEach(b => {
+      const key = this._normBorrowerKey(b.name);
+      if (!key) return;
+      byKey.set(key, {
+        key,
+        borrowerId: b.id,
+        name: b.name,
+        phone: b.phone || '',
+        photo: b.photo || '',
+        loans: [],
+        openCount: 0,
+        paidCount: 0,
+        overdueCount: 0,
+        totalPrincipal: 0,
+        openPrincipal: 0,
+        totalReturn: 0,
+        openReturn: 0,
+        totalProfit: 0,
+        nextDueDate: ''
+      });
+    });
+
+    loans.forEach(l => {
+      const rawName = String(l.borrower || 'Sem nome').trim();
+      const key = this._normBorrowerKey(rawName) || 'sem-nome';
+      let g = byKey.get(key);
+      if (!g) {
+        g = {
+          key,
+          borrowerId: l.borrowerId || '',
+          name: rawName,
+          phone: l.phone || '',
+          photo: l.photo || '',
+          loans: [],
+          openCount: 0,
+          paidCount: 0,
+          overdueCount: 0,
+          totalPrincipal: 0,
+          openPrincipal: 0,
+          totalReturn: 0,
+          openReturn: 0,
+          totalProfit: 0,
+          nextDueDate: ''
+        };
+        byKey.set(key, g);
+      }
+      // Prefer richer data (photo / phone / nicer capitalization)
+      if (!g.photo && l.photo) g.photo = l.photo;
+      if (!g.phone && l.phone) g.phone = l.phone;
+      g.loans.push(l);
+      const p = Number(l.principal) || 0;
+      const r = Number(l.totalReturn) || 0;
+      const pr = Number(l.profit) || 0;
+      g.totalPrincipal += p;
+      g.totalReturn += r;
+      g.totalProfit += pr;
+      if (l.paid) {
+        g.paidCount += 1;
+      } else {
+        g.openCount += 1;
+        g.openPrincipal += p;
+        g.openReturn += r;
+        if (l.dueDate && l.dueDate < today) g.overdueCount += 1;
+        if (l.dueDate && (!g.nextDueDate || l.dueDate < g.nextDueDate)) g.nextDueDate = l.dueDate;
+      }
+    });
+
+    // Only keep people who actually have loans, sorted by open/overdue first then openReturn desc
+    return Array.from(byKey.values())
+      .filter(g => g.loans.length > 0)
+      .sort((a, b) => {
+        if ((a.openCount > 0) !== (b.openCount > 0)) return a.openCount > 0 ? -1 : 1;
+        if ((a.overdueCount > 0) !== (b.overdueCount > 0)) return a.overdueCount > 0 ? -1 : 1;
+        return b.openReturn - a.openReturn;
+      });
+  },
+
   _renderLoans(loans) {
     const openLoans = loans.filter(l => !l.paid);
     const paidLoans = loans.filter(l => l.paid);
@@ -622,13 +785,14 @@ const Finances = {
     const totalRevenueAll = loans.reduce((s, l) => s + (l.totalReturn || 0), 0);
     const totalProfitOpen = openLoans.reduce((s, l) => s + (l.profit || 0), 0);
     const totalProfitPaid = paidLoans.reduce((s, l) => s + (l.profit || 0), 0);
+    const groups = this._groupLoansByBorrower(loans);
 
     return `
       <div class="kh-telemetry-bar stagger">
         <div class="kh-telemetry-cell">
           <div class="kh-telemetry-label"><span>Emprestado</span>${Utils.icon('finances')}</div>
           <div class="kh-telemetry-val">${Utils.formatCurrency(totalPrincipalOpen)}</div>
-          <div class="kh-telemetry-sub">${openLoans.length} em aberto</div>
+          <div class="kh-telemetry-sub">${openLoans.length} em aberto · ${groups.length} pessoa(s)</div>
         </div>
         <div class="kh-telemetry-cell">
           <div class="kh-telemetry-label"><span>Faturamento</span>${Utils.icon('trendUp')}</div>
@@ -650,12 +814,12 @@ const Finances = {
       <div class="kh-hero-panel" style="margin-bottom: var(--space-6);">
         <div class="card-header" style="padding: 0 0 var(--space-4) 0; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: var(--space-4);">
           <div>
-            <h3 class="card-title">Faturamento e Lucro dos Empréstimos</h3>
-            <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 2px;">Capital emprestado vs retorno total vs lucro líquido</p>
+            <h3 class="card-title">Total por Pessoa</h3>
+            <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 2px;">Soma consolidada de emprestado, faturamento e lucro de cada cliente</p>
           </div>
           <button class="btn btn-sm btn-primary" onclick="Finances.openLoanModal()">${Utils.icon('plus')} Novo</button>
         </div>
-        ${loans.length > 0 ? `
+        ${groups.length > 0 ? `
           <div class="chart-container" style="height: 220px;">
             <canvas id="finance-loans-chart"></canvas>
           </div>
@@ -672,44 +836,48 @@ const Finances = {
       <div class="card" style="margin-top: var(--space-5);">
         <div class="card-header">
           <div>
-            <h3 class="card-title">Quem está me devendo</h3>
-            <p style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">${loans.length} empréstimo(s) registrado(s)</p>
+            <h3 class="card-title">Clientes & Devedores</h3>
+            <p style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Toque em uma pessoa para abrir todo o histórico de empréstimos</p>
           </div>
         </div>
-        ${loans.length === 0 ? `<p style="font-size:0.84rem;color:var(--text-muted);padding:8px 0;">A lista aparece aqui assim que você registrar o primeiro empréstimo.</p>` : `
-          <div class="kh-loan-list">
-            ${[...loans].sort((a, b) => (a.paid === b.paid ? (a.dueDate || '').localeCompare(b.dueDate || '') : a.paid ? 1 : -1)).map(l => {
-              const overdue = !l.paid && l.dueDate && l.dueDate < Utils.today();
-              const status = l.paid ? { t: 'Pago', c: '#34d399', bg: 'rgba(52,211,153,0.14)' } : overdue ? { t: 'Atrasado', c: '#f87171', bg: 'rgba(248,113,113,0.14)' } : { t: 'Em aberto', c: '#fbbf24', bg: 'rgba(251,191,36,0.14)' };
-              const initials = String(l.borrower || '?').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+        ${groups.length === 0 ? `<p style="font-size:0.84rem;color:var(--text-muted);padding:8px 0;">A lista agrupada por pessoa aparece aqui assim que você registrar o primeiro empréstimo.</p>` : `
+          <div class="kh-borrower-grid">
+            ${groups.map(g => {
+              const initials = String(g.name || '?').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+              const status = g.openCount === 0
+                ? { t: 'Tudo quitado', c: '#34d399', bg: 'rgba(52,211,153,0.14)' }
+                : g.overdueCount > 0
+                  ? { t: `${g.overdueCount} atrasado(s)`, c: '#f87171', bg: 'rgba(248,113,113,0.14)' }
+                  : { t: `${g.openCount} em aberto`, c: '#fbbf24', bg: 'rgba(251,191,36,0.14)' };
+              const safeKey = encodeURIComponent(g.key);
               return `
-                <div class="kh-loan-row" style="border-color:${status.c}33;">
-                  <div class="kh-loan-head">
-                    <div class="kh-loan-avatar" ${l.photo ? `onclick="Finances.viewLoanImage('${l.id}','photo')"` : ''}>
-                      ${l.photo ? `<img src="${l.photo}" alt="">` : initials}
+                <div class="kh-borrower-card" onclick="Finances.openBorrowerHistory('${safeKey}')">
+                  <div class="kh-borrower-top">
+                    <div class="kh-loan-avatar">
+                      ${g.photo ? `<img src="${g.photo}" alt="" loading="lazy" decoding="async">` : initials}
                     </div>
                     <div style="flex:1;min-width:0;">
-                      <div style="font-weight:700;color:#fff;font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${l.borrower}</div>
-                      ${l.phone ? `<div style="font-size:0.72rem;color:var(--text-muted);">${l.phone}</div>` : ''}
+                      <div class="kh-borrower-name">${g.name}</div>
+                      <div class="kh-borrower-sub">
+                        ${g.loans.length} registro(s)${g.nextDueDate ? ` · Próx. ${Utils.formatDate(g.nextDueDate)}` : ''}
+                      </div>
                     </div>
-                    <span style="font-size:0.7rem;font-weight:700;padding:3px 9px;border-radius:999px;background:${status.bg};color:${status.c};">${status.t}</span>
+                    <span class="kh-borrower-status" style="background:${status.bg};color:${status.c};">${status.t}</span>
                   </div>
-                  <div class="kh-loan-grid">
-                    <div><span>Pegou</span><strong>${Utils.formatCurrency(l.principal)}</strong></div>
-                    <div><span>Data</span><strong>${l.borrowedDate ? Utils.formatDate(l.borrowedDate) : '—'}</strong></div>
-                    <div><span>Paga em</span><strong style="color:${overdue ? '#f87171' : '#fff'};">${l.dueDate ? Utils.formatDate(l.dueDate) : '—'}</strong></div>
-                    <div><span>Juros</span><strong style="color:#fbbf24;">${l.rate || 0}% · +${Utils.formatCurrency(l.profit)}</strong></div>
-                  </div>
-                  <div class="kh-loan-foot">
-                    <span style="font-size:0.78rem;color:var(--text-secondary);">Total a receber <strong style="color:#e9d5ff;font-size:0.9rem;">${Utils.formatCurrency(l.totalReturn)}</strong></span>
-                    <div style="display:flex;gap:6px;align-items:center;">
-                      ${l.receipt ? `<button class="kh-chip" style="padding:4px 10px;" onclick="Finances.viewLoanImage('${l.id}','receipt')">Comprovante</button>` : ''}
-                      <button class="btn btn-sm ${l.paid ? 'btn-secondary' : 'btn-primary'}" onclick="Finances.toggleLoanPaid('${l.id}')">${l.paid ? 'Reabrir' : 'Recebi'}</button>
-                      <button class="btn btn-icon btn-ghost sm" onclick="Finances.openLoanModal('${l.id}')" title="Editar">${Utils.icons.edit}</button>
-                      <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteLoan('${l.id}')" title="Excluir">${Utils.icons.trash}</button>
+                  <div class="kh-borrower-metrics">
+                    <div>
+                      <span>Emprestado</span>
+                      <strong>${Utils.formatCurrency(g.totalPrincipal)}</strong>
+                    </div>
+                    <div>
+                      <span>A receber</span>
+                      <strong style="color:#e9d5ff;">${Utils.formatCurrency(g.openReturn)}</strong>
+                    </div>
+                    <div>
+                      <span>Lucro total</span>
+                      <strong style="color:#34d399;">+${Utils.formatCurrency(g.totalProfit)}</strong>
                     </div>
                   </div>
-                  ${l.notes ? `<div style="font-size:0.76rem;color:var(--text-muted);padding-top:6px;">${l.notes}</div>` : ''}
                 </div>
               `;
             }).join('')}
@@ -717,6 +885,97 @@ const Finances = {
         `}
       </div>
     `;
+  },
+
+  openBorrowerHistory(encodedKey) {
+    const key = decodeURIComponent(encodedKey || '');
+    const loans = Store.finances.getLoans();
+    const groups = this._groupLoansByBorrower(loans);
+    const g = groups.find(x => x.key === key);
+    if (!g) return;
+    this._activeBorrowerKey = key;
+
+    const modal = document.getElementById('borrower-history-modal');
+    const body = document.getElementById('borrower-history-body');
+    if (!modal || !body) return;
+
+    const initials = String(g.name || '?').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+    const sorted = [...g.loans].sort((a, b) => (a.paid === b.paid ? (b.borrowedDate || '').localeCompare(a.borrowedDate || '') : a.paid ? 1 : -1));
+    const safeKey = encodeURIComponent(g.key);
+
+    body.innerHTML = `
+      <div class="modal-header">
+        <div class="kh-loan-head" style="gap:10px;min-width:0;">
+          <div class="kh-loan-avatar" style="width:40px;height:40px;">
+            ${g.photo ? `<img src="${g.photo}" alt="" decoding="async">` : initials}
+          </div>
+          <div style="min-width:0;">
+            <h3 class="modal-title" style="font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${g.name}</h3>
+            <div style="font-size:0.74rem;color:var(--text-muted);">${g.phone || `${g.loans.length} empréstimo(s) no histórico`}</div>
+          </div>
+        </div>
+        <button class="modal-close" onclick="Finances.closeBorrowerHistory()">${Utils.icons.x}</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="kh-borrower-metrics" style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.22);border-radius:14px;padding:12px;">
+          <div>
+            <span>Total Emprestado</span>
+            <strong>${Utils.formatCurrency(g.totalPrincipal)}</strong>
+          </div>
+          <div>
+            <span>Em Aberto</span>
+            <strong style="color:#e9d5ff;">${Utils.formatCurrency(g.openReturn)}</strong>
+          </div>
+          <div>
+            <span>Lucro Total</span>
+            <strong style="color:#34d399;">+${Utils.formatCurrency(g.totalProfit)}</strong>
+          </div>
+        </div>
+
+        <div class="kh-loan-list">
+          ${sorted.map(l => {
+            const overdue = !l.paid && l.dueDate && l.dueDate < Utils.today();
+            const status = l.paid ? { t: 'Pago', c: '#34d399', bg: 'rgba(52,211,153,0.14)' } : overdue ? { t: 'Atrasado', c: '#f87171', bg: 'rgba(248,113,113,0.14)' } : { t: 'Em aberto', c: '#fbbf24', bg: 'rgba(251,191,36,0.14)' };
+            return `
+              <div class="kh-loan-row" style="border-color:${status.c}33;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <strong style="font-size:0.95rem;color:#fff;">${Utils.formatCurrency(l.principal)} <span style="font-size:0.78rem;color:#fbbf24;font-weight:700;">(+${l.rate || 0}%)</span></strong>
+                  <span style="font-size:0.7rem;font-weight:700;padding:3px 9px;border-radius:999px;background:${status.bg};color:${status.c};">${status.t}</span>
+                </div>
+                <div class="kh-loan-grid">
+                  <div><span>Data</span><strong>${l.borrowedDate ? Utils.formatDate(l.borrowedDate) : '—'}</strong></div>
+                  <div><span>Paga em</span><strong style="color:${overdue ? '#f87171' : '#fff'};">${l.dueDate ? Utils.formatDate(l.dueDate) : '—'}</strong></div>
+                  <div><span>Lucro</span><strong style="color:#34d399;">+${Utils.formatCurrency(l.profit)}</strong></div>
+                  <div><span>Total</span><strong style="color:#e9d5ff;">${Utils.formatCurrency(l.totalReturn)}</strong></div>
+                </div>
+                ${l.notes ? `<div style="font-size:0.78rem;color:var(--text-secondary);line-height:1.45;">${l.notes}</div>` : ''}
+                <div class="kh-loan-foot">
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    ${l.receipt ? `<button class="kh-chip" style="padding:4px 10px;" onclick="Finances.viewLoanImage('${l.id}','receipt')">Comprovante</button>` : ''}
+                    <button class="btn btn-sm ${l.paid ? 'btn-secondary' : 'btn-primary'}" onclick="Finances.toggleLoanPaid('${l.id}', '${safeKey}')">${l.paid ? 'Reabrir' : 'Recebi'}</button>
+                  </div>
+                  <div style="display:flex;gap:4px;">
+                    <button class="btn btn-icon btn-ghost sm" onclick="Finances.closeBorrowerHistory(); Finances.openLoanModal('${l.id}')" title="Editar">${Utils.icons.edit}</button>
+                    <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteLoan('${l.id}', '${safeKey}')" title="Excluir">${Utils.icons.trash}</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="Finances.closeBorrowerHistory()">Fechar</button>
+        <button class="btn btn-primary" onclick="Finances.closeBorrowerHistory(); Finances.openLoanModal(null, '${safeKey}')">${Utils.icon('plus')} Novo para ${g.name.split(' ')[0]}</button>
+      </div>
+    `;
+    modal.classList.add('active');
+  },
+
+  closeBorrowerHistory() {
+    const modal = document.getElementById('borrower-history-modal');
+    if (modal) modal.classList.remove('active');
+    this._activeBorrowerKey = null;
   },
 
   _renderSavings(goals) {
@@ -779,19 +1038,47 @@ const Finances = {
     return map[cat] || P('<circle cx="12" cy="12" r="9"/><path d="M12 8v4l2 2"/>', '#94a3b8');
   },
 
+  _txBrandLogo(name) {
+    const n = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const M = (bg, fg, svg) => ({ bg, fg, svg });
+    if (/spotify/.test(n)) return M('#1DB954', '#000', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 9.5c3.5-1 7.5-.7 11 .8"/><path d="M7.5 13c2.8-.8 6-.5 8.8.7"/><path d="M8.5 16.5c2.2-.5 4.7-.3 6.8.6"/></svg>');
+    if (/netflix/.test(n)) return M('#E50914', '#fff', '<span style="font-weight:900;font-size:1.05rem;font-family:Inter,sans-serif;">N</span>');
+    if (/amazon|prime/.test(n)) return M('#232F3E', '#FF9900', '<span style="font-weight:900;font-size:0.95rem;font-family:Inter,sans-serif;">a</span>');
+    if (/youtube/.test(n)) return M('#FF0000', '#fff', '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="9.5,7.5 16.5,12 9.5,16.5"/></svg>');
+    if (/apple|icloud/.test(n)) return M('#1f2937', '#f8fafc', '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16.5 12.6c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.2.8-.7 0-1.7-.7-2.8-.7-1.4 0-2.8.8-3.5 2.1-1.5 2.6-.4 6.5 1.1 8.6.7 1 1.6 2.2 2.7 2.1 1.1 0 1.5-.7 2.8-.7 1.3 0 1.7.7 2.8.7 1.2 0 1.9-1 2.6-2.1.8-1.2 1.2-2.4 1.2-2.5-.1 0-2.5-1-2.5-3.4z"/></svg>');
+    if (/disney/.test(n)) return M('#113CCF', '#fff', '<span style="font-weight:900;font-size:0.86rem;">D+</span>');
+    if (/hbo|max\b/.test(n)) return M('#5822B4', '#fff', '<span style="font-weight:900;font-size:0.72rem;letter-spacing:-0.02em;">MAX</span>');
+    if (/uber/.test(n)) return M('#09090b', '#fff', '<span style="font-weight:800;font-size:0.7rem;">Uber</span>');
+    if (/ifood/.test(n)) return M('#EA1D2C', '#fff', '<span style="font-weight:900;font-size:0.76rem;">iF</span>');
+    if (/tiktok/.test(n)) return M('#0f0f12', '#25F4EE', '<span style="font-weight:900;font-size:0.86rem;">TT</span>');
+    if (/chatgpt|openai/.test(n)) return M('#10A37F', '#fff', '<span style="font-weight:900;font-size:0.74rem;">AI</span>');
+    if (/mercado/.test(n)) return M('#FFE600', '#1e2458', '<span style="font-weight:900;font-size:0.78rem;">ML</span>');
+    if (/nubank/.test(n)) return M('#820AD1', '#fff', '<span style="font-weight:900;font-size:0.88rem;">nu</span>');
+    if (/starbucks/.test(n)) return M('#00704A', '#fff', '<span style="font-weight:900;font-size:0.86rem;">SB</span>');
+    if (/google|drive|one/.test(n)) return M('#1a73e8', '#fff', '<span style="font-weight:900;font-size:0.95rem;">G</span>');
+    return null;
+  },
+
   _renderTxItem(t, showDelete = false) {
     const ic = this._txCategoryIcon(t.category);
+    const brand = this._txBrandLogo(t.name);
     const isIn = t.type === 'income';
     return `
       <div class="kh-tx-row">
-        <div class="kh-tx-icon" style="--tx-c:${ic.c};">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ic.d}</svg>
-        </div>
+        ${brand ? `
+          <div class="kh-tx-icon kh-tx-brand" style="background:${brand.bg};color:${brand.fg};border-color:rgba(255,255,255,0.14);">
+            ${brand.svg}
+          </div>
+        ` : `
+          <div class="kh-tx-icon ${isIn ? 'income' : 'expense'}" style="--tx-c:${ic.c};">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ic.d}</svg>
+          </div>
+        `}
         <div class="kh-tx-info">
           <div class="kh-tx-name">${t.name || 'Sem descrição'}</div>
           <div class="kh-tx-meta"><span class="kh-tx-cat" style="color:${ic.c};">${t.category || 'Outros'}</span> · ${Utils.formatDate(t.date)}</div>
         </div>
-        <div class="kh-tx-amount" style="color:${isIn ? '#34d399' : '#f87171'};">
+        <div class="kh-tx-amount ${isIn ? 'income' : 'expense'}">
           ${isIn ? '+' : '−'}${Utils.formatCurrency(t.amount)}
         </div>
         ${showDelete ? `
@@ -1352,7 +1639,63 @@ const Finances = {
   pickLoanImage(input, kind) {
     const file = input && input.files && input.files[0];
     if (!file) return;
-    this._compressImage(file, kind === 'photo' ? 320 : 900, (data) => this._setLoanImage(kind, data));
+    this._compressImage(file, kind === 'photo' ? 160 : 800, (data) => this._setLoanImage(kind, data));
+  },
+
+  _getAllKnownBorrowers() {
+    const saved = (Store.finances.getBorrowers ? Store.finances.getBorrowers() : []);
+    const loans = Store.finances.getLoans() || [];
+    const map = new Map();
+    saved.forEach(b => {
+      const k = this._normBorrowerKey(b.name);
+      if (k) map.set(k, { id: b.id, key: k, name: b.name, phone: b.phone || '', photo: b.photo || '' });
+    });
+    loans.forEach(l => {
+      const k = this._normBorrowerKey(l.borrower);
+      if (!k) return;
+      if (!map.has(k)) {
+        map.set(k, { id: l.borrowerId || '', key: k, name: String(l.borrower || '').trim(), phone: l.phone || '', photo: l.photo || '' });
+      } else {
+        const cur = map.get(k);
+        if (!cur.photo && l.photo) cur.photo = l.photo;
+        if (!cur.phone && l.phone) cur.phone = l.phone;
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  },
+
+  _renderSavedBorrowersBar(activeKey = '') {
+    const wrap = document.getElementById('loan-saved-borrowers-wrap');
+    if (!wrap) return;
+    const people = this._getAllKnownBorrowers();
+    if (people.length === 0) { wrap.innerHTML = ''; return; }
+    wrap.innerHTML = `
+      <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;font-weight:700;margin-bottom:6px;">Selecionar cliente salvo</div>
+      <div class="kh-borrower-picker">
+        ${people.map(p => {
+          const ini = p.name.split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+          const sk = encodeURIComponent(p.key);
+          return `
+            <button type="button" class="kh-borrower-chip ${p.key === activeKey ? 'active' : ''}" onclick="Finances.selectSavedBorrower('${sk}')">
+              <span class="kh-bc-av">${p.photo ? `<img src="${p.photo}" alt="" decoding="async">` : ini}</span>
+              <span>${p.name}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
+  },
+
+  selectSavedBorrower(encodedKey) {
+    const key = decodeURIComponent(encodedKey || '');
+    const p = this._getAllKnownBorrowers().find(x => x.key === key);
+    if (!p) return;
+    const idEl = document.getElementById('loan-borrower-id');
+    if (idEl) idEl.value = p.id || '';
+    document.getElementById('loan-borrower').value = p.name;
+    document.getElementById('loan-phone').value = p.phone || '';
+    this._setLoanImage('photo', p.photo || '');
+    this._renderSavedBorrowersBar(key);
   },
 
   viewLoanImage(id, kind) {
@@ -1364,18 +1707,25 @@ const Finances = {
     document.getElementById('fin-image-viewer').classList.add('active');
   },
 
-  openLoanModal(editId = null) {
+  openLoanModal(editId = null, prefillBorrowerKey = null) {
     const l = editId ? Store.finances.getLoans().find(x => x.id === editId) : null;
+    const preKey = prefillBorrowerKey ? decodeURIComponent(prefillBorrowerKey) : '';
+    const pre = (!l && preKey) ? this._getAllKnownBorrowers().find(x => x.key === preKey) : null;
+
+    document.getElementById('loan-modal-title').textContent = l ? 'Editar Empréstimo' : 'Novo Empréstimo';
     document.getElementById('loan-edit-id').value = l ? l.id : '';
-    document.getElementById('loan-borrower').value = l ? l.borrower : '';
-    document.getElementById('loan-phone').value = l ? (l.phone || '') : '';
+    const bidEl = document.getElementById('loan-borrower-id');
+    if (bidEl) bidEl.value = l ? (l.borrowerId || '') : (pre ? (pre.id || '') : '');
+    document.getElementById('loan-borrower').value = l ? l.borrower : (pre ? pre.name : '');
+    document.getElementById('loan-phone').value = l ? (l.phone || '') : (pre ? (pre.phone || '') : '');
     document.getElementById('loan-principal').value = l ? l.principal : '';
     document.getElementById('loan-rate').value = l ? (l.rate || 0) : '20';
     document.getElementById('loan-date').value = l ? (l.borrowedDate || Utils.today()) : Utils.today();
     document.getElementById('loan-due').value = l ? (l.dueDate || Utils.today()) : Utils.today();
     document.getElementById('loan-notes').value = l ? (l.notes || '') : '';
-    this._setLoanImage('photo', l ? (l.photo || '') : '');
+    this._setLoanImage('photo', l ? (l.photo || '') : (pre ? (pre.photo || '') : ''));
     this._setLoanImage('receipt', l ? (l.receipt || '') : '');
+    this._renderSavedBorrowersBar(l ? this._normBorrowerKey(l.borrower) : (pre ? pre.key : ''));
     this.updateLoanPreview();
     document.getElementById('loan-modal').classList.add('active');
   },
@@ -1397,6 +1747,8 @@ const Finances = {
 
   saveLoan() {
     const borrower = (document.getElementById('loan-borrower')?.value || '').trim();
+    const phone = (document.getElementById('loan-phone')?.value || '').trim();
+    const photo = document.getElementById('loan-photo')?.value || '';
     const principal = parseFloat(document.getElementById('loan-principal')?.value);
     const rate = parseFloat(document.getElementById('loan-rate')?.value) || 0;
     const dueDate = document.getElementById('loan-due')?.value || Utils.today();
@@ -1404,13 +1756,24 @@ const Finances = {
       Utils.toast('Informe o nome e o valor emprestado.', 'warning');
       return;
     }
+    // Persistir cliente no banco de dados para seleção automática futura
+    let savedPerson = null;
+    if (Store.finances.saveBorrower) {
+      savedPerson = Store.finances.saveBorrower({
+        id: document.getElementById('loan-borrower-id')?.value || undefined,
+        name: borrower,
+        phone,
+        photo
+      });
+    }
     const profit = principal * (rate / 100);
     const editId = document.getElementById('loan-edit-id')?.value || '';
     const existing = editId ? Store.finances.getLoans().find(x => x.id === editId) : null;
     Store.finances.saveLoan({
       id: editId || undefined,
-      borrower,
-      phone: (document.getElementById('loan-phone')?.value || '').trim(),
+      borrowerId: savedPerson ? savedPerson.id : (document.getElementById('loan-borrower-id')?.value || ''),
+      borrower: savedPerson ? savedPerson.name : borrower,
+      phone: savedPerson ? savedPerson.phone : phone,
       principal,
       rate,
       profit,
@@ -1418,7 +1781,7 @@ const Finances = {
       borrowedDate: document.getElementById('loan-date')?.value || Utils.today(),
       dueDate,
       notes: (document.getElementById('loan-notes')?.value || '').trim(),
-      photo: document.getElementById('loan-photo')?.value || '',
+      photo: savedPerson ? savedPerson.photo : photo,
       receipt: document.getElementById('loan-receipt')?.value || '',
       paid: existing ? !!existing.paid : false
     });
@@ -1742,17 +2105,71 @@ const Finances = {
     }
   },
 
-  toggleLoanPaid(id) {
+  toggleLoanPaid(id, reopenBorrowerKey = null) {
     const loan = Store.finances.getLoans().find(l => l.id === id);
     if (!loan) return;
     Store.finances.saveLoan({ id: loan.id, paid: !loan.paid });
     App.renderCurrentPage();
+    if (reopenBorrowerKey) setTimeout(() => this.openBorrowerHistory(reopenBorrowerKey), 20);
   },
 
-  deleteLoan(id) {
+  deleteLoan(id, reopenBorrowerKey = null) {
     Utils.confirm('Remover este empréstimo?', () => {
       Store.finances.deleteLoan(id);
       App.renderCurrentPage();
+      if (reopenBorrowerKey) setTimeout(() => this.openBorrowerHistory(reopenBorrowerKey), 20);
+    });
+  },
+
+  _renderBalanceGrowthChart() {
+    const canvas = document.getElementById('finance-balance-growth-chart');
+    if (!canvas) return;
+    const allTx = Store.finances.getTransactions();
+    const bal = this._computeBalanceSeries(allTx);
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 160);
+    grad.addColorStop(0, 'rgba(168, 85, 247, 0.34)');
+    grad.addColorStop(1, 'rgba(168, 85, 247, 0.0)');
+
+    if (window._finBalGrowthChart) window._finBalGrowthChart.destroy();
+    window._finBalGrowthChart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: bal.months.map(m => m.label),
+        datasets: [{
+          label: 'Saldo',
+          data: bal.series,
+          borderColor: '#e9d5ff',
+          backgroundColor: grad,
+          fill: true,
+          tension: 0.42,
+          borderWidth: 2.5,
+          pointRadius: bal.series.map((_, idx) => idx === bal.series.length - 1 ? 5 : 2),
+          pointBackgroundColor: '#ffffff',
+          pointBorderColor: '#a855f7',
+          pointBorderWidth: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        animation: { duration: 240 },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: 'rgba(15, 16, 32, 0.96)',
+            borderColor: 'rgba(168,85,247,0.35)',
+            borderWidth: 1,
+            padding: 10,
+            callbacks: { label: c => Utils.formatCurrency(c.parsed.y) }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10, weight: '600' } } },
+          y: { display: false }
+        }
+      }
     });
   },
 
@@ -1783,6 +2200,8 @@ const Finances = {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        animation: { duration: 240 },
         plugins: { legend: { labels: { color: '#e2e8f0', usePointStyle: true } } },
         scales: {
           x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
@@ -1795,23 +2214,25 @@ const Finances = {
   _renderLoansChart() {
     const canvas = document.getElementById('finance-loans-chart');
     if (!canvas) return;
-    const loans = Store.finances.getLoans().slice(-6);
-    if (loans.length === 0) return;
+    const groups = this._groupLoansByBorrower(Store.finances.getLoans()).slice(0, 8);
+    if (groups.length === 0) return;
 
     if (window._finLoansChart) window._finLoansChart.destroy();
     window._finLoansChart = new Chart(canvas, {
       type: 'bar',
       data: {
-        labels: loans.map(l => l.borrower),
+        labels: groups.map(g => g.name.split(' ').slice(0, 2).join(' ')),
         datasets: [
-          { label: 'Emprestado', data: loans.map(l => l.principal || 0), backgroundColor: 'rgba(148, 163, 184, 0.45)', borderRadius: 6 },
-          { label: 'Faturamento', data: loans.map(l => l.totalReturn || 0), backgroundColor: '#a855f7', borderRadius: 6 },
-          { label: 'Lucro', data: loans.map(l => l.profit || 0), backgroundColor: '#34d399', borderRadius: 6 }
+          { label: 'Emprestado', data: groups.map(g => Math.round(g.totalPrincipal * 100) / 100), backgroundColor: 'rgba(148, 163, 184, 0.45)', borderRadius: 6 },
+          { label: 'Faturamento', data: groups.map(g => Math.round(g.totalReturn * 100) / 100), backgroundColor: '#a855f7', borderRadius: 6 },
+          { label: 'Lucro', data: groups.map(g => Math.round(g.totalProfit * 100) / 100), backgroundColor: '#34d399', borderRadius: 6 }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        animation: { duration: 220 },
         plugins: { legend: { labels: { color: '#e2e8f0', usePointStyle: true } } },
         scales: {
           x: { grid: { display: false }, ticks: { color: '#94a3b8' } },

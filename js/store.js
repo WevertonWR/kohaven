@@ -402,6 +402,55 @@ const Store = {
       Store._set('loans', this.getLoans().filter(l => l.id !== id));
     },
 
+    _normBorrowerKey(name) {
+      return String(name || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    },
+
+    getBorrowers() {
+      return Store._get('loan_borrowers') || [];
+    },
+
+    saveBorrower(person) {
+      const name = String(person && person.name || '').trim();
+      if (!name) return null;
+      const key = this._normBorrowerKey(name);
+      const all = this.getBorrowers();
+      let idx = person.id ? all.findIndex(b => b.id === person.id) : -1;
+      if (idx === -1) idx = all.findIndex(b => this._normBorrowerKey(b.name) === key);
+      if (idx !== -1) {
+        all[idx] = {
+          ...all[idx],
+          name,
+          key,
+          phone: person.phone !== undefined && person.phone !== '' ? person.phone : (all[idx].phone || ''),
+          photo: person.photo !== undefined && person.photo !== '' ? person.photo : (all[idx].photo || ''),
+          updatedAt: new Date().toISOString()
+        };
+        Store._set('loan_borrowers', all);
+        return all[idx];
+      }
+      const created = {
+        id: Store._generateId(),
+        name,
+        key,
+        phone: person.phone || '',
+        photo: person.photo || '',
+        createdAt: new Date().toISOString()
+      };
+      all.push(created);
+      Store._set('loan_borrowers', all);
+      return created;
+    },
+
+    deleteBorrower(id) {
+      Store._set('loan_borrowers', this.getBorrowers().filter(b => b.id !== id));
+    },
+
     getAccounts() {
       return Store._get('bank_accounts') || [];
     },
