@@ -13,8 +13,9 @@ const Cloud = {
   SYNC_KEYS: [
     'achievements', 'timer_sessions', 'timer_categories',
     'quotes', 'pinned_quote', 'habits', 'transactions',
+    'loans', 'loan_borrowers', 'bank_accounts', 'investments',
     'saving_goals', 'debts', 'finance_categories', 'goals',
-    'journal', 'settings', 'media', 'media_categories',
+    'journal', 'books', 'settings', 'media', 'media_categories',
     'notes', 'notes_categories', 'haven_memories', 'haven_chat',
     'haven_chats', 'haven_active_chat_id', 'haven_voice_config', 'haven_permissions'
   ],

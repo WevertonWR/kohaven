@@ -1150,7 +1150,7 @@ const Store = {
       const val = Store._get(key);
       if (val !== null) {
         if (key === 'haven_voice_config' && typeof val === 'object') {
-          const { elevenLabsKey, ...safeVoice } = val;
+          const { elevenLabsKey, geminiVoiceKey, ...safeVoice } = val;
           data[key] = safeVoice;
         } else {
           data[key] = val;
@@ -1178,7 +1178,7 @@ const Store = {
       const val = Store._get(key);
       if (val !== null) {
         if (key === 'haven_voice_config' && typeof val === 'object') {
-          const { elevenLabsKey, ...safeVoice } = val;
+          const { elevenLabsKey, geminiVoiceKey, ...safeVoice } = val;
           data[key] = safeVoice;
         } else {
           data[key] = val;
