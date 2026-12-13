@@ -396,7 +396,16 @@ const Cloud = {
     try {
       Object.keys(payload).forEach(key => {
         if (this.isSyncedKey(key)) {
-          Store._set(key, payload[key]);
+          if (key === 'haven_voice_config' && payload[key] && typeof payload[key] === 'object') {
+            const localVoice = Store._get('haven_voice_config') || {};
+            Store._set(key, {
+              ...payload[key],
+              elevenLabsKey: payload[key].elevenLabsKey || localVoice.elevenLabsKey || '',
+              geminiVoiceKey: payload[key].geminiVoiceKey || localVoice.geminiVoiceKey || ''
+            });
+          } else {
+            Store._set(key, payload[key]);
+          }
         }
       });
     } finally {
