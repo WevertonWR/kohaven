@@ -4,6 +4,8 @@
 
 const Habits = {
   _view: 'tracker', // tracker, heatmap
+  _calYear: null,
+  _calMonth: null,
 
   render() {
     const habits = Store.habits.getAll();
@@ -645,7 +647,25 @@ const Habits = {
     `;
   },
 
-  openDetailModal(habitId) {
+  changeDetailMonth(delta) {
+    if (!this._activeDetailId) return;
+    const now = new Date();
+    let y = this._calYear !== null ? this._calYear : now.getFullYear();
+    let m = this._calMonth !== null ? this._calMonth : now.getMonth();
+    if (delta === 0) {
+      y = now.getFullYear();
+      m = now.getMonth();
+    } else {
+      m += delta;
+      if (m < 0) { m = 11; y -= 1; }
+      if (m > 11) { m = 0; y += 1; }
+    }
+    this._calYear = y;
+    this._calMonth = m;
+    this.openDetailModal(this._activeDetailId, true);
+  },
+
+  openDetailModal(habitId, keepMonth = false) {
     const h = Store.habits.getAll().find(x => x.id === habitId);
     if (!h) return;
     this._activeDetailId = habitId;
@@ -656,11 +676,16 @@ const Habits = {
 
     const todayStr = Utils.today();
     const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth();
+    if (!keepMonth || this._calYear === null || this._calMonth === null) {
+      this._calYear = now.getFullYear();
+      this._calMonth = now.getMonth();
+    }
+    const currentYear = this._calYear;
+    const currentMonth = this._calMonth;
+    const isCurrentMonth = currentYear === now.getFullYear() && currentMonth === now.getMonth();
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
     const firstDayOfWeek = new Date(currentYear, currentMonth, 1).getDay();
-    const monthName = now.toLocaleString('pt-BR', { month: 'long' });
+    const monthName = new Date(currentYear, currentMonth, 1).toLocaleString('pt-BR', { month: 'long' });
     const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
     const streak = Store.habits.getStreak(h.id) || 0;
@@ -732,9 +757,17 @@ const Habits = {
         </div>
 
         <div class="kh-cal-box">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <strong style="font-size:0.88rem;color:#fff;">${capitalizedMonth} ${currentYear}</strong>
-            <span style="font-size:0.72rem;color:#94a3b8;">Toque no dia para marcar/desmarcar</span>
+          <div class="kh-cal-nav">
+            <button type="button" class="kh-cal-nav-btn" onclick="Habits.changeDetailMonth(-1)" title="Mês anterior">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong style="font-size:0.9rem;color:#fff;letter-spacing:0.03em;">${capitalizedMonth} ${currentYear}</strong>
+              ${!isCurrentMonth ? `<button type="button" class="kh-cal-today-btn" onclick="Habits.changeDetailMonth(0)">Hoje</button>` : ''}
+            </div>
+            <button type="button" class="kh-cal-nav-btn" onclick="Habits.changeDetailMonth(1)" title="Próximo mês">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
           </div>
           <div class="kh-cal-grid">${cells}</div>
         </div>
@@ -784,7 +817,7 @@ const Habits = {
     }
     App.renderCurrentPage();
     if (keepDetailOpen) {
-      setTimeout(() => this.openDetailModal(habitId), 20);
+      setTimeout(() => this.openDetailModal(habitId, true), 20);
     }
   },
 
