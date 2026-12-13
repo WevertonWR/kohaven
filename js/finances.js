@@ -1118,54 +1118,162 @@ const Finances = {
 
   _bankBrand(name) {
     const n = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const B = (key, label, bg, fg, dot, logo) => ({ key, label, bg, fg, dot, logo });
-    if (/nubank|\bnu\b|roxinho/.test(n)) return B('nubank', 'Nubank', 'linear-gradient(135deg,#9a1ad1 0%,#820ad1 45%,#5b0a91 100%)', '#ffffff', '#820ad1', '<span style="font-weight:800;font-size:1.5rem;letter-spacing:-0.06em;">nu</span>');
-    if (/\bc6\b|c6 ?bank/.test(n)) return B('c6', 'C6 Bank', 'linear-gradient(135deg,#2b2b2b 0%,#121212 55%,#000 100%)', '#f5f5f5', '#242424', '<span style="font-weight:800;font-size:1.25rem;">C6</span><span style="font-size:0.6rem;letter-spacing:0.2em;margin-left:4px;opacity:0.8;">BANK</span>');
-    if (/inter/.test(n)) return B('inter', 'Inter', 'linear-gradient(135deg,#ff8a1f 0%,#ff7a00 50%,#ea5b0c 100%)', '#ffffff', '#ff7a00', '<span style="font-weight:800;font-size:1.3rem;letter-spacing:-0.03em;">inter</span>');
-    if (/\bxp\b|xp invest/.test(n)) return B('xp', 'XP', 'linear-gradient(135deg,#1f1f1f 0%,#0b0b0b 100%)', '#ffffff', '#ffd400', '<span style="font-weight:900;font-size:1.4rem;color:#ffd400;">XP</span>');
-    if (/mercado ?livre/.test(n)) return B('ml', 'Mercado Livre', 'linear-gradient(135deg,#fff159 0%,#ffe600 100%)', '#2d3277', '#ffe600', '<span style="font-weight:800;font-size:0.95rem;color:#2d3277;">mercado livre</span>');
-    if (/mercado ?pago|\bmp\b/.test(n)) return B('mp', 'Mercado Pago', 'linear-gradient(135deg,#00b1ea 0%,#009ee3 55%,#0a77c9 100%)', '#ffffff', '#009ee3', '<span style="font-weight:800;font-size:0.95rem;">mercado pago</span>');
-    if (/itau/.test(n)) return B('itau', 'Itaú', 'linear-gradient(135deg,#ff8a00 0%,#ec7000 100%)', '#ffffff', '#ec7000', '<span style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;background:#003399;color:#ffd400;font-weight:900;font-size:0.8rem;">itaú</span>');
-    if (/bradesco/.test(n)) return B('bradesco', 'Bradesco', 'linear-gradient(135deg,#e1173f 0%,#cc092f 55%,#9d0624 100%)', '#ffffff', '#cc092f', '<span style="font-weight:800;font-size:1.05rem;">bradesco</span>');
-    if (/banco do brasil|\bbb\b/.test(n)) return B('bb', 'Banco do Brasil', 'linear-gradient(135deg,#fcfc30 0%,#f8d117 100%)', '#28348a', '#fcfc30', '<span style="font-weight:900;font-size:1.3rem;color:#28348a;">BB</span>');
-    if (/santander/.test(n)) return B('santander', 'Santander', 'linear-gradient(135deg,#ff1a1a 0%,#ec0000 55%,#b30000 100%)', '#ffffff', '#ec0000', '<span style="font-weight:800;font-size:1.05rem;">Santander</span>');
-    if (/caixa/.test(n)) return B('caixa', 'Caixa', 'linear-gradient(135deg,#1a6fc2 0%,#005ca9 100%)', '#ffffff', '#005ca9', '<span style="font-weight:900;font-size:1.1rem;">CAIXA</span><span style="display:inline-block;width:10px;height:10px;background:#f39200;margin-left:5px;transform:rotate(45deg);"></span>');
-    if (/picpay/.test(n)) return B('picpay', 'PicPay', 'linear-gradient(135deg,#21c25e 0%,#11a84f 100%)', '#ffffff', '#21c25e', '<span style="font-weight:800;font-size:1.1rem;">PicPay</span>');
-    if (/pagbank|pagseguro/.test(n)) return B('pagbank', 'PagBank', 'linear-gradient(135deg,#2bd1a4 0%,#1bb99a 100%)', '#0b2b25', '#1bb99a', '<span style="font-weight:800;font-size:1.05rem;">PagBank</span>');
-    if (/neon/.test(n)) return B('neon', 'Neon', 'linear-gradient(135deg,#00e5ff 0%,#0099ff 100%)', '#ffffff', '#00e5ff', '<span style="font-weight:800;font-size:1.2rem;">neon</span>');
-    if (/next/.test(n)) return B('next', 'Next', 'linear-gradient(135deg,#1a1a1a 0%,#000 100%)', '#00ff5f', '#00ff5f', '<span style="font-weight:900;font-size:1.2rem;color:#00ff5f;">next</span>');
+    const B = (key, label, bg, fg, dot, chipTone, network, logo) => ({ key, label, bg, fg, dot, chipTone, network, logo });
+    if (/nubank|\bnu\b|roxinho/.test(n)) return B(
+      'nubank', 'Nubank',
+      'radial-gradient(circle at 85% 15%, rgba(192,102,255,0.42) 0%, transparent 52%), linear-gradient(135deg, #820AD1 0%, #6B07B3 52%, #440475 100%)',
+      '#ffffff', '#820AD1', 'silver', 'mastercard',
+      `<svg viewBox="0 0 64 28" height="24" fill="none" aria-label="Nubank"><path d="M5 24V11.5C5 7.4 8 4.5 12 4.5C16 4.5 18.8 7.4 18.8 11.5V24M18.8 11.5C18.8 7.4 21.8 4.5 25.8 4.5C29.8 4.5 32.5 7.4 32.5 11.5V24M38 5.2V16.8C38 20.9 40.9 23.8 45 23.8C49.1 23.8 52 20.9 52 16.8V5.2" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    );
+    if (/\bc6\b|c6 ?bank/.test(n)) return B(
+      'c6', 'C6 Bank',
+      'radial-gradient(circle at 85% 15%, rgba(255,255,255,0.12) 0%, transparent 48%), linear-gradient(140deg, #27272a 0%, #111113 55%, #050506 100%)',
+      '#f4f4f5', '#27272a', 'silver', 'mastercard',
+      `<span style="font-family:Inter,system-ui,sans-serif;font-weight:800;font-size:1.25rem;letter-spacing:-0.04em;">C6</span><span style="font-size:0.58rem;letter-spacing:0.24em;margin-left:5px;opacity:0.7;font-weight:600;">BANK</span>`
+    );
+    if (/inter/.test(n)) return B(
+      'inter', 'Inter',
+      'radial-gradient(circle at 82% 18%, rgba(255,200,120,0.34) 0%, transparent 48%), linear-gradient(135deg, #FF7A00 0%, #F26400 58%, #C94900 100%)',
+      '#ffffff', '#FF7A00', 'silver', 'mastercard',
+      `<span style="font-family:Inter,system-ui,sans-serif;font-weight:800;font-size:1.35rem;letter-spacing:-0.05em;">inter</span>`
+    );
+    if (/\bxp\b|xp invest/.test(n)) return B(
+      'xp', 'XP',
+      'radial-gradient(circle at 80% 20%, rgba(255,212,0,0.16) 0%, transparent 48%), linear-gradient(145deg, #1b1b1e 0%, #0d0d0f 60%, #050506 100%)',
+      '#ffffff', '#FFD400', 'gold', 'visa',
+      `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="display:inline-block;width:4px;height:18px;border-radius:2px;background:#FFD400;"></span><span style="font-weight:900;font-size:1.35rem;letter-spacing:-0.04em;color:#fff;">XP</span></span>`
+    );
+    if (/mercado ?livre/.test(n)) return B(
+      'ml', 'Mercado Livre',
+      'radial-gradient(circle at 85% 15%, rgba(255,255,255,0.45) 0%, transparent 48%), linear-gradient(135deg, #FFE600 0%, #F5D000 60%, #E0B800 100%)',
+      '#1e2458', '#FFE600', 'gold', 'visa',
+      `<span style="font-weight:800;font-size:0.95rem;letter-spacing:-0.02em;color:#1e2458;">mercado livre</span>`
+    );
+    if (/mercado ?pago|\bmp\b/.test(n)) return B(
+      'mp', 'Mercado Pago',
+      'radial-gradient(circle at 85% 15%, rgba(125,211,252,0.35) 0%, transparent 50%), linear-gradient(135deg, #00AEEF 0%, #008ED6 55%, #0066B2 100%)',
+      '#ffffff', '#009EE3', 'silver', 'visa',
+      `<span style="font-weight:800;font-size:0.96rem;letter-spacing:-0.02em;">mercado pago</span>`
+    );
+    if (/itau/.test(n)) return B(
+      'itau', 'Itaú',
+      'radial-gradient(circle at 85% 15%, rgba(255,190,80,0.32) 0%, transparent 50%), linear-gradient(135deg, #FF7300 0%, #EC7000 58%, #C45200 100%)',
+      '#ffffff', '#EC7000', 'gold', 'mastercard',
+      `<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:7px;background:#003399;color:#FFD400;font-weight:900;font-size:0.75rem;letter-spacing:-0.03em;">itaú</span>`
+    );
+    if (/bradesco/.test(n)) return B(
+      'bradesco', 'Bradesco',
+      'radial-gradient(circle at 85% 15%, rgba(255,120,145,0.32) 0%, transparent 50%), linear-gradient(135deg, #CC092F 0%, #A90626 58%, #73041A 100%)',
+      '#ffffff', '#CC092F', 'gold', 'visa',
+      `<span style="font-weight:800;font-size:1.05rem;letter-spacing:-0.02em;">bradesco</span>`
+    );
+    if (/banco do brasil|\bbb\b/.test(n)) return B(
+      'bb', 'Banco do Brasil',
+      'radial-gradient(circle at 85% 15%, rgba(255,255,255,0.4) 0%, transparent 48%), linear-gradient(135deg, #FCFC30 0%, #F4D014 60%, #D9B100 100%)',
+      '#1e2b7a', '#FCFC30', 'gold', 'visa',
+      `<span style="font-weight:900;font-size:1.2rem;letter-spacing:-0.03em;color:#1e2b7a;">BB</span>`
+    );
+    if (/santander/.test(n)) return B(
+      'santander', 'Santander',
+      'radial-gradient(circle at 85% 15%, rgba(255,130,130,0.3) 0%, transparent 50%), linear-gradient(135deg, #EC0000 0%, #C20000 58%, #8A0000 100%)',
+      '#ffffff', '#EC0000', 'silver', 'mastercard',
+      `<span style="font-weight:800;font-size:1.05rem;letter-spacing:-0.02em;">Santander</span>`
+    );
+    if (/caixa/.test(n)) return B(
+      'caixa', 'Caixa',
+      'radial-gradient(circle at 85% 15%, rgba(96,165,250,0.35) 0%, transparent 50%), linear-gradient(135deg, #005CA9 0%, #004582 58%, #002D57 100%)',
+      '#ffffff', '#005CA9', 'gold', 'visa',
+      `<span style="display:inline-flex;align-items:center;gap:6px;font-weight:900;font-size:1.05rem;">CAIXA<span style="display:inline-block;width:9px;height:9px;background:#F39200;transform:rotate(45deg);border-radius:1px;"></span></span>`
+    );
+    if (/picpay/.test(n)) return B(
+      'picpay', 'PicPay',
+      'radial-gradient(circle at 85% 15%, rgba(134,239,172,0.32) 0%, transparent 50%), linear-gradient(135deg, #21C25E 0%, #11A84F 58%, #0B7A39 100%)',
+      '#ffffff', '#21C25E', 'silver', 'mastercard',
+      `<span style="font-weight:800;font-size:1.08rem;letter-spacing:-0.03em;">PicPay</span>`
+    );
+    if (/pagbank|pagseguro/.test(n)) return B(
+      'pagbank', 'PagBank',
+      'radial-gradient(circle at 85% 15%, rgba(255,255,255,0.28) 0%, transparent 50%), linear-gradient(135deg, #1BB99A 0%, #0F967B 58%, #096B57 100%)',
+      '#ffffff', '#1BB99A', 'silver', 'visa',
+      `<span style="font-weight:800;font-size:1.05rem;letter-spacing:-0.02em;">PagBank</span>`
+    );
+    if (/neon/.test(n)) return B(
+      'neon', 'Neon',
+      'radial-gradient(circle at 85% 15%, rgba(186,230,253,0.4) 0%, transparent 50%), linear-gradient(135deg, #00C6FF 0%, #0082F3 58%, #0052B4 100%)',
+      '#ffffff', '#00C6FF', 'silver', 'visa',
+      `<span style="font-weight:800;font-size:1.2rem;letter-spacing:-0.03em;">neon</span>`
+    );
+    if (/next/.test(n)) return B(
+      'next', 'Next',
+      'radial-gradient(circle at 85% 15%, rgba(0,255,95,0.22) 0%, transparent 50%), linear-gradient(145deg, #151716 0%, #090b0a 60%, #000000 100%)',
+      '#00FF5F', '#00FF5F', 'silver', 'visa',
+      `<span style="font-weight:900;font-size:1.18rem;letter-spacing:-0.03em;color:#00FF5F;">next</span>`
+    );
     return null;
   },
 
   _renderBankCard(a, preview = false) {
     const brand = this._bankBrand(a.name);
     const color = a.color || '#8b5cf6';
-    const bg = brand ? brand.bg : `linear-gradient(135deg, ${color} 0%, ${color}aa 45%, #120f1e 100%)`;
+    const bg = brand ? brand.bg : `radial-gradient(circle at 85% 15%, rgba(255,255,255,0.18) 0%, transparent 50%), linear-gradient(135deg, ${color} 0%, ${color}bb 52%, #110d1c 100%)`;
     const fg = brand ? brand.fg : '#ffffff';
     const typeLabel = a.type === 'cartao' ? 'Crédito' : a.type === 'carteira' ? 'Reserva' : 'Conta';
-    const logo = brand ? brand.logo : `<span style="font-weight:800;font-size:1.05rem;">${a.name || 'Seu banco'}</span>`;
+    const logo = brand ? brand.logo : `<span style="font-weight:800;font-size:1.05rem;letter-spacing:-0.02em;">${a.name || 'Seu banco'}</span>`;
+    const isSilver = brand ? brand.chipTone === 'silver' : true;
+    const chipFill = isSilver ? 'url(#chip-silver)' : 'url(#chip-gold)';
+    const chipStroke = isSilver ? 'rgba(90,95,110,0.65)' : 'rgba(146,104,20,0.7)';
+    const net = brand ? brand.network : 'mastercard';
+    const networkMark = net === 'visa'
+      ? `<span class="kh-bank-visa">VISA</span>`
+      : `<span class="kh-bank-mc" aria-hidden="true"><i></i><i></i></span>`;
+
     return `
       <div class="kh-bank-card" style="background:${bg};color:${fg};">
         <div class="kh-bank-card-shine"></div>
         <div class="kh-bank-card-top">
           <div class="kh-bank-logo">${logo}</div>
-          ${preview ? `<span class="kh-bank-type">${typeLabel}</span>` : `
-            <div style="display:flex;gap:2px;">
-              <button class="kh-bank-btn" onclick="Finances.openAccountModal('${a.id}')" title="Editar">${Utils.icons.edit}</button>
-              <button class="kh-bank-btn" onclick="Finances.deleteAccount('${a.id}')" title="Excluir">${Utils.icons.trash}</button>
+          ${preview ? `<span class="kh-bank-type-pill">${typeLabel}</span>` : `
+            <div class="kh-bank-actions">
+              <button type="button" class="kh-bank-btn" onclick="Finances.openAccountModal('${a.id}')" title="Editar">${Utils.icons.edit}</button>
+              <button type="button" class="kh-bank-btn" onclick="Finances.deleteAccount('${a.id}')" title="Excluir">${Utils.icons.trash}</button>
             </div>
           `}
         </div>
-        <div class="kh-bank-chip">
-          <svg viewBox="0 0 40 30" width="36" height="27"><rect x="1" y="1" width="38" height="28" rx="5" fill="#e8c76a" stroke="#b8962e"/><path d="M1 10h12M1 20h12M27 10h12M27 20h12M13 1v28M27 1v28" stroke="#b8962e" stroke-width="1.2" fill="none"/></svg>
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" style="opacity:0.75;"><path d="M8.5 16.5a5 5 0 0 0 0-9"/><path d="M12 19a9 9 0 0 0 0-14"/><path d="M5 14a1.5 1.5 0 0 0 0-4"/></svg>
+
+        <div class="kh-bank-mid">
+          <svg class="kh-bank-emv" viewBox="0 0 42 32" width="40" height="30" aria-hidden="true">
+            <defs>
+              <linearGradient id="chip-silver" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f1f5f9"/>
+                <stop offset="50%" stop-color="#cbd5e1"/>
+                <stop offset="100%" stop-color="#94a3b8"/>
+              </linearGradient>
+              <linearGradient id="chip-gold" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="50%" stop-color="#e5b84c"/>
+                <stop offset="100%" stop-color="#b8841e"/>
+              </linearGradient>
+            </defs>
+            <rect x="1" y="1" width="40" height="30" rx="5.5" fill="${chipFill}" stroke="${chipStroke}" stroke-width="1"/>
+            <path d="M1 11h13M1 21h13M28 11h13M28 21h13M14 1v30M28 1v30" stroke="${chipStroke}" stroke-width="1" fill="none"/>
+            <rect x="14" y="11" width="14" height="10" rx="2" fill="none" stroke="${chipStroke}" stroke-width="1"/>
+          </svg>
+          <svg class="kh-bank-nfc" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M8.5 15.5a4.5 4.5 0 0 0 0-7"/>
+            <path d="M12 18a8 8 0 0 0 0-12"/>
+            <path d="M15.5 20.5a11.5 11.5 0 0 0 0-17"/>
+          </svg>
         </div>
+
         <div class="kh-bank-card-bottom">
-          <div>
+          <div class="kh-bank-bal-wrap">
             <div class="kh-bank-label">${typeLabel === 'Crédito' ? 'Limite disponível' : 'Saldo disponível'}</div>
             <div class="kh-bank-balance">${Utils.formatCurrency(a.balance || 0)}</div>
           </div>
-          <div class="kh-bank-name">${brand ? brand.label : (a.name || '')}</div>
+          <div class="kh-bank-brand-foot">
+            ${networkMark}
+            <span class="kh-bank-name">${brand ? brand.label : (a.name || '')} · ${typeLabel}</span>
+          </div>
         </div>
       </div>
     `;

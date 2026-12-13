@@ -3771,36 +3771,43 @@
   }
 }
 
-/* Bank Cards (Img 1) */
+/* Bank Cards (Img 1) — Apple Wallet / Real Physical Card Proportions */
 .kh-bank-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 18px;
 }
 .kh-bank-card {
   position: relative;
   overflow: hidden;
-  border-radius: 18px;
-  padding: 18px 20px;
-  min-height: 152px;
+  border-radius: 20px;
+  padding: 20px 22px;
+  aspect-ratio: 1.586 / 1;
+  min-height: 188px;
+  max-width: 370px;
+  width: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 18px 38px rgba(0, 0, 0, 0.42);
   transition: transform 0.22s ease, box-shadow 0.22s ease;
 }
 .kh-bank-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.44);
+  transform: translateY(-3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 24px 44px rgba(0, 0, 0, 0.52);
 }
 .kh-bank-card-shine {
   position: absolute;
-  inset: -40% -20% auto auto;
-  width: 190px;
-  height: 190px;
+  inset: -45% -25% auto auto;
+  width: 240px;
+  height: 240px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, transparent 68%);
   pointer-events: none;
 }
 .kh-bank-card-top {
@@ -3811,36 +3818,132 @@
   position: relative;
   z-index: 1;
 }
-.kh-bank-chip {
-  width: 34px;
-  height: 24px;
-  border-radius: 6px;
-  background: linear-gradient(135deg, rgba(255,255,255,0.45), rgba(255,255,255,0.12));
-  border: 1px solid rgba(255,255,255,0.35);
+.kh-bank-logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
 }
-.kh-bank-card-bottom {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
-  position: relative;
-  z-index: 1;
-  margin-top: 18px;
+.kh-bank-type-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(6px);
+}
+.kh-bank-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .kh-bank-btn {
   background: rgba(0, 0, 0, 0.24);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #fff;
-  width: 30px;
-  height: 30px;
+  color: currentColor;
+  width: 28px;
+  height: 28px;
   border-radius: 9px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  padding: 0;
+  backdrop-filter: blur(6px);
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+.kh-bank-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 .kh-bank-btn:hover {
-  background: rgba(0, 0, 0, 0.42);
+  background: rgba(0, 0, 0, 0.44);
+  transform: scale(1.05);
+}
+.kh-bank-mid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  z-index: 1;
+  margin: 12px 0;
+}
+.kh-bank-emv {
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
+}
+.kh-bank-nfc {
+  display: block;
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+.kh-bank-card-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  position: relative;
+  z-index: 1;
+}
+.kh-bank-bal-wrap {
+  min-width: 0;
+}
+.kh-bank-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.76;
+  margin-bottom: 3px;
+}
+.kh-bank-balance {
+  font-size: 1.48rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.kh-bank-brand-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.kh-bank-mc {
+  display: inline-flex;
+  align-items: center;
+}
+.kh-bank-mc i {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.kh-bank-mc i:first-child {
+  background: rgba(235, 0, 27, 0.88);
+}
+.kh-bank-mc i:last-child {
+  background: rgba(247, 158, 27, 0.88);
+  margin-left: -7px;
+}
+.kh-bank-visa {
+  font-family: Inter, system-ui, sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+}
+.kh-bank-name {
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.82;
+  white-space: nowrap;
 }
 
 /* Transactions List — Zero Emojis, Crisp Contrast (Img 4) */
