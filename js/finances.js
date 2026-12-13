@@ -273,7 +273,7 @@ const Finances = {
             `;
           }).join('') : `
             <div class="kh-empty-box">
-              <div class="kh-empty-icon">🐷</div>
+              <div class="kh-squircle emerald">${Utils.icons.finances}</div>
               <div style="font-weight: 600; color: var(--text-primary); font-size: 0.92rem;">Nenhuma meta de poupança</div>
               <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 260px;">Defina um objetivo financeiro para acompanhar seu progresso mensal.</div>
               <button class="btn btn-sm btn-primary" style="margin-top: 4px;" onclick="Finances.openSavingModal()">+ Criar primeira meta</button>

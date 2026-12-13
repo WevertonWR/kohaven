@@ -88,17 +88,17 @@ const Goals = {
           </div>
           <div class="modal-body">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);">
-              <button class="card card-degrade-escuro" style="padding: var(--space-6); text-align: center; cursor: pointer; border: 2px solid transparent; transition: all 0.3s;" 
+              <button class="card card-degrade-escuro" style="padding: var(--space-6); text-align: center; cursor: pointer; border: 2px solid transparent; transition: all 0.3s; display: flex; flex-direction: column; align-items: center;" 
                       onclick="Goals.closeTypeModal(); Goals.openModal(null, 'milestone')"
                       onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='transparent'">
-                <div style="font-size: 2.5rem; margin-bottom: var(--space-3);">🎯</div>
+                <div class="kh-squircle violet" style="width: 52px; height: 52px; margin-bottom: var(--space-3);">${Utils.icons.goals}</div>
                 <div style="font-size: var(--font-lg); font-weight: var(--fw-bold); color: var(--text-primary); margin-bottom: var(--space-2);">Meta por Marcos</div>
                 <div style="font-size: var(--font-sm); color: var(--text-muted); line-height: 1.5;">Defina etapas e acompanhe o progresso. Ex: "Ler 24 livros", "Poupar R$10mil"</div>
               </button>
-              <button class="card card-degrade-escuro" style="padding: var(--space-6); text-align: center; cursor: pointer; border: 2px solid transparent; transition: all 0.3s;"
+              <button class="card card-degrade-escuro" style="padding: var(--space-6); text-align: center; cursor: pointer; border: 2px solid transparent; transition: all 0.3s; display: flex; flex-direction: column; align-items: center;"
                       onclick="Goals.closeTypeModal(); Goals.openStreakModal()"
                       onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='transparent'">
-                <div style="font-size: 2.5rem; margin-bottom: var(--space-3);">🔥</div>
+                <div class="kh-squircle amber" style="width: 52px; height: 52px; margin-bottom: var(--space-3);">${Utils.icons.flame}</div>
                 <div style="font-size: var(--font-lg); font-weight: var(--fw-bold); color: var(--text-primary); margin-bottom: var(--space-2);">Meta por Streak</div>
                 <div style="font-size: var(--font-sm); color: var(--text-muted); line-height: 1.5;">Sequência de dias consecutivos. Ex: "5 dias treinando", "30 dias lendo"</div>
               </button>

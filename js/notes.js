@@ -253,7 +253,7 @@ const Notes = {
               <div class="form-group" style="background: rgba(168, 85, 247, 0.04); border: 1px solid rgba(168, 85, 247, 0.2); padding: var(--space-4); border-radius: var(--radius-md);">
                 <div style="display: flex; align-items: center; justify-content: space-between;">
                   <label class="form-label" style="margin-bottom: 0; cursor: pointer; display: flex; align-items: center; gap: 8px;" onclick="document.getElementById('fixa-notify-toggle').click()">
-                    <span style="font-size: 1.2rem;">🔔</span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                     <span style="font-weight: 700; color: var(--text-primary);">Notificar no celular?</span>
                   </label>
                   <input type="checkbox" id="fixa-notify-toggle" onchange="Notes.toggleFixaNotifyFields(this.checked)" style="width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer;">

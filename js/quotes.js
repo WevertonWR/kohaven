@@ -21,7 +21,10 @@ const Quotes = {
           <div class="page-header-right">
             <div class="tabs">
               <div class="tab-item ${this._filter === 'all' ? 'active' : ''}" onclick="Quotes.setFilter('all')">Todas</div>
-              <div class="tab-item ${this._filter === 'favorites' ? 'active' : ''}" onclick="Quotes.setFilter('favorites')">⭐ Favoritas</div>
+              <div class="tab-item ${this._filter === 'favorites' ? 'active' : ''}" onclick="Quotes.setFilter('favorites')" style="display:inline-flex;align-items:center;gap:5px;">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                Favoritas
+              </div>
             </div>
             <button class="btn btn-primary" onclick="Quotes.openModal()">
               ${Utils.icon('plus')} Nova Frase
@@ -34,7 +37,10 @@ const Quotes = {
           return `
             <div class="kh-quote-spotlight">
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px;">
-                <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #d8b4fe;">✨ Frase em Destaque</span>
+                <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #d8b4fe; display: inline-flex; align-items: center; gap: 6px;">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8L12 14.6l-5 3.6 1.9-5.8L4 8.8h6.1z"/></svg>
+                  Frase em Destaque
+                </span>
                 <span style="font-size: 0.75rem; color: var(--text-muted);">${filtered.length} frase(s) no mural</span>
               </div>
               <p style="font-size: clamp(1.1rem, 2vw, 1.45rem); font-weight: 600; line-height: 1.5; color: #ffffff; margin: 0;">“${spotlight.text}”</p>

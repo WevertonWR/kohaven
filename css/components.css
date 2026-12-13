@@ -611,9 +611,27 @@
 .kh-emoji-strip::-webkit-scrollbar { display: none; }
 .kh-emoji-strip .mood-btn {
   flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
-  font-size: 1.15rem;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: radial-gradient(circle at 50% 70%, rgba(168, 85, 247, 0.2), rgba(16, 14, 26, 0.95) 75%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.kh-emoji-strip .mood-btn svg {
+  width: 19px;
+  height: 19px;
+}
+.kh-emoji-strip .mood-btn.selected {
+  background: radial-gradient(circle at 50% 65%, rgba(168, 85, 247, 0.42), rgba(24, 16, 44, 0.98) 78%);
+  border-color: #a855f7;
+  color: #f5f3ff;
+  box-shadow: 0 0 16px rgba(147, 51, 234, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 /* ---- Animated SVG & Interactive Modal Controls (v6.27) ---- */
@@ -634,18 +652,37 @@
 }
 
 .kh-modal-icon-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(109, 40, 217, 0.14));
-  border: 1px solid rgba(168, 85, 247, 0.42);
-  color: #e9d5ff;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 72%, rgba(168, 85, 247, 0.38), rgba(18, 15, 30, 0.96) 76%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #f3e8ff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   animation: khFloatIcon 3s ease-in-out infinite, khPulseRing 2.8s ease-out infinite;
 }
+
+.kh-squircle {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+.kh-squircle svg { width: 20px; height: 20px; stroke-width: 1.75; }
+.kh-squircle.violet { background: radial-gradient(circle at 50% 72%, rgba(168, 85, 247, 0.36), rgba(18, 15, 30, 0.96) 76%); color: #e9d5ff; }
+.kh-squircle.blue   { background: radial-gradient(circle at 50% 72%, rgba(59, 130, 246, 0.36), rgba(14, 18, 30, 0.96) 76%); color: #bfdbfe; }
+.kh-squircle.emerald{ background: radial-gradient(circle at 50% 72%, rgba(52, 211, 153, 0.34), rgba(13, 24, 22, 0.96) 76%); color: #a7f3d0; }
+.kh-squircle.amber  { background: radial-gradient(circle at 50% 72%, rgba(251, 191, 36, 0.32), rgba(26, 20, 14, 0.96) 76%); color: #fde68a; }
+.kh-squircle.cyan   { background: radial-gradient(circle at 50% 72%, rgba(34, 211, 238, 0.32), rgba(13, 22, 28, 0.96) 76%); color: #a5f3fc; }
 
 .kh-modal-icon-badge svg {
   width: 17px;
