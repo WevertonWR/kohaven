@@ -5568,6 +5568,75 @@
   opacity: 0.25;
   cursor: not-allowed;
 }
+
+/* Highlighted Streak Hero Block inside Habit Card */
+.kh-hc-streak-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kh-hc-streak-hero.hot {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(168, 85, 247, 0.08) 100%);
+  border-color: rgba(245, 158, 11, 0.34);
+}
+.kh-hc-flame {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.kh-hc-flame svg {
+  width: 19px;
+  height: 19px;
+}
+.kh-hc-streak-num {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.kh-hc-streak-num strong {
+  font-size: 1.65rem;
+  font-weight: 900;
+  color: #fbbf24;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.kh-hc-streak-num span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+.kh-hc-total-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+.kh-hc-total-pill strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #e9d5ff;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.kh-hc-total-pill small {
+  font-size: 0.64rem;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
 .kh-loan-foot {
   display: flex;
   align-items: center;

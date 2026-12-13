@@ -279,6 +279,110 @@ const Habits = {
   afterRender() {
     if (this._view === 'heatmap') {
       this._initChart();
+    } else {
+      this._renderOverviewCharts();
+    }
+  },
+
+  _renderOverviewCharts() {
+    const habits = Store.habits.getAll();
+    if (habits.length === 0) return;
+
+    // 1. Evolução da Constância (Últimos 14 dias)
+    const evoCanvas = document.getElementById('habits-evo-14d-chart');
+    if (evoCanvas) {
+      const days = [];
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const active = habits.filter(h => Store.habits._isHabitActiveOnDate ? Store.habits._isHabitActiveOnDate(h, iso) : true);
+        const done = active.filter(h => h.checks && h.checks[iso]).length;
+        const pct = active.length > 0 ? Math.round((done / active.length) * 100) : 0;
+        days.push({ label: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`, pct });
+      }
+      const ctx = evoCanvas.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 210);
+      grad.addColorStop(0, 'rgba(16, 185, 129, 0.34)');
+      grad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+
+      if (window._habitsEvo14Chart) window._habitsEvo14Chart.destroy();
+      window._habitsEvo14Chart = new Chart(evoCanvas, {
+        type: 'line',
+        data: {
+          labels: days.map(d => d.label),
+          datasets: [{
+            label: 'Conclusão (%)',
+            data: days.map(d => d.pct),
+            borderColor: '#34d399',
+            backgroundColor: grad,
+            fill: true,
+            tension: 0.38,
+            borderWidth: 2.5,
+            pointRadius: 3,
+            pointBackgroundColor: '#ffffff',
+            pointBorderColor: '#10b981',
+            pointBorderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+          animation: { duration: 220 },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(13, 14, 26, 0.96)',
+              borderColor: 'rgba(52,211,153,0.35)',
+              borderWidth: 1,
+              padding: 10,
+              callbacks: { label: c => ` ${c.parsed.y}% concluído` }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 }, maxTicksLimit: 7 } },
+            y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#64748b', stepSize: 25, callback: v => v + '%' } }
+          }
+        }
+      });
+    }
+
+    // 2. Comparativo de Streak & Total Executado por Hábito
+    const rankCanvas = document.getElementById('habits-streak-rank-chart');
+    if (rankCanvas) {
+      const items = habits.map(h => ({
+        name: h.name.length > 20 ? h.name.slice(0, 20) + '…' : h.name,
+        streak: Store.habits.getStreak(h.id) || 0,
+        total: Object.values(h.checks || {}).filter(Boolean).length
+      })).sort((a, b) => b.streak - a.streak);
+
+      if (window._habitsRankChart) window._habitsRankChart.destroy();
+      window._habitsRankChart = new Chart(rankCanvas, {
+        type: 'bar',
+        data: {
+          labels: items.map(x => x.name),
+          datasets: [
+            { label: 'Streak (dias)', data: items.map(x => x.streak), backgroundColor: '#f59e0b', borderRadius: 6, barPercentage: 0.7 },
+            { label: 'Total feito (dias)', data: items.map(x => x.total), backgroundColor: 'rgba(168, 85, 247, 0.58)', borderRadius: 6, barPercentage: 0.7 }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+          animation: { duration: 220 },
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', usePointStyle: true, font: { size: 11 } } },
+            tooltip: { backgroundColor: 'rgba(13,14,26,0.96)', borderColor: 'rgba(255,255,255,0.12)', borderWidth: 1, padding: 10 }
+          },
+          scales: {
+            x: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#94a3b8', stepSize: 1, callback: v => v + 'd' } },
+            y: { grid: { display: false }, ticks: { color: '#f8fafc', font: { size: 11, weight: '600' } } }
+          }
+        }
+      });
     }
   },
 
@@ -454,6 +558,8 @@ const Habits = {
           });
           const rate7 = Math.round((last7.filter(x => x.ok).length / 7) * 100);
 
+          const totalDone = Object.values(h.checks || {}).filter(Boolean).length;
+
           return `
             <article class="kh-habit-card ${doneToday ? 'is-done' : 'is-pending'}" onclick="Habits.openDetailModal('${h.id}')">
               <div class="kh-hc-top">
@@ -463,12 +569,24 @@ const Habits = {
                   <div class="kh-hc-tags">
                     <span class="kh-hc-cat">${catLabels[cat] || cat}</span>
                     ${remTime ? `<span class="kh-hc-time">${remTime}</span>` : ''}
-                    <span class="kh-hc-streak">${streak}d streak</span>
                   </div>
                 </div>
                 <span class="kh-hc-status ${doneToday ? 'done' : 'pending'}">
                   ${doneToday ? 'Concluído' : 'Pendente'}
                 </span>
+              </div>
+
+              <!-- Streak em Destaque (Marco Principal) -->
+              <div class="kh-hc-streak-hero ${streak > 0 ? 'hot' : ''}">
+                <span class="kh-hc-flame">${Utils.icons.flame}</span>
+                <div class="kh-hc-streak-num">
+                  <strong>${streak}</strong>
+                  <span>${streak === 1 ? 'dia seguido' : 'dias seguidos'}</span>
+                </div>
+                <div class="kh-hc-total-pill">
+                  <strong>${totalDone}</strong>
+                  <small>total</small>
+                </div>
               </div>
 
               <div class="kh-hc-week">
@@ -496,6 +614,33 @@ const Habits = {
             </article>
           `;
         }).join('')}
+      </div>
+
+      <!-- Gráficos de Evolução dos Hábitos -->
+      <div class="grid-2" style="margin-top: var(--space-6);">
+        <div class="kh-chart-card">
+          <div class="kh-chart-card-head">
+            <div>
+              <h3 class="card-title">Evolução da Constância (14 dias)</h3>
+              <p class="kh-chart-sub">Percentual diário de hábitos concluídos</p>
+            </div>
+          </div>
+          <div style="height:210px;">
+            <canvas id="habits-evo-14d-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="kh-chart-card">
+          <div class="kh-chart-card-head">
+            <div>
+              <h3 class="card-title">Streak & Execuções por Hábito</h3>
+              <p class="kh-chart-sub">Comparativo de sequência atual vs total realizado</p>
+            </div>
+          </div>
+          <div style="height:210px;">
+            <canvas id="habits-streak-rank-chart"></canvas>
+          </div>
+        </div>
       </div>
     `;
   },
