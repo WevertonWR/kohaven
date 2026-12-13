@@ -284,6 +284,16 @@ const Finances = {
               <label class="form-label">Banco / Nome do Cartão</label>
               <input type="text" class="form-input" id="acc-name" placeholder="Ex: Nubank, Inter, Itaú, Cartão PJ..." oninput="Finances.previewAccount()">
             </div>
+            <div class="form-group">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+                <label class="form-label" style="margin-bottom:0;">Nome do Titular no Cartão</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.74rem;color:var(--text-secondary);cursor:pointer;">
+                  <input type="checkbox" id="acc-show-holder" checked onchange="Finances.previewAccount()" style="accent-color:var(--accent);width:15px;height:15px;">
+                  Exibir no cartão
+                </label>
+              </div>
+              <input type="text" class="form-input" id="acc-holder" placeholder="Ex: Weverton Ricardo" oninput="Finances.previewAccount()">
+            </div>
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">Tipo</label>
@@ -1440,9 +1450,13 @@ const Finances = {
 
   openAccountModal(editId = null) {
     const acc = editId ? Store.finances.getAccounts().find(a => a.id === editId) : null;
+    const defaultHolder = (Store.settings && Store.settings.get().userName) || '';
     document.getElementById('account-modal-title').textContent = acc ? 'Editar Conta / Cartão' : 'Nova Conta / Cartão';
     document.getElementById('acc-edit-id').value = acc ? acc.id : '';
     document.getElementById('acc-name').value = acc ? acc.name : '';
+    document.getElementById('acc-holder').value = acc ? (acc.holderName || '') : defaultHolder;
+    const shEl = document.getElementById('acc-show-holder');
+    if (shEl) shEl.checked = acc ? (acc.showHolder !== false) : true;
     document.getElementById('acc-type').value = acc ? (acc.type || 'conta') : 'conta';
     document.getElementById('acc-balance').value = acc ? (acc.balance || 0) : '';
     this.setAccountColor(acc ? (acc.color || '#8b5cf6') : '#8b5cf6');
@@ -1559,7 +1573,7 @@ const Finances = {
     }
     const ordered = [...backIndices, activeIdx];
     const peekStep = 44;
-    const deckHeight = 204 + backIndices.length * peekStep;
+    const deckHeight = 224 + backIndices.length * peekStep;
 
     return `
       <div class="kh-wallet-deck-wrap">
@@ -1690,10 +1704,10 @@ const Finances = {
           <div class="kh-bank-bal-wrap">
             <div class="kh-bank-label">${typeLabel === 'Crédito' ? 'Limite disponível' : 'Saldo disponível'}</div>
             <div class="kh-bank-balance">${Utils.formatCurrency(a.balance || 0)}</div>
+            ${(a.showHolder !== false && a.holderName) ? `<div class="kh-bank-holder">${a.holderName}</div>` : ''}
           </div>
           <div class="kh-bank-brand-foot">
             ${networkMark}
-            <span class="kh-bank-name">${brand ? brand.label : (a.name || '')} · ${typeLabel}</span>
           </div>
         </div>
       </div>
@@ -1705,6 +1719,8 @@ const Finances = {
     if (!box) return;
     box.innerHTML = this._renderBankCard({
       name: document.getElementById('acc-name')?.value || '',
+      holderName: (document.getElementById('acc-holder')?.value || '').trim(),
+      showHolder: document.getElementById('acc-show-holder')?.checked !== false,
       type: document.getElementById('acc-type')?.value || 'conta',
       balance: parseFloat(document.getElementById('acc-balance')?.value) || 0,
       color: document.getElementById('acc-color')?.value || '#8b5cf6'
@@ -1727,11 +1743,13 @@ const Finances = {
   saveAccount() {
     const id = document.getElementById('acc-edit-id').value;
     const name = (document.getElementById('acc-name').value || '').trim();
+    const holderName = (document.getElementById('acc-holder')?.value || '').trim();
+    const showHolder = document.getElementById('acc-show-holder')?.checked !== false;
     const type = document.getElementById('acc-type').value || 'conta';
     const balance = parseFloat(document.getElementById('acc-balance').value) || 0;
     const color = document.getElementById('acc-color').value || '#8b5cf6';
     if (!name) { Utils.toast('Informe o nome do banco ou cartão.', 'warning'); return; }
-    Store.finances.saveAccount({ id: id || undefined, name, type, balance, color });
+    Store.finances.saveAccount({ id: id || undefined, name, holderName, showHolder, type, balance, color });
     this.closeAccountModal();
     Utils.toast('Conta salva!', 'success');
     App.renderCurrentPage();

@@ -134,6 +134,11 @@ const Habits = {
         ${this._view === 'tracker' ? this._renderTracker(habits, monthDates) : this._renderHeatmap(habits)}
       </div>
 
+      <!-- Habit Detail Modal (Calendário + Evolução Diária) -->
+      <div class="modal-overlay" id="habit-detail-modal" onclick="if(event.target===this)Habits.closeDetailModal()">
+        <div class="modal" style="max-width:580px;" id="habit-detail-body"></div>
+      </div>
+
       <!-- Modal -->
       <div class="modal-overlay" id="habit-modal">
         <div class="modal">
@@ -394,7 +399,7 @@ const Habits = {
       return `
         <div class="card">
           <div class="empty-state">
-            <img src="assets/check_icon.jpg" class="empty-state-img" alt="Check">
+            <div class="kh-squircle violet" style="width:52px;height:52px;margin:0 auto 14px;">${Utils.icons.habits}</div>
             <h3 class="empty-state-title">Nenhum hábito cadastrado</h3>
             <p class="empty-state-text">Crie seus primeiros hábitos para começar a rastrear sua consistência diária.</p>
             <button class="btn btn-primary" onclick="Habits.openModal()">
@@ -406,119 +411,203 @@ const Habits = {
     }
 
     const todayStr = Utils.today();
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth();
-    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-    const firstDayOfWeek = new Date(currentYear, currentMonth, 1).getDay(); // 0-6
-
-    const monthName = now.toLocaleString('pt-BR', { month: 'long' });
-    const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
-    const catIcons = { 
-      saúde: Utils.icons.heart, 
-      higiene: Utils.icons.shield, 
-      produtividade: Utils.icons.zap, 
-      mente: Utils.icons.evolution, 
-      finanças: Utils.icons.finances, 
-      relacionamentos: Utils.icons.heart, 
-      outro: Utils.icons.habits 
+    const catIcons = {
+      saúde: Utils.icons.heart,
+      higiene: Utils.icons.shield,
+      produtividade: Utils.icons.zap,
+      mente: Utils.icons.evolution,
+      finanças: Utils.icons.finances,
+      relacionamentos: Utils.icons.heart,
+      outro: Utils.icons.habits
+    };
+    const catLabels = {
+      saúde: 'Saúde',
+      higiene: 'Higiene',
+      produtividade: 'Produtividade',
+      mente: 'Mente',
+      finanças: 'Finanças',
+      relacionamentos: 'Relacionamentos',
+      outro: 'Geral'
     };
 
+    const sorted = [...habits].sort((a, b) => {
+      const da = !!(a.checks && a.checks[todayStr]);
+      const db = !!(b.checks && b.checks[todayStr]);
+      if (da !== db) return da ? 1 : -1; // Pendentes primeiro
+      const ta = (a.reminder && a.reminder.enabled && a.reminder.time) ? a.reminder.time : '99:99';
+      const tb = (b.reminder && b.reminder.enabled && b.reminder.time) ? b.reminder.time : '99:99';
+      return ta.localeCompare(tb);
+    });
+
     return `
-      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-6);">
-        ${habits.map(h => {
-          const streak = Store.habits.getStreak(h.id);
+      <div class="kh-habit-grid stagger">
+        ${sorted.map(h => {
+          const streak = Store.habits.getStreak(h.id) || 0;
+          const doneToday = !!(h.checks && h.checks[todayStr]);
           const cat = h.category || 'outro';
-          
-          let cells = '';
-          ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].forEach(day => {
-             cells += `<div style="text-align:center; font-size:10px; font-weight:var(--fw-bold); color:var(--text-muted); margin-bottom:8px; text-transform:uppercase;">${day}</div>`;
+          const remTime = (h.reminder && h.reminder.enabled && h.reminder.time) ? h.reminder.time : '';
+          const last7 = Array.from({ length: 7 }, (_, i) => {
+            const d = new Date();
+            d.setDate(d.getDate() - (6 - i));
+            const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            return { ok: !!(h.checks && h.checks[iso]), day: ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'][d.getDay()] };
           });
-          
-          for (let i = 0; i < firstDayOfWeek; i++) {
-             cells += `<div></div>`;
-          }
-          
-          for (let i = 1; i <= daysInMonth; i++) {
-             const monthStr = String(currentMonth + 1).padStart(2, '0');
-             const dayStr = String(i).padStart(2, '0');
-             const dateKey = `${currentYear}-${monthStr}-${dayStr}`;
-             const isToday = dateKey === todayStr;
-             const checked = h.checks && h.checks[dateKey];
-             
-             let isScheduled = true;
-             const dateObj = new Date(dateKey + 'T12:00:00');
-             const dayOfWeek = dateObj.getDay();
-             if (h.frequency === 'specific' && Array.isArray(h.specificDays)) {
-                isScheduled = h.specificDays.includes(dayOfWeek);
-             }
-
-             if (!isScheduled) {
-                cells += `<div style="width:32px; height:32px; border-radius:6px; margin:auto; display:flex; align-items:center; justify-content:center; font-size:12px; color:rgba(255,255,255,0.4); cursor:not-allowed;" title="Não programado">${i}</div>`;
-             } else {
-                let bg = checked ? '#a855f7' : 'rgba(233,213,255,0.02)';
-                let border = checked ? 'none' : '1px solid rgba(233,213,255,0.05)';
-                let color = checked ? '#4c1d95' : 'var(--text-secondary)';
-                let shadow = checked ? '0 0 12px rgba(168, 85, 247, 0.4)' : 'none';
-                let hoverStyle = checked ? '' : 'onmouseover="this.style.background=\'rgba(233,213,255,0.1)\'" onmouseout="this.style.background=\'rgba(233,213,255,0.02)\'"';
-
-                if (isToday && !checked) {
-                   border = '1px solid #a855f7';
-                   color = '#a855f7';
-                }
-                
-                cells += `
-                  <div onclick="Habits.toggleCheck('${h.id}', '${dateKey}')" 
-                       ${hoverStyle}
-                       style="width:32px; height:32px; border-radius:6px; margin:auto; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:var(--fw-semibold); background:${bg}; border:${border}; color:${color}; box-shadow:${shadow}; cursor:pointer; transition:all 0.2s;">
-                     ${i}
-                  </div>`;
-             }
-          }
+          const rate7 = Math.round((last7.filter(x => x.ok).length / 7) * 100);
 
           return `
-            <div class="card card-degrade-escuro" style="display:flex; flex-direction:column;">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:var(--space-4);">
-                <div style="min-width:0; flex:1;">
-                  <h3 style="font-size:var(--font-lg); color:var(--text-primary); font-weight:var(--fw-bold); margin-bottom:6px; display:flex; align-items:flex-start; gap:8px; line-height:1.25;">
-                    <span style="width: 20px; height: 20px; display: inline-flex; flex-shrink: 0; margin-top: 2px; color: var(--accent);">${catIcons[cat] || Utils.icons.habits}</span>
-                    <span style="word-break: break-word;">${h.name}</span>
-                  </h3>
-                  <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px;">
-                    <div style="display: flex; align-items: center; gap: 4px;">
-                      <span style="width: 14px; height: 14px; display: inline-flex; color: var(--accent);">${Utils.icons.flame}</span>
-                      <span style="font-size:var(--font-xs); color:var(--accent); text-transform:uppercase; font-weight:var(--fw-semibold);">Streak: ${streak} dias</span>
-                    </div>
-                    ${h.reminder && h.reminder.enabled ? `
-                      <span style="display:inline-flex; align-items:center; gap:4px; font-size:11px; background:var(--accent-soft); color:var(--accent); padding:2px 8px; border-radius:12px; border:1px solid var(--accent); font-weight:600;" title="Lembrete ativo às ${h.reminder.time}">
-                        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-                        ${h.reminder.time}
-                      </span>
-                    ` : ''}
+            <article class="kh-habit-card ${doneToday ? 'is-done' : 'is-pending'}" onclick="Habits.openDetailModal('${h.id}')">
+              <div class="kh-hc-top">
+                <span class="kh-hc-ico">${catIcons[cat] || Utils.icons.habits}</span>
+                <div style="flex:1;min-width:0;">
+                  <h3 class="kh-hc-name">${h.name}</h3>
+                  <div class="kh-hc-tags">
+                    <span class="kh-hc-cat">${catLabels[cat] || cat}</span>
+                    ${remTime ? `<span class="kh-hc-time">${remTime}</span>` : ''}
+                    <span class="kh-hc-streak">${streak}d streak</span>
                   </div>
                 </div>
-                <div style="display: flex; gap: 4px;">
-                  <button class="btn btn-icon btn-ghost sm" onclick="Habits.openModal('${h.id}')" data-tooltip="Editar Hábito">
-                    ${Utils.icons.edit}
+                <span class="kh-hc-status ${doneToday ? 'done' : 'pending'}">
+                  ${doneToday ? 'Concluído' : 'Pendente'}
+                </span>
+              </div>
+
+              <div class="kh-hc-week">
+                <div class="kh-hc-dots">
+                  ${last7.map(d => `<span class="kh-hc-dot ${d.ok ? 'on' : ''}"><i></i><small>${d.day}</small></span>`).join('')}
+                </div>
+                <span class="kh-hc-rate">${rate7}% · 7d</span>
+              </div>
+
+              <div class="kh-hc-foot" onclick="event.stopPropagation()">
+                ${doneToday ? `
+                  <button type="button" class="kh-hc-undo-btn" onclick="Habits.toggleCheck('${h.id}', '${todayStr}')">
+                    ${Utils.icons.check} Feito hoje · Desfazer
                   </button>
-                  <button class="btn btn-icon btn-ghost sm" onclick="Habits.confirmDelete('${h.id}')" data-tooltip="Excluir Hábito">
-                    ${Utils.icons.trash}
+                ` : `
+                  <button type="button" class="kh-hc-done-btn" onclick="Habits.toggleCheck('${h.id}', '${todayStr}')">
+                    ${Utils.icons.check} Marcar como concluído
                   </button>
+                `}
+                <div style="display:flex;gap:4px;">
+                  <button type="button" class="btn btn-icon btn-ghost sm" onclick="Habits.openModal('${h.id}')" title="Editar">${Utils.icons.edit}</button>
+                  <button type="button" class="btn btn-icon btn-ghost sm" onclick="Habits.confirmDelete('${h.id}')" title="Excluir">${Utils.icons.trash}</button>
                 </div>
               </div>
-              
-              <div style="text-align:center; font-size:var(--font-sm); font-weight:var(--fw-medium); color:var(--text-secondary); margin-bottom:var(--space-4); letter-spacing: 1px;">
-                ${capitalizedMonth} ${currentYear}
-              </div>
-              
-              <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:8px; flex:1; align-items:start;">
-                ${cells}
-              </div>
-            </div>
+            </article>
           `;
         }).join('')}
       </div>
     `;
+  },
+
+  openDetailModal(habitId) {
+    const h = Store.habits.getAll().find(x => x.id === habitId);
+    if (!h) return;
+    this._activeDetailId = habitId;
+
+    const modal = document.getElementById('habit-detail-modal');
+    const body = document.getElementById('habit-detail-body');
+    if (!modal || !body) return;
+
+    const todayStr = Utils.today();
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const firstDayOfWeek = new Date(currentYear, currentMonth, 1).getDay();
+    const monthName = now.toLocaleString('pt-BR', { month: 'long' });
+    const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+
+    const streak = Store.habits.getStreak(h.id) || 0;
+    const totalDone = Object.values(h.checks || {}).filter(Boolean).length;
+    const doneToday = !!(h.checks && h.checks[todayStr]);
+    const remTime = (h.reminder && h.reminder.enabled && h.reminder.time) ? h.reminder.time : '';
+
+    // 30-day consistency
+    let done30 = 0;
+    const last14 = [];
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const ok = !!(h.checks && h.checks[iso]);
+      if (ok) done30++;
+      if (i < 14) last14.push({ iso, ok, day: d.getDate() });
+    }
+    const rate30 = Math.round((done30 / 30) * 100);
+
+    let cells = '';
+    ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].forEach(day => {
+      cells += `<div class="kh-cal-dow">${day}</div>`;
+    });
+    for (let i = 0; i < firstDayOfWeek; i++) cells += `<div></div>`;
+    for (let i = 1; i <= daysInMonth; i++) {
+      const monthStr = String(currentMonth + 1).padStart(2, '0');
+      const dayStr = String(i).padStart(2, '0');
+      const dateKey = `${currentYear}-${monthStr}-${dayStr}`;
+      const isToday = dateKey === todayStr;
+      const checked = !!(h.checks && h.checks[dateKey]);
+      const dow = new Date(dateKey + 'T12:00:00').getDay();
+      const isScheduled = !(h.frequency === 'specific' && Array.isArray(h.specificDays) && !h.specificDays.includes(dow));
+      if (!isScheduled) {
+        cells += `<div class="kh-cal-day off">${i}</div>`;
+      } else {
+        cells += `<button type="button" class="kh-cal-day ${checked ? 'done' : ''} ${isToday ? 'today' : ''}" onclick="Habits.toggleCheck('${h.id}', '${dateKey}', true)">${i}</button>`;
+      }
+    }
+
+    body.innerHTML = `
+      <div class="modal-header">
+        <div class="kh-modal-title-wrap">
+          <span class="kh-hc-status ${doneToday ? 'done' : 'pending'}">${doneToday ? 'Concluído' : 'Pendente'}</span>
+          <h3 class="modal-title" style="font-size:1.05rem;">${h.name}</h3>
+        </div>
+        <button class="modal-close" onclick="Habits.closeDetailModal()">${Utils.icons.x}</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="kh-borrower-metrics" style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.22);border-radius:14px;padding:12px;">
+          <div><span>Streak Atual</span><strong style="color:#fbbf24;">${streak} dias</strong></div>
+          <div><span>Constância 30d</span><strong style="color:#34d399;">${rate30}%</strong></div>
+          <div><span>Total Feito</span><strong style="color:#e9d5ff;">${totalDone} dias</strong></div>
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="kh-bento-eyebrow" style="margin:0;">EVOLUÇÃO DIÁRIA (14 DIAS)</span>
+            ${remTime ? `<span class="kh-hc-time">Horário: ${remTime}</span>` : ''}
+          </div>
+          <div class="kh-hd-14">
+            ${last14.map(d => `
+              <div class="kh-hd-bar ${d.ok ? 'on' : ''}" title="${Utils.formatDate(d.iso)}: ${d.ok ? 'Concluído' : 'Não feito'}">
+                <i></i>
+                <small>${d.day}</small>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="kh-cal-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="font-size:0.88rem;color:#fff;">${capitalizedMonth} ${currentYear}</strong>
+            <span style="font-size:0.72rem;color:#94a3b8;">Toque no dia para marcar/desmarcar</span>
+          </div>
+          <div class="kh-cal-grid">${cells}</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="Habits.closeDetailModal(); Habits.openModal('${h.id}')">Editar</button>
+        ${doneToday
+          ? `<button class="btn btn-secondary" onclick="Habits.toggleCheck('${h.id}', '${todayStr}', true)">Desmarcar Hoje</button>`
+          : `<button class="kh-hc-done-btn" style="padding:9px 16px;" onclick="Habits.toggleCheck('${h.id}', '${todayStr}', true)">${Utils.icons.check} Concluir Hoje</button>`}
+      </div>
+    `;
+    modal.classList.add('active');
+  },
+
+  closeDetailModal() {
+    const modal = document.getElementById('habit-detail-modal');
+    if (modal) modal.classList.remove('active');
+    this._activeDetailId = null;
   },
 
   _renderHeatmap(habits) {
@@ -543,12 +632,15 @@ const Habits = {
     App.renderCurrentPage();
   },
 
-  toggleCheck(habitId, date) {
+  toggleCheck(habitId, date, keepDetailOpen = false) {
     Store.habits.toggleCheck(habitId, date);
     if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') {
       PWA.syncRemindersToWorker().catch(() => {});
     }
     App.renderCurrentPage();
+    if (keepDetailOpen) {
+      setTimeout(() => this.openDetailModal(habitId), 20);
+    }
   },
 
   _getCurrentTimeStr() {

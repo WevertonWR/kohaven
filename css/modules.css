@@ -4977,6 +4977,597 @@
 .kh-cmd-empty.compact {
   padding: 16px 8px;
 }
+
+/* ============================================
+   KORHAVEN v6.39 — CARD HOLDER, HABIT EVO CARDS,
+   WEEKLY RHYTHM HEATMAP, ACHIEVEMENTS & HABITS
+   ============================================ */
+
+/* Card Holder Name on Physical Card (Img 2) */
+.kh-bank-holder {
+  margin-top: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  opacity: 0.86;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 210px;
+}
+
+/* Dashboard Habit Evolution Mini-Cards (Img 1) */
+.kh-cmd-hab-evo {
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.kh-cmd-hab-evo:hover {
+  border-color: rgba(168, 85, 247, 0.4);
+  background: rgba(255, 255, 255, 0.045);
+}
+.kh-cmd-hab-evo.is-done {
+  border-color: rgba(16, 185, 129, 0.25);
+}
+.kh-che-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kh-che-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kh-che-info strong {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kh-che-info span {
+  font-size: 0.71rem;
+  color: #94a3b8;
+}
+.kh-che-days {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  flex-shrink: 0;
+}
+.kh-che-days strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #e9d5ff;
+  font-variant-numeric: tabular-nums;
+}
+.kh-che-days small {
+  font-size: 0.66rem;
+  color: #c4b5fd;
+  font-weight: 600;
+}
+.kh-che-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kh-che-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.kh-che-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  display: block;
+}
+.kh-che-dots i.on {
+  background: #34d399;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.45);
+}
+.kh-che-status {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.kh-che-status.done {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+.kh-che-status.pending {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+
+/* Weekly Rhythm Capsules + 28-Day Heatmap (Img 3) */
+.kh-rhythm-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.kh-rb-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.kh-rb-pct {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+.kh-rb-col.today .kh-rb-pct {
+  color: #e9d5ff;
+}
+.kh-rb-track {
+  width: 100%;
+  max-width: 28px;
+  height: 78px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 3px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.kh-rb-col.today .kh-rb-track {
+  border-color: rgba(168, 85, 247, 0.55);
+}
+.kh-rb-fill {
+  width: 100%;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  transition: height 0.35s ease;
+}
+.kh-rb-fill.mid {
+  background: linear-gradient(180deg, #a855f7 0%, #6d28d9 100%);
+}
+.kh-rb-fill.high {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+}
+.kh-rb-day {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.kh-rb-col.today .kh-rb-day {
+  color: #ffffff;
+}
+.kh-rb-min {
+  font-size: 0.64rem;
+  color: #38bdf8;
+  font-variant-numeric: tabular-nums;
+}
+.kh-heatmap-strip {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.kh-hm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: #94a3b8;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.kh-hm-legend {
+  display: inline-flex;
+  gap: 4px;
+}
+.kh-hm-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  display: block;
+}
+.kh-hm-grid {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 5px;
+}
+.kh-hm-cell {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  display: block;
+}
+.kh-hm-cell.today {
+  outline: 1.5px solid #ffffff;
+  outline-offset: 1px;
+}
+.lv0 { background: rgba(255, 255, 255, 0.06); }
+.lv1 { background: rgba(168, 85, 247, 0.35); }
+.lv2 { background: rgba(168, 85, 247, 0.78); }
+.lv3 { background: #10b981; }
+
+/* Redesigned Achievements Panel (Img 4) */
+.kh-ach-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.kh-ach-sum-row {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+}
+.kh-ach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.kh-ach-card {
+  padding: 18px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #141424 0%, #0d0d17 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 26px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.kh-ach-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(168, 85, 247, 0.45);
+}
+.kh-ach-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.kh-ach-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid rgba(168, 85, 247, 0.32);
+  color: #d8b4fe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.kh-ach-ico svg { width: 20px; height: 20px; }
+.kh-ach-name {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+}
+.kh-ach-reason {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kh-ach-counter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+.kh-ach-counter strong {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #c084fc;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.kh-ach-counter span {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+.kh-ach-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+.kh-ach-meta strong {
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+.kh-ach-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* Redesigned Habits Cards + Calendar Detail Modal (Img 5) */
+.kh-habit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.kh-habit-card {
+  padding: 18px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #141424 0%, #0d0d17 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.kh-habit-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(168, 85, 247, 0.45);
+}
+.kh-habit-card.is-done {
+  border-color: rgba(16, 185, 129, 0.3);
+}
+.kh-hc-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.kh-hc-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid rgba(168, 85, 247, 0.28);
+  color: #d8b4fe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.kh-hc-ico svg { width: 19px; height: 19px; }
+.kh-hc-name {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.25;
+  margin-bottom: 6px;
+}
+.kh-hc-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kh-hc-cat,
+.kh-hc-time,
+.kh-hc-streak {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.kh-hc-cat {
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+}
+.kh-hc-time {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  font-variant-numeric: tabular-nums;
+}
+.kh-hc-streak {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+}
+.kh-hc-status {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.kh-hc-status.pending {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+.kh-hc-status.done {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.34);
+}
+.kh-hc-week {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.24);
+}
+.kh-hc-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kh-hc-dot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.kh-hc-dot i {
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.09);
+  display: block;
+}
+.kh-hc-dot.on i {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
+}
+.kh-hc-dot small {
+  font-size: 0.6rem;
+  color: #64748b;
+  font-weight: 700;
+}
+.kh-hc-rate {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+.kh-hc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.kh-hc-done-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.kh-hc-done-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+.kh-hc-done-btn svg,
+.kh-hc-undo-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.kh-hc-undo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Habit Detail Modal Calendar + 14-day Evolution */
+.kh-hd-14 {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 5px;
+}
+.kh-hd-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.kh-hd-bar i {
+  width: 100%;
+  height: 28px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  display: block;
+}
+.kh-hd-bar.on i {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+}
+.kh-hd-bar small {
+  font-size: 0.62rem;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+.kh-cal-box {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.kh-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.kh-cal-dow {
+  text-align: center;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  padding-bottom: 4px;
+}
+.kh-cal-day {
+  aspect-ratio: 1;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.03);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.kh-cal-day.done {
+  background: #10b981;
+  border-color: #34d399;
+  color: #032217;
+}
+.kh-cal-day.today {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.5);
+}
+.kh-cal-day.off {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
 .kh-loan-foot {
   display: flex;
   align-items: center;

@@ -199,30 +199,46 @@ const Dashboard = {
 
         <!-- BENTO ROW 2: Hábitos de Hoje (4) + Empréstimos por Cliente (4) + Metas & Conquistas (4) -->
         <section class="kh-bento-row-2">
-          <!-- D: Hábitos de Hoje (Interativo) -->
+          <!-- D: Hábitos & Evolução (Img 1 — sem checkbox simples, foco em dias executados) -->
           <div class="kh-bento-card">
             <div class="kh-bento-head">
               <div>
-                <div class="kh-bento-eyebrow">ROTINA DE HOJE</div>
+                <div class="kh-bento-eyebrow">EVOLUÇÃO DIÁRIA</div>
                 <div class="kh-bento-title">Hábitos <span class="kh-bento-accent">${habitRate}%</span></div>
               </div>
               <button type="button" class="kh-bento-link" onclick="App.navigate('habits')">${todayChecked}/${todayHabits.length} →</button>
-            </div>
-            <div class="progress-bar" style="height:6px;margin-bottom:12px;">
-              <div class="progress-bar-fill" style="width:${habitRate}%;background:${habitRate >= 75 ? '#10b981' : 'linear-gradient(90deg,#a855f7,#38bdf8)'};"></div>
             </div>
             <div class="kh-cmd-list">
               ${todayHabits.length > 0 ? todayHabits.slice(0, 5).map(h => {
                 const done = !!(h.checks && h.checks[today]);
                 const streak = Store.habits.getStreak ? Store.habits.getStreak(h.id) : 0;
+                const totalDone = Object.values(h.checks || {}).filter(Boolean).length;
                 const remTime = (h.reminder && h.reminder.enabled && h.reminder.time) ? h.reminder.time : '';
+                const last7Dots = Array.from({ length: 7 }, (_, i) => {
+                  const d = new Date();
+                  d.setDate(d.getDate() - (6 - i));
+                  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                  return !!(h.checks && h.checks[iso]);
+                });
                 return `
-                  <button type="button" class="kh-cmd-habit ${done ? 'done' : ''}" onclick="Dashboard.toggleHabit('${h.id}')">
-                    <span class="kh-cmd-chk ${done ? 'checked' : ''}">${done ? Utils.icons.check : ''}</span>
-                    <span class="kh-cmd-habit-name">${h.name}</span>
-                    ${remTime ? `<span class="kh-cmd-time">${remTime}</span>` : ''}
-                    ${streak > 0 ? `<span class="kh-cmd-streak">${streak}d</span>` : ''}
-                  </button>
+                  <div class="kh-cmd-hab-evo ${done ? 'is-done' : ''}" onclick="App.navigate('habits')">
+                    <div class="kh-che-top">
+                      <div class="kh-che-info">
+                        <strong>${h.name}</strong>
+                        <span>${remTime ? `${remTime} · ` : ''}${totalDone} dia${totalDone !== 1 ? 's' : ''} executado${totalDone !== 1 ? 's' : ''}</span>
+                      </div>
+                      <span class="kh-che-days">
+                        <strong>${streak}</strong>
+                        <small>dias</small>
+                      </span>
+                    </div>
+                    <div class="kh-che-foot">
+                      <div class="kh-che-dots" aria-label="Últimos 7 dias">
+                        ${last7Dots.map(ok => `<i class="${ok ? 'on' : ''}"></i>`).join('')}
+                      </div>
+                      <span class="kh-che-status ${done ? 'done' : 'pending'}">${done ? 'Concluído' : 'Pendente'}</span>
+                    </div>
+                  </div>
                 `;
               }).join('') : `
                 <div class="kh-cmd-empty compact">
@@ -334,19 +350,60 @@ const Dashboard = {
 
         <!-- BENTO ROW 3: Ritmo Semanal (5) + Transações Recentes (4) + Caderno & Biblioteca (3) -->
         <section class="kh-bento-row-3">
-          <!-- G: Consistência & Foco (7 dias) -->
-          <div class="kh-bento-card">
-            <div class="kh-bento-head">
-              <div>
-                <div class="kh-bento-eyebrow">DESEMPENHO 7 DIAS</div>
-                <div class="kh-bento-title">Consistência & Foco <small style="color:#38bdf8;font-size:0.78rem;font-weight:700;">${Utils.formatHours(timerStats.week)} sem.</small></div>
+          <!-- G: Ritmo da Semana + Heatmap 28 Dias (Novo conceito visual — Img 3) -->
+          ${(() => {
+            const sessions = Store.timer ? Store.timer.getSessions() : [];
+            const dayInfo = (daysAgo) => {
+              const d = new Date();
+              d.setDate(d.getDate() - daysAgo);
+              const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+              const label = Utils.weekDays[d.getDay()];
+              const done = allHabits.filter(h => h.checks && h.checks[iso]).length;
+              const pct = allHabits.length > 0 ? Math.round((done / allHabits.length) * 100) : 0;
+              const focusMin = Math.round(sessions.filter(s => (s.date || s.createdAt || '').slice(0, 10) === iso).reduce((sum, s) => sum + (s.duration || 0), 0) / 60000);
+              return { iso, label, pct, focusMin, isToday: daysAgo === 0 };
+            };
+            const week7 = Array.from({ length: 7 }, (_, i) => dayInfo(6 - i));
+            const heat28 = Array.from({ length: 28 }, (_, i) => dayInfo(27 - i));
+            const weekAvg = Math.round(week7.reduce((s, x) => s + x.pct, 0) / 7);
+            return `
+              <div class="kh-bento-card">
+                <div class="kh-bento-head">
+                  <div>
+                    <div class="kh-bento-eyebrow">RITMO & CONSTÂNCIA</div>
+                    <div class="kh-bento-title">Semana <span class="kh-bento-accent">${weekAvg}%</span> <small style="color:#38bdf8;font-size:0.74rem;font-weight:700;margin-left:4px;">${Utils.formatHours(timerStats.week)} foco</small></div>
+                  </div>
+                  <button type="button" class="kh-bento-link" onclick="App.navigate('timer')">Timer →</button>
+                </div>
+                <div class="kh-rhythm-bars">
+                  ${week7.map(d => `
+                    <div class="kh-rb-col ${d.isToday ? 'today' : ''}">
+                      <span class="kh-rb-pct">${d.pct}%</span>
+                      <div class="kh-rb-track">
+                        <div class="kh-rb-fill ${d.pct >= 80 ? 'high' : d.pct > 0 ? 'mid' : ''}" style="height:${Math.max(8, d.pct)}%;"></div>
+                      </div>
+                      <span class="kh-rb-day">${d.label}</span>
+                      <span class="kh-rb-min">${d.focusMin > 0 ? `${d.focusMin}m` : '·'}</span>
+                    </div>
+                  `).join('')}
+                </div>
+                <div class="kh-heatmap-strip">
+                  <div class="kh-hm-head">
+                    <span>Últimos 28 dias</span>
+                    <div class="kh-hm-legend">
+                      <i class="lv0"></i><i class="lv1"></i><i class="lv2"></i><i class="lv3"></i>
+                    </div>
+                  </div>
+                  <div class="kh-hm-grid">
+                    ${heat28.map(d => {
+                      const lv = d.pct >= 80 ? 'lv3' : d.pct >= 45 ? 'lv2' : d.pct > 0 ? 'lv1' : 'lv0';
+                      return `<span class="kh-hm-cell ${lv} ${d.isToday ? 'today' : ''}" title="${Utils.formatDate(d.iso)}: ${d.pct}% hábitos${d.focusMin ? ` · ${d.focusMin}m foco` : ''}"></span>`;
+                    }).join('')}
+                  </div>
+                </div>
               </div>
-              <button type="button" class="kh-bento-link" onclick="App.navigate('timer')">Timer →</button>
-            </div>
-            <div style="height:205px;">
-              <canvas id="dash-focus-habits-chart"></canvas>
-            </div>
-          </div>
+            `;
+          })()}
 
           <!-- H: Transações Recentes com Logos -->
           <div class="kh-bento-card">
@@ -418,7 +475,6 @@ const Dashboard = {
   afterRender() {
     this._renderBalanceSpark();
     this._renderRadarChart();
-    this._renderFocusHabitsChart();
   },
 
   toggleHabit(habitId) {
