@@ -1,289 +1,480 @@
 /* ============================================
-   KORHAVEN — Dashboard (Home)
+   KORHAVEN — Executive Command Center Dashboard
+   Visão consolidada de todos os módulos reais
    ============================================ */
 
 const Dashboard = {
   render() {
-    Store.goals.evaluateSmartMilestones();
-    const settings = Store.settings.get();
+    if (Store.goals && typeof Store.goals.evaluateSmartMilestones === 'function') {
+      Store.goals.evaluateSmartMilestones();
+    }
+
     const greeting = Utils.getGreeting();
     const now = new Date();
     const dateStr = Utils.formatDate(now.toISOString(), 'weekday');
-
-    // Get data for summary
-    const achievements = Store.achievements.getAll();
-    const timerStats = Store.timer.getStats();
-    const allHabits = Store.habits.getAll();
-    const goals = Store.goals.getAll();
-    // Always show a random quote on the dashboard for dynamic feel
-    const quote = Store.quotes.getRandomQuote();
-
-    // Calculate habit completion rate for today
     const today = Utils.today();
-    const currentDayOfWeek = new Date().getDay();
+    const currentDayOfWeek = now.getDay();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-    // Filter habits that should appear today
-    const habits = allHabits.filter(h => {
+    // 1. Finanças (Contas, Transações, Saldo, Investimentos, Empréstimos)
+    const allTx = Store.finances ? Store.finances.getTransactions() : [];
+    const accounts = (Store.finances && Store.finances.getAccounts) ? Store.finances.getAccounts() : [];
+    const monthTx = allTx.filter(t => t.date && t.date.startsWith(currentMonth));
+    const monthIncome = monthTx.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const monthExpense = monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+    const bal = (typeof Finances !== 'undefined' && typeof Finances._computeBalanceSeries === 'function')
+      ? Finances._computeBalanceSeries(allTx)
+      : { currentTotal: accounts.reduce((s, a) => s + (Number(a.balance) || 0), 0), diff: 0, pct: 0, months: [], series: [] };
+
+    const invSum = (typeof Finances !== 'undefined' && typeof Finances._investSummary === 'function')
+      ? Finances._investSummary()
+      : { current: 0, yieldPct: 0, profit: 0, list: [] };
+
+    const loans = (Store.finances && Store.finances.getLoans) ? Store.finances.getLoans() : [];
+    const loanGroups = (typeof Finances !== 'undefined' && typeof Finances._groupLoansByBorrower === 'function')
+      ? Finances._groupLoansByBorrower(loans)
+      : [];
+    const openLoans = loans.filter(l => !l.paid);
+    const loanOpenPrincipal = openLoans.reduce((s, l) => s + (Number(l.principal) || 0), 0);
+    const loanOpenReturn = openLoans.reduce((s, l) => s + (Number(l.totalReturn) || 0), 0);
+    const loanOpenProfit = openLoans.reduce((s, l) => s + (Number(l.profit) || 0), 0);
+
+    // 2. Evolução (Índice Real dos 5 Pilares)
+    const pillars = (typeof Evolution !== 'undefined' && typeof Evolution._computeLifePillars === 'function')
+      ? Evolution._computeLifePillars(Store.journal ? Store.journal.getAll() : [])
+      : [];
+    const activePillars = pillars.filter(p => p.hasData);
+    const overallScore = activePillars.length > 0
+      ? Math.round(activePillars.reduce((s, p) => s + p.val, 0) / activePillars.length)
+      : 0;
+    const strongestPillar = pillars.length ? [...pillars].sort((a, b) => b.val - a.val)[0] : null;
+
+    // 3. Hábitos de Hoje
+    const allHabits = Store.habits ? Store.habits.getAll() : [];
+    const todayHabits = allHabits.filter(h => {
       if (h.frequency === 'specific' && Array.isArray(h.specificDays)) {
         return h.specificDays.includes(currentDayOfWeek);
       }
       return true;
+    }).sort((a, b) => {
+      const ta = (a.reminder && a.reminder.enabled && a.reminder.time) ? a.reminder.time : '99:99';
+      const tb = (b.reminder && b.reminder.enabled && b.reminder.time) ? b.reminder.time : '99:99';
+      return ta.localeCompare(tb);
     });
+    const todayChecked = todayHabits.filter(h => h.checks && h.checks[today]).length;
+    const habitRate = todayHabits.length > 0 ? Math.round((todayChecked / todayHabits.length) * 100) : 0;
 
-    const todayChecked = habits.filter(h => h.checks && h.checks[today]).length;
-    const habitRate = habits.length > 0 ? Math.round((todayChecked / habits.length) * 100) : 0;
-
-    // Active goals progress
+    // 4. Metas & Conquistas
+    const goals = Store.goals ? Store.goals.getAll() : [];
     const activeGoals = goals.filter(g => (g.progress || 0) < 100);
-    const avgGoalProgress = activeGoals.length > 0
-      ? Math.round(activeGoals.reduce((s, g) => s + (g.progress || 0), 0) / activeGoals.length)
-      : 0;
+    const achievements = Store.achievements ? Store.achievements.getAll() : [];
+
+    // 5. Foco / Timer
+    const timerStats = Store.timer ? Store.timer.getStats() : { today: 0, week: 0 };
+
+    // 6. Anotações (Caderno)
+    const allNotes = Store.notes ? Store.notes.getAll().filter(n => !n.expired && n.category !== 'Expiradas') : [];
+    const noteCounts = {
+      mensal: allNotes.filter(n => n.type === 'fixa').length,
+      diaria: allNotes.filter(n => n.type === 'diaria').length,
+      livre: allNotes.filter(n => !n.type || n.type === 'prolongada').length
+    };
+    const recentNotes = [...allNotes].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, 3);
+
+    // 7. Biblioteca de Livros & Mídia
+    const books = JSON.parse(localStorage.getItem('korhaven_books') || '[]');
+    const readingBooks = books.filter(b => b.status === 'reading');
+    const featuredBooks = (readingBooks.length > 0 ? readingBooks : books).slice(0, 3);
+    const mediaList = Store.media ? Store.media.getAll() : [];
+
+    // 8. Transações Recentes
+    const recentTx = [...allTx].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 4);
 
     return `
-      <div class="dash-operate">
-        <!-- Page Header (Operate mode: direct, no eyebrow/kicker) -->
-        <div class="page-header">
-          <div class="page-header-left">
-            <h1 class="page-title">Dashboard</h1>
-            <p class="page-subtitle">${greeting} — visão consolidada de progresso</p>
-          </div>
-          <div class="page-header-right">
-            <div class="page-date">
-              ${Utils.icon('calendar')}
+      <div class="kh-cmd animate-fadeIn">
+        <!-- Executive Header + Quick Actions -->
+        <header class="kh-cmd-header">
+          <div>
+            <div class="kh-cmd-date-pill">
+              <span class="kh-cmd-live-dot"></span>
               <span>${dateStr}</span>
             </div>
+            <h1 class="kh-cmd-title">${greeting}</h1>
+            <p class="kh-cmd-sub">Central de comando — tudo que importa no seu dia em uma tela</p>
           </div>
-        </div>
+          <div class="kh-cmd-actions">
+            <button type="button" class="kh-cmd-btn primary" onclick="App.navigate('finances'); setTimeout(() => Finances.openTxModal(), 80)">
+              ${Utils.icon('plus')} Transação
+            </button>
+            <button type="button" class="kh-cmd-btn" onclick="App.navigate('finances'); setTimeout(() => { Finances.setView('loans'); setTimeout(() => Finances.openLoanModal(), 80); }, 60)">
+              ${Utils.icon('plus')} Empréstimo
+            </button>
+            <button type="button" class="kh-cmd-btn" onclick="App.navigate('habits')">
+              ${Utils.icon('habits')} Hábitos
+            </button>
+            <button type="button" class="kh-cmd-btn accent" onclick="App.navigate('haven')">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              Haven
+            </button>
+          </div>
+        </header>
 
-        <!-- Operational KPI Strip (single surface, 1px hairline dividers) -->
-        <div class="dash-kpi-strip" role="region" aria-label="Resumo operacional">
-          <button type="button" class="dash-kpi-cell" onclick="App.navigate('achievements')">
-            <span class="dash-kpi-label">Conquistas ativas</span>
-            <span class="dash-kpi-value">${achievements.length}</span>
-            <span class="dash-kpi-meta ${achievements.length > 0 ? 'is-up' : ''}">
-              ${achievements.length > 0 ? `Maior: ${this._getLongestStreak(achievements)}` : 'Nenhuma ativa'}
-            </span>
-          </button>
-
-          <button type="button" class="dash-kpi-cell" onclick="App.navigate('timer')">
-            <span class="dash-kpi-label">Horas hoje</span>
-            <span class="dash-kpi-value">${Utils.formatHours(timerStats.today)}</span>
-            <span class="dash-kpi-meta ${timerStats.week > 0 ? 'is-up' : ''}">
-              ${Utils.formatDurationShort(timerStats.week)} na semana
-            </span>
-          </button>
-
-          <button type="button" class="dash-kpi-cell" onclick="App.navigate('habits')">
-            <span class="dash-kpi-label">Hábitos hoje</span>
-            <span class="dash-kpi-value">${habitRate}%</span>
-            <span class="dash-kpi-meta ${habitRate >= 80 ? 'is-up' : ''}">
-              ${todayChecked} de ${habits.length} concluídos
-            </span>
-          </button>
-
-          <button type="button" class="dash-kpi-cell" onclick="App.navigate('goals')">
-            <span class="dash-kpi-label">Progresso das metas</span>
-            <span class="dash-kpi-value">${avgGoalProgress}%</span>
-            <span class="dash-kpi-meta ${avgGoalProgress > 0 ? 'is-up' : ''}">
-              ${activeGoals.length} meta${activeGoals.length !== 1 ? 's' : ''} ativa${activeGoals.length !== 1 ? 's' : ''}
-            </span>
-          </button>
-        </div>
-
-        <!-- Main Content Grid: Índice Real do Korhaven (Img 4) + Horas Produtivas -->
-        ${(() => {
-          const pillars = (typeof Evolution !== 'undefined' && typeof Evolution._computeLifePillars === 'function')
-            ? Evolution._computeLifePillars(Store.journal ? Store.journal.getAll() : [])
-            : [];
-          const activeP = pillars.filter(p => p.hasData);
-          const overall = activeP.length > 0 ? Math.round(activeP.reduce((s, p) => s + p.val, 0) / activeP.length) : 0;
-          const strongest = pillars.length ? [...pillars].sort((a, b) => b.val - a.val)[0] : null;
-          return `
-            <div class="grid-2" style="margin-bottom: var(--space-8);">
-              <!-- Índice Real do Korhaven (Radar) -->
-              <div class="card card-degrade-escuro">
-                <div class="card-header">
-                  <div>
-                    <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);font-weight:700;">Índice Real do Korhaven</div>
-                    <div style="display:flex;align-items:baseline;gap:10px;margin-top:2px;">
-                      <span style="font-size:1.75rem;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;">${overall}<span style="font-size:0.88rem;color:#c084fc;">/100</span></span>
-                      ${strongest && strongest.hasData ? `<span class="kh-bgc-pill">${strongest.label} em destaque</span>` : ''}
-                    </div>
-                  </div>
-                  <span class="section-action" onclick="App.navigate('evolution')">Ver evolução →</span>
-                </div>
-                <div class="chart-container" style="height: 225px;">
-                  <canvas id="dashboard-radar-chart"></canvas>
+        <!-- BENTO ROW 1: Patrimônio/Saldo (5) + Cartões Apple Wallet (4) + Índice Real Radar (3) -->
+        <section class="kh-bento-row-1">
+          <!-- A: Patrimônio & Saldo em Tempo Real -->
+          <div class="kh-bento-card kh-bento-wealth">
+            <div class="kh-bento-head">
+              <div>
+                <div class="kh-bento-eyebrow">SALDO TOTAL DISPONÍVEL</div>
+                <div class="kh-bento-big">${Utils.formatCurrency(bal.currentTotal)}</div>
+                <div class="kh-bgc-delta ${bal.diff >= 0 ? 'pos' : 'neg'}">
+                  <span>${bal.diff >= 0 ? '+' : ''}${Utils.formatCurrency(bal.diff)}</span>
+                  <span class="kh-bgc-pct">(${bal.pct >= 0 ? '+' : ''}${bal.pct.toFixed(1)}% · 6m)</span>
                 </div>
               </div>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('finances')">Finanças →</button>
+            </div>
 
-              <!-- Timer Chart -->
-              <div class="card card-degrade-escuro">
-                <div class="card-header">
-                  <h3 class="card-title">Horas Produtivas</h3>
-                  <span class="section-action" onclick="App.navigate('timer')">Ver tudo →</span>
+            <div class="kh-bento-spark-wrap">
+              <canvas id="dash-balance-spark"></canvas>
+            </div>
+
+            <div class="kh-wealth-strip">
+              <button type="button" class="kh-ws-cell" onclick="App.navigate('finances'); setTimeout(() => Finances.setView('investments'), 60)">
+                <span>Investimentos</span>
+                <strong>${Utils.formatCurrency(invSum.current)}</strong>
+                <small style="color:${invSum.profit >= 0 ? '#34d399' : '#f87171'};">${invSum.yieldPct >= 0 ? '+' : ''}${invSum.yieldPct.toFixed(1)}% rend.</small>
+              </button>
+              <button type="button" class="kh-ws-cell" onclick="App.navigate('finances'); setTimeout(() => Finances.setView('loans'), 60)">
+                <span>A Receber</span>
+                <strong style="color:#d8b4fe;">${Utils.formatCurrency(loanOpenReturn)}</strong>
+                <small style="color:#fbbf24;">+${Utils.formatCurrency(loanOpenProfit)} juros</small>
+              </button>
+              <button type="button" class="kh-ws-cell" onclick="App.navigate('finances'); setTimeout(() => Finances.setView('transactions'), 60)">
+                <span>Mês Atual</span>
+                <strong style="color:${monthIncome - monthExpense >= 0 ? '#34d399' : '#f87171'};">${Utils.formatCurrency(monthIncome - monthExpense)}</strong>
+                <small>Entr. ${Utils.formatCurrency(monthIncome)}</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- B: Carteira de Cartões (Apple Wallet Deck) -->
+          <div class="kh-bento-card kh-bento-wallet">
+            <div class="kh-bento-head">
+              <div>
+                <div class="kh-bento-eyebrow">CONTAS & CARTÕES</div>
+                <div class="kh-bento-title">${accounts.length > 0 ? `${accounts.length} ativo(s)` : 'Sua Carteira'}</div>
+              </div>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('finances'); setTimeout(() => Finances.openAccountModal(), 80)">+ Cartão</button>
+            </div>
+            ${accounts.length > 0 && typeof Finances !== 'undefined' && typeof Finances._renderWalletDeck === 'function'
+              ? Finances._renderWalletDeck(accounts)
+              : `
+                <div class="kh-cmd-empty">
+                  <div class="kh-squircle violet"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></div>
+                  <p>Adicione seus cartões e bancos para acompanhar aqui.</p>
+                  <button type="button" class="btn btn-sm btn-primary" onclick="App.navigate('finances'); setTimeout(() => Finances.openAccountModal(), 80)">+ Adicionar Cartão</button>
                 </div>
-                <div class="chart-container" style="height: 225px;">
-                  <canvas id="dashboard-timer-chart"></canvas>
+              `}
+          </div>
+
+          <!-- C: Índice Real do Korhaven (Radar) -->
+          <div class="kh-bento-card kh-bento-radar">
+            <div class="kh-bento-head">
+              <div>
+                <div class="kh-bento-eyebrow">ÍNDICE KORHAVEN</div>
+                <div style="display:flex;align-items:baseline;gap:8px;">
+                  <span class="kh-bento-score">${overallScore}<small>/100</small></span>
+                  ${strongestPillar && strongestPillar.hasData ? `<span class="kh-bgc-pill">${strongestPillar.label}</span>` : ''}
                 </div>
               </div>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('evolution')">Evolução →</button>
             </div>
-          `;
-        })()}
-
-        <!-- Active Achievements -->
-        <div class="card card-degrade-escuro" style="margin-bottom: var(--space-8);">
-          <div class="card-header">
-            <h3 class="card-title">Conquistas Ativas</h3>
-            <span class="section-action" onclick="App.navigate('achievements')">Ver tudo →</span>
-          </div>
-          <div class="dashboard-achievements-mini">
-            ${achievements.length > 0
-        ? achievements.slice(0, 5).map(a => {
-          const days = Utils.daysBetween(a.startDate);
-          const dur = Utils.formatDaysDuration(days);
-          return `
-                      <div class="achievement-mini-card">
-                        <div class="achievement-mini-icon">${a.icon || '🏆'}</div>
-                        <div class="achievement-mini-info">
-                          <div class="achievement-mini-name">${a.name}</div>
-                          <div class="achievement-mini-time">${dur.value} ${dur.unit}</div>
-                        </div>
-                      </div>
-                    `;
-        }).join('')
-        : `
-                  <div class="empty-state" style="padding: var(--space-6);">
-                    <img src="assets/trophy_icon.jpg" class="empty-state-img" alt="Trophy">
-                    <p class="empty-state-text">Nenhuma conquista registrada</p>
-                    <button class="btn btn-primary btn-sm" onclick="App.navigate('achievements')">
-                      ${Utils.icon('plus')} Criar Conquista
-                    </button>
-                  </div>
-                `
-      }
-          </div>
-        </div>
-
-        <!-- Bottom Grid -->
-        <div class="grid-3">
-          <!-- Today's Habits -->
-          <div class="card card-degrade-escuro">
-            <div class="card-header">
-              <h3 class="card-title">Hábitos de Hoje</h3>
-              <span class="section-action" onclick="App.navigate('habits')">Ver tudo →</span>
+            <div class="kh-bento-radar-wrap">
+              <canvas id="dashboard-radar-chart"></canvas>
             </div>
-            <div class="dashboard-habits-list">
-              ${habits.length > 0 ? [...habits].sort((a, b) => {
-                const ta = (a.reminder && a.reminder.enabled && a.reminder.time) ? a.reminder.time : '99:99';
-                const tb = (b.reminder && b.reminder.enabled && b.reminder.time) ? b.reminder.time : '99:99';
-                return ta.localeCompare(tb);
-              }).slice(0, 6).map(h => {
-        const isChecked = h.checks && h.checks[today];
-        const remTime = (h.reminder && h.reminder.enabled && h.reminder.time) ? h.reminder.time : '';
-        return `
-                <div class="dash-habit-card ${isChecked ? 'completed' : ''}" onclick="Dashboard.toggleHabit('${h.id}')">
-                  <div class="dash-habit-check ${isChecked ? 'checked' : ''}">
-                    ${isChecked ? Utils.icons.check : ''}
-                  </div>
-                  <div class="dash-habit-info">
-                    <span class="dash-habit-name">${h.name}</span>
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      ${h.category && h.category !== 'todos' ? `<span class="dash-habit-category">${h.category}</span>` : ''}
-                      ${remTime ? `<span style="font-size:0.68rem;font-weight:700;color:#d8b4fe;background:rgba(147,51,234,0.16);border:1px solid rgba(168,85,247,0.3);padding:1px 6px;border-radius:999px;">${remTime}</span>` : ''}
-                    </div>
-                  </div>
-                  ${isChecked ? `<div class="dash-habit-streak" style="width:16px; height:16px; color:var(--accent); display:flex; align-items:center; justify-content:center;">${Utils.icons.flame}</div>` : ''}
-                </div>
-                `;
-      }).join('') : `
-                <div class="empty-state" style="padding: var(--space-6);">
-                  <img src="assets/check_icon.jpg" class="empty-state-img" alt="Check">
-                  <p class="empty-state-text">Nenhum hábito cadastrado</p>
-                  <button class="btn btn-primary btn-sm" onclick="App.navigate('habits')">
-                    ${Utils.icon('plus')} Criar Hábito
+          </div>
+        </section>
+
+        <!-- BENTO ROW 2: Hábitos de Hoje (4) + Empréstimos por Cliente (4) + Metas & Conquistas (4) -->
+        <section class="kh-bento-row-2">
+          <!-- D: Hábitos de Hoje (Interativo) -->
+          <div class="kh-bento-card">
+            <div class="kh-bento-head">
+              <div>
+                <div class="kh-bento-eyebrow">ROTINA DE HOJE</div>
+                <div class="kh-bento-title">Hábitos <span class="kh-bento-accent">${habitRate}%</span></div>
+              </div>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('habits')">${todayChecked}/${todayHabits.length} →</button>
+            </div>
+            <div class="progress-bar" style="height:6px;margin-bottom:12px;">
+              <div class="progress-bar-fill" style="width:${habitRate}%;background:${habitRate >= 75 ? '#10b981' : 'linear-gradient(90deg,#a855f7,#38bdf8)'};"></div>
+            </div>
+            <div class="kh-cmd-list">
+              ${todayHabits.length > 0 ? todayHabits.slice(0, 5).map(h => {
+                const done = !!(h.checks && h.checks[today]);
+                const streak = Store.habits.getStreak ? Store.habits.getStreak(h.id) : 0;
+                const remTime = (h.reminder && h.reminder.enabled && h.reminder.time) ? h.reminder.time : '';
+                return `
+                  <button type="button" class="kh-cmd-habit ${done ? 'done' : ''}" onclick="Dashboard.toggleHabit('${h.id}')">
+                    <span class="kh-cmd-chk ${done ? 'checked' : ''}">${done ? Utils.icons.check : ''}</span>
+                    <span class="kh-cmd-habit-name">${h.name}</span>
+                    ${remTime ? `<span class="kh-cmd-time">${remTime}</span>` : ''}
+                    ${streak > 0 ? `<span class="kh-cmd-streak">${streak}d</span>` : ''}
                   </button>
+                `;
+              }).join('') : `
+                <div class="kh-cmd-empty compact">
+                  <p>Nenhum hábito para hoje.</p>
+                  <button type="button" class="btn btn-sm btn-primary" onclick="App.navigate('habits')">+ Criar Hábito</button>
                 </div>
               `}
             </div>
           </div>
 
-          <!-- Recent Timer Sessions -->
-          <div class="card card-degrade-escuro">
-            <div class="card-header">
-              <h3 class="card-title">Sessões Recentes</h3>
-              <span class="section-action" onclick="App.navigate('timer')">Ver tudo →</span>
+          <!-- E: Empréstimos Ativos (Agrupados por Pessoa) -->
+          <div class="kh-bento-card">
+            <div class="kh-bento-head">
+              <div>
+                <div class="kh-bento-eyebrow">EMPRÉSTIMOS</div>
+                <div class="kh-bento-title">${Utils.formatCurrency(loanOpenPrincipal)} <small style="color:#94a3b8;font-size:0.74rem;font-weight:600;">na rua</small></div>
+              </div>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('finances'); setTimeout(() => Finances.setView('loans'), 60)">Ver tudo →</button>
             </div>
-            ${Store.timer.getSessions().length > 0
-        ? Store.timer.getSessions().slice(-5).reverse().map(s => `
-                <div class="session-history-item" style="padding: var(--space-2) 0;">
-                  <div class="session-dot"></div>
-                  <div class="session-info">
-                    <div class="session-name">${s.name || 'Sessão'}</div>
-                    <div class="session-meta">${Utils.formatDate(s.date)}</div>
-                  </div>
-                  <div class="session-duration">${Utils.formatDuration(s.duration)}</div>
-                </div>
-              `).join('')
-        : `
-                <div class="empty-state" style="padding: var(--space-6);">
-                  <img src="assets/timer_icon.jpg" class="empty-state-img" alt="Timer">
-                  <p class="empty-state-text">Nenhuma sessão registrada</p>
-                  <button class="btn btn-primary btn-sm" onclick="App.navigate('timer')">
-                    ${Utils.icon('play')} Iniciar Timer
+            <div class="kh-cmd-list">
+              ${loanGroups.length > 0 ? loanGroups.slice(0, 4).map(g => {
+                const ini = String(g.name || '?').trim().split(/\s+/).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+                const isOverdue = g.overdueCount > 0;
+                const isAllPaid = g.openCount === 0;
+                const sk = encodeURIComponent(g.key);
+                return `
+                  <button type="button" class="kh-cmd-borrower" onclick="App.navigate('finances'); setTimeout(() => { Finances.setView('loans'); setTimeout(() => Finances.openBorrowerHistory('${sk}'), 90); }, 60)">
+                    <span class="kh-loan-avatar" style="width:36px;height:36px;font-size:0.78rem;">
+                      ${g.photo ? `<img src="${g.photo}" alt="" loading="lazy" decoding="async">` : ini}
+                    </span>
+                    <span class="kh-cmd-b-info">
+                      <strong>${g.name}</strong>
+                      <small>${g.openCount > 0 ? `${g.openCount} em aberto` : 'Tudo quitado'}${g.nextDueDate ? ` · ${Utils.formatDate(g.nextDueDate)}` : ''}</small>
+                    </span>
+                    <span class="kh-cmd-b-val ${isAllPaid ? 'paid' : isOverdue ? 'overdue' : ''}">
+                      ${isAllPaid ? 'Pago' : Utils.formatCurrency(g.openReturn)}
+                    </span>
                   </button>
+                `;
+              }).join('') : `
+                <div class="kh-cmd-empty compact">
+                  <p>Nenhum empréstimo ativo no momento.</p>
+                  <button type="button" class="btn btn-sm btn-secondary" onclick="App.navigate('finances'); setTimeout(() => Finances.setView('loans'), 60)">Abrir Empréstimos</button>
                 </div>
-              `
-      }
-          </div>
-
-          <!-- Goals Progress -->
-          <div class="card card-degrade-azul">
-            <div class="card-header">
-              <h3 class="card-title">Progresso de Metas</h3>
-              <span class="section-action" onclick="App.navigate('goals')">Ver tudo →</span>
+              `}
             </div>
-            ${goals.length > 0 ? goals.slice(0, 4).map(g => `
-              <div style="margin-bottom: var(--space-4);">
-                <div class="progress-info">
-                  <span class="progress-label">${g.name}</span>
-                  <span class="progress-value">${g.progress || 0}%</span>
-                </div>
-                <div class="progress-bar">
-                  <div class="progress-bar-fill" style="width: ${g.progress || 0}%"></div>
-                </div>
-              </div>
-            `).join('') : `
-              <div class="empty-state" style="padding: var(--space-6);">
-                <img src="assets/target_icon.jpg" class="empty-state-img" alt="Target">
-                <p class="empty-state-text">Nenhuma meta definida</p>
-                <button class="btn btn-primary btn-sm" onclick="App.navigate('goals')">
-                  ${Utils.icon('plus')} Criar Meta
-                </button>
-              </div>
-            `}
           </div>
-        </div>
 
-        <!-- Subtle Editorial Quote Footer (secondary, never blocks operational scan) -->
-        ${quote ? `
-          <div class="dashboard-quote">
-            <p class="dashboard-quote-text">${quote.text}</p>
-            ${quote.author ? `<p class="dashboard-quote-author">— ${quote.author}</p>` : ''}
+          <!-- F: Metas & Conquistas -->
+          <div class="kh-bento-card">
+            <div class="kh-bento-head">
+              <div>
+                <div class="kh-bento-eyebrow">PROPÓSITO</div>
+                <div class="kh-bento-title">Metas & Conquistas</div>
+              </div>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('goals')">Metas →</button>
+            </div>
+            <div class="kh-cmd-list">
+              ${activeGoals.slice(0, 2).map(g => `
+                <div class="kh-cmd-goal" onclick="App.navigate('goals')">
+                  ${g.image ? `<img class="kh-cmd-goal-thumb" src="${g.image}" alt="" loading="lazy" decoding="async">` : `
+                    <span class="kh-cmd-goal-ico">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+                    </span>
+                  `}
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px;">
+                      <strong style="color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${g.title || g.name}</strong>
+                      <span style="color:#c084fc;font-weight:700;">${g.progress || 0}%</span>
+                    </div>
+                    <div class="progress-bar" style="height:5px;">
+                      <div class="progress-bar-fill" style="width:${g.progress || 0}%;"></div>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+
+              ${achievements.length > 0 ? `
+                <div class="kh-cmd-divider">
+                  <span>Conquistas Ativas (${achievements.length})</span>
+                  <button type="button" class="kh-bento-link" onclick="App.navigate('achievements')">Ver →</button>
+                </div>
+                <div class="kh-cmd-ach-row">
+                  ${achievements.slice(0, 3).map(a => {
+                    const days = Utils.daysBetween(a.startDate);
+                    const dur = Utils.formatDaysDuration(days);
+                    return `
+                      <div class="kh-cmd-ach-pill" onclick="App.navigate('achievements')">
+                        <span class="kh-ach-svg">
+                          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                        </span>
+                        <div>
+                          <strong>${a.name}</strong>
+                          <small>${dur.value} ${dur.unit}</small>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : (activeGoals.length === 0 ? `
+                <div class="kh-cmd-empty compact">
+                  <p>Defina sua primeira meta ou conquista.</p>
+                  <button type="button" class="btn btn-sm btn-primary" onclick="App.navigate('goals')">+ Criar Meta</button>
+                </div>
+              ` : '')}
+            </div>
           </div>
-        ` : `
-          <div class="dashboard-quote">
-            <p class="dashboard-quote-text">Adicione frases no Mural de Frases para exibi-las aqui.</p>
-            <button type="button" class="dashboard-quote-author" onclick="App.navigate('quotes')" style="background:none;border:none;padding:0;cursor:pointer;color:var(--accent);">Abrir Mural →</button>
+        </section>
+
+        <!-- BENTO ROW 3: Ritmo Semanal (5) + Transações Recentes (4) + Caderno & Biblioteca (3) -->
+        <section class="kh-bento-row-3">
+          <!-- G: Consistência & Foco (7 dias) -->
+          <div class="kh-bento-card">
+            <div class="kh-bento-head">
+              <div>
+                <div class="kh-bento-eyebrow">DESEMPENHO 7 DIAS</div>
+                <div class="kh-bento-title">Consistência & Foco <small style="color:#38bdf8;font-size:0.78rem;font-weight:700;">${Utils.formatHours(timerStats.week)} sem.</small></div>
+              </div>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('timer')">Timer →</button>
+            </div>
+            <div style="height:205px;">
+              <canvas id="dash-focus-habits-chart"></canvas>
+            </div>
           </div>
-        `}
+
+          <!-- H: Transações Recentes com Logos -->
+          <div class="kh-bento-card">
+            <div class="kh-bento-head">
+              <div>
+                <div class="kh-bento-eyebrow">MOVIMENTAÇÕES</div>
+                <div class="kh-bento-title">Últimas Transações</div>
+              </div>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('finances'); setTimeout(() => Finances.setView('transactions'), 60)">Ver tudo →</button>
+            </div>
+            <div class="kh-recent-tx-list">
+              ${recentTx.length > 0 && typeof Finances !== 'undefined' && typeof Finances._renderTxItem === 'function'
+                ? recentTx.map(t => Finances._renderTxItem(t, false)).join('')
+                : `<div class="kh-cmd-empty compact"><p>Sem transações registradas.</p></div>`}
+            </div>
+          </div>
+
+          <!-- I: Caderno & Biblioteca -->
+          <div class="kh-bento-card">
+            <div class="kh-bento-head">
+              <div>
+                <div class="kh-bento-eyebrow">CONHECIMENTO</div>
+                <div class="kh-bento-title">Caderno & Livros</div>
+              </div>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('notes')">Caderno →</button>
+            </div>
+
+            <div class="kh-cmd-note-counts">
+              <button type="button" onclick="App.navigate('notes')"><strong>${noteCounts.mensal}</strong><span>Mensal</span></button>
+              <button type="button" onclick="App.navigate('notes')"><strong>${noteCounts.diaria}</strong><span>Diária</span></button>
+              <button type="button" onclick="App.navigate('notes')"><strong>${noteCounts.livre}</strong><span>Notas</span></button>
+            </div>
+
+            ${recentNotes.length > 0 ? `
+              <div class="kh-cmd-mini-notes">
+                ${recentNotes.slice(0, 2).map(n => `
+                  <div class="kh-cmd-note-row" onclick="App.navigate('notes')">
+                    <span class="kh-nb-type ${n.type === 'fixa' ? 'mensal' : n.type === 'diaria' ? 'diaria' : 'livre'}">${n.type === 'fixa' ? 'Mensal' : n.type === 'diaria' ? 'Diária' : 'Nota'}</span>
+                    <span class="kh-cmd-note-title">${n.title}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <div class="kh-cmd-divider" style="margin-top:10px;">
+              <span>Biblioteca (${books.length}) · Mídias (${mediaList.length})</span>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('evolution'); setTimeout(() => Evolution.setView('books'), 60)">Livros →</button>
+            </div>
+
+            ${featuredBooks.length > 0 ? `
+              <div class="kh-cmd-books">
+                ${featuredBooks.slice(0, 2).map(b => {
+                  const st = b.status === 'done' ? 'st-done' : (b.status === 'reading' ? 'st-reading' : 'st-unread');
+                  return `
+                    <div class="kh-cmd-book-row ${st}" onclick="App.navigate('evolution'); setTimeout(() => Evolution.setView('books'), 60)">
+                      <span class="kh-st-dot"></span>
+                      <span class="kh-cmd-book-t">${b.title}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `<p style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">Nenhum livro cadastrado ainda.</p>`}
+          </div>
+        </section>
       </div>
     `;
   },
 
   afterRender() {
+    this._renderBalanceSpark();
     this._renderRadarChart();
-    this._renderTimerChart();
+    this._renderFocusHabitsChart();
+  },
+
+  toggleHabit(habitId) {
+    Store.habits.toggleCheck(habitId, Utils.today());
+    App.renderCurrentPage();
+  },
+
+  _renderBalanceSpark() {
+    const canvas = document.getElementById('dash-balance-spark');
+    if (!canvas || typeof Finances === 'undefined' || typeof Finances._computeBalanceSeries !== 'function') return;
+    const allTx = Store.finances ? Store.finances.getTransactions() : [];
+    const bal = Finances._computeBalanceSeries(allTx);
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 110);
+    grad.addColorStop(0, 'rgba(168, 85, 247, 0.34)');
+    grad.addColorStop(1, 'rgba(168, 85, 247, 0.0)');
+
+    if (window._dashBalSpark) window._dashBalSpark.destroy();
+    window._dashBalSpark = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: bal.months.map(m => m.label),
+        datasets: [{
+          data: bal.series,
+          borderColor: '#e9d5ff',
+          backgroundColor: grad,
+          fill: true,
+          tension: 0.42,
+          borderWidth: 2.4,
+          pointRadius: bal.series.map((_, i) => i === bal.series.length - 1 ? 4.5 : 0),
+          pointBackgroundColor: '#ffffff',
+          pointBorderColor: '#a855f7',
+          pointBorderWidth: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        animation: { duration: 220 },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: 'rgba(13, 14, 26, 0.96)',
+            borderColor: 'rgba(168,85,247,0.35)',
+            borderWidth: 1,
+            padding: 8,
+            callbacks: { label: c => Utils.formatCurrency(c.parsed.y) }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 10, weight: '600' } } },
+          y: { display: false }
+        }
+      }
+    });
   },
 
   _renderRadarChart() {
@@ -303,14 +494,14 @@ const Dashboard = {
           borderColor: '#a855f7',
           borderWidth: 2,
           pointBackgroundColor: pillars.map(p => p.color),
-          pointRadius: 4
+          pointRadius: 3.5
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-        animation: { duration: 240 },
+        animation: { duration: 220 },
         plugins: { legend: { display: false } },
         scales: {
           r: {
@@ -319,137 +510,86 @@ const Dashboard = {
             ticks: { display: false, stepSize: 25 },
             grid: { color: 'rgba(255,255,255,0.08)' },
             angleLines: { color: 'rgba(255,255,255,0.08)' },
-            pointLabels: { color: '#cbd5e1', font: { size: 11, weight: '600' } }
+            pointLabels: { color: '#cbd5e1', font: { size: 10, weight: '600' } }
           }
         }
       }
     });
   },
 
-  toggleHabit(habitId) {
-    Store.habits.toggleCheck(habitId, Utils.today());
-    App.renderCurrentPage();
-  },
-
-  _getLongestStreak(achievements) {
-    if (achievements.length === 0) return '';
-    const longest = achievements.reduce((max, a) => {
-      const days = Utils.daysBetween(a.startDate);
-      return days > max.days ? { days, name: a.name } : max;
-    }, { days: 0, name: '' });
-    const dur = Utils.formatDaysDuration(longest.days);
-    return `Maior: ${dur.value} ${dur.unit}`;
-  },
-
-  _renderTimerChart() {
-    const canvas = document.getElementById('dashboard-timer-chart');
+  _renderFocusHabitsChart() {
+    const canvas = document.getElementById('dash-focus-habits-chart');
     if (!canvas) return;
-
-    const sessions = Store.timer.getSessions();
-    const last7Days = [];
+    const days = [];
+    const now = new Date();
     for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      last7Days.push(d.toISOString().split('T')[0]);
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      days.push({ iso, label: Utils.weekDays[d.getDay()] });
     }
+    const habits = Store.habits ? Store.habits.getAll() : [];
+    const sessions = Store.timer ? Store.timer.getSessions() : [];
 
-    const data = last7Days.map(date => {
-      const daySessions = sessions.filter(s => s.date === date);
-      return Math.round(daySessions.reduce((sum, s) => sum + (s.duration || 0), 0) / 60000); // em minutos
+    const habitPct = days.map(d => {
+      if (!habits.length) return 0;
+      const done = habits.filter(h => h.checks && h.checks[d.iso]).length;
+      return Math.round((done / habits.length) * 100);
     });
-
-    const labels = last7Days.map(d => {
-      const date = new Date(d + 'T12:00:00');
-      return Utils.weekDays[date.getDay()];
+    const focusMin = days.map(d => {
+      const ms = sessions
+        .filter(s => (s.date || s.createdAt || '').slice(0, 10) === d.iso)
+        .reduce((sum, s) => sum + (s.duration || 0), 0);
+      return Math.round(ms / 60000);
     });
-
-    const ctx = canvas.getContext('2d');
-    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-    const chartColor = '#a855f7';
-    const chartColorFade = isLight ? 'rgba(0, 150, 199, 0.1)' : 'rgba(168, 85, 247, 0.05)';
-    const textColor = isLight ? '#64748B' : 'rgba(255, 255, 255, 0.5)';
-    const gridColor = isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(255, 255, 255, 0.05)';
-
-    const blueGrad = ctx.createLinearGradient(0, 0, 0, 300);
-    blueGrad.addColorStop(0, chartColor);
-    blueGrad.addColorStop(1, isLight ? '#0077B6' : '#7E57C2');
+    const maxMin = Math.max(60, ...focusMin);
 
     if (window._dashChart) window._dashChart.destroy();
     window._dashChart = new Chart(canvas, {
       type: 'bar',
       data: {
-        labels,
-        datasets: [{
-          label: 'Horas',
-          data,
-          backgroundColor: data.map(v => v > 0 ? blueGrad : chartColorFade),
-          hoverBackgroundColor: chartColor,
-          borderColor: 'transparent',
-          borderWidth: 0,
-          borderRadius: 6,
-          borderSkipped: false,
-          barPercentage: 0.6,
-          categoryPercentage: 0.8
-        }]
+        labels: days.map(d => d.label),
+        datasets: [
+          {
+            type: 'line',
+            label: 'Hábitos (%)',
+            data: habitPct,
+            borderColor: '#a855f7',
+            backgroundColor: 'rgba(168, 85, 247, 0.14)',
+            fill: true,
+            tension: 0.38,
+            borderWidth: 2.4,
+            pointRadius: 3,
+            yAxisID: 'y'
+          },
+          {
+            type: 'bar',
+            label: 'Foco (min)',
+            data: focusMin,
+            backgroundColor: 'rgba(56, 189, 248, 0.52)',
+            borderRadius: 6,
+            barPercentage: 0.55,
+            yAxisID: 'y1'
+          }
+        ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        interaction: {
-          mode: 'index',
-          intersect: false,
-        },
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        animation: { duration: 220 },
         plugins: {
-          legend: { display: false },
+          legend: { labels: { color: '#cbd5e1', usePointStyle: true, font: { size: 11 } } },
           tooltip: {
-            backgroundColor: isLight ? '#0f172a' : 'rgba(3, 4, 94, 0.95)',
-            titleColor: '#ffffff',
-            bodyColor: 'rgba(255, 255, 255, 0.8)',
-            borderColor: isLight ? 'rgba(255,255,255,0.1)' : 'rgba(144, 224, 239, 0.2)',
+            backgroundColor: 'rgba(13, 14, 26, 0.96)',
+            borderColor: 'rgba(255,255,255,0.12)',
             borderWidth: 1,
-            cornerRadius: 8,
-            padding: 12,
-            boxPadding: 6,
-            usePointStyle: true,
-            callbacks: {
-              label: (ctx) => {
-                const val = ctx.parsed.y; // in minutes
-                if (val < 60) return `${val} min`;
-                const h = Math.floor(val / 60);
-                const m = val % 60;
-                return m > 0 ? `${h}h ${m}m` : `${h}h`;
-              }
-            }
+            padding: 10
           }
         },
         scales: {
-          x: {
-            grid: {
-              color: gridColor,
-              drawBorder: false
-            },
-            ticks: { color: textColor, font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 12 } }
-          },
-          y: {
-            beginAtZero: true,
-            grid: {
-              color: gridColor,
-              drawBorder: false
-            },
-            ticks: {
-              color: textColor,
-              font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 12 },
-              callback: (v) => {
-                if (v === 0) return '0h';
-                if (v < 60) return v + 'm';
-                const h = Math.floor(v / 60);
-                const m = v % 60;
-                return m > 0 ? `${h}h ${m}m` : `${h}h`;
-              },
-              padding: 10
-            },
-            border: { display: false }
-          }
+          x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 11, weight: '600' } } },
+          y: { min: 0, max: 100, position: 'left', ticks: { color: '#c4b5fd', stepSize: 25, callback: v => v + '%' }, grid: { color: 'rgba(255,255,255,0.04)' } },
+          y1: { min: 0, suggestedMax: maxMin, position: 'right', ticks: { color: '#7dd3fc', callback: v => v + 'm' }, grid: { display: false } }
         }
       }
     });
