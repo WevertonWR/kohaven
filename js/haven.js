@@ -3177,6 +3177,13 @@ const Haven = {
                 return `<span style="margin-right: 8px;">${ok ? '✅' : '⚪'} ${this._escapeHtml(lbl)}</span>`;
               }).join('')}
             </div>
+            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.72rem;">
+              <span style="color: var(--text-muted);">Links rápidos:</span>
+              <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color: var(--accent-hover); font-weight: 600;">Groq ↗</a>
+              <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" style="color: var(--accent-hover); font-weight: 600;">OpenRouter ↗</a>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color: var(--accent-hover); font-weight: 600;">Gemini ↗</a>
+              <a href="https://app.tavily.com/home" target="_blank" rel="noopener noreferrer" style="color: var(--accent-hover); font-weight: 600;">Tavily ↗</a>
+            </div>
           </div>
 
           <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--bg-surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md);">
@@ -3534,7 +3541,10 @@ const Haven = {
           </div>
 
           <div class="form-group">
-            <label class="form-label">Voz Neural (Gemini — Backup automático)</label>
+            <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>Voz Neural (Gemini — Backup automático)</span>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="font-size: 0.74rem; color: var(--accent);">Criar chave grátis ↗</a>
+            </label>
             <select class="form-select" id="haven-voice-gemini" style="margin-bottom: 8px;">
               ${geminiVoices.map(gv => `
                 <option value="${gv.id}" ${(cfg.geminiVoice || 'Kore') === gv.id ? 'selected' : ''}>${gv.label}</option>
