@@ -4332,6 +4332,129 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 22px rgba(0, 0, 0, 0.35);
   }
 }
+
+/* ============================================
+   APPLE WALLET STACKED CARD DECK (Img 3) &
+   REDESIGNED FINTECH CHARTS (Img 2)
+   ============================================ */
+.kh-wallet-deck-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 4px;
+}
+.kh-wallet-deck {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+}
+.kh-wallet-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  transform-origin: top center;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+  will-change: transform;
+}
+.kh-wallet-slot.is-back {
+  cursor: pointer;
+  filter: brightness(0.84) saturate(0.92);
+}
+.kh-wallet-slot.is-back:hover {
+  filter: brightness(0.96) saturate(1);
+}
+.kh-wallet-slot.is-front {
+  filter: brightness(1);
+}
+.kh-wallet-slot .kh-bank-card {
+  max-width: none;
+  margin: 0 auto;
+}
+.kh-wallet-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kh-wallet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.kh-wallet-pill.active {
+  background: rgba(168, 85, 247, 0.2);
+  border-color: #a855f7;
+  color: #ffffff;
+}
+
+.kh-chart-card {
+  border-radius: 20px;
+  padding: 20px;
+  background: linear-gradient(180deg, #131320 0%, #0d0d17 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kh-chart-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.kh-chart-sub {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+.kh-chart-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kh-cf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kh-cf-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.kh-cf-pill.in {
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.28);
+}
+.kh-cf-pill.in i { background: #10b981; }
+.kh-cf-pill.out {
+  background: rgba(244, 63, 94, 0.14);
+  color: #fb7185;
+  border: 1px solid rgba(244, 63, 94, 0.28);
+}
+.kh-cf-pill.out i { background: #f43f5e; }
 .kh-loan-foot {
   display: flex;
   align-items: center;

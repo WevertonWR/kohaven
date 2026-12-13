@@ -90,27 +90,55 @@ const Dashboard = {
           </button>
         </div>
 
-        <!-- Main Content Grid -->
-        <div class="grid-2-1" style="margin-bottom: var(--space-8);">
-          <!-- Timer Chart -->
-          <div class="card card-degrade-escuro">
-            <div class="card-header">
-              <h3 class="card-title">Horas Produtivas</h3>
-              <span class="section-action" onclick="App.navigate('timer')">Ver tudo →</span>
-            </div>
-            <div class="chart-container">
-              <canvas id="dashboard-timer-chart"></canvas>
-            </div>
-          </div>
+        <!-- Main Content Grid: Índice Real do Korhaven (Img 4) + Horas Produtivas -->
+        ${(() => {
+          const pillars = (typeof Evolution !== 'undefined' && typeof Evolution._computeLifePillars === 'function')
+            ? Evolution._computeLifePillars(Store.journal ? Store.journal.getAll() : [])
+            : [];
+          const activeP = pillars.filter(p => p.hasData);
+          const overall = activeP.length > 0 ? Math.round(activeP.reduce((s, p) => s + p.val, 0) / activeP.length) : 0;
+          const strongest = pillars.length ? [...pillars].sort((a, b) => b.val - a.val)[0] : null;
+          return `
+            <div class="grid-2" style="margin-bottom: var(--space-8);">
+              <!-- Índice Real do Korhaven (Radar) -->
+              <div class="card card-degrade-escuro">
+                <div class="card-header">
+                  <div>
+                    <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);font-weight:700;">Índice Real do Korhaven</div>
+                    <div style="display:flex;align-items:baseline;gap:10px;margin-top:2px;">
+                      <span style="font-size:1.75rem;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;">${overall}<span style="font-size:0.88rem;color:#c084fc;">/100</span></span>
+                      ${strongest && strongest.hasData ? `<span class="kh-bgc-pill">${strongest.label} em destaque</span>` : ''}
+                    </div>
+                  </div>
+                  <span class="section-action" onclick="App.navigate('evolution')">Ver evolução →</span>
+                </div>
+                <div class="chart-container" style="height: 225px;">
+                  <canvas id="dashboard-radar-chart"></canvas>
+                </div>
+              </div>
 
-          <!-- Active Achievements -->
-          <div class="card card-degrade-escuro">
-            <div class="card-header">
-              <h3 class="card-title">Conquistas Ativas</h3>
-              <span class="section-action" onclick="App.navigate('achievements')">Ver tudo →</span>
+              <!-- Timer Chart -->
+              <div class="card card-degrade-escuro">
+                <div class="card-header">
+                  <h3 class="card-title">Horas Produtivas</h3>
+                  <span class="section-action" onclick="App.navigate('timer')">Ver tudo →</span>
+                </div>
+                <div class="chart-container" style="height: 225px;">
+                  <canvas id="dashboard-timer-chart"></canvas>
+                </div>
+              </div>
             </div>
-            <div class="dashboard-achievements-mini">
-              ${achievements.length > 0
+          `;
+        })()}
+
+        <!-- Active Achievements -->
+        <div class="card card-degrade-escuro" style="margin-bottom: var(--space-8);">
+          <div class="card-header">
+            <h3 class="card-title">Conquistas Ativas</h3>
+            <span class="section-action" onclick="App.navigate('achievements')">Ver tudo →</span>
+          </div>
+          <div class="dashboard-achievements-mini">
+            ${achievements.length > 0
         ? achievements.slice(0, 5).map(a => {
           const days = Utils.daysBetween(a.startDate);
           const dur = Utils.formatDaysDuration(days);
@@ -134,7 +162,6 @@ const Dashboard = {
                   </div>
                 `
       }
-            </div>
           </div>
         </div>
 
@@ -255,7 +282,48 @@ const Dashboard = {
   },
 
   afterRender() {
+    this._renderRadarChart();
     this._renderTimerChart();
+  },
+
+  _renderRadarChart() {
+    const canvas = document.getElementById('dashboard-radar-chart');
+    if (!canvas || typeof Evolution === 'undefined' || typeof Evolution._computeLifePillars !== 'function') return;
+    const entries = Store.journal ? Store.journal.getAll() : [];
+    const pillars = Evolution._computeLifePillars(entries);
+    if (window._dashRadarChart) window._dashRadarChart.destroy();
+    window._dashRadarChart = new Chart(canvas, {
+      type: 'radar',
+      data: {
+        labels: pillars.map(p => p.label),
+        datasets: [{
+          label: 'Dados Reais',
+          data: pillars.map(p => p.val),
+          backgroundColor: 'rgba(168, 85, 247, 0.24)',
+          borderColor: '#a855f7',
+          borderWidth: 2,
+          pointBackgroundColor: pillars.map(p => p.color),
+          pointRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        animation: { duration: 240 },
+        plugins: { legend: { display: false } },
+        scales: {
+          r: {
+            min: 0,
+            max: 100,
+            ticks: { display: false, stepSize: 25 },
+            grid: { color: 'rgba(255,255,255,0.08)' },
+            angleLines: { color: 'rgba(255,255,255,0.08)' },
+            pointLabels: { color: '#cbd5e1', font: { size: 11, weight: '600' } }
+          }
+        }
+      }
+    });
   },
 
   toggleHabit(habitId) {

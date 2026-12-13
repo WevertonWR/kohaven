@@ -4,6 +4,33 @@
 
 const Finances = {
   _view: 'overview', // overview, transactions, debts, savings
+  _activeCardIdx: 0,
+
+  _datePickerHtml(id, isoVal = '') {
+    const val = isoVal || Utils.today();
+    const disp = val ? Utils.formatDate(val) : Utils.formatDate(Utils.today());
+    return `
+      <div class="korhaven-picker-trigger" onclick="Picker.openDate('${id}')">
+        <div class="trigger-icon">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+        </div>
+        <span class="trigger-value" id="${id}-display">${disp}</span>
+        <input type="hidden" id="${id}" value="${val}">
+      </div>
+    `;
+  },
+
+  _setDateField(id, isoVal) {
+    const val = isoVal || Utils.today();
+    if (typeof Picker !== 'undefined' && typeof Picker.setTrigger === 'function') {
+      Picker.setTrigger(id, val, 'date');
+    } else {
+      const inp = document.getElementById(id);
+      if (inp) inp.value = val;
+      const disp = document.getElementById(`${id}-display`);
+      if (disp) disp.textContent = Utils.formatDate(val);
+    }
+  },
 
   render() {
     const transactions = Store.finances.getTransactions();
@@ -181,7 +208,7 @@ const Finances = {
               </div>
               <div class="form-group">
                 <label class="form-label">Data do aporte</label>
-                <input type="date" class="form-input" id="inv-date" value="${Utils.today()}">
+                ${this._datePickerHtml('inv-date', Utils.today())}
               </div>
             </div>
             <div class="kh-inv-projection" id="inv-projection">
@@ -218,7 +245,7 @@ const Finances = {
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label">Data</label>
-              <input type="date" class="form-input" id="inv-move-date" value="${Utils.today()}">
+              ${this._datePickerHtml('inv-move-date', Utils.today())}
             </div>
           </div>
           <div class="modal-footer">
@@ -353,11 +380,11 @@ const Finances = {
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">Data que pegou</label>
-                <input type="date" class="form-input" id="loan-date" value="${Utils.today()}">
+                ${this._datePickerHtml('loan-date', Utils.today())}
               </div>
               <div class="form-group">
                 <label class="form-label">Vai pagar em</label>
-                <input type="date" class="form-input" id="loan-due" value="${Utils.today()}">
+                ${this._datePickerHtml('loan-due', Utils.today())}
               </div>
             </div>
             <div class="form-group">
@@ -427,7 +454,7 @@ const Finances = {
               </div>
               <div class="form-group">
                 <label class="form-label">Data</label>
-                <input type="date" class="form-input" id="tx-date" value="${Utils.today()}">
+                ${this._datePickerHtml('tx-date', Utils.today())}
               </div>
             </div>
             <div class="form-group" style="margin-bottom: 0;">
@@ -527,10 +554,51 @@ const Finances = {
     const bal = this._computeBalanceSeries(allTx);
     const recentTx = [...allTx].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
     const accounts = Store.finances.getAccounts() || [];
+    const totalAcc = accounts.reduce((s, a) => s + (a.balance || 0), 0);
+
+    // Cashflow 6-month totals for header pills
+    const cfMonths = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      cfMonths.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    }
+    const cfInc6m = allTx.filter(t => t.type === 'income' && cfMonths.some(m => (t.date || '').startsWith(m))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const cfExp6m = allTx.filter(t => t.type === 'expense' && cfMonths.some(m => (t.date || '').startsWith(m))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+    // Expense breakdown: current month, or fallback to 6 months if current month has 0
+    const curMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const hasCurExp = allTx.some(t => t.type === 'expense' && (t.date || '').startsWith(curMonthKey));
+    const hasAnyExp = allTx.some(t => t.type === 'expense');
 
     return `
-      <!-- Saldo Total + Crescimento no Tempo (Ref Img 2) + Contas & Transações (Ref Img 1) -->
+      <!-- 1º BLOCO: Contas & Cartões (Apple Wallet Deck) + Saldo Total com Crescimento -->
       <div class="kh-fintech-top-grid" style="margin-bottom: var(--space-6);">
+        <!-- Bank Accounts & Cards Wallet Deck -->
+        <div class="card card-degrade-escuro kh-wallet-panel">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Contas & Cartões</h3>
+              <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">
+                Total disponível: <strong style="color: #34d399;">${Utils.formatCurrency(totalAcc)}</strong>
+              </p>
+            </div>
+            <button class="btn btn-sm btn-primary" onclick="Finances.openAccountModal()">
+              ${Utils.icon('plus')} Adicionar
+            </button>
+          </div>
+          ${accounts.length === 0 ? `
+            <div class="kh-empty-box">
+              <div class="kh-squircle violet">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </div>
+              <div style="font-weight: 600; color: var(--text-primary); font-size: 0.92rem;">Nenhuma conta ou cartão cadastrado</div>
+              <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 280px;">Adicione seus bancos e cartões para ver o saldo disponível de cada um em um só lugar.</div>
+              <button class="btn btn-sm btn-primary" onclick="Finances.openAccountModal()">+ Cadastrar Conta / Cartão</button>
+            </div>
+          ` : this._renderWalletDeck(accounts)}
+        </div>
+
         <!-- Balance Growth Card (Hushline Style) -->
         <div class="kh-balance-growth-card">
           <div class="kh-bgc-head">
@@ -548,8 +616,10 @@ const Finances = {
             <canvas id="finance-balance-growth-chart"></canvas>
           </div>
         </div>
+      </div>
 
-        <!-- Recent Transactions with App/Subscription Logos (Aura Bank Style) -->
+      <!-- 2º BLOCO: Transações Recentes (com Logos) + Investimentos -->
+      <div class="grid-2-1" style="margin-bottom: var(--space-6);">
         <div class="card card-degrade-escuro" style="display:flex;flex-direction:column;">
           <div class="card-header">
             <div>
@@ -567,38 +637,6 @@ const Finances = {
               </div>
             `}
           </div>
-        </div>
-      </div>
-
-      <!-- Contas Bancárias / Cartões + Investimentos -->
-      <div class="grid-2-1" style="margin-bottom: var(--space-6);">
-        <!-- Bank Accounts & Cards -->
-        <div class="card card-degrade-escuro">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">Contas & Cartões</h3>
-              <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">
-                Total disponível: <strong style="color: #34d399;">${Utils.formatCurrency(accounts.reduce((s, a) => s + (a.balance || 0), 0))}</strong>
-              </p>
-            </div>
-            <button class="btn btn-sm btn-primary" onclick="Finances.openAccountModal()">
-              ${Utils.icon('plus')} Adicionar
-            </button>
-          </div>
-          ${accounts.length === 0 ? `
-            <div class="kh-empty-box">
-              <div class="kh-squircle violet">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-              </div>
-              <div style="font-weight: 600; color: var(--text-primary); font-size: 0.92rem;">Nenhuma conta ou cartão cadastrado</div>
-              <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 280px;">Adicione seus bancos e cartões para ver o saldo disponível de cada um em um só lugar.</div>
-              <button class="btn btn-sm btn-primary" onclick="Finances.openAccountModal()">+ Cadastrar Conta / Cartão</button>
-            </div>
-          ` : `
-            <div class="kh-bank-grid">
-              ${accounts.map(a => this._renderBankCard(a)).join('')}
-            </div>
-          `}
         </div>
 
         <!-- Investments Snapshot -->
@@ -635,24 +673,44 @@ const Finances = {
         </div>
       </div>
 
+      <!-- 3º BLOCO: Fluxo de Caixa & Despesas por Categoria Redesenhados (Img 2) -->
       <div class="grid-2">
-        <!-- Cash Flow Chart -->
-        <div class="card card-degrade-escuro">
-          <div class="card-header">
-            <h3 class="card-title">Fluxo de Caixa</h3>
+        <div class="kh-chart-card">
+          <div class="kh-chart-card-head">
+            <div>
+              <h3 class="card-title">Fluxo de Caixa</h3>
+              <p class="kh-chart-sub">Entradas vs saídas nos últimos 6 meses</p>
+            </div>
+            <div class="kh-chart-pills">
+              <span class="kh-cf-pill in"><i></i>${Utils.formatCurrency(cfInc6m)}</span>
+              <span class="kh-cf-pill out"><i></i>${Utils.formatCurrency(cfExp6m)}</span>
+            </div>
           </div>
-          <div class="chart-container">
+          <div class="chart-container" style="height:230px;">
             <canvas id="finance-cashflow-chart"></canvas>
           </div>
         </div>
-        <!-- Expense Breakdown -->
-        <div class="card card-degrade-escuro">
-          <div class="card-header">
-            <h3 class="card-title">Despesas por Categoria</h3>
+
+        <div class="kh-chart-card">
+          <div class="kh-chart-card-head">
+            <div>
+              <h3 class="card-title">Despesas por Categoria</h3>
+              <p class="kh-chart-sub">${hasCurExp ? 'Distribuição do mês atual' : (hasAnyExp ? 'Acumulado dos últimos 6 meses' : 'Acompanhe onde você mais gasta')}</p>
+            </div>
+            ${!hasCurExp && hasAnyExp ? `<span class="kh-bgc-pill">6 meses</span>` : ''}
           </div>
-          <div class="chart-container">
-            <canvas id="finance-expense-chart"></canvas>
-          </div>
+          ${hasAnyExp ? `
+            <div class="chart-container" style="height:230px;">
+              <canvas id="finance-expense-chart"></canvas>
+            </div>
+          ` : `
+            <div class="kh-empty-box" style="padding:34px 16px;">
+              <div class="kh-squircle violet">${Utils.icons.finances}</div>
+              <div style="font-weight:600;color:#fff;font-size:0.9rem;">Nenhuma despesa registrada</div>
+              <div style="font-size:0.78rem;color:var(--text-muted);max-width:260px;">Assim que você lançar gastos, o gráfico divide tudo por categoria.</div>
+              <button class="btn btn-sm btn-primary" onclick="Finances.openTxModal()">+ Registrar Despesa</button>
+            </div>
+          `}
         </div>
       </div>
     `;
@@ -1121,6 +1179,7 @@ const Finances = {
   },
 
   openTxModal() {
+    this._setDateField('tx-date', Utils.today());
     document.getElementById('tx-modal').classList.add('active');
   },
 
@@ -1193,62 +1252,45 @@ const Finances = {
 
     const transactions = Store.finances.getTransactions();
     const now = new Date();
-    const currentMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
-    const monthExpenses = transactions.filter(t => t.type === 'expense' && t.date && t.date.startsWith(currentMonth));
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    let expList = transactions.filter(t => t.type === 'expense' && t.date && t.date.startsWith(currentMonth));
+    if (expList.length === 0) {
+      expList = transactions.filter(t => t.type === 'expense');
+    }
+    if (expList.length === 0) return;
 
     const categoryTotals = {};
-    monthExpenses.forEach(t => {
-      categoryTotals[t.category || 'Outros'] = (categoryTotals[t.category || 'Outros'] || 0) + t.amount;
+    expList.forEach(t => {
+      categoryTotals[t.category || 'Outros'] = (categoryTotals[t.category || 'Outros'] || 0) + (Number(t.amount) || 0);
     });
 
-    const entries = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
-    const sortedGroups = entries.map(([category, amount]) => ({ category, amount }));
+    const sortedGroups = Object.entries(categoryTotals)
+      .sort((a, b) => b[1] - a[1])
+      .map(([category, amount]) => ({ category, amount }));
 
-    if (entries.length === 0) {
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-      ctx.font = "14px 'Remixa', 'Philosopher', sans-serif";
-      ctx.textAlign = 'center';
-      ctx.fillText('Sem dados suficientes', canvas.width / 2, canvas.height / 2);
-      return;
-    }
-
-    const ctx = canvas.getContext('2d');
-    const blueGrad = ctx.createLinearGradient(0, 0, 0, 300);
-    blueGrad.addColorStop(0, '#7c3aed');
-    blueGrad.addColorStop(1, '#a855f7');
-
-    const colors = [blueGrad, '#a855f7', '#c084fc', '#e9d5ff', '#7c3aed', '#5b21b6', '#f3e8ff', '#9333ea', '#4c1d95', '#6d28d9'];
+    const palette = ['#a855f7', '#38bdf8', '#f43f5e', '#f59e0b', '#10b981', '#ec4899', '#6366f1', '#14b8a6'];
 
     if (window._finExpenseChart) window._finExpenseChart.destroy();
-    
-    const totalExpenses = monthExpenses.reduce((sum, t) => sum + t.amount, 0);
+    const totalExpenses = expList.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
     const centerTextPlugin = {
       id: 'centerText',
-      beforeDraw: function(chart) {
+      beforeDraw(chart) {
         const ctx = chart.ctx;
-        ctx.restore();
-        
         const meta = chart.getDatasetMeta(0);
         if (!meta.data || !meta.data.length) return;
-        
-        const centerX = meta.data[0].x;
-        const centerY = meta.data[0].y;
-        
-        ctx.textBaseline = 'middle';
-        
-        const text = Utils.formatCurrency(totalExpenses);
-        ctx.font = "bold 16px 'Remixa', 'Philosopher', sans-serif";
-        ctx.fillStyle = '#f3e8ff';
-        ctx.fillText(text, centerX - ctx.measureText(text).width / 2, centerY - 6);
-        
-        const subText = 'Total';
-        ctx.font = "11px 'Remixa', 'Philosopher', sans-serif";
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-        ctx.fillText(subText, centerX - ctx.measureText(subText).width / 2, centerY + 12);
-        
+        const cx = meta.data[0].x;
+        const cy = meta.data[0].y;
         ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = "800 15px Inter, system-ui, sans-serif";
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(Utils.formatCurrency(totalExpenses), cx, cy - 7);
+        ctx.font = "600 10px Inter, system-ui, sans-serif";
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText('TOTAL GASTO', cx, cy + 12);
+        ctx.restore();
       }
     };
 
@@ -1259,32 +1301,38 @@ const Finances = {
         labels: sortedGroups.map(g => g.category),
         datasets: [{
           data: sortedGroups.map(g => g.amount),
-          backgroundColor: colors.slice(0, sortedGroups.length),
+          backgroundColor: sortedGroups.map((_, i) => palette[i % palette.length]),
           borderWidth: 2,
-          borderColor: '#4c1d95',
-          hoverOffset: 4
+          borderColor: '#10101c',
+          hoverOffset: 6
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '75%',
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        animation: { duration: 240 },
+        cutout: '74%',
         plugins: {
           legend: {
             position: 'right',
-            labels: { color: '#e9d5ff', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif", size: 11 }, padding: 12, usePointStyle: true }
+            labels: { color: '#cbd5e1', font: { family: 'Inter, system-ui, sans-serif', size: 11, weight: '600' }, padding: 12, usePointStyle: true, pointStyle: 'circle' }
           },
           tooltip: {
-            backgroundColor: 'rgba(3, 4, 94, 0.95)',
-            titleColor: '#f3e8ff', 
-            bodyColor: '#e9d5ff',
-            borderColor: 'rgba(255,255,255,0.1)', 
-            borderWidth: 1, 
-            cornerRadius: 8, 
+            backgroundColor: 'rgba(13, 14, 26, 0.96)',
+            titleColor: '#f8fafc',
+            bodyColor: '#cbd5e1',
+            borderColor: 'rgba(255,255,255,0.12)',
+            borderWidth: 1,
+            cornerRadius: 10,
             padding: 12,
-            boxPadding: 6,
             usePointStyle: true,
-            callbacks: { label: (ctx) => `${ctx.label}: ${Utils.formatCurrency(ctx.parsed)}` }
+            callbacks: {
+              label: (ctx) => {
+                const pct = totalExpenses > 0 ? Math.round((ctx.parsed / totalExpenses) * 100) : 0;
+                return ` ${ctx.label}: ${Utils.formatCurrency(ctx.parsed)} (${pct}%)`;
+              }
+            }
           }
         }
       }
@@ -1300,23 +1348,21 @@ const Finances = {
     const now = new Date();
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);
+      months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
     }
 
-    const incomeData = months.map(m => transactions.filter(t => t.type === 'income' && t.date && t.date.startsWith(m)).reduce((s, t) => s + t.amount, 0));
-    const expenseData = months.map(m => transactions.filter(t => t.type === 'expense' && t.date && t.date.startsWith(m)).reduce((s, t) => s + t.amount, 0));
-    const labels = months.map(m => Utils.months[parseInt(m.split('-')[1]) - 1]);
+    const incomeData = months.map(m => transactions.filter(t => t.type === 'income' && t.date && t.date.startsWith(m)).reduce((s, t) => s + (Number(t.amount) || 0), 0));
+    const expenseData = months.map(m => transactions.filter(t => t.type === 'expense' && t.date && t.date.startsWith(m)).reduce((s, t) => s + (Number(t.amount) || 0), 0));
+    const labels = months.map(m => Utils.months[parseInt(m.split('-')[1], 10) - 1].slice(0, 3));
 
     const ctx = canvas.getContext('2d');
-    
-    // Create rich gradients
-    const incomeGrad = ctx.createLinearGradient(0, 0, 0, 300);
-    incomeGrad.addColorStop(0, '#a855f7');
-    incomeGrad.addColorStop(1, 'rgba(124, 58, 237, 0.2)');
+    const incomeGrad = ctx.createLinearGradient(0, 0, 0, 230);
+    incomeGrad.addColorStop(0, 'rgba(16, 185, 129, 0.95)');
+    incomeGrad.addColorStop(1, 'rgba(16, 185, 129, 0.25)');
 
-    const expenseGrad = ctx.createLinearGradient(0, 0, 0, 300);
-    expenseGrad.addColorStop(0, '#f87171');
-    expenseGrad.addColorStop(1, 'rgba(248, 113, 113, 0.2)');
+    const expenseGrad = ctx.createLinearGradient(0, 0, 0, 230);
+    expenseGrad.addColorStop(0, 'rgba(244, 63, 94, 0.92)');
+    expenseGrad.addColorStop(1, 'rgba(244, 63, 94, 0.22)');
 
     if (window._finCashFlowChart) window._finCashFlowChart.destroy();
     window._finCashFlowChart = new Chart(canvas, {
@@ -1328,62 +1374,63 @@ const Finances = {
             label: 'Receitas',
             data: incomeData,
             backgroundColor: incomeGrad,
-            hoverBackgroundColor: '#7c3aed',
-            borderColor: '#e9d5ff',
-            borderWidth: 1,
-            borderRadius: 6,
+            hoverBackgroundColor: '#34d399',
+            borderWidth: 0,
+            borderRadius: { topLeft: 7, topRight: 7, bottomLeft: 2, bottomRight: 2 },
             borderSkipped: false,
-            barPercentage: 0.6,
-            categoryPercentage: 0.8
+            barPercentage: 0.72,
+            categoryPercentage: 0.64
           },
           {
             label: 'Despesas',
             data: expenseData,
             backgroundColor: expenseGrad,
-            hoverBackgroundColor: '#5b21b6',
-            borderColor: '#f3e8ff',
-            borderWidth: 1,
-            borderRadius: 6,
+            hoverBackgroundColor: '#fb7185',
+            borderWidth: 0,
+            borderRadius: { topLeft: 7, topRight: 7, bottomLeft: 2, bottomRight: 2 },
             borderSkipped: false,
-            barPercentage: 0.6,
-            categoryPercentage: 0.8
+            barPercentage: 0.72,
+            categoryPercentage: 0.64
           }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        interaction: {
-          mode: 'index',
-          intersect: false,
-        },
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        animation: { duration: 240 },
+        interaction: { mode: 'index', intersect: false },
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: 'rgba(3, 4, 94, 0.95)',
-            titleColor: '#f3e8ff', 
-            bodyColor: '#e9d5ff',
-            borderColor: 'rgba(255,255,255,0.1)', 
-            borderWidth: 1, 
-            cornerRadius: 8, 
+            backgroundColor: 'rgba(13, 14, 26, 0.96)',
+            titleColor: '#f8fafc',
+            bodyColor: '#cbd5e1',
+            borderColor: 'rgba(255,255,255,0.12)',
+            borderWidth: 1,
+            cornerRadius: 10,
             padding: 12,
-            boxPadding: 6,
             usePointStyle: true,
-            callbacks: { label: (ctx) => `${ctx.dataset.label}: ${Utils.formatCurrency(ctx.parsed.y)}` }
+            callbacks: {
+              label: (ctx) => ` ${ctx.dataset.label}: ${Utils.formatCurrency(ctx.parsed.y)}`,
+              footer: (items) => {
+                const inc = items.find(i => i.datasetIndex === 0)?.parsed.y || 0;
+                const exp = items.find(i => i.datasetIndex === 1)?.parsed.y || 0;
+                const net = inc - exp;
+                return `Saldo: ${net >= 0 ? '+' : ''}${Utils.formatCurrency(net)}`;
+              }
+            }
           }
         },
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif" } } 
+            ticks: { color: '#94a3b8', font: { family: 'Inter, system-ui, sans-serif', size: 11, weight: '600' } }
           },
           y: {
             beginAtZero: true,
-            grid: {
-              color: 'rgba(233, 213, 255, 0.05)',
-              drawBorder: false
-            },
-            ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif" }, callback: v => 'R$' + v, padding: 10 },
+            grid: { color: 'rgba(255, 255, 255, 0.04)', drawBorder: false },
+            ticks: { color: '#64748b', font: { family: 'Inter, system-ui, sans-serif', size: 10 }, callback: v => v >= 1000 ? `R$${(v / 1000).toFixed(1).replace('.0', '')}k` : `R$${v}`, padding: 8 },
             border: { display: false }
           }
         }
@@ -1408,9 +1455,9 @@ const Finances = {
     const B = (key, label, bg, fg, dot, chipTone, network, logo) => ({ key, label, bg, fg, dot, chipTone, network, logo });
     if (/nubank|\bnu\b|roxinho/.test(n)) return B(
       'nubank', 'Nubank',
-      'radial-gradient(circle at 85% 15%, rgba(192,102,255,0.42) 0%, transparent 52%), linear-gradient(135deg, #820AD1 0%, #6B07B3 52%, #440475 100%)',
+      'radial-gradient(circle at 82% 14%, rgba(196,115,255,0.44) 0%, transparent 52%), linear-gradient(135deg, #820AD1 0%, #6E07B8 52%, #470378 100%)',
       '#ffffff', '#820AD1', 'silver', 'mastercard',
-      `<svg viewBox="0 0 64 28" height="24" fill="none" aria-label="Nubank"><path d="M5 24V11.5C5 7.4 8 4.5 12 4.5C16 4.5 18.8 7.4 18.8 11.5V24M18.8 11.5C18.8 7.4 21.8 4.5 25.8 4.5C29.8 4.5 32.5 7.4 32.5 11.5V24M38 5.2V16.8C38 20.9 40.9 23.8 45 23.8C49.1 23.8 52 20.9 52 16.8V5.2" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+      `<svg viewBox="0 0 56 30" height="25" fill="none" aria-label="Nubank"><path d="M5.5 25V12.5C5.5 7.5 9.2 4.5 14 4.5C18.8 4.5 22.5 7.5 22.5 12.5V25M32.5 5V17.5C32.5 22.5 36.2 25.5 41 25.5C45.8 25.5 49.5 22.5 49.5 17.5V5" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
     );
     if (/\bc6\b|c6 ?bank/.test(n)) return B(
       'c6', 'C6 Bank',
@@ -1497,6 +1544,93 @@ const Finances = {
       `<span style="font-weight:900;font-size:1.18rem;letter-spacing:-0.03em;color:#00FF5F;">next</span>`
     );
     return null;
+  },
+
+  _renderWalletDeck(accounts) {
+    if (!accounts || accounts.length === 0) return '';
+    if (this._activeCardIdx >= accounts.length) this._activeCardIdx = 0;
+    const total = accounts.length;
+    const activeIdx = this._activeCardIdx;
+
+    // Order: back cards first (top peek visible), active card last (front)
+    const backIndices = [];
+    for (let i = 0; i < total; i++) {
+      if (i !== activeIdx) backIndices.push(i);
+    }
+    const ordered = [...backIndices, activeIdx];
+    const peekStep = 44;
+    const deckHeight = 204 + backIndices.length * peekStep;
+
+    return `
+      <div class="kh-wallet-deck-wrap">
+        <div class="kh-wallet-deck" id="kh-wallet-deck" style="height:${deckHeight}px;">
+          ${ordered.map((origIdx, stackPos) => {
+            const a = accounts[origIdx];
+            const isFront = origIdx === activeIdx;
+            const depthFromFront = (ordered.length - 1) - stackPos;
+            const yOffset = stackPos * peekStep;
+            const scale = isFront ? 1 : Math.max(0.9, 1 - depthFromFront * 0.035);
+            const zIndex = stackPos + 1;
+            return `
+              <div class="kh-wallet-slot ${isFront ? 'is-front' : 'is-back'}"
+                   data-idx="${origIdx}"
+                   style="transform: translate3d(0, ${yOffset}px, 0) scale(${scale}); z-index:${zIndex};"
+                   onclick="${isFront ? '' : `Finances.selectBankCard(${origIdx})`}">
+                ${this._renderBankCard(a, false)}
+              </div>
+            `;
+          }).join('')}
+        </div>
+        ${total > 1 ? `
+          <div class="kh-wallet-dots">
+            ${accounts.map((a, idx) => {
+              const b = this._bankBrand(a.name);
+              const dotColor = b ? b.dot : (a.color || '#a855f7');
+              return `
+                <button type="button" class="kh-wallet-pill ${idx === activeIdx ? 'active' : ''}" onclick="Finances.selectBankCard(${idx})">
+                  <span class="kh-dot" style="background:${dotColor};"></span>
+                  <span>${b ? b.label : a.name}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  },
+
+  selectBankCard(idx) {
+    const accounts = Store.finances.getAccounts() || [];
+    if (idx < 0 || idx >= accounts.length || idx === this._activeCardIdx) return;
+    this._activeCardIdx = idx;
+    const deck = document.getElementById('kh-wallet-deck');
+    if (!deck) { App.renderCurrentPage(); return; }
+
+    const total = accounts.length;
+    const backIndices = [];
+    for (let i = 0; i < total; i++) {
+      if (i !== idx) backIndices.push(i);
+    }
+    const ordered = [...backIndices, idx];
+    const peekStep = 44;
+
+    ordered.forEach((origIdx, stackPos) => {
+      const slot = deck.querySelector(`.kh-wallet-slot[data-idx="${origIdx}"]`);
+      if (!slot) return;
+      const isFront = origIdx === idx;
+      const depthFromFront = (ordered.length - 1) - stackPos;
+      const yOffset = stackPos * peekStep;
+      const scale = isFront ? 1 : Math.max(0.9, 1 - depthFromFront * 0.035);
+      slot.classList.toggle('is-front', isFront);
+      slot.classList.toggle('is-back', !isFront);
+      slot.style.zIndex = String(stackPos + 1);
+      slot.style.transform = `translate3d(0, ${yOffset}px, 0) scale(${scale})`;
+      slot.onclick = isFront ? null : () => Finances.selectBankCard(origIdx);
+    });
+
+    document.querySelectorAll('.kh-wallet-pill').forEach((btn, i) => {
+      btn.classList.toggle('active', i === idx);
+    });
   },
 
   _renderBankCard(a, preview = false) {
@@ -1720,8 +1854,8 @@ const Finances = {
     document.getElementById('loan-phone').value = l ? (l.phone || '') : (pre ? (pre.phone || '') : '');
     document.getElementById('loan-principal').value = l ? l.principal : '';
     document.getElementById('loan-rate').value = l ? (l.rate || 0) : '20';
-    document.getElementById('loan-date').value = l ? (l.borrowedDate || Utils.today()) : Utils.today();
-    document.getElementById('loan-due').value = l ? (l.dueDate || Utils.today()) : Utils.today();
+    this._setDateField('loan-date', l ? (l.borrowedDate || Utils.today()) : Utils.today());
+    this._setDateField('loan-due', l ? (l.dueDate || Utils.today()) : Utils.today());
     document.getElementById('loan-notes').value = l ? (l.notes || '') : '';
     this._setLoanImage('photo', l ? (l.photo || '') : (pre ? (pre.photo || '') : ''));
     this._setLoanImage('receipt', l ? (l.receipt || '') : '');
@@ -1959,7 +2093,7 @@ const Finances = {
     document.getElementById('inv-rate').value = i ? (i.rate || '') : '';
     document.getElementById('inv-monthly').value = i ? (i.monthly || '') : '';
     document.getElementById('inv-institution').value = i ? (i.institution || '') : '';
-    document.getElementById('inv-date').value = i ? (i.startDate || Utils.today()) : Utils.today();
+    this._setDateField('inv-date', i ? (i.startDate || Utils.today()) : Utils.today());
     this.setInvestType(i ? (i.type || 'cdb') : 'cdb');
     this.updateInvestPreview();
     document.getElementById('invest-modal').classList.add('active');
@@ -2033,7 +2167,7 @@ const Finances = {
   openMovement(id, type) {
     document.getElementById('inv-move-id').value = id;
     document.getElementById('inv-move-amount').value = '';
-    document.getElementById('inv-move-date').value = Utils.today();
+    this._setDateField('inv-move-date', Utils.today());
     this.setMoveType(type);
     document.getElementById('invest-move-modal').classList.add('active');
   },
