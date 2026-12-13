@@ -3,7 +3,7 @@
    ============================================ */
 
 const Evolution = {
-  _view: 'journal', // journal, books, mood
+  _view: 'overview', // overview, journal, books, mood
 
   render() {
     const entries = Store.journal.getAll();
@@ -18,11 +18,12 @@ const Evolution = {
           </div>
           <div class="page-header-right">
             <div class="tabs">
+              <div class="tab-item ${this._view === 'overview' ? 'active' : ''}" onclick="Evolution.setView('overview')">Evolução</div>
               <div class="tab-item ${this._view === 'journal' ? 'active' : ''}" onclick="Evolution.setView('journal')">Diário</div>
               <div class="tab-item ${this._view === 'mood' ? 'active' : ''}" onclick="Evolution.setView('mood')">Humor</div>
               <div class="tab-item ${this._view === 'books' ? 'active' : ''}" onclick="Evolution.setView('books')">Livros</div>
             </div>
-            ${this._view === 'journal' ? `
+            ${(this._view === 'journal' || this._view === 'overview') ? `
               <button class="btn btn-primary" onclick="Evolution.openModal()">
                 ${Utils.icon('plus')} Nova Entrada
               </button>
@@ -30,7 +31,7 @@ const Evolution = {
           </div>
         </div>
 
-        ${this._renderLifeBalanceOverview(entries)}
+        ${this._view === 'overview' ? this._renderLifeBalanceOverview(entries) : ''}
         ${this._view === 'journal' ? this._renderJournal(sorted) : ''}
         ${this._view === 'mood' ? this._renderMoodTracker(entries) : ''}
         ${this._view === 'books' ? this._renderBooks() : ''}
@@ -825,7 +826,43 @@ const Evolution = {
     const strongest = [...pillars].sort((a, b) => b.val - a.val)[0];
     const weakest = [...pillars].sort((a, b) => a.val - b.val)[0];
 
+    const sessions = Store.timer ? Store.timer.getSessions() : [];
+    const focusMs7d = sessions
+      .filter(s => (Date.now() - new Date(s.date || s.createdAt || Date.now()).getTime()) <= 7 * 86400000)
+      .reduce((sum, s) => sum + (s.duration || 0), 0);
+    const habits = Store.habits ? Store.habits.getAll() : [];
+    const today = Utils.today();
+    const habitRate = habits.length ? Math.round((habits.filter(h => h.checks && h.checks[today]).length / habits.length) * 100) : 0;
+    const books = Store.books ? Store.books.getAll() : [];
+    const pagesRead = books.reduce((s, b) => s + (parseInt(b.pagesRead || 0, 10) || 0), 0);
+    const recent = entries.slice(-7);
+    const avgE = recent.length ? (recent.reduce((s, e) => s + (e.energy || 3), 0) / recent.length).toFixed(1) : '3.0';
+    const avgS = recent.length ? (recent.reduce((s, e) => s + (e.stress || 3), 0) / recent.length).toFixed(1) : '3.0';
+
     return `
+      <div class="kh-telemetry-bar stagger" style="margin-bottom: var(--space-5);">
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Foco 7d</span>${Utils.icon('timer')}</div>
+          <div class="kh-telemetry-val">${Utils.formatHours(focusMs7d)}</div>
+          <div class="kh-telemetry-sub">Tempo produtivo</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Hábitos Hoje</span>${Utils.icon('habits')}</div>
+          <div class="kh-telemetry-val" style="color: ${habitRate >= 75 ? 'var(--success)' : 'var(--text-primary)'};">${habitRate}%</div>
+          <div class="kh-telemetry-sub">${habits.length} ativos</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Leitura</span>${Utils.icon('evolution')}</div>
+          <div class="kh-telemetry-val">${pagesRead} <span style="font-size:0.8rem;color:var(--text-muted);">pág</span></div>
+          <div class="kh-telemetry-sub">${books.length} livro(s)</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Energia × Estresse</span>${Utils.icon('zap')}</div>
+          <div class="kh-telemetry-val" style="font-size: 1.25rem; color: #d8b4fe;">${avgE} <span style="color:var(--text-muted);font-size:0.9rem;">/</span> <span style="color:#fca5a5;">${avgS}</span></div>
+          <div class="kh-telemetry-sub">Média recente (1–5)</div>
+        </div>
+      </div>
+
       <div class="kh-finance-hero" style="margin-bottom: var(--space-6);">
         <div class="kh-hero-panel" style="padding: var(--space-5);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -860,6 +897,19 @@ const Evolution = {
           <div style="padding: 10px 12px; border-radius: 10px; background: rgba(147,51,234,0.1); border: 1px solid rgba(168,85,247,0.22); font-size: 0.76rem; color: #e2e8f0;">
             Foco de melhoria hoje: <strong>${weakest.label} (${weakest.val}%)</strong> — ${weakest.tip}.
           </div>
+        </div>
+      </div>
+
+      <div class="kh-hero-panel" style="padding: var(--space-5);">
+        <div class="card-header" style="padding: 0 0 12px 0; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 14px;">
+          <div>
+            <h3 class="card-title">Energia vs Estresse</h3>
+            <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">Acompanhamento dos últimos registros do diário</p>
+          </div>
+          <button class="btn btn-sm btn-secondary" onclick="Evolution.setView('journal')">Ver Diário →</button>
+        </div>
+        <div style="height: 190px;">
+          <canvas id="evolution-energy-chart"></canvas>
         </div>
       </div>
     `;
@@ -901,5 +951,30 @@ const Evolution = {
         }
       }
     });
+
+    const eCanvas = document.getElementById('evolution-energy-chart');
+    if (eCanvas) {
+      const sorted = [...entries].sort((a, b) => (a.date || a.createdAt || '').localeCompare(b.date || b.createdAt || '')).slice(-8);
+      if (window._evoEnergyChart) window._evoEnergyChart.destroy();
+      window._evoEnergyChart = new Chart(eCanvas, {
+        type: 'line',
+        data: {
+          labels: sorted.length ? sorted.map(e => Utils.formatDate(e.date || e.createdAt)) : ['Hoje'],
+          datasets: [
+            { label: 'Energia', data: sorted.length ? sorted.map(e => e.energy || 3) : [3], borderColor: '#34d399', backgroundColor: 'rgba(52, 211, 153, 0.14)', fill: true, tension: 0.35, borderWidth: 2.5 },
+            { label: 'Estresse', data: sorted.length ? sorted.map(e => e.stress || 3) : [3], borderColor: '#f87171', backgroundColor: 'rgba(248, 113, 113, 0.12)', fill: true, tension: 0.35, borderWidth: 2.5 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#e2e8f0', usePointStyle: true } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+            y: { min: 1, max: 5, ticks: { stepSize: 1, color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+          }
+        }
+      });
+    }
   }
 };

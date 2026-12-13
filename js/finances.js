@@ -41,26 +41,30 @@ const Finances = {
           </div>
         </div>
 
-        <!-- Asymmetric Fintech Hero -->
+        <!-- Asymmetric Executive Financial Hero: Faturamento, Custo, Lucro & ROI -->
         ${(() => {
           const spendRatio = income > 0 ? Math.min(100, Math.round((expenses / income) * 100)) : (expenses > 0 ? 100 : 0);
+          const roi = expenses > 0 ? Math.round((balance / expenses) * 100) : (income > 0 ? 100 : 0);
           return `
             <div class="kh-finance-hero stagger">
               <div class="kh-hero-panel" style="display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-4);">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
                   <div>
-                    <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700; margin-bottom: 6px;">Saldo Líquido do Mês</div>
+                    <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700; margin-bottom: 6px;">Lucro Líquido do Mês</div>
                     <div style="font-size: clamp(1.9rem, 3vw, 2.5rem); font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: ${balance >= 0 ? 'var(--text-primary)' : 'var(--danger)'};">
                       ${Utils.formatCurrency(balance)}
                     </div>
                   </div>
-                  <span style="padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; background: ${balance >= 0 ? 'rgba(52, 211, 153, 0.14)' : 'rgba(248, 113, 113, 0.14)'}; color: ${balance >= 0 ? 'var(--success)' : 'var(--danger)'}; border: 1px solid rgba(255,255,255,0.06);">
-                    ${balance >= 0 ? '● Positivo' : '● Negativo'}
-                  </span>
+                  <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
+                    <span style="padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; background: ${roi >= 0 ? 'rgba(52, 211, 153, 0.14)' : 'rgba(248, 113, 113, 0.14)'}; color: ${roi >= 0 ? 'var(--success)' : 'var(--danger)'}; border: 1px solid rgba(255,255,255,0.06);">
+                      ROI ${roi >= 0 ? '+' : ''}${roi}%
+                    </span>
+                    <span style="font-size: 0.7rem; color: var(--text-muted);">Retorno sobre custo</span>
+                  </div>
                 </div>
                 <div>
                   <div style="display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 6px;">
-                    <span>Comprometimento das receitas</span>
+                    <span>Custo sobre Faturamento</span>
                     <strong style="color: var(--text-primary); font-variant-numeric: tabular-nums;">${spendRatio}%</strong>
                   </div>
                   <div class="progress-bar" style="height: 8px; background: rgba(255,255,255,0.07);">
@@ -72,15 +76,15 @@ const Finances = {
               <div class="kh-finance-mini-grid">
                 <div class="stat-card card-degrade-azul" style="padding: var(--space-4) var(--space-5);">
                   <div class="stat-card-info">
-                    <div class="stat-card-label">Receitas (mês)</div>
+                    <div class="stat-card-label">Faturamento (mês)</div>
                     <div class="stat-card-value" style="color:var(--success); font-size: 1.35rem;">${Utils.formatCurrency(income)}</div>
                   </div>
-                  <div class="stat-card-icon success">${Utils.icon('trendUp')}</div>
+                  <div class="kh-squircle emerald">${Utils.icons.trendUp}</div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3);">
                   <div class="stat-card card-degrade-azul" style="padding: var(--space-4);">
                     <div class="stat-card-info">
-                      <div class="stat-card-label">Despesas (mês)</div>
+                      <div class="stat-card-label">Custo / Despesas</div>
                       <div class="stat-card-value" style="color:var(--danger); font-size: 1.2rem;">${Utils.formatCurrency(expenses)}</div>
                     </div>
                   </div>
@@ -100,6 +104,63 @@ const Finances = {
         ${this._view === 'transactions' ? this._renderTransactions(transactions, categories) : ''}
         ${this._view === 'loans' ? this._renderLoans(Store.finances.getLoans()) : ''}
         ${this._view === 'savings' ? this._renderSavings(savingGoals) : ''}
+      </div>
+
+      <!-- Bank Accounts Modal -->
+      <div class="modal-overlay" id="account-modal">
+        <div class="modal">
+          <div class="modal-header">
+            <div class="kh-modal-title-wrap">
+              <span class="kh-modal-icon-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+              <h3 class="modal-title" id="account-modal-title">Nova Conta / Cartão</h3>
+            </div>
+            <button class="modal-close" onclick="Finances.closeAccountModal()">${Utils.icons.x}</button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="acc-edit-id" value="">
+            <div class="form-group">
+              <label class="form-label">Banco / Nome do Cartão</label>
+              <input type="text" class="form-input" id="acc-name" placeholder="Ex: Nubank, Inter, Itaú, Cartão PJ...">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Tipo</label>
+                <select class="form-input" id="acc-type">
+                  <option value="conta">Conta Bancária</option>
+                  <option value="cartao">Cartão / Limite</option>
+                  <option value="carteira">Dinheiro / Reserva</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Saldo Disponível (R$)</label>
+                <input type="number" class="form-input" id="acc-balance" placeholder="0.00" step="0.01">
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label">Cor do Card</label>
+              <div class="kh-chip-row" id="acc-color-chips">
+                ${[
+                  { id: '#8b5cf6', label: 'Roxo' },
+                  { id: '#f97316', label: 'Laranja' },
+                  { id: '#3b82f6', label: 'Azul' },
+                  { id: '#10b981', label: 'Verde' },
+                  { id: '#ec4899', label: 'Rosa' }
+                ].map((c, i) => `
+                  <button type="button" class="kh-chip acc-color-chip ${i === 0 ? 'active' : ''}" data-val="${c.id}" onclick="Finances.setAccountColor('${c.id}')">
+                    <span class="kh-dot" style="background:${c.id};"></span>${c.label}
+                  </button>
+                `).join('')}
+              </div>
+              <input type="hidden" id="acc-color" value="#8b5cf6">
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="Finances.closeAccountModal()">Cancelar</button>
+            <button class="btn btn-primary" onclick="Finances.saveAccount()">Salvar Conta</button>
+          </div>
+        </div>
       </div>
 
       <!-- Loan Modal -->
@@ -290,15 +351,55 @@ const Finances = {
         </div>
       </div>
 
-      <!-- Recent + Savings -->
+      <!-- Contas Bancárias / Cartões + Metas de Poupança -->
       <div class="grid-2-1">
-        <!-- Recent Transactions -->
-        <div class="card card-degrade-azul">
+        <!-- Bank Accounts & Cards -->
+        <div class="card card-degrade-escuro">
           <div class="card-header">
-            <h3 class="card-title">Transações Recentes</h3>
-            <span class="section-action" onclick="Finances.setView('transactions')">Ver todas →</span>
+            <div>
+              <h3 class="card-title">Contas & Cartões</h3>
+              <p style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">
+                Total disponível: <strong style="color: #34d399;">${Utils.formatCurrency((Store.finances.getAccounts() || []).reduce((s, a) => s + (a.balance || 0), 0))}</strong>
+              </p>
+            </div>
+            <button class="btn btn-sm btn-primary" onclick="Finances.openAccountModal()">
+              ${Utils.icon('plus')} Adicionar
+            </button>
           </div>
-          ${[...allTx].reverse().slice(0, 6).map(t => this._renderTxItem(t)).join('') || '<p class="text-muted" style="padding:var(--space-4);">Nenhuma transação registrada</p>'}
+          ${(() => {
+            const accounts = Store.finances.getAccounts();
+            if (accounts.length === 0) {
+              return `
+                <div class="kh-empty-box">
+                  <div class="kh-squircle violet">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                  </div>
+                  <div style="font-weight: 600; color: var(--text-primary); font-size: 0.92rem;">Nenhuma conta ou cartão cadastrado</div>
+                  <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 280px;">Adicione seus bancos e cartões para ver o saldo disponível de cada um em um só lugar.</div>
+                  <button class="btn btn-sm btn-primary" onclick="Finances.openAccountModal()">+ Cadastrar Conta / Cartão</button>
+                </div>
+              `;
+            }
+            return `
+              <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 8px;">
+                ${accounts.map(a => `
+                  <div style="position: relative; padding: 14px; border-radius: 14px; background: radial-gradient(circle at 90% 10%, ${a.color || '#8b5cf6'}28, rgba(14,12,24,0.96) 65%); border: 1px solid ${a.color || '#8b5cf6'}44; display: flex; flex-direction: column; gap: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                      <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #cbd5e1;">${a.type === 'cartao' ? 'Cartão' : a.type === 'carteira' ? 'Reserva' : 'Conta'}</span>
+                      <div style="display: flex; gap: 4px;">
+                        <button class="btn btn-icon btn-ghost sm" onclick="Finances.openAccountModal('${a.id}')" title="Editar">${Utils.icons.edit}</button>
+                        <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteAccount('${a.id}')" title="Excluir">${Utils.icons.trash}</button>
+                      </div>
+                    </div>
+                    <div style="font-weight: 700; font-size: 0.96rem; color: #ffffff;">${a.name}</div>
+                    <div style="font-size: 1.25rem; font-weight: 800; color: ${(a.balance || 0) >= 0 ? '#34d399' : '#fca5a5'}; font-variant-numeric: tabular-nums;">
+                      ${Utils.formatCurrency(a.balance || 0)}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          })()}
         </div>
 
         <!-- Saving Goals -->
@@ -811,6 +912,49 @@ const Finances = {
           }
         }
       }
+    });
+  },
+
+  openAccountModal(editId = null) {
+    const acc = editId ? Store.finances.getAccounts().find(a => a.id === editId) : null;
+    document.getElementById('account-modal-title').textContent = acc ? 'Editar Conta / Cartão' : 'Nova Conta / Cartão';
+    document.getElementById('acc-edit-id').value = acc ? acc.id : '';
+    document.getElementById('acc-name').value = acc ? acc.name : '';
+    document.getElementById('acc-type').value = acc ? (acc.type || 'conta') : 'conta';
+    document.getElementById('acc-balance').value = acc ? (acc.balance || 0) : '';
+    this.setAccountColor(acc ? (acc.color || '#8b5cf6') : '#8b5cf6');
+    document.getElementById('account-modal').classList.add('active');
+  },
+
+  closeAccountModal() {
+    document.getElementById('account-modal').classList.remove('active');
+  },
+
+  setAccountColor(color) {
+    const inp = document.getElementById('acc-color');
+    if (inp) inp.value = color;
+    document.querySelectorAll('.acc-color-chip').forEach(el => {
+      el.classList.toggle('active', el.dataset.val === color);
+    });
+  },
+
+  saveAccount() {
+    const id = document.getElementById('acc-edit-id').value;
+    const name = (document.getElementById('acc-name').value || '').trim();
+    const type = document.getElementById('acc-type').value || 'conta';
+    const balance = parseFloat(document.getElementById('acc-balance').value) || 0;
+    const color = document.getElementById('acc-color').value || '#8b5cf6';
+    if (!name) { Utils.toast('Informe o nome do banco ou cartão.', 'warning'); return; }
+    Store.finances.saveAccount({ id: id || undefined, name, type, balance, color });
+    this.closeAccountModal();
+    Utils.toast('Conta salva!', 'success');
+    App.renderCurrentPage();
+  },
+
+  deleteAccount(id) {
+    Utils.confirm('Remover esta conta/cartão?', () => {
+      Store.finances.deleteAccount(id);
+      App.renderCurrentPage();
     });
   },
 

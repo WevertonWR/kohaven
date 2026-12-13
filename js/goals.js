@@ -5,6 +5,12 @@
 
 const Goals = {
   _view: 'active', // active, streaks, completed
+  _catFilter: 'all',
+
+  setCatFilter(cat) {
+    this._catFilter = cat || 'all';
+    App.renderCurrentPage();
+  },
 
   render() {
     Store.goals.evaluateSmartMilestones();
@@ -148,6 +154,15 @@ const Goals = {
               </div>
             </div>
             <div class="form-group">
+              <label class="form-label">Prioridade</label>
+              <input type="hidden" id="goal-priority" value="media">
+              <div class="kh-seg-3">
+                <button type="button" class="kh-seg-3-btn goal-prio-btn" data-val="alta" onclick="Goals.setPriority('alta')"><span class="kh-dot red"></span>Alta</button>
+                <button type="button" class="kh-seg-3-btn goal-prio-btn active" data-val="media" onclick="Goals.setPriority('media')"><span class="kh-dot amber"></span>Média</button>
+                <button type="button" class="kh-seg-3-btn goal-prio-btn" data-val="normal" onclick="Goals.setPriority('normal')"><span class="kh-dot green"></span>Normal</button>
+              </div>
+            </div>
+            <div class="form-group">
               <label class="form-label">Imagem da Meta (Carro, Casa, Viagem...)</label>
               <input type="hidden" id="goal-image-data" value="">
               <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
@@ -279,6 +294,33 @@ const Goals = {
         }
       }
     });
+
+    const catCanvas = document.getElementById('goals-category-chart');
+    if (catCanvas) {
+      const counts = {};
+      goals.forEach(g => {
+        const c = g.category || 'pessoal';
+        counts[c] = (counts[c] || 0) + 1;
+      });
+      if (window._goalsCatChart) window._goalsCatChart.destroy();
+      window._goalsCatChart = new Chart(catCanvas, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(counts).map(c => c.charAt(0).toUpperCase() + c.slice(1)),
+          datasets: [{
+            data: Object.values(counts),
+            backgroundColor: ['#a855f7', '#34d399', '#38bdf8', '#fbbf24', '#f472b6'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: { legend: { position: 'right', labels: { color: '#cbd5e1', usePointStyle: true, font: { size: 11 } } } }
+        }
+      });
+    }
   },
 
   _closeSelectOutside: (e) => {
@@ -309,7 +351,7 @@ const Goals = {
       return `
         <div class="card">
           <div class="empty-state">
-            <div style="font-size: 3rem; margin-bottom: 1rem;">🎯</div>
+            <div class="kh-squircle violet" style="width: 56px; height: 56px; margin: 0 auto 1rem;">${Utils.icons.goals}</div>
             <h3 class="empty-state-title">Nenhuma meta ativa</h3>
             <p class="empty-state-text">Crie metas de marcos ou streaks para acompanhar seu progresso!</p>
             <button class="btn btn-primary" onclick="Goals.openNewGoalTypeSelector()">
@@ -321,16 +363,39 @@ const Goals = {
     }
 
     let html = '';
+    const filteredMS = this._catFilter === 'all' ? activeMS : activeMS.filter(g => (g.category || 'pessoal') === this._catFilter);
+
     if (activeMS.length > 0) {
       html += `
-        <div class="kh-hero-panel" style="margin-bottom: var(--space-6); padding: var(--space-4) var(--space-5);">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-            <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Evolução das Metas</span>
-            <span style="font-size: 0.75rem; color: #d8b4fe; font-weight: 600;">${activeMS.length} ativa(s)</span>
+        <div class="kh-finance-hero" style="margin-bottom: var(--space-5);">
+          <div class="kh-hero-panel" style="padding: var(--space-4) var(--space-5);">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+              <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Evolução das Metas</span>
+              <span style="font-size: 0.75rem; color: #d8b4fe; font-weight: 600;">${activeMS.length} ativa(s)</span>
+            </div>
+            <div style="height: ${Math.max(120, Math.min(200, activeMS.length * 42))}px;">
+              <canvas id="goals-evolution-chart"></canvas>
+            </div>
           </div>
-          <div style="height: ${Math.max(110, Math.min(220, activeMS.length * 44))}px;">
-            <canvas id="goals-evolution-chart"></canvas>
+          <div class="kh-hero-panel" style="padding: var(--space-4) var(--space-5);">
+            <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 10px;">Metas por Área</div>
+            <div style="height: 150px;">
+              <canvas id="goals-category-chart"></canvas>
+            </div>
           </div>
+        </div>
+
+        <div class="kh-chip-row" style="margin-bottom: var(--space-5);">
+          ${[
+            { id: 'all', label: 'Todas' },
+            { id: 'pessoal', label: 'Pessoal' },
+            { id: 'profissional', label: 'Profissional' },
+            { id: 'financeiro', label: 'Financeiro' },
+            { id: 'saúde', label: 'Saúde' },
+            { id: 'educação', label: 'Educação' }
+          ].map(c => `
+            <button type="button" class="kh-chip ${this._catFilter === c.id ? 'active' : ''}" onclick="Goals.setCatFilter('${c.id}')">${c.label}</button>
+          `).join('')}
         </div>
       `;
     }
@@ -340,7 +405,10 @@ const Goals = {
       html += `
         <div class="section" style="margin-bottom: var(--space-8);">
           <div class="section-header">
-            <h2 class="section-title">🔥 Streaks Ativos</h2>
+            <h2 class="section-title" style="display:flex;align-items:center;gap:8px;">
+              <span class="kh-squircle amber" style="width:28px;height:28px;border-radius:8px;">${Utils.icons.flame}</span>
+              Streaks Ativos
+            </h2>
           </div>
           <div class="grid-2 stagger">
             ${activeStreaks.map(g => this._renderStreakCard(g)).join('')}
@@ -350,14 +418,17 @@ const Goals = {
     }
 
     // Milestone Goals in active view
-    if (activeMS.length > 0) {
+    if (filteredMS.length > 0) {
       html += `
         <div class="section">
           <div class="section-header">
-            <h2 class="section-title">🎯 Metas por Marcos</h2>
+            <h2 class="section-title" style="display:flex;align-items:center;gap:8px;">
+              <span class="kh-squircle violet" style="width:28px;height:28px;border-radius:8px;">${Utils.icons.goals}</span>
+              Metas por Marcos
+            </h2>
           </div>
           <div class="grid-2 stagger">
-            ${activeMS.map(g => this._renderGoalCard(g)).join('')}
+            ${filteredMS.map(g => this._renderGoalCard(g)).join('')}
           </div>
         </div>
       `;
@@ -739,6 +810,7 @@ const Goals = {
       const catVal = g.category || 'pessoal';
       document.getElementById('goal-category').value = catVal;
       document.getElementById('goal-category-trigger-text').textContent = catMap[catVal] || '🧠 Pessoal';
+      this.setPriority(g.priority || 'media');
       this._setGoalImagePreview(g.image || '');
 
       (g.milestones || []).forEach(m => this.addMilestoneInput(m));
@@ -750,9 +822,18 @@ const Goals = {
       document.getElementById('goal-deadline').value = '';
       document.getElementById('goal-category').value = 'pessoal';
       document.getElementById('goal-category-trigger-text').textContent = '🧠 Pessoal';
+      this.setPriority('media');
       this._setGoalImagePreview('');
     }
     modal.classList.add('active');
+  },
+
+  setPriority(val) {
+    const inp = document.getElementById('goal-priority');
+    if (inp) inp.value = val || 'media';
+    document.querySelectorAll('.goal-prio-btn').forEach(el => {
+      el.classList.toggle('active', el.dataset.val === val);
+    });
   },
 
   _setGoalImagePreview(src) {
@@ -990,6 +1071,7 @@ const Goals = {
       description: document.getElementById('goal-description').value.trim(),
       deadline: document.getElementById('goal-deadline').value,
       category: document.getElementById('goal-category').value,
+      priority: document.getElementById('goal-priority')?.value || 'media',
       image: (document.getElementById('goal-image-data')?.value || '').trim(),
       milestones,
       progress
