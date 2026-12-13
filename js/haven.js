@@ -63,6 +63,16 @@ const Haven = {
                   <small>Idioma, microfone e timbre</small>
                 </span>
               </button>
+              <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); if (typeof SpotifyBridge !== 'undefined') SpotifyBridge.openModal();">
+                <span class="haven-menu-ico" style="color:#1DB954;">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 9.5c3.5-1 7.5-.7 11 .8"/><path d="M7.5 13c2.8-.8 6-.5 8.8.7"/><path d="M8.5 16.5c2.2-.5 4.7-.3 6.8.6"/></svg>
+                </span>
+                <span class="haven-menu-text">
+                  <strong>Spotify</strong>
+                  <small>Tocar músicas e playlists por voz</small>
+                </span>
+                <span class="haven-menu-pill ${(typeof SpotifyBridge !== 'undefined' && SpotifyBridge.isConnected()) ? 'on' : ''}">${(typeof SpotifyBridge !== 'undefined' && SpotifyBridge.isConnected()) ? 'Ativo' : 'Rápido'}</span>
+              </button>
               <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); Haven.openPermissionsSettings()">
                 <span class="haven-menu-ico">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -4342,6 +4352,9 @@ const HavenAI = {
     const low = String(userLower || '');
     const pick = (names) => all.filter(t => names.includes(t.function.name));
 
+    if (/(spotify|music|músic|toca|tocar|playlist|som |faixa|pausa|pular|proxima|próxima|anterior|cantor|banda)/i.test(low)) {
+      return pick(['controlar_spotify', 'navegar_aba']);
+    }
     if (!includeMemories || /\b(notic|clima|tempo|previs|dolar|dólar|euro|bitcoin|internet|web|quem|o que|quebr|ia |inteligencia)\b/i.test(low)) {
       const webTools = pick(['pesquisar_web', 'buscar_noticias', 'consultar_clima']);
       if (webTools.length > 0) return webTools;
@@ -4602,7 +4615,7 @@ const HavenAI = {
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
       `- consultar_clima: use para clima e previsão do tempo atual de qualquer cidade.`,
       `Ferramentas do dashboard Korhaven (use quando o usuário pedir ou o assunto for sobre o dashboard):`,
-      `- registrar_transacao, editar_ou_excluir_item, gerenciar_cofrinho, gerenciar_divida, concluir_habito, criar_habito, criar_meta, atualizar_meta, gerenciar_conquista, criar_anotacao_diaria, registrar_foco, controlar_cronometro, salvar_midia, salvar_frase, registrar_evolucao, navegar_aba, buscar_memorias, salvar_memoria.`,
+      `- registrar_transacao, editar_ou_excluir_item, gerenciar_cofrinho, gerenciar_divida, concluir_habito, criar_habito, criar_meta, atualizar_meta, gerenciar_conquista, criar_anotacao_diaria, registrar_foco, controlar_cronometro, controlar_spotify, salvar_midia, salvar_frase, registrar_evolucao, navegar_aba, buscar_memorias, salvar_memoria.`,
       `REGRA ANTI-ALUCINAÇÃO: NUNCA diga "Criei", "Marquei", "Registrei" ou "Salvei" se não tiver chamado e concluído a ferramenta correspondente antes.`,
       `REGRA DE MEMÓRIA AUTOMÁTICA (OBRIGATÓRIA): Toda conversa já é salva automaticamente no histórico e na memória do Haven. NUNCA pergunte ao usuário "gostaria que eu salvasse na memória?" ou "quer que eu salve isso?". Se quiser guardar um fato importante separado, chame salvar_memoria silenciosamente.`
     ];
@@ -4977,6 +4990,18 @@ const HavenAI = {
             acao: { type: 'STRING', description: 'iniciar, pausar, continuar, parar_salvar ou resetar' },
             nome: { type: 'STRING', description: 'Nome opcional da sessão ao iniciar' },
             categoria: { type: 'STRING', description: 'Categoria opcional ao iniciar' }
+          },
+          required: ['acao']
+        }
+      },
+      {
+        name: 'controlar_spotify',
+        description: 'Abre ou controla músicas e playlists no Spotify do usuário (tocar, playlist, pausar, continuar, proxima, anterior, tocando_agora).',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            acao: { type: 'STRING', description: 'tocar, playlist, pausar, continuar, proxima, anterior ou tocando_agora' },
+            busca: { type: 'STRING', description: 'Nome da música, artista ou playlist para tocar' }
           },
           required: ['acao']
         }
@@ -5516,6 +5541,28 @@ const HavenAI = {
       return {
         result: { ok: true, page: aba },
         badgeHtml: `<div class="haven-ai-action-chip">🧭 Navegando para: <strong>${Haven._escapeHtml(aba)}</strong></div>`
+      };
+    }
+
+    if (name === 'controlar_spotify' && typeof SpotifyBridge !== 'undefined') {
+      const acao = String(args.acao || 'tocar').toLowerCase().trim();
+      const busca = String(args.busca || '').trim();
+      let res = null;
+      if (acao === 'pausar' || acao === 'pause') res = await SpotifyBridge.pause();
+      else if (acao === 'continuar' || acao === 'resume') res = await SpotifyBridge.resume();
+      else if (acao === 'proxima' || acao === 'próxima' || acao === 'next' || acao === 'pular') res = await SpotifyBridge.next();
+      else if (acao === 'anterior' || acao === 'voltar' || acao === 'previous') res = await SpotifyBridge.previous();
+      else if (acao === 'tocando_agora' || acao === 'now_playing') {
+        const np = await SpotifyBridge.getNowPlaying();
+        res = np
+          ? { ok: true, message: `Está tocando "${np.name}" de ${np.artist}.`, ...np }
+          : { ok: false, message: 'Não há nenhuma música tocando no Spotify agora.' };
+      } else {
+        res = await SpotifyBridge.playQuery(busca, acao === 'playlist');
+      }
+      return {
+        result: res || { ok: false, message: 'Não consegui acionar o Spotify.' },
+        badgeHtml: `<div class="haven-ai-action-chip" style="border-color:rgba(29,185,84,0.4);color:#4ade80;">Spotify: <strong>${Haven._escapeHtml(busca || acao)}</strong></div>`
       };
     }
 
