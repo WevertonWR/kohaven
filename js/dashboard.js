@@ -147,8 +147,13 @@ const Dashboard = {
               <span class="section-action" onclick="App.navigate('habits')">Ver tudo →</span>
             </div>
             <div class="dashboard-habits-list">
-              ${habits.length > 0 ? habits.slice(0, 6).map(h => {
+              ${habits.length > 0 ? [...habits].sort((a, b) => {
+                const ta = (a.reminder && a.reminder.enabled && a.reminder.time) ? a.reminder.time : '99:99';
+                const tb = (b.reminder && b.reminder.enabled && b.reminder.time) ? b.reminder.time : '99:99';
+                return ta.localeCompare(tb);
+              }).slice(0, 6).map(h => {
         const isChecked = h.checks && h.checks[today];
+        const remTime = (h.reminder && h.reminder.enabled && h.reminder.time) ? h.reminder.time : '';
         return `
                 <div class="dash-habit-card ${isChecked ? 'completed' : ''}" onclick="Dashboard.toggleHabit('${h.id}')">
                   <div class="dash-habit-check ${isChecked ? 'checked' : ''}">
@@ -156,7 +161,10 @@ const Dashboard = {
                   </div>
                   <div class="dash-habit-info">
                     <span class="dash-habit-name">${h.name}</span>
-                    ${h.category && h.category !== 'todos' ? `<span class="dash-habit-category">${h.category}</span>` : ''}
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      ${h.category && h.category !== 'todos' ? `<span class="dash-habit-category">${h.category}</span>` : ''}
+                      ${remTime ? `<span style="font-size:0.68rem;font-weight:700;color:#d8b4fe;background:rgba(147,51,234,0.16);border:1px solid rgba(168,85,247,0.3);padding:1px 6px;border-radius:999px;">${remTime}</span>` : ''}
+                    </div>
                   </div>
                   ${isChecked ? `<div class="dash-habit-streak" style="width:16px; height:16px; color:var(--accent); display:flex; align-items:center; justify-content:center;">${Utils.icons.flame}</div>` : ''}
                 </div>
