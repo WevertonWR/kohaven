@@ -148,6 +148,21 @@ const Goals = {
               </div>
             </div>
             <div class="form-group">
+              <label class="form-label">Imagem da Meta (Carro, Casa, Viagem...)</label>
+              <input type="hidden" id="goal-image-data" value="">
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <label class="btn btn-sm btn-secondary" style="cursor: pointer;">
+                  ${Utils.icon('plus')} Escolher Foto
+                  <input type="file" id="goal-image-file" accept="image/*" style="display:none;" onchange="Goals.handleImageUpload(this)">
+                </label>
+                <input type="url" class="form-input" id="goal-image-url" placeholder="Ou cole o link da imagem..." style="flex: 1; min-width: 160px;" oninput="Goals.handleImageUrl(this.value)">
+                <button type="button" class="btn btn-sm btn-ghost" id="goal-image-clear" style="display:none;color:var(--danger);" onclick="Goals.clearGoalImage()">Remover</button>
+              </div>
+              <div id="goal-image-preview" style="display:none; margin-top: 8px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(168,85,247,0.3); max-height: 150px;">
+                <img id="goal-image-preview-img" src="" alt="Preview" style="width:100%; height: 140px; object-fit: cover; display: block;">
+              </div>
+            </div>
+            <div class="form-group">
               <label class="form-label">Marcos / Etapas</label>
               <div id="goal-milestones-list"></div>
               <button class="btn btn-sm btn-secondary" onclick="Goals.addMilestoneInput()" style="margin-top:var(--space-2);">
@@ -231,6 +246,39 @@ const Goals = {
 
   afterRender() {
     document.addEventListener('click', this._closeSelectOutside);
+    this._renderGoalsChart();
+  },
+
+  _renderGoalsChart() {
+    const canvas = document.getElementById('goals-evolution-chart');
+    if (!canvas) return;
+    const goals = Store.goals.getAll().filter(g => g.goalType !== 'streak');
+    if (goals.length === 0) return;
+
+    if (window._goalsChart) window._goalsChart.destroy();
+    window._goalsChart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: goals.slice(0, 6).map(g => g.name.length > 18 ? g.name.slice(0, 18) + '…' : g.name),
+        datasets: [{
+          label: 'Progresso (%)',
+          data: goals.slice(0, 6).map(g => g.progress || 0),
+          backgroundColor: goals.slice(0, 6).map(g => (g.progress || 0) >= 100 ? '#34d399' : '#a855f7'),
+          borderRadius: 8,
+          barThickness: 18
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', callback: v => v + '%' } },
+          y: { grid: { display: false }, ticks: { color: '#e2e8f0' } }
+        }
+      }
+    });
   },
 
   _closeSelectOutside: (e) => {
@@ -273,6 +321,19 @@ const Goals = {
     }
 
     let html = '';
+    if (activeMS.length > 0) {
+      html += `
+        <div class="kh-hero-panel" style="margin-bottom: var(--space-6); padding: var(--space-4) var(--space-5);">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+            <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Evolução das Metas</span>
+            <span style="font-size: 0.75rem; color: #d8b4fe; font-weight: 600;">${activeMS.length} ativa(s)</span>
+          </div>
+          <div style="height: ${Math.max(110, Math.min(220, activeMS.length * 44))}px;">
+            <canvas id="goals-evolution-chart"></canvas>
+          </div>
+        </div>
+      `;
+    }
 
     // Streak Goals in active view
     if (activeStreaks.length > 0) {
@@ -343,6 +404,19 @@ const Goals = {
     }
 
     let html = '';
+    if (activeMS.length > 0) {
+      html += `
+        <div class="kh-hero-panel" style="margin-bottom: var(--space-6); padding: var(--space-4) var(--space-5);">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+            <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Evolução das Metas</span>
+            <span style="font-size: 0.75rem; color: #d8b4fe; font-weight: 600;">${activeMS.length} ativa(s)</span>
+          </div>
+          <div style="height: ${Math.max(110, Math.min(220, activeMS.length * 44))}px;">
+            <canvas id="goals-evolution-chart"></canvas>
+          </div>
+        </div>
+      `;
+    }
 
     if (completedStreaks.length > 0) {
       html += `
@@ -540,18 +614,34 @@ const Goals = {
   // MILESTONE GOAL CARD (Existing)
   // ============================================
   _renderGoalCard(g) {
-    const catEmojis = { pessoal: '🧠', profissional: '💼', financeiro: '💰', saúde: '🏃', educação: '📚' };
     const done = (g.milestones || []).filter(m => m.done).length;
     const total = (g.milestones || []).length;
+    const daysLeft = g.deadline ? Math.ceil((new Date(g.deadline + 'T23:59:59') - Date.now()) / 86400000) : null;
 
     return `
-      <div class="goal-card card-degrade-escuro">
+      <div class="goal-card card-degrade-escuro" style="overflow: hidden;">
+        ${g.image ? `
+          <div style="position: relative; margin: calc(var(--space-6) * -1) calc(var(--space-6) * -1) var(--space-4); height: 190px; overflow: hidden;">
+            <img src="${g.image}" alt="${g.name}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+            <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,8,18,0.15) 0%, rgba(10,8,18,0.88) 100%);"></div>
+            <div style="position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center;">
+              <span style="padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: rgba(15,12,26,0.82); color: #e9d5ff; border: 1px solid rgba(168,85,247,0.4); backdrop-filter: blur(8px);">
+                ${g.progress || 0}% concluído
+              </span>
+              ${daysLeft !== null ? `
+                <span style="padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; background: rgba(15,12,26,0.82); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.12); backdrop-filter: blur(8px);">
+                  ${daysLeft > 0 ? `Faltam ${daysLeft}d` : daysLeft === 0 ? 'Vence hoje' : 'Prazo vencido'}
+                </span>
+              ` : ''}
+            </div>
+          </div>
+        ` : ''}
         <div class="goal-card-header">
-          <div>
-            <span style="margin-right:6px;">${catEmojis[g.category] || '🎯'}</span>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="kh-squircle violet" style="width: 34px; height: 34px; border-radius: 10px;">${Utils.icons.goals}</span>
             <span class="goal-card-title">${g.name}</span>
           </div>
-          <div style="display:flex;gap:var(--space-1);">
+          <div style="display:flex;gap:var(--space-1);align-items:center;">
             ${g.deadline ? `<span class="badge badge-ghost">${Utils.formatDate(g.deadline)}</span>` : ''}
             <button class="btn btn-icon btn-ghost sm" onclick="Goals.openModal('${g.id}', 'milestone')">
               ${Utils.icons.edit}
@@ -649,7 +739,8 @@ const Goals = {
       const catVal = g.category || 'pessoal';
       document.getElementById('goal-category').value = catVal;
       document.getElementById('goal-category-trigger-text').textContent = catMap[catVal] || '🧠 Pessoal';
-      
+      this._setGoalImagePreview(g.image || '');
+
       (g.milestones || []).forEach(m => this.addMilestoneInput(m));
     } else {
       document.getElementById('goal-modal-title').textContent = 'Nova Meta';
@@ -659,8 +750,54 @@ const Goals = {
       document.getElementById('goal-deadline').value = '';
       document.getElementById('goal-category').value = 'pessoal';
       document.getElementById('goal-category-trigger-text').textContent = '🧠 Pessoal';
+      this._setGoalImagePreview('');
     }
     modal.classList.add('active');
+  },
+
+  _setGoalImagePreview(src) {
+    const dataEl = document.getElementById('goal-image-data');
+    const urlEl = document.getElementById('goal-image-url');
+    const prevBox = document.getElementById('goal-image-preview');
+    const prevImg = document.getElementById('goal-image-preview-img');
+    const clearBtn = document.getElementById('goal-image-clear');
+    if (dataEl) dataEl.value = src || '';
+    if (urlEl) urlEl.value = (src && !src.startsWith('data:')) ? src : '';
+    if (prevImg) prevImg.src = src || '';
+    if (prevBox) prevBox.style.display = src ? 'block' : 'none';
+    if (clearBtn) clearBtn.style.display = src ? 'inline-flex' : 'none';
+  },
+
+  handleImageUrl(url) {
+    const clean = (url || '').trim();
+    if (clean) this._setGoalImagePreview(clean);
+    else this.clearGoalImage();
+  },
+
+  clearGoalImage() {
+    const fileEl = document.getElementById('goal-image-file');
+    if (fileEl) fileEl.value = '';
+    this._setGoalImagePreview('');
+  },
+
+  handleImageUpload(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 720;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        this._setGoalImagePreview(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
   },
 
   closeModal() {
@@ -853,6 +990,7 @@ const Goals = {
       description: document.getElementById('goal-description').value.trim(),
       deadline: document.getElementById('goal-deadline').value,
       category: document.getElementById('goal-category').value,
+      image: (document.getElementById('goal-image-data')?.value || '').trim(),
       milestones,
       progress
     };

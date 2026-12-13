@@ -77,21 +77,38 @@ const Habits = {
 
         ${(() => {
           if (habits.length === 0) return '';
-          const last7 = Array.from({ length: 7 }, (_, i) => {
+          const calcDayPct = (daysAgo) => {
             const d = new Date();
-            d.setDate(d.getDate() - (6 - i));
+            d.setDate(d.getDate() - daysAgo);
             const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             const dayName = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][d.getDay()];
             const activeOnDay = habits.filter(h => Store.habits._isHabitActiveOnDate ? Store.habits._isHabitActiveOnDate(h, iso) : true);
             const doneOnDay = activeOnDay.filter(h => h.checks && h.checks[iso]).length;
             const pct = activeOnDay.length > 0 ? Math.round((doneOnDay / activeOnDay.length) * 100) : 0;
-            return { dayName, pct, doneOnDay, total: activeOnDay.length, isToday: i === 6 };
-          });
+            return { dayName, pct, doneOnDay, total: activeOnDay.length, isToday: daysAgo === 0 };
+          };
+          const last7 = Array.from({ length: 7 }, (_, i) => calcDayPct(6 - i));
+          const prev7 = Array.from({ length: 7 }, (_, i) => calcDayPct(13 - i));
+          const avgNow = Math.round(last7.reduce((s, d) => s + d.pct, 0) / 7);
+          const avgPrev = Math.round(prev7.reduce((s, d) => s + d.pct, 0) / 7);
+          const diff = avgNow - avgPrev;
+          const diffLabel = diff > 0 ? `+${diff}% vs semana passada` : diff < 0 ? `${diff}% vs semana passada` : 'Ritmo estável vs semana passada';
+          const diffColor = diff > 0 ? '#34d399' : diff < 0 ? '#fca5a5' : '#cbd5e1';
+
+          const sessions = Store.timer ? Store.timer.getSessions() : [];
+          const habitTimes = habits.map(h => {
+            const hLow = String(h.name || '').toLowerCase();
+            const ms = sessions
+              .filter(s => (s.habitId && s.habitId === h.id) || (s.category && s.category.toLowerCase() === hLow) || (s.name && s.name.toLowerCase().includes(hLow)))
+              .reduce((sum, s) => sum + (s.duration || 0), 0);
+            return { name: h.name, ms };
+          }).filter(x => x.ms > 0).sort((a, b) => b.ms - a.ms).slice(0, 3);
+
           return `
             <div class="kh-hero-panel" style="padding: var(--space-4) var(--space-5); margin-bottom: var(--space-6);">
-              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Evolução dos Últimos 7 Dias</span>
-                <span style="font-size: 0.76rem; color: #d8b4fe; font-weight: 600;">${todayRate}% hoje</span>
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Evolução vs Seu Eu do Passado</span>
+                <span style="font-size: 0.74rem; color: ${diffColor}; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);">${diffLabel}</span>
               </div>
               <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 84px;">
                 ${last7.map(d => `
@@ -104,6 +121,12 @@ const Habits = {
                   </div>
                 `).join('')}
               </div>
+              ${habitTimes.length > 0 ? `
+                <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                  <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: 600;">Tempo dedicado:</span>
+                  ${habitTimes.map(ht => `<span class="kh-chip" style="padding: 3px 9px; font-size: 0.7rem;">${ht.name}: <strong>${Utils.formatHours(ht.ms)}</strong></span>`).join('')}
+                </div>
+              ` : ''}
             </div>
           `;
         })()}
@@ -212,7 +235,10 @@ const Habits = {
                   </svg>
                   Lembrete / Notificação no Celular
                 </label>
-                <input type="checkbox" id="habit-notify-toggle" onchange="Habits.toggleNotifyFields(this.checked)" style="width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer;">
+                <label class="haven-switch" title="Ativar lembretes no celular">
+                  <input type="checkbox" id="habit-notify-toggle" onchange="Habits.toggleNotifyFields(this.checked)">
+                  <span class="haven-switch-slider"></span>
+                </label>
               </div>
               <div class="form-hint">Receba um alerta na barra de notificações nos horários e dias que você definir.</div>
 

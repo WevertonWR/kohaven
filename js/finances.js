@@ -32,10 +32,11 @@ const Finances = {
             <div class="tabs">
               <div class="tab-item ${this._view === 'overview' ? 'active' : ''}" onclick="Finances.setView('overview')">Visão Geral</div>
               <div class="tab-item ${this._view === 'transactions' ? 'active' : ''}" onclick="Finances.setView('transactions')">Transações</div>
+              <div class="tab-item ${this._view === 'loans' ? 'active' : ''}" onclick="Finances.setView('loans')">Empréstimos</div>
               <div class="tab-item ${this._view === 'savings' ? 'active' : ''}" onclick="Finances.setView('savings')">Metas</div>
             </div>
-            <button class="btn btn-primary" onclick="Finances.openTxModal()">
-              ${Utils.icon('plus')} Nova Transação
+            <button class="btn btn-primary" onclick="${this._view === 'loans' ? 'Finances.openLoanModal()' : 'Finances.openTxModal()'}">
+              ${Utils.icon('plus')} ${this._view === 'loans' ? 'Novo Empréstimo' : 'Nova Transação'}
             </button>
           </div>
         </div>
@@ -97,7 +98,57 @@ const Finances = {
 
         ${this._view === 'overview' ? this._renderOverview(transactions, monthTx, income, expenses, savingGoals) : ''}
         ${this._view === 'transactions' ? this._renderTransactions(transactions, categories) : ''}
+        ${this._view === 'loans' ? this._renderLoans(Store.finances.getLoans()) : ''}
         ${this._view === 'savings' ? this._renderSavings(savingGoals) : ''}
+      </div>
+
+      <!-- Loan Modal -->
+      <div class="modal-overlay" id="loan-modal">
+        <div class="modal">
+          <div class="modal-header">
+            <div class="kh-modal-title-wrap">
+              <span class="kh-modal-icon-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              </span>
+              <h3 class="modal-title">Novo Empréstimo</h3>
+            </div>
+            <button class="modal-close" onclick="Finances.closeLoanModal()">${Utils.icons.x}</button>
+          </div>
+          <div class="modal-body">
+            <div class="form-group">
+              <label class="form-label">Quem pegou emprestado?</label>
+              <input type="text" class="form-input" id="loan-borrower" placeholder="Nome da pessoa ou cliente...">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Valor Emprestado (R$)</label>
+                <input type="number" class="form-input" id="loan-principal" placeholder="0.00" step="0.01" min="0" oninput="Finances.updateLoanPreview()">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Juros (%)</label>
+                <input type="number" class="form-input" id="loan-rate" placeholder="20" step="0.5" min="0" value="20" oninput="Finances.updateLoanPreview()">
+              </div>
+            </div>
+            <div class="kh-hero-panel" style="padding: 12px 14px; margin-bottom: var(--space-4);">
+              <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 4px;">
+                <span>Faturamento (a receber):</span>
+                <strong id="loan-preview-total" style="color: #ffffff;">R$ 0,00</strong>
+              </div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--text-secondary);">
+                <span>Lucro líquido (juros):</span>
+                <strong id="loan-preview-profit" style="color: #34d399;">+R$ 0,00</strong>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label">Data de Vencimento</label>
+              <input type="date" class="form-input" id="loan-due" value="${Utils.today()}">
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="Finances.closeLoanModal()">Cancelar</button>
+            <button class="btn btn-primary" onclick="Finances.saveLoan()">Salvar Empréstimo</button>
+          </div>
+        </div>
       </div>
 
       <!-- Transaction Modal -->
@@ -202,6 +253,10 @@ const Finances = {
     if (this._view === 'overview') {
       this._renderExpenseChart();
       this._renderCashFlowChart();
+    } else if (this._view === 'transactions') {
+      this._renderTxChart();
+    } else if (this._view === 'loans') {
+      this._renderLoansChart();
     }
   },
 
@@ -287,16 +342,112 @@ const Finances = {
   _renderTransactions(transactions, categories) {
     const sorted = [...transactions].sort((a, b) => b.date.localeCompare(a.date));
     return `
+      <div class="kh-hero-panel" style="margin-bottom: var(--space-6);">
+        <div class="card-header" style="padding: 0 0 var(--space-4) 0; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: var(--space-4);">
+          <div>
+            <h3 class="card-title">Evolução de Receitas e Despesas</h3>
+            <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 2px;">Comparativo mensal dos últimos 6 meses</p>
+          </div>
+          <span class="badge badge-accent">${transactions.length} registros</span>
+        </div>
+        <div class="chart-container" style="height: 220px;">
+          <canvas id="finance-tx-chart"></canvas>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-header">
-          <h3 class="card-title">Todas as Transações</h3>
-          <span class="badge badge-ghost">${transactions.length} registros</span>
+          <h3 class="card-title">Histórico Completo</h3>
         </div>
         <div class="transaction-list">
           ${sorted.length > 0 ? sorted.map(t => this._renderTxItem(t, true)).join('') :
-            '<div class="empty-state"><img src="assets/finance_icon.jpg" class="empty-state-img" alt="Finance"><h3 class="empty-state-title">Nenhuma transação</h3></div>'}
+            '<div class="empty-state"><h3 class="empty-state-title">Nenhuma transação</h3></div>'}
         </div>
       </div>
+    `;
+  },
+
+  _renderLoans(loans) {
+    const openLoans = loans.filter(l => !l.paid);
+    const paidLoans = loans.filter(l => l.paid);
+    const totalPrincipalOpen = openLoans.reduce((s, l) => s + (l.principal || 0), 0);
+    const totalRevenueAll = loans.reduce((s, l) => s + (l.totalReturn || 0), 0);
+    const totalProfitOpen = openLoans.reduce((s, l) => s + (l.profit || 0), 0);
+    const totalProfitPaid = paidLoans.reduce((s, l) => s + (l.profit || 0), 0);
+
+    return `
+      <div class="kh-telemetry-bar stagger">
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Emprestado</span>${Utils.icon('finances')}</div>
+          <div class="kh-telemetry-val">${Utils.formatCurrency(totalPrincipalOpen)}</div>
+          <div class="kh-telemetry-sub">${openLoans.length} em aberto</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Faturamento</span>${Utils.icon('trendUp')}</div>
+          <div class="kh-telemetry-val" style="color: var(--accent-hover);">${Utils.formatCurrency(totalRevenueAll)}</div>
+          <div class="kh-telemetry-sub">Total bruto gerado</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Lucro Previsto</span>${Utils.icon('zap')}</div>
+          <div class="kh-telemetry-val" style="color: #fbbf24;">${Utils.formatCurrency(totalProfitOpen)}</div>
+          <div class="kh-telemetry-sub">Juros a receber</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Lucro Realizado</span>${Utils.icon('check')}</div>
+          <div class="kh-telemetry-val" style="color: var(--success);">${Utils.formatCurrency(totalProfitPaid)}</div>
+          <div class="kh-telemetry-sub">${paidLoans.length} quitado(s)</div>
+        </div>
+      </div>
+
+      <div class="kh-hero-panel" style="margin-bottom: var(--space-6);">
+        <div class="card-header" style="padding: 0 0 var(--space-4) 0; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: var(--space-4);">
+          <div>
+            <h3 class="card-title">Faturamento e Lucro dos Empréstimos</h3>
+            <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 2px;">Capital emprestado vs retorno total vs lucro líquido</p>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="Finances.openLoanModal()">${Utils.icon('plus')} Novo</button>
+        </div>
+        ${loans.length > 0 ? `
+          <div class="chart-container" style="height: 220px;">
+            <canvas id="finance-loans-chart"></canvas>
+          </div>
+        ` : `
+          <div class="kh-empty-box">
+            <div class="kh-squircle amber">${Utils.icons.finances}</div>
+            <div style="font-weight: 600; color: var(--text-primary);">Nenhum empréstimo registrado</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); max-width: 280px;">Registre quem pegou emprestado e os juros para acompanhar faturamento e lucro.</div>
+            <button class="btn btn-sm btn-primary" onclick="Finances.openLoanModal()">+ Registrar Empréstimo</button>
+          </div>
+        `}
+      </div>
+
+      ${loans.length > 0 ? `
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Carteira de Empréstimos</h3>
+          </div>
+          <div style="display: grid; gap: 10px;">
+            ${[...loans].reverse().map(l => `
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid ${l.paid ? 'rgba(52,211,153,0.28)' : 'rgba(255,255,255,0.07)'}; flex-wrap: wrap;">
+                <div>
+                  <div style="font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 8px;">
+                    <span>${l.borrower}</span>
+                    <span style="font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; background: ${l.paid ? 'rgba(52,211,153,0.15)' : 'rgba(251,191,36,0.14)'}; color: ${l.paid ? '#34d399' : '#fbbf24'};">${l.paid ? 'Pago' : `${l.rate || 0}% juros`}</span>
+                  </div>
+                  <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 3px;">
+                    Emprestado: ${Utils.formatCurrency(l.principal)} · Receber: <strong style="color:#e9d5ff;">${Utils.formatCurrency(l.totalReturn)}</strong> · Venc.: ${Utils.formatDate(l.dueDate)}
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-weight: 700; color: #34d399; font-size: 0.9rem;">+${Utils.formatCurrency(l.profit)}</span>
+                  <button class="btn btn-sm ${l.paid ? 'btn-secondary' : 'btn-primary'}" onclick="Finances.toggleLoanPaid('${l.id}')">${l.paid ? 'Reabrir' : 'Marcar Pago'}</button>
+                  <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteLoan('${l.id}')">${Utils.icons.trash}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
     `;
   },
 
@@ -658,6 +809,133 @@ const Finances = {
             ticks: { color: 'rgba(255, 255, 255, 0.9)', font: { family: "'Remixa', 'Philosopher', 'Bricolage Grotesque', sans-serif" }, callback: v => 'R$' + v, padding: 10 },
             border: { display: false }
           }
+        }
+      }
+    });
+  },
+
+  openLoanModal() {
+    document.getElementById('loan-borrower').value = '';
+    document.getElementById('loan-principal').value = '';
+    document.getElementById('loan-rate').value = '20';
+    document.getElementById('loan-due').value = Utils.today();
+    this.updateLoanPreview();
+    document.getElementById('loan-modal').classList.add('active');
+  },
+
+  closeLoanModal() {
+    document.getElementById('loan-modal').classList.remove('active');
+  },
+
+  updateLoanPreview() {
+    const principal = parseFloat(document.getElementById('loan-principal')?.value) || 0;
+    const rate = parseFloat(document.getElementById('loan-rate')?.value) || 0;
+    const profit = principal * (rate / 100);
+    const total = principal + profit;
+    const totEl = document.getElementById('loan-preview-total');
+    const profEl = document.getElementById('loan-preview-profit');
+    if (totEl) totEl.textContent = Utils.formatCurrency(total);
+    if (profEl) profEl.textContent = '+' + Utils.formatCurrency(profit);
+  },
+
+  saveLoan() {
+    const borrower = (document.getElementById('loan-borrower')?.value || '').trim();
+    const principal = parseFloat(document.getElementById('loan-principal')?.value);
+    const rate = parseFloat(document.getElementById('loan-rate')?.value) || 0;
+    const dueDate = document.getElementById('loan-due')?.value || Utils.today();
+    if (!borrower || isNaN(principal) || principal <= 0) {
+      Utils.toast('Informe o nome e o valor emprestado.', 'warning');
+      return;
+    }
+    const profit = principal * (rate / 100);
+    Store.finances.saveLoan({
+      borrower,
+      principal,
+      rate,
+      profit,
+      totalReturn: principal + profit,
+      dueDate,
+      paid: false
+    });
+    this.closeLoanModal();
+    Utils.toast('Empréstimo registrado!', 'success');
+    App.renderCurrentPage();
+  },
+
+  toggleLoanPaid(id) {
+    const loan = Store.finances.getLoans().find(l => l.id === id);
+    if (!loan) return;
+    Store.finances.saveLoan({ id: loan.id, paid: !loan.paid });
+    App.renderCurrentPage();
+  },
+
+  deleteLoan(id) {
+    Utils.confirm('Remover este empréstimo?', () => {
+      Store.finances.deleteLoan(id);
+      App.renderCurrentPage();
+    });
+  },
+
+  _renderTxChart() {
+    const canvas = document.getElementById('finance-tx-chart');
+    if (!canvas) return;
+    const transactions = Store.finances.getTransactions();
+    const months = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    }
+    const incomeData = months.map(m => transactions.filter(t => t.type === 'income' && t.date && t.date.startsWith(m)).reduce((s, t) => s + t.amount, 0));
+    const expenseData = months.map(m => transactions.filter(t => t.type === 'expense' && t.date && t.date.startsWith(m)).reduce((s, t) => s + t.amount, 0));
+    const labels = months.map(m => Utils.months[parseInt(m.split('-')[1], 10) - 1]);
+
+    if (window._finTxChart) window._finTxChart.destroy();
+    window._finTxChart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Receitas', data: incomeData, borderColor: '#34d399', backgroundColor: 'rgba(52, 211, 153, 0.14)', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 4 },
+          { label: 'Despesas', data: expenseData, borderColor: '#a855f7', backgroundColor: 'rgba(168, 85, 247, 0.14)', fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#e2e8f0', usePointStyle: true } } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+          y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', callback: v => 'R$' + v } }
+        }
+      }
+    });
+  },
+
+  _renderLoansChart() {
+    const canvas = document.getElementById('finance-loans-chart');
+    if (!canvas) return;
+    const loans = Store.finances.getLoans().slice(-6);
+    if (loans.length === 0) return;
+
+    if (window._finLoansChart) window._finLoansChart.destroy();
+    window._finLoansChart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: loans.map(l => l.borrower),
+        datasets: [
+          { label: 'Emprestado', data: loans.map(l => l.principal || 0), backgroundColor: 'rgba(148, 163, 184, 0.45)', borderRadius: 6 },
+          { label: 'Faturamento', data: loans.map(l => l.totalReturn || 0), backgroundColor: '#a855f7', borderRadius: 6 },
+          { label: 'Lucro', data: loans.map(l => l.profit || 0), backgroundColor: '#34d399', borderRadius: 6 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#e2e8f0', usePointStyle: true } } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+          y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', callback: v => 'R$' + v } }
         }
       }
     });

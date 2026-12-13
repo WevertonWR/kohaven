@@ -5681,10 +5681,10 @@ const HavenAI = {
       const cfg = Store.haven.getAIConfig();
       const meta = this.getProviderMeta(cfg.provider);
       const model = cfg.model || meta.defaultModels[0];
-      const prompt = `Gere exatamente 4 variações curtas, humanas e cheias de energia em português (Brasil) para notificações push no celular sobre a atividade "${String(title).trim()}" (${kind === 'habit' ? 'hábito diário' : 'lembrete'}).
+      const prompt = `Gere exatamente 4 variações curtas, humanas e cheias de energia em português (Brasil) para notificações push no celular inspiradas na atividade "${String(title).trim()}" (${kind === 'habit' ? 'hábito diário' : 'lembrete'}).
 Regras:
-- Entenda o contexto real da atividade (ex: se for jiu-jítsu, fale de tatame/faixa/treino; se for estudo, foco/evolução; se for água, hidratação; etc.).
-- Nunca seja robótico nem genérico.
+- Interprete a atividade e fale direto sobre a ação/contexto (ex: se for jiu-jítsu, fale de tatame/faixa/rola; se for escovar os dentes, fale de sorriso/espelho; se for creatina, fale de dose com água).
+- EVITE ficar repetindo o nome literal da tarefa dentro da frase — converse naturalmente como um parceiro/treinador.
 - Cada item deve ter "title" (máx 42 chars, com 1 emoji relevante) e "body" (máx 110 chars, motivador e direto).
 - Responda APENAS com um JSON array válido de 4 objetos: [{"title":"...","body":"..."},...]`;
 

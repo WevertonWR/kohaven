@@ -380,6 +380,28 @@ const Store = {
       Store._set('transactions', this.getTransactions().filter(t => t.id !== id));
     },
 
+    getLoans() {
+      return Store._get('loans') || [];
+    },
+
+    saveLoan(loan) {
+      const all = this.getLoans();
+      if (loan.id) {
+        const idx = all.findIndex(l => l.id === loan.id);
+        if (idx !== -1) all[idx] = { ...all[idx], ...loan };
+      } else {
+        loan.id = Store._generateId();
+        loan.createdAt = new Date().toISOString();
+        all.push(loan);
+      }
+      Store._set('loans', all);
+      return loan;
+    },
+
+    deleteLoan(id) {
+      Store._set('loans', this.getLoans().filter(l => l.id !== id));
+    },
+
     getSavingGoals() {
       return Store._get('saving_goals') || [];
     },

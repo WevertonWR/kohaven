@@ -30,11 +30,11 @@ const Evolution = {
           </div>
         </div>
 
+        ${this._renderLifeBalanceOverview(entries)}
         ${this._view === 'journal' ? this._renderJournal(sorted) : ''}
         ${this._view === 'mood' ? this._renderMoodTracker(entries) : ''}
         ${this._view === 'books' ? this._renderBooks() : ''}
       </div>
-yufjhtgdbsAiojgfds
       <!-- Journal Modal -->
       <div class="modal-overlay" id="journal-modal">
         <div class="modal" style="max-width:640px;">
@@ -160,6 +160,7 @@ yufjhtgdbsAiojgfds
   },
 
   afterRender() {
+    this._renderWellnessCharts();
     if (this._view === 'mood') {
       this._renderMoodChart();
     }
@@ -188,9 +189,9 @@ yufjhtgdbsAiojgfds
         ${entries.map(e => `
           <div class="journal-entry card-degrade-escuro">
             <div style="display:flex;align-items:center;justify-content:space-between;">
-              <div class="journal-entry-date">
-                📅 ${Utils.formatDate(e.date || e.createdAt, 'long')}
-                ${e.mood ? ` • ${moods[e.mood]}` : ''}
+              <div class="journal-entry-date" style="display:flex;align-items:center;gap:6px;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--accent)" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                ${Utils.formatDate(e.date || e.createdAt, 'long')}
               </div>
               <button class="btn btn-icon btn-ghost sm" onclick="Evolution.deleteEntry('${e.id}')">
                 ${Utils.icons.trash}
@@ -764,6 +765,138 @@ yufjhtgdbsAiojgfds
               padding: 10
             },
             border: { display: false }
+          }
+        }
+      }
+    });
+  },
+
+  _computeLifePillars(entries = []) {
+    const habits = Store.habits ? Store.habits.getAll() : [];
+    const sessions = Store.timer ? Store.timer.getSessions() : [];
+    const goals = Store.goals ? Store.goals.getAll() : [];
+    const txs = Store.finances ? Store.finances.getTransactions() : [];
+    const today = Utils.today();
+
+    const habitDoneRate = habits.length > 0
+      ? Math.round((habits.filter(h => h.checks && h.checks[today]).length / habits.length) * 100)
+      : 0;
+    const avgEnergy = entries.length > 0
+      ? entries.slice(0, 7).reduce((s, e) => s + (e.energy || 3), 0) / Math.min(7, entries.length)
+      : 3;
+    const avgStress = entries.length > 0
+      ? entries.slice(0, 7).reduce((s, e) => s + (e.stress || 3), 0) / Math.min(7, entries.length)
+      : 3;
+
+    const physHabits = habits.filter(h => /saud|higien|trein|jiu|corr|agua|sono/i.test((h.category || '') + ' ' + (h.name || '')));
+    const physDone = physHabits.length > 0
+      ? (physHabits.filter(h => h.checks && h.checks[today]).length / physHabits.length) * 60
+      : 25;
+    const fisico = Math.min(100, Math.round(physDone + (avgEnergy / 5) * 40));
+
+    const focusHoursWeek = sessions
+      .filter(s => (Date.now() - new Date(s.date || s.createdAt || Date.now()).getTime()) <= 7 * 86400000)
+      .reduce((sum, s) => sum + ((s.duration || 0) / 3600000), 0);
+    const mental = Math.min(100, Math.round(Math.min(50, focusHoursWeek * 10) + ((6 - avgStress) / 5) * 50));
+
+    const gratCount = entries.filter(e => e.gratitude && e.gratitude.trim()).length;
+    const espiritual = Math.min(100, Math.round(Math.min(45, gratCount * 15) + (goals.length > 0 ? 35 : 10) + (entries.length > 0 ? 20 : 0)));
+
+    const inc = txs.filter(t => t.type === 'income').reduce((s, t) => s + (t.amount || 0), 0);
+    const exp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + (t.amount || 0), 0);
+    const financeiro = txs.length > 0 ? Math.min(100, Math.max(25, inc >= exp ? 82 : 48)) : 40;
+
+    const streaks = habits.map(h => Store.habits.getStreak(h.id) || 0);
+    const bestStreak = streaks.length ? Math.max(...streaks) : 0;
+    const consistencia = Math.min(100, Math.round(habitDoneRate * 0.65 + Math.min(35, bestStreak * 5)));
+
+    return [
+      { label: 'Físico', val: fisico, tip: 'Sono, treino, hidratação e energia diária' },
+      { label: 'Mental', val: mental, tip: 'Foco profundo, leitura e controle de estresse' },
+      { label: 'Propósito', val: espiritual, tip: 'Gratidão, clareza de metas e presença' },
+      { label: 'Financeiro', val: financeiro, tip: 'Equilíbrio entre receitas e controle de gastos' },
+      { label: 'Consistência', val: consistencia, tip: 'Ritmo diário de hábitos e streaks' }
+    ];
+  },
+
+  _renderLifeBalanceOverview(entries) {
+    const pillars = this._computeLifePillars(entries);
+    const overall = Math.round(pillars.reduce((s, p) => s + p.val, 0) / pillars.length);
+    const strongest = [...pillars].sort((a, b) => b.val - a.val)[0];
+    const weakest = [...pillars].sort((a, b) => a.val - b.val)[0];
+
+    return `
+      <div class="kh-finance-hero" style="margin-bottom: var(--space-6);">
+        <div class="kh-hero-panel" style="padding: var(--space-5);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <div>
+              <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700;">Índice de Equilíbrio</div>
+              <div style="font-size: 1.9rem; font-weight: 800; color: #ffffff; font-variant-numeric: tabular-nums;">${overall}<span style="font-size: 0.9rem; color: #c084fc;">/100</span></div>
+            </div>
+            <span class="kh-chip active">${strongest.label} em alta</span>
+          </div>
+          <div style="height: 210px;">
+            <canvas id="evolution-radar-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="kh-hero-panel" style="padding: var(--space-5); display: flex; flex-direction: column; justify-content: space-between; gap: 14px;">
+          <div>
+            <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700; margin-bottom: 10px;">Os 5 Pilares da Vida</div>
+            <div style="display: grid; gap: 10px;">
+              ${pillars.map(p => `
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 4px;">
+                    <span style="color: var(--text-primary); font-weight: 600;">${p.label}</span>
+                    <span style="color: #d8b4fe; font-weight: 700; font-variant-numeric: tabular-nums;">${p.val}%</span>
+                  </div>
+                  <div class="progress-bar" style="height: 6px;">
+                    <div class="progress-bar-fill" style="width: ${p.val}%;"></div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div style="padding: 10px 12px; border-radius: 10px; background: rgba(147,51,234,0.1); border: 1px solid rgba(168,85,247,0.22); font-size: 0.76rem; color: #e2e8f0;">
+            Foco de melhoria hoje: <strong>${weakest.label} (${weakest.val}%)</strong> — ${weakest.tip}.
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  _renderWellnessCharts() {
+    const canvas = document.getElementById('evolution-radar-chart');
+    if (!canvas) return;
+    const entries = Store.journal.getAll();
+    const pillars = this._computeLifePillars(entries);
+    if (window._evoRadarChart) window._evoRadarChart.destroy();
+    window._evoRadarChart = new Chart(canvas, {
+      type: 'radar',
+      data: {
+        labels: pillars.map(p => p.label),
+        datasets: [{
+          label: 'Equilíbrio Atual',
+          data: pillars.map(p => p.val),
+          backgroundColor: 'rgba(168, 85, 247, 0.24)',
+          borderColor: '#a855f7',
+          borderWidth: 2,
+          pointBackgroundColor: '#e9d5ff',
+          pointRadius: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          r: {
+            min: 0,
+            max: 100,
+            ticks: { display: false, stepSize: 25 },
+            grid: { color: 'rgba(255,255,255,0.08)' },
+            angleLines: { color: 'rgba(255,255,255,0.08)' },
+            pointLabels: { color: '#cbd5e1', font: { size: 11, weight: '600' } }
           }
         }
       }

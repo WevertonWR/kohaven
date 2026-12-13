@@ -112,6 +112,17 @@ const Media = {
               </div>
             </div>
 
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Duração Total (min)</label>
+                <input type="number" id="media-duration" class="form-input" placeholder="Ex: 45" min="0">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Onde Parei (min)</label>
+                <input type="number" id="media-watched" class="form-input" placeholder="Ex: 15" min="0">
+              </div>
+            </div>
+
             <div class="form-group" style="margin-bottom: 0;">
               <label class="form-label">Anotações (opcional)</label>
               <textarea id="media-notes" class="form-input" rows="2" placeholder="Por que quer ver isso? O que aprendeu?"></textarea>
@@ -202,17 +213,29 @@ const Media = {
     } catch(e) {}
 
     const isYoutube = !!ytVideoId || hostname.includes('youtube.com') || hostname.includes('youtu.be');
-    
+    const durMin = Math.max(0, parseInt(item.durationMin || 0, 10));
+    const watMin = Math.max(0, parseInt(item.watchedMin || 0, 10));
+    const remMin = durMin > 0 ? Math.max(0, durMin - watMin) : 0;
+    const pct = durMin > 0 ? Math.min(100, Math.round((watMin / durMin) * 100)) : 0;
+    let resumeLink = item.link || '';
+    if (isYoutube && watMin > 0 && resumeLink) {
+      try {
+        const u = new URL(resumeLink);
+        u.searchParams.set('t', `${watMin * 60}s`);
+        resumeLink = u.toString();
+      } catch (e) {}
+    }
+
     return `
       <div class="card" style="display: flex; flex-direction: column; gap: var(--space-3); transition: transform 0.2s, box-shadow 0.2s;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
           <div style="display: flex; gap: var(--space-2); align-items: center;">
-            <div style="width: 32px; height: 32px; border-radius: 8px; background: var(--surface-hover); display: flex; align-items: center; justify-content: center; font-size: 14px;">
-              ${typeIcons[item.type] || '📌'}
+            <div class="kh-squircle violet" style="width: 34px; height: 34px; border-radius: 10px;">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 3 20 12 6 21 6 3"/></svg>
             </div>
             <div>
-              <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px;">
-                ${typeLabels[item.type] || 'Outro'}
+              <div style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px;">
+                ${typeLabels[item.type] || 'Outro'}${durMin > 0 ? ` · ${remMin > 0 ? `Faltam ${remMin}m` : 'Concluído'}` : ''}
               </div>
               <div style="font-size: 0.7rem; color: var(--text-muted);">${dateStr}</div>
             </div>
@@ -230,8 +253,16 @@ const Media = {
         </div>
 
         ${ytVideoId ? `
-          <a href="${item.link}" target="_blank" style="display: block; margin-top: var(--space-3); border-radius: var(--radius-md); overflow: hidden; position: relative; border: 1px solid var(--border);">
+          <a href="${resumeLink || item.link}" target="_blank" rel="noopener" style="display: block; margin-top: var(--space-2); border-radius: var(--radius-md); overflow: hidden; position: relative; border: 1px solid var(--border);">
             <img src="https://img.youtube.com/vi/${ytVideoId}/mqdefault.jpg" alt="Thumbnail" style="width: 100%; height: auto; display: block; object-fit: cover; aspect-ratio: 16/9;">
+            ${durMin > 0 ? `
+              <div style="position: absolute; bottom: 8px; right: 8px; padding: 3px 8px; border-radius: 6px; background: rgba(10,8,18,0.86); color: #f3e8ff; font-size: 0.7rem; font-weight: 700; border: 1px solid rgba(255,255,255,0.12);">
+                ${watMin}m / ${durMin}m
+              </div>
+              <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.2);">
+                <div style="width: ${pct}%; height: 100%; background: linear-gradient(90deg, #a855f7, #ec4899);"></div>
+              </div>
+            ` : ''}
             <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); opacity: 0; transition: opacity 0.2s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0'">
               <svg viewBox="0 0 68 48" width="60" height="42" style="filter: drop-shadow(0 4px 12px rgba(0,0,0,0.5));">
                 <path d="M66.5 7.7c-.8-2.9-2.5-5.4-5.4-6.2C55.8 0 34 0 34 0S12.2 0 6.9 1.5C4 2.3 2.3 4.8 1.5 7.7 0 13.1 0 24 0 24s0 10.9 1.5 16.3c.8 2.9 2.5 5.4 5.4 6.2C12.2 48 34 48 34 48s21.8 0 27.1-1.5c2.9-.8 4.6-3.3 5.4-6.2C68 34.9 68 24 68 24s0-10.9-1.5-16.3z" fill="#FF0000"/>
@@ -248,10 +279,13 @@ const Media = {
         ${item.notes ? `<p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5; flex-grow: 1;">${item.notes}</p>` : '<div style="flex-grow: 1;"></div>'}
 
         ${item.link ? `
-          <a href="${item.link}" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); color: var(--text-primary); border-radius: var(--radius-md); text-decoration: none; font-size: 0.84rem; font-weight: 500; transition: border-color 0.2s, background 0.2s; margin-top: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-            ${isYoutube ? 'Abrir no YouTube' : (hostname || 'Acessar Link')}
-          </a>
+          <div style="display: flex; gap: 6px; align-items: center; margin-top: auto;">
+            <a href="${resumeLink || item.link}" target="_blank" rel="noopener" style="flex: 1; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); color: var(--text-primary); border-radius: var(--radius-md); text-decoration: none; font-size: 0.82rem; font-weight: 600; transition: border-color 0.2s, background 0.2s; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+              ${isYoutube ? (watMin > 0 ? `Retomar de ${watMin}m` : 'Abrir no YouTube') : (hostname || 'Acessar Link')}
+            </a>
+            ${durMin > 0 ? `<button type="button" class="kh-chip" onclick="Media.addWatched('${item.id}', 5)" title="Avançar +5 min">+5m</button>` : ''}
+          </div>
         ` : ''}
 
         <!-- Status Actions -->
@@ -293,6 +327,8 @@ const Media = {
     document.getElementById('media-link').value = '';
     this.setType('video');
     this.setStatus(this.currentFilter || 'to_watch');
+    if (document.getElementById('media-duration')) document.getElementById('media-duration').value = '';
+    if (document.getElementById('media-watched')) document.getElementById('media-watched').value = '';
     document.getElementById('media-notes').value = '';
     
     modal.classList.add('active');
@@ -311,6 +347,8 @@ const Media = {
     document.getElementById('media-link').value = item.link || '';
     this.setType(item.type || 'video');
     this.setStatus(item.status || 'to_watch');
+    if (document.getElementById('media-duration')) document.getElementById('media-duration').value = item.durationMin || '';
+    if (document.getElementById('media-watched')) document.getElementById('media-watched').value = item.watchedMin || '';
     document.getElementById('media-notes').value = item.notes || '';
     
     modal.classList.add('active');
@@ -334,6 +372,8 @@ const Media = {
       link: document.getElementById('media-link').value.trim(),
       type: document.getElementById('media-type').value,
       status: document.getElementById('media-status').value,
+      durationMin: parseInt(document.getElementById('media-duration')?.value || '0', 10) || 0,
+      watchedMin: parseInt(document.getElementById('media-watched')?.value || '0', 10) || 0,
       notes: document.getElementById('media-notes').value.trim()
     };
 
@@ -347,6 +387,16 @@ const Media = {
     }
     
     Utils.toast('Mídia salva!', 'success');
+  },
+
+  addWatched(id, delta) {
+    const item = Store.media.getAll().find(m => m.id === id);
+    if (!item) return;
+    const dur = parseInt(item.durationMin || 0, 10);
+    const next = Math.max(0, (parseInt(item.watchedMin || 0, 10) || 0) + delta);
+    item.watchedMin = dur > 0 ? Math.min(dur, next) : next;
+    Store.media.save(item);
+    this.renderList();
   },
 
   deleteMedia(id) {
