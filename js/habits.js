@@ -500,6 +500,74 @@ const Habits = {
     });
   },
 
+  _iconCatalog: {
+    run: { c: '#38bdf8', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4.5" r="2"/><path d="M9.5 19.5 11.5 14l-2.5-2 2.5-3.5 3 2.5h3"/><path d="M6.5 14.5 9 13"/><path d="M14.5 15.5 17 20"/></svg>' },
+    tooth: { c: '#67e8f9', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5C5 4.5 3.8 6.4 4 9c.3 3.4 1.5 6.8 2.6 10.5.3 1 1.6 1.1 2 .1l1.6-4.2c.5-1.2 2.1-1.2 2.6 0l1.6 4.2c.4 1 1.7.9 2-.1 1.1-3.7 2.3-7.1 2.6-10.5.2-2.6-1-4.5-3-4.5-1.5 0-2.6.8-4 .8s-2.5-.8-4-.8Z"/><path d="M18.5 3v2M17.5 4h2"/></svg>' },
+    dumbbell: { c: '#fb923c', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>' },
+    water: { c: '#38bdf8', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7 6.3 10.2a7 7 0 1 0 11.4 0L12 2.7Z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg>' },
+    book: { c: '#a855f7', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5a2 2 0 0 1 2-2h5a4 4 0 0 1 3 1.4A4 4 0 0 1 15 3h5a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-5a3 3 0 0 0-3 2 3 3 0 0 0-3-2H4a2 2 0 0 1-2-2V5Z"/><path d="M12 4.4V20"/></svg>' },
+    sleep: { c: '#818cf8', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11Z"/></svg>' },
+    meditate: { c: '#c084fc', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 13.8 8.2 19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg>' },
+    pill: { c: '#34d399', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>' },
+    food: { c: '#10b981', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3c-2.2 2-2.2 6 0 8v10"/></svg>' },
+    sparkle: { c: '#67e8f9', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></svg>' },
+    finance: { c: '#34d399', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>' },
+    focus: { c: '#fbbf24', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>' },
+    music: { c: '#ec4899', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>' },
+    write: { c: '#a78bfa', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' },
+    heart: { c: '#f472b6', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.6 8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>' }
+  },
+
+  _inferIconKey(name, category) {
+    const t = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (/dente|escov|fio dental|bucal|enxaguan/.test(t)) return 'tooth';
+    if (/corrid|correr|caminh|cardio|trote|esteira|bike|pedalar|natac/.test(t)) return 'run';
+    if (/trein|academ|muscul|jiu|boxe|luta|flexao|barra|crossfit|abdom|agach|along/.test(t)) return 'dumbbell';
+    if (/agua|hidrat|beber|litro/.test(t)) return 'water';
+    if (/ler|leitur|livro|estud|curso|ingles|idiom|program|codig|aula/.test(t)) return 'book';
+    if (/sono|dormir|acordar|cama|descans|madrug/.test(t)) return 'sleep';
+    if (/medit|orac|rezar|bibli|respir|mindful|gratid/.test(t)) return 'meditate';
+    if (/suplement|creatin|whey|vitamin|remed|capsul|medic/.test(t)) return 'pill';
+    if (/dieta|comer|aliment|salada|protein|cafe|almoc|jantar|fruta|jejum/.test(t)) return 'food';
+    if (/banho|skincare|pele|rosto|barba|protetor|cabelo|unha/.test(t)) return 'sparkle';
+    if (/financ|invest|dinheir|gasto|econom|poup|orcament|conta/.test(t)) return 'finance';
+    if (/trabalh|foco|projet|taref|negoc|vend|client|deep work/.test(t)) return 'focus';
+    if (/music|viola|guitarr|piano|podcast|cantar/.test(t)) return 'music';
+    if (/escrev|diari|planej|anot|meta|revis/.test(t)) return 'write';
+    const catMap = { saúde: 'heart', higiene: 'sparkle', produtividade: 'focus', mente: 'book', finanças: 'finance' };
+    return catMap[category] || 'focus';
+  },
+
+  _getSmartIcon(h) {
+    const key = (h.smartIcon && this._iconCatalog[h.smartIcon]) ? h.smartIcon : this._inferIconKey(h.name, h.category);
+    return this._iconCatalog[key] || this._iconCatalog.focus;
+  },
+
+  _cleanHabitName(name) {
+    return String(name || '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim() || String(name || '');
+  },
+
+  async _classifyIconWithHaven(habitId, habitName, category) {
+    try {
+      if (typeof HavenAI === 'undefined' || !HavenAI.isReady || !HavenAI.isReady()) return;
+      const validKeys = Object.keys(this._iconCatalog);
+      const prompt = `Classifique o hábito "${habitName}" (categoria: ${category || 'geral'}) escolhendo EXATAMENTE UMA palavra desta lista: ${validKeys.join(', ')}. Responda APENAS com a palavra escolhida, sem explicação.`;
+      const reply = await HavenAI.ask(prompt, { skipMemory: true, maxTokens: 12 });
+      const chosen = String(reply || '').toLowerCase().trim().replace(/[^a-z]/g, '');
+      if (validKeys.includes(chosen)) {
+        const list = Store.habits.getAll();
+        const found = list.find(x => x.id === habitId);
+        if (found && found.smartIcon !== chosen) {
+          Store.habits.save({ ...found, smartIcon: chosen });
+          if (typeof App !== 'undefined' && App._currentPage === 'habits') App.renderCurrentPage();
+        }
+      }
+    } catch (e) {}
+  },
+
   _renderTracker(habits) {
     if (habits.length === 0) {
       return `
@@ -561,13 +629,15 @@ const Habits = {
           const rate7 = Math.round((last7.filter(x => x.ok).length / 7) * 100);
 
           const totalDone = Object.values(h.checks || {}).filter(Boolean).length;
+          const smartIc = this._getSmartIcon(h);
+          const cleanName = this._cleanHabitName(h.name);
 
           return `
             <article class="kh-habit-card ${doneToday ? 'is-done' : 'is-pending'}" onclick="Habits.openDetailModal('${h.id}')">
               <div class="kh-hc-top">
-                <span class="kh-hc-ico">${catIcons[cat] || Utils.icons.habits}</span>
+                <span class="kh-hc-ico" style="color:${smartIc.c};background:${smartIc.c}1c;border-color:${smartIc.c}44;">${smartIc.svg}</span>
                 <div style="flex:1;min-width:0;">
-                  <h3 class="kh-hc-name">${h.name}</h3>
+                  <h3 class="kh-hc-name">${cleanName}</h3>
                   <div class="kh-hc-tags">
                     <span class="kh-hc-cat">${catLabels[cat] || cat}</span>
                     ${remTime ? `<span class="kh-hc-time">${remTime}</span>` : ''}
@@ -730,7 +800,7 @@ const Habits = {
       <div class="modal-header">
         <div class="kh-modal-title-wrap">
           <span class="kh-hc-status ${doneToday ? 'done' : 'pending'}">${doneToday ? 'Concluído' : 'Pendente'}</span>
-          <h3 class="modal-title" style="font-size:1.05rem;">${h.name}</h3>
+          <h3 class="modal-title" style="font-size:1.05rem;">${this._cleanHabitName(h.name)}</h3>
         </div>
         <button class="modal-close" onclick="Habits.closeDetailModal()">${Utils.icons.x}</button>
       </div>
@@ -1034,7 +1104,11 @@ const Habits = {
       data.reminder = { enabled: false };
     }
 
+    data.smartIcon = this._inferIconKey(data.name, data.category);
     const savedHabit = Store.habits.save(data);
+    if (savedHabit && savedHabit.id) {
+      this._classifyIconWithHaven(savedHabit.id, savedHabit.name, savedHabit.category);
+    }
     if (window.PWA && typeof PWA.checkReminders === 'function') PWA.checkReminders();
     if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker(null, true).catch(() => {});
 
