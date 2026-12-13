@@ -4,11 +4,18 @@
    ============================================ */
 
 const Store = {
-  // ---- Core Helpers ----
+  _memCache: new Map(),
+
+  // ---- Core Helpers (com cache em RAM para eliminar JSON.parse repetitivo no mobile) ----
   _get(key) {
+    if (this._memCache.has(key)) {
+      return this._memCache.get(key);
+    }
     try {
       const data = localStorage.getItem(`korhaven_${key}`);
-      return data ? JSON.parse(data) : null;
+      const parsed = data ? JSON.parse(data) : null;
+      this._memCache.set(key, parsed);
+      return parsed;
     } catch (e) {
       console.error(`Store._get error for ${key}:`, e);
       return null;
@@ -17,6 +24,7 @@ const Store = {
 
   _set(key, value) {
     try {
+      this._memCache.set(key, value);
       localStorage.setItem(`korhaven_${key}`, JSON.stringify(value));
       if (typeof Cloud !== 'undefined' && Cloud.hasSession() && !Cloud._isApplyingCloud && Cloud.isSyncedKey(key)) {
         Cloud.scheduleSync();
@@ -24,6 +32,11 @@ const Store = {
     } catch (e) {
       console.error(`Store._set error for ${key}:`, e);
     }
+  },
+
+  _invalidateCache(key = null) {
+    if (key) this._memCache.delete(key);
+    else this._memCache.clear();
   },
 
   _generateId() {
@@ -1189,6 +1202,7 @@ const Store = {
   },
 
   clearCloudData() {
+    this._invalidateCache();
     const keys = typeof Cloud !== 'undefined' ? Cloud.SYNC_KEYS : [];
     keys.forEach(key => {
       try { localStorage.removeItem(`korhaven_${key}`); } catch (e) {}

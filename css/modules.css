@@ -5679,6 +5679,74 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+
+/* ============================================
+   KORHAVEN v6.46 — GLOBAL MOBILE PERFORMANCE
+   & THERMAL SHIELD (iPhone / Android 60fps)
+   ============================================ */
+@media (max-width: 900px) {
+  /* Desativa backdrop-filter pesado em cards e listas (evita aquecimento GPU no Safari/iOS) */
+  .card,
+  .stat-card,
+  .kh-hero-panel,
+  .kh-bento-card,
+  .kh-chart-card,
+  .kh-balance-growth-card,
+  .kh-ach-card,
+  .kh-habit-card,
+  .kh-book-card,
+  .kh-notebook-card,
+  .kh-borrower-card,
+  .kh-loan-row,
+  .kh-tx-row,
+  .kh-invest-card,
+  .kh-notes-type-card,
+  .journal-entry,
+  .goal-card,
+  .media-card,
+  .haven-brain-mem-card,
+  .haven-vault-panel,
+  .modal {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Pausa animações decorativas infinitas que drenam bateria no mobile */
+  .kh-cmd-live-dot,
+  .haven-logo-pulse {
+    animation: none !important;
+  }
+
+  /* Virtualização nativa de scroll em listas de cards de todas as categorias */
+  .kh-ach-card,
+  .kh-habit-card,
+  .kh-book-card,
+  .kh-notebook-card,
+  .kh-invest-card,
+  .journal-entry,
+  .goal-card,
+  .media-card {
+    content-visibility: auto;
+    contain-intrinsic-size: 220px;
+  }
+
+  /* Sombras mais leves no mobile para compositing rápido */
+  .kh-bento-card,
+  .kh-ach-card,
+  .kh-habit-card,
+  .kh-chart-card,
+  .kh-balance-growth-card {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 6px 16px rgba(0, 0, 0, 0.28) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 .kh-loan-foot {
   display: flex;
   align-items: center;

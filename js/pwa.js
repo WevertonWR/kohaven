@@ -289,11 +289,17 @@ const PWA = {
   startReminderEngine() {
     this._loadTriggeredReminders();
     this.checkReminders();
-    setInterval(() => this.checkReminders(), 20000);
-
-    // No celular, ao voltar para o app / desbloquear tela, verificar lembretes perdidos imediatamente
-    document.addEventListener('visibilitychange', () => {
+    setInterval(() => {
       if (!document.hidden) this.checkReminders();
+    }, 30000);
+
+    // No celular, ao voltar para o app / desbloquear tela, verificar lembretes e gerenciar vídeos
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        document.querySelectorAll('video').forEach(v => { try { v.pause(); } catch (e) {} });
+      } else {
+        this.checkReminders();
+      }
     });
     window.addEventListener('focus', () => this.checkReminders());
     this.syncRemindersToWorker().catch(() => { });

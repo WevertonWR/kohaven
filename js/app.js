@@ -84,6 +84,12 @@ const App = {
   },
 
   _initSplashParticles() {
+    // No mobile, pular partículas no splash para boot instantâneo e zero aquecimento
+    if (window.innerWidth <= 900 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
+      const c = document.getElementById('splash-particles');
+      if (c) c.style.display = 'none';
+      return;
+    }
     const canvas = document.getElementById('splash-particles');
     const wrapper = document.getElementById('splash-wrapper');
     if (!canvas || !wrapper) return;
@@ -181,60 +187,62 @@ const App = {
     const canvas = document.getElementById('bg-particles');
     if (!canvas) return;
 
-    const ctx = canvas.getContext('2d');
+    // Mobile GPU Shield: desativa canvas de partículas 60fps em celulares (causa #1 de aquecimento no iPhone)
+    const isMobileOrReduced = window.innerWidth <= 900
+      || (window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+    if (isMobileOrReduced) {
+      canvas.style.display = 'none';
+      return;
+    }
+
+    const ctx = canvas.getContext('2d', { alpha: true });
     let width = canvas.width = window.innerWidth;
     let height = canvas.height = window.innerHeight;
-    
-    let particles = [];
-    const numParticles = 60; // Less dense than splash screen
-    
+
+    const particles = [];
+    const numParticles = 28;
     for (let i = 0; i < numParticles; i++) {
       particles.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.8,
-        vy: (Math.random() - 0.5) * 0.8,
-        radius: Math.random() * 3 + 1,
-        // Bright blue color (accent)
-        color: 'rgba(147, 51, 234, 0.4)',
-        glow: 'rgba(147, 51, 234, 0.8)'
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: (Math.random() - 0.5) * 0.5,
+        radius: Math.random() * 2.2 + 1,
+        color: 'rgba(147, 51, 234, 0.32)'
       });
     }
 
-    const animate = () => {
-      // Clear with transparency so background color shows through
-      ctx.clearRect(0, 0, width, height);
-      
-      particles.forEach(p => {
-        p.x += p.vx;
-        p.y += p.vy;
-
-        // Wrap around
-        if (p.x < 0) p.x = width;
-        if (p.x > width) p.x = 0;
-        if (p.y < 0) p.y = height;
-        if (p.y > height) p.y = 0;
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        
-        // Add glow effect
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = p.glow;
-        
-        ctx.fill();
-        ctx.shadowBlur = 0; // Reset
-      });
+    let lastTs = 0;
+    const animate = (ts) => {
+      if (!document.hidden && ts - lastTs >= 33) { // cap ~30fps no desktop, pausa em background
+        lastTs = ts;
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = 'rgba(147, 51, 234, 0.34)';
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < 0) p.x = width;
+          if (p.x > width) p.x = 0;
+          if (p.y < 0) p.y = height;
+          if (p.y > height) p.y = 0;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       requestAnimationFrame(animate);
     };
+    requestAnimationFrame(animate);
 
-    animate();
-
+    let resizeTimer;
     window.addEventListener('resize', () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    });
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      }, 180);
+    }, { passive: true });
   },
 
   renderSidebar() {
@@ -413,13 +421,34 @@ const App = {
       }, 180);
     }
 
-    // Scroll to top on page switch
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Scroll to top on page switch (instant on mobile for snappy feel)
+    if (window.innerWidth <= 900) {
+      window.scrollTo(0, 0);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  },
+
+  _cleanupActiveResources() {
+    // Libera instâncias Chart.js órfãs da memória GPU/RAM ao trocar ou re-renderizar página
+    if (typeof Chart !== 'undefined' && Chart.instances) {
+      try {
+        Object.values(Chart.instances).forEach(ch => {
+          if (ch && typeof ch.destroy === 'function') ch.destroy();
+        });
+      } catch (e) {}
+    }
+    // Pausa qualquer vídeo em reprodução antes de substituir o DOM
+    document.querySelectorAll('#main-content video').forEach(v => {
+      try { v.pause(); } catch (e) {}
+    });
   },
 
   renderCurrentPage() {
     const contentEl = document.getElementById('main-content');
     if (!contentEl) return;
+
+    this._cleanupActiveResources();
 
     const route = this.routes[this.currentPage];
     if (!route) return;
