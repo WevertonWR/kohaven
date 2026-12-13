@@ -87,19 +87,31 @@ const Notes = {
               <span class="tab-counter">${counts.all}</span>
             </div>
             <div class="notes-type-tab-item ${this._typeFilter === 'fixa' ? 'active' : ''}" onclick="Notes.setTypeFilter('fixa')">
-              <span>📌 Anotação Fixa</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+                Fixas
+              </span>
               <span class="tab-counter">${counts.fixa}</span>
             </div>
             <div class="notes-type-tab-item ${this._typeFilter === 'diaria' ? 'active' : ''}" onclick="Notes.setTypeFilter('diaria')">
-              <span>📅 Anotação Diária</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                Diárias
+              </span>
               <span class="tab-counter">${counts.diaria}</span>
             </div>
             <div class="notes-type-tab-item ${this._typeFilter === 'prolongada' ? 'active' : ''}" onclick="Notes.setTypeFilter('prolongada')">
-              <span>📈 Anotação Prolongada</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                Prolongadas
+              </span>
               <span class="tab-counter">${counts.prolongada}</span>
             </div>
             <div class="notes-type-tab-item ${this._typeFilter === 'expiradas' ? 'active' : ''}" onclick="Notes.setTypeFilter('expiradas')">
-              <span>📁 Expiradas / Histórico</span>
+              <span style="display:inline-flex;align-items:center;gap:5px;">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                Expiradas
+              </span>
               <span class="tab-counter">${counts.expiradas}</span>
             </div>
           </div>
@@ -133,8 +145,8 @@ const Notes = {
         ` : `
           <div class="card" style="padding: var(--space-12) var(--space-6);">
             <div class="empty-state">
-              <div style="font-size: 3.5rem; margin-bottom: 1rem;">
-                ${this._typeFilter === 'fixa' ? '📌' : this._typeFilter === 'diaria' ? '📅' : this._typeFilter === 'expiradas' ? '📁' : '📝'}
+              <div class="kh-squircle violet" style="width: 56px; height: 56px; margin: 0 auto 1rem;">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               </div>
               <h3 class="empty-state-title">
                 ${this._typeFilter === 'expiradas' ? 'Nenhuma anotação expirada' : 'Nenhuma anotação encontrada'}

@@ -841,13 +841,39 @@ const Haven = {
     const habits = Store.habits.getAll().filter(h => h.reminder && h.reminder.enabled);
     if (habits.length === 0) return 'Não encontrei nenhum hábito com notificação ativa.';
 
-    let match = habits.find(h => lower.includes(this._norm(h.name || '')));
+    const pickBestHabitMatch = (cands) => {
+      if (cands.length <= 1) return cands[0] || null;
+      // Se o usuário citou um horário ("às 21 horas", "21:00", "das 20:58"), escolhe o hábito mais próximo desse horário
+      const timeRef = lower.match(/(?:as|às|das|para(?:\s+as)?|marcado\s+para(?:\s+agora)?(?:\s+as)?)\s*(\d{1,2})(?::(\d{2}))?\s*(?:h|hs|hora|horas)?\b/);
+      let refMin = null;
+      if (timeRef) {
+        refMin = parseInt(timeRef[1], 10) * 60 + (timeRef[2] ? parseInt(timeRef[2], 10) : 0);
+      } else if (/\bagora\b/.test(lower)) {
+        const now = new Date();
+        refMin = now.getHours() * 60 + now.getMinutes();
+      }
+      if (refMin !== null) {
+        const toM = (t) => {
+          const m = String(t || '').match(/^(\d{1,2}):(\d{2})/);
+          return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : 9999;
+        };
+        return [...cands].sort((a, b) => Math.abs(toM(a.reminder?.time) - refMin) - Math.abs(toM(b.reminder?.time) - refMin))[0];
+      }
+      return cands[0];
+    };
+
+    const exactMatches = habits.filter(h => lower.includes(this._norm(h.name || '')));
+    let match = pickBestHabitMatch(exactMatches);
     if (!match) {
-      // Tenta achar por palavra-chave parcial do hábito
-      const words = lower.split(/\s+/).filter(w => w.length >= 4 && !/segur|adi|esper|paus|habito|notific|alarme|lembrete|minuto|hora|tempo|prazo/.test(w));
-      match = habits.find(h => words.some(w => this._norm(h.name || '').includes(w)));
+      // Tenta achar por palavra-chave parcial do hábito (suportando erro de ditado ex: "descolar" -> "escovar")
+      const words = lower.split(/\s+/).filter(w => w.length >= 4 && !/segur|adi|esper|paus|habito|notific|alarme|lembrete|minuto|hora|tempo|prazo|aproximadamente|marcado|agora|ainda|jantar/.test(w));
+      const partialMatches = habits.filter(h => {
+        const hn = this._norm(h.name || '');
+        return words.some(w => hn.includes(w) || hn.includes(w.slice(0, 4)));
+      });
+      match = pickBestHabitMatch(partialMatches);
     }
-    if (!match) match = habits[habits.length - 1];
+    if (!match) match = pickBestHabitMatch(habits);
 
     const isDismiss = /(nao\s+fiz|não\s+fiz|dispens|parar\s+por\s+hoje|para\s+de\s+notific|cancela\s+hoje)/.test(lower);
     const today = Utils.today();
@@ -864,13 +890,21 @@ const Haven = {
       `;
     }
 
-    // Extrai minutos para segurar (padrão 30 min se não informar)
+    // Extrai duração apenas de expressões de duração ("por 1 hora", "por aproximadamente uma hora", "mais 20 min"), nunca do horário ("às 21 horas")
     let mins = 30;
-    const minM = lower.match(/(\d+)\s*(?:min|mins|minuto|minutos|m\b)/);
-    const hrM = lower.match(/(\d+)\s*(?:h|hr|hrs|hora|horas)\b/);
-    if (/meia\s+hora/.test(lower)) mins = 30;
-    else if (minM) mins = Math.max(5, parseInt(minM[1], 10));
-    else if (hrM) mins = Math.max(10, parseInt(hrM[1], 10) * 60);
+    const wordToNum = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50 };
+    const cleanForDur = lower.replace(/(?:as|às|das|para(?:\s+agora)?(?:\s+as)?|marcado\s+para(?:\s+agora)?(?:\s+as)?)\s*\d{1,2}(?::\d{2})?\s*(?:h|hs|hora|horas)?\b/g, ' ');
+    const durMinM = cleanForDur.match(/(?:por|mais|em|daqui(?:\s+a)?)\s*(?:aproximadamente\s+|uns\s+|umas\s+)?(\d+|um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|quarenta|cinquenta)\s*(?:min|mins|minuto|minutos|m\b)/);
+    const durHrM = cleanForDur.match(/(?:por|mais|em|daqui(?:\s+a)?)\s*(?:aproximadamente\s+|uns\s+|umas\s+)?(\d+|um|uma|dois|duas|tres|quatro|cinco|seis)\s*(?:h|hr|hrs|hora|horas)\b/);
+    const parseToken = (tok) => wordToNum[tok] || parseInt(tok, 10);
+
+    if (/meia\s+hora/.test(cleanForDur)) mins = 30;
+    else if (durMinM) mins = Math.max(5, parseToken(durMinM[1]));
+    else if (durHrM) mins = Math.max(10, parseToken(durHrM[1]) * 60);
+    else {
+      const anyMin = cleanForDur.match(/(\d+)\s*(?:min|mins|minuto|minutos)\b/);
+      if (anyMin) mins = Math.max(5, parseInt(anyMin[1], 10));
+    }
 
     const until = Date.now() + mins * 60000;
     const d = new Date(until);

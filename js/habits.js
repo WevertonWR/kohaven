@@ -51,38 +51,62 @@ const Habits = {
           </div>
         </div>
 
-        <!-- Stats -->
-        <div class="grid-4 stagger" style="margin-bottom: var(--space-8);">
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Hoje</div>
-              <div class="stat-card-value">${todayRate}%</div>
-              <div class="stat-card-change ${todayRate >= 80 ? 'up' : ''}">${todayChecked}/${todayHabits.length}</div>
-            </div>
-            <div class="stat-card-icon accent">${Utils.icon('habits')}</div>
+        <!-- Unified Telemetry Strip + Weekly Evolution Chart -->
+        <div class="kh-telemetry-bar stagger" style="margin-bottom: var(--space-5);">
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Hoje</span>${Utils.icon('habits')}</div>
+            <div class="kh-telemetry-val" style="color: ${todayRate >= 80 ? 'var(--success)' : 'var(--text-primary)'};">${todayRate}%</div>
+            <div class="kh-telemetry-sub">${todayChecked} de ${todayHabits.length} concluídos</div>
           </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Total de Hábitos</div>
-              <div class="stat-card-value">${habits.length}</div>
-            </div>
-            <div class="stat-card-icon success">${Utils.icon('flame')}</div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Ativos</span>${Utils.icon('flame')}</div>
+            <div class="kh-telemetry-val">${habits.length}</div>
+            <div class="kh-telemetry-sub">Hábitos monitorados</div>
           </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Maior Streak</div>
-              <div class="stat-card-value">${this._getBestStreak(habits)} dias</div>
-            </div>
-            <div class="stat-card-icon warning">${Utils.icon('zap')}</div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Melhor Streak</span>${Utils.icon('zap')}</div>
+            <div class="kh-telemetry-val" style="color: #fbbf24;">${this._getBestStreak(habits)} dias</div>
+            <div class="kh-telemetry-sub">Sequência máxima</div>
           </div>
-          <div class="stat-card card-degrade-azul">
-            <div class="stat-card-info">
-              <div class="stat-card-label">Completude Mensal</div>
-              <div class="stat-card-value">${this._getWeeklyRate(habits, monthDates)}%</div>
-            </div>
-            <div class="stat-card-icon accent">${Utils.icon('barChart')}</div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Mês</span>${Utils.icon('barChart')}</div>
+            <div class="kh-telemetry-val" style="color: var(--accent-hover);">${this._getWeeklyRate(habits, monthDates)}%</div>
+            <div class="kh-telemetry-sub">Taxa mensal</div>
           </div>
         </div>
+
+        ${(() => {
+          if (habits.length === 0) return '';
+          const last7 = Array.from({ length: 7 }, (_, i) => {
+            const d = new Date();
+            d.setDate(d.getDate() - (6 - i));
+            const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const dayName = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][d.getDay()];
+            const activeOnDay = habits.filter(h => Store.habits._isHabitActiveOnDate ? Store.habits._isHabitActiveOnDate(h, iso) : true);
+            const doneOnDay = activeOnDay.filter(h => h.checks && h.checks[iso]).length;
+            const pct = activeOnDay.length > 0 ? Math.round((doneOnDay / activeOnDay.length) * 100) : 0;
+            return { dayName, pct, doneOnDay, total: activeOnDay.length, isToday: i === 6 };
+          });
+          return `
+            <div class="kh-hero-panel" style="padding: var(--space-4) var(--space-5); margin-bottom: var(--space-6);">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Evolução dos Últimos 7 Dias</span>
+                <span style="font-size: 0.76rem; color: #d8b4fe; font-weight: 600;">${todayRate}% hoje</span>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 84px;">
+                ${last7.map(d => `
+                  <div style="display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end;">
+                    <span style="font-size: 0.65rem; color: ${d.isToday ? '#e9d5ff' : 'var(--text-muted)'}; font-variant-numeric: tabular-nums;">${d.pct}%</span>
+                    <div style="width: 100%; max-width: 26px; height: 48px; background: rgba(255,255,255,0.05); border-radius: 7px; overflow: hidden; display: flex; align-items: flex-end; border: 1px solid ${d.isToday ? 'rgba(168,85,247,0.45)' : 'rgba(255,255,255,0.05)'};">
+                      <div style="width: 100%; height: ${Math.max(6, d.pct)}%; background: ${d.pct >= 80 ? 'linear-gradient(180deg, #34d399, #059669)' : 'linear-gradient(180deg, #a855f7, #6d28d9)'}; border-radius: 5px; transition: height 0.4s ease;"></div>
+                    </div>
+                    <span style="font-size: 0.68rem; font-weight: ${d.isToday ? '700' : '500'}; color: ${d.isToday ? '#ffffff' : 'var(--text-muted)'};">${d.dayName}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        })()}
 
         ${this._view === 'tracker' ? this._renderTracker(habits, monthDates) : this._renderHeatmap(habits)}
       </div>
@@ -527,18 +551,15 @@ const Habits = {
       document.getElementById('habit-name').value = h.name;
       
       const cat = h.category || 'saúde';
-      document.getElementById('habit-category').value = cat;
-      document.getElementById('habit-category-display').textContent = catDisplay[cat] || cat;
-      
+      this.selectOption('habit-category', cat, catDisplay[cat] || cat);
+
       const type = h.type || 'do';
-      document.getElementById('habit-type').value = type;
-      document.getElementById('habit-type-display').textContent = typeDisplay[type] || type;
-      
+      this.selectOption('habit-type', type, typeDisplay[type] || type);
+
       document.getElementById('habit-duration-target').value = h.durationTarget || '';
-      
+
       const freq = h.frequency || 'daily';
-      document.getElementById('habit-frequency').value = freq;
-      document.getElementById('habit-frequency-display').textContent = freqDisplay[freq] || freq;
+      this.selectOption('habit-frequency', freq, freqDisplay[freq] || freq);
       
       if (freq === 'specific' && h.specificDays) {
         document.querySelectorAll('.day-cb').forEach(cb => {
@@ -568,13 +589,10 @@ const Habits = {
       document.getElementById('habit-modal-title').textContent = 'Novo Hábito';
       document.getElementById('habit-edit-id').value = '';
       document.getElementById('habit-name').value = '';
-      document.getElementById('habit-category').value = 'saúde';
-      document.getElementById('habit-category-display').textContent = catDisplay['saúde'];
-      document.getElementById('habit-type').value = 'do';
-      document.getElementById('habit-type-display').textContent = typeDisplay['do'];
+      this.selectOption('habit-category', 'saúde', catDisplay['saúde']);
+      this.selectOption('habit-type', 'do', typeDisplay['do']);
       document.getElementById('habit-duration-target').value = '';
-      document.getElementById('habit-frequency').value = 'daily';
-      document.getElementById('habit-frequency-display').textContent = freqDisplay['daily'];
+      this.selectOption('habit-frequency', 'daily', freqDisplay['daily']);
       document.querySelectorAll('.day-cb').forEach(cb => {
         cb.checked = false;
         cb.parentElement.classList.remove('tag-accent');
