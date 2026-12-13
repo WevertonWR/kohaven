@@ -1191,12 +1191,7 @@ const Store = {
     keys.forEach(key => {
       const val = Store._get(key);
       if (val !== null) {
-        if (key === 'haven_voice_config' && typeof val === 'object') {
-          const { elevenLabsKey, geminiVoiceKey, ...safeVoice } = val;
-          data[key] = safeVoice;
-        } else {
-          data[key] = val;
-        }
+        data[key] = val;
       }
     });
     return data;

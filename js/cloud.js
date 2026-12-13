@@ -9,7 +9,7 @@ const Cloud = {
   SESSION_KEY: 'korhaven_sb_session',
   UID_KEY: 'korhaven_cloud_uid',
 
-  // Chaves sincronizadas na nuvem (chaves de API como Groq/Tavily/ElevenLabs NUNCA saem do aparelho)
+  // Chaves sincronizadas na nuvem (TUDO sobe criptografado com AES-256-GCM antes de sair do aparelho)
   SYNC_KEYS: [
     'achievements', 'timer_sessions', 'timer_categories',
     'quotes', 'pinned_quote', 'habits', 'transactions',
@@ -17,7 +17,8 @@ const Cloud = {
     'saving_goals', 'debts', 'finance_categories', 'goals',
     'journal', 'books', 'settings', 'media', 'media_categories',
     'notes', 'notes_categories', 'haven_memories', 'haven_chat',
-    'haven_chats', 'haven_active_chat_id', 'haven_voice_config', 'haven_ai_config', 'haven_permissions'
+    'haven_chats', 'haven_active_chat_id', 'haven_voice_config',
+    'haven_ai_config', 'haven_permissions', 'spotify_cfg', 'spotify_token'
   ],
 
   _syncTimer: null,
@@ -460,6 +461,11 @@ const Cloud = {
 
     const rawPayload = Store.exportCloudSafe ? Store.exportCloudSafe() : {};
     const payload = await this._encryptPayload(rawPayload, s.user.id);
+    // Segurança estrita: nunca enviar payload em texto puro contendo chaves API para o banco
+    if (!payload || payload.__enc !== 'aes-gcm-v1') {
+      console.warn('[Cloud] Criptografia AES-GCM indisponível; sync abortado para proteger chaves.');
+      return false;
+    }
     try {
       const resp = await fetch(`${this.URL}/rest/v1/korhaven_user_data`, {
         method: 'POST',

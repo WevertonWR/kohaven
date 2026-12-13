@@ -22,6 +22,9 @@ const SpotifyBridge = {
 
   getConfig() {
     try {
+      if (typeof Store !== 'undefined' && Store._get) {
+        return Store._get('spotify_cfg') || {};
+      }
       return JSON.parse(localStorage.getItem(this.CFG_KEY) || '{}') || {};
     } catch (e) {
       return {};
@@ -30,11 +33,19 @@ const SpotifyBridge = {
 
   saveConfig(cfg) {
     const cur = this.getConfig();
-    localStorage.setItem(this.CFG_KEY, JSON.stringify({ ...cur, ...cfg }));
+    const next = { ...cur, ...cfg };
+    if (typeof Store !== 'undefined' && Store._set) {
+      Store._set('spotify_cfg', next);
+    } else {
+      localStorage.setItem(this.CFG_KEY, JSON.stringify(next));
+    }
   },
 
   getTokenData() {
     try {
+      if (typeof Store !== 'undefined' && Store._get) {
+        return Store._get('spotify_token');
+      }
       return JSON.parse(localStorage.getItem(this.TOKEN_KEY) || 'null');
     } catch (e) {
       return null;
@@ -43,6 +54,7 @@ const SpotifyBridge = {
 
   saveTokenData(data) {
     if (!data) {
+      if (typeof Store !== 'undefined' && Store._set) Store._set('spotify_token', null);
       localStorage.removeItem(this.TOKEN_KEY);
       return;
     }
@@ -53,7 +65,11 @@ const SpotifyBridge = {
       refresh_token: data.refresh_token || prev.refresh_token || '',
       expires_at: Date.now() + (expiresIn - 60) * 1000
     };
-    localStorage.setItem(this.TOKEN_KEY, JSON.stringify(normalized));
+    if (typeof Store !== 'undefined' && Store._set) {
+      Store._set('spotify_token', normalized);
+    } else {
+      localStorage.setItem(this.TOKEN_KEY, JSON.stringify(normalized));
+    }
   },
 
   isConnected() {
