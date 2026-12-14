@@ -738,22 +738,218 @@ const AchievementAwards = {
   _selectedAchId: '__all__',
   _lastFallbackIdx: -1,
   _celebToken: 0,
+  _achRaf: null,
 
   TIERS: [
-    { days: 180,  short: '180 DIAS',  unit: 'DIAS', num: 180,  anim: 'forge',      name: 'Base de Domínio',      tier: 'Nível I',    img: 'assets/medals/ach_1d.jpg',      hasRibbon: false, accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', lore: '180 dias limpo: meio ano provando que sua disciplina é real.' },
-    { days: 360,  short: '1 ANO',     unit: 'DIAS', num: 360,  anim: 'slash',      name: 'Soberania de 1 Ano',   tier: 'Nível II',   img: 'assets/medals/ach_3d.jpg',      hasRibbon: false, accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', lore: '360 dias vencendo todas as estações sem ceder um milímetro.' },
-    { days: 540,  short: '540 DIAS',  unit: 'DIAS', num: 540,  anim: 'prism',      name: 'Mente Blindada',       tier: 'Nível III',  img: 'assets/medals/ach_7d.jpg',      hasRibbon: false, accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', lore: 'Um ano e meio de clareza mental e controle absoluto.' },
-    { days: 720,  short: '2 ANOS',    unit: 'DIAS', num: 720,  anim: 'vault',      name: 'Força de Caráter',     tier: 'Nível IV',   img: 'assets/medals/ach_14d.jpg',     hasRibbon: false, accent: '#34d399', c1: '#d1fae5', c2: '#10b981', lore: '720 dias de constância — o antigo padrão já não existe em você.' },
-    { days: 900,  short: '900 DIAS',  unit: 'DIAS', num: 900,  anim: 'crown-drop', name: 'Alta Disciplina',      tier: 'Nível V',    img: 'assets/medals/medal_500h.jpg',  hasRibbon: false, accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', lore: 'Dois anos e meio sustentando postura de alto nível todos os dias.' },
-    { days: 1080, short: '3 ANOS',    unit: 'DIAS', num: 1080, anim: 'vortex',     name: 'Domínio Absoluto',     tier: 'Nível VI',   img: 'assets/medals/medal_600h.jpg',  hasRibbon: false, accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', lore: 'Três anos completos de evolução mental, física e financeira.' },
-    { days: 1260, short: '1260 DIAS', unit: 'DIAS', num: 1260, anim: 'inferno',    name: 'Vontade Inquebrável',  tier: 'Nível VII',  img: 'assets/medals/medal_700h.jpg',  hasRibbon: false, accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', lore: 'Três anos e meio de firmeza inabalável nos dias bons e difíceis.' },
-    { days: 1440, short: '4 ANOS',    unit: 'DIAS', num: 1440, anim: 'orbital',    name: 'Visão Soberana',       tier: 'Nível VIII', img: 'assets/medals/medal_800h.jpg',  hasRibbon: false, accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', lore: 'Quatro anos de soberania total sobre seus impulsos e escolhas.' },
-    { days: 1620, short: '1620 DIAS', unit: 'DIAS', num: 1620, anim: 'eclipse',    name: 'Elite do Autocontrole',tier: 'Nível IX',   img: 'assets/medals/medal_900h.jpg',  hasRibbon: false, accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', lore: 'Quatro anos e meio no topo 1% de domínio próprio e caráter.' },
-    { days: 1800, short: '5 ANOS',    unit: 'DIAS', num: 1800, anim: 'apex',       name: 'Legado 5 Anos',        tier: 'Ápice X',    img: 'assets/medals/medal_1000h.jpg', hasRibbon: false, accent: '#fde047', c1: '#fde047', c2: '#c084fc', lore: '1.800 dias — 5 anos de liberdade definitiva. Respeito eterno.' }
+    { days: 180,  short: '180 DIAS',  unit: 'DIAS', num: 180,  anim: 'ach-shatter',   shape: 'octagon',   sym: 'chain',   name: 'Base de Domínio',       tier: 'Nível I',    accent: '#e09145', c1: '#ffd4a8', c2: '#b45309', c3: '#451a03', lore: '180 dias limpo: meio ano provando que sua disciplina é real.' },
+    { days: 360,  short: '1 ANO',     unit: 'DIAS', num: 360,  anim: 'ach-aurora',    shape: 'kite',      sym: 'north',   name: 'Soberania de 1 Ano',    tier: 'Nível II',   accent: '#5eead4', c1: '#f0fdfa', c2: '#14b8a6', c3: '#115e59', lore: '360 dias vencendo todas as estações sem ceder um milímetro.' },
+    { days: 540,  short: '540 DIAS',  unit: 'DIAS', num: 540,  anim: 'ach-aegis',     shape: 'hex',       sym: 'prism',   name: 'Mente Blindada',        tier: 'Nível III',  accent: '#38bdf8', c1: '#e0f2fe', c2: '#0284c7', c3: '#0c4a6e', lore: 'Um ano e meio de clareza mental e controle absoluto.' },
+    { days: 720,  short: '2 ANOS',    unit: 'DIAS', num: 720,  anim: 'ach-monolith',  shape: 'diamond',   sym: 'blades',  name: 'Força de Caráter',      tier: 'Nível IV',   accent: '#34d399', c1: '#d1fae5', c2: '#059669', c3: '#064e3b', lore: '720 dias de constância — o antigo padrão já não existe em você.' },
+    { days: 900,  short: '900 DIAS',  unit: 'DIAS', num: 900,  anim: 'ach-zenith',    shape: 'laurel',    sym: 'torch',   name: 'Alta Disciplina',       tier: 'Nível V',    accent: '#fbbf24', c1: '#fef9c3', c2: '#d97706', c3: '#451a03', lore: 'Dois anos e meio sustentando postura de alto nível todos os dias.' },
+    { days: 1080, short: '3 ANOS',    unit: 'DIAS', num: 1080, anim: 'ach-lotus',     shape: 'winged',    sym: 'lotus',   name: 'Domínio Absoluto',      tier: 'Nível VI',   accent: '#c084fc', c1: '#f3e8ff', c2: '#9333ea', c3: '#3b0764', lore: 'Três anos completos de evolução mental, física e financeira.' },
+    { days: 1260, short: '1260 DIAS', unit: 'DIAS', num: 1260, anim: 'ach-tsunami',   shape: 'warshield', sym: 'phoenix', name: 'Vontade Inquebrável',   tier: 'Nível VII',  accent: '#fb7185', c1: '#ffe4e6', c2: '#e11d48', c3: '#4c0519', lore: 'Três anos e meio de firmeza inabalável nos dias bons e difíceis.' },
+    { days: 1440, short: '4 ANOS',    unit: 'DIAS', num: 1440, anim: 'ach-compass',   shape: 'astrolabe', sym: 'compass', name: 'Visão Soberana',        tier: 'Nível VIII', accent: '#93c5fd', c1: '#ffffff', c2: '#3b82f6', c3: '#1e293b', lore: 'Quatro anos de soberania total sobre seus impulsos e escolhas.' },
+    { days: 1620, short: '1620 DIAS', unit: 'DIAS', num: 1620, anim: 'ach-kintsugi',  shape: 'sunburst',  sym: 'kintsu',  name: 'Elite do Autocontrole', tier: 'Nível IX',   accent: '#f59e0b', c1: '#fef08a', c2: '#b45309', c3: '#18181b', lore: 'Quatro anos e meio no topo 1% de domínio próprio e caráter.' },
+    { days: 1800, short: '5 ANOS',    unit: 'DIAS', num: 1800, anim: 'ach-ascension', shape: 'sovereign', sym: 'crown',   name: 'Legado 5 Anos',         tier: 'Ápice X',    accent: '#fde047', c1: '#ffffff', c2: '#c084fc', c3: '#06b6d4', lore: '1.800 dias — 5 anos de liberdade definitiva. Respeito eterno.' }
   ],
 
   _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  },
+
+  // Interpretação semântica inteligente para o Meta Muse entender 0 Álcool, Parar de Fumar, Pornografia, etc.
+  _describeConquest(achObjOrName) {
+    const isObj = achObjOrName && typeof achObjOrName === 'object';
+    const rawName = String(isObj ? achObjOrName.name : achObjOrName || 'Conquista Pessoal').trim();
+    const low = rawName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    let meaning = `manter-se firme na conquista pessoal de abstinência/superação "${rawName}"`;
+
+    if (/(0|zero|sem|parar).*alcool|bebid|cervej|cacha|drink|alcool/.test(low)) {
+      meaning = 'estar 100% sem beber bebidas alcoólicas (abstinência total de álcool, sobriedade absoluta)';
+    } else if (/fuma|cigarr|tabac|nicotin|vape|pod/.test(low)) {
+      meaning = 'estar 100% sem fumar cigarro ou nicotina (pulmões limpos e livre do fumo)';
+    } else if (/porno|luxur|nofap|masturb|vicio sexual/.test(low)) {
+      meaning = 'estar completamente livre de pornografia e luxúria, dominando a própria mente e energia vital';
+    } else if (/acucar|doce|refri|fast.?food|junk/.test(low)) {
+      meaning = 'estar livre de açúcar/alimentos ultraprocessados, cuidando da saúde e disciplina alimentar';
+    } else if (/apost|bet|jog|cassin|tigrinh/.test(low)) {
+      meaning = 'estar livre de apostas e jogos de azar, protegendo seu patrimônio e paz mental';
+    } else if (/rede.?soc|instagram|tiktok|celular|tela/.test(low)) {
+      meaning = 'estar livre do vício em redes sociais e distrações digitais, retomando o foco';
+    } else if (/drog|maconh|cocain|energetic|cafein/.test(low)) {
+      meaning = `estar completamente limpo e livre de "${rawName}", assumindo controle total do corpo e mente`;
+    }
+
+    return {
+      rawName,
+      meaning,
+      reason: isObj ? String(achObjOrName.reason || '').trim() : '',
+      savings: isObj ? Number(achObjOrName.savings || 0) : 0,
+      days: isObj ? Number(achObjOrName.days || 0) : 0
+    };
+  },
+
+  // 10 Brasões Metálicos 3D Exclusivos de Conquistas (SVG de Alta Joalheria — 100% diferente do Cronômetro!)
+  getMedalArt(tierObj, unlocked = true, size = 118) {
+    const uid = `achm_${tierObj.days}_${Math.floor(Math.random() * 100000)}`;
+    const isApex = tierObj.days === 1800;
+    const c1 = tierObj.c1;
+    const acc = tierObj.accent;
+    const c2 = tierObj.c2;
+    const c3 = tierObj.c3;
+
+    // 10 silhuetas arquitetônicas completamente exclusivas
+    let framePath = '';
+    switch (tierObj.shape) {
+      case 'octagon':
+        framePath = `
+          <polygon points="72,18 128,18 168,58 168,114 128,154 72,154 32,114 32,58" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
+          <polygon points="76,28 124,28 158,62 158,110 124,144 76,144 42,110 42,62" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.4" stroke-width="1.2"/>`;
+        break;
+      case 'kite':
+        framePath = `
+          <path d="M100,14 L164,44 L154,116 L100,164 L46,116 L36,44 Z" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
+          <path d="M100,26 L152,50 L144,110 L100,152 L56,110 L48,50 Z" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.45" stroke-width="1.2"/>`;
+        break;
+      case 'hex':
+        framePath = `
+          <polygon points="100,14 166,52 166,124 100,162 34,124 34,52" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
+          <polygon points="100,26 154,58 154,118 100,150 46,118 46,58" fill="url(#${uid}_core)" stroke="${acc}" stroke-opacity="0.7" stroke-width="1.4"/>`;
+        break;
+      case 'diamond':
+        framePath = `
+          <polygon points="100,10 172,86 100,164 28,86" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
+          <polygon points="100,24 158,86 100,148 42,86" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.5" stroke-width="1.3"/>`;
+        break;
+      case 'laurel':
+        framePath = `
+          <circle cx="100" cy="88" r="70" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
+          <circle cx="100" cy="88" r="58" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.5" stroke-width="1.4" stroke-dasharray="6 4"/>
+          <path d="M36,112 C24,90 28,60 46,42 M164,112 C176,90 172,60 154,42" fill="none" stroke="url(#${uid}_rim)" stroke-width="5" stroke-linecap="round"/>`;
+        break;
+      case 'winged':
+        framePath = `
+          <path d="M32,54 L10,66 L26,82 L14,96 L38,108 L52,134 L100,160 L148,134 L162,108 L186,96 L174,82 L190,66 L168,54 L148,34 L100,18 L52,34 Z" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="2.8"/>
+          <polygon points="100,30 148,54 140,118 100,146 60,118 52,54" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.45" stroke-width="1.3"/>`;
+        break;
+      case 'warshield':
+        framePath = `
+          <path d="M100,12 L166,34 L160,104 C158,132 132,152 100,166 C68,152 42,132 40,104 L34,34 Z" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
+          <path d="M100,24 L154,42 L149,100 C147,122 126,140 100,152 C74,140 53,122 51,100 L46,42 Z" fill="url(#${uid}_core)" stroke="${acc}" stroke-opacity="0.65" stroke-width="1.4"/>`;
+        break;
+      case 'astrolabe':
+        framePath = `
+          <circle cx="100" cy="88" r="72" fill="none" stroke="url(#${uid}_rim)" stroke-width="3" stroke-dasharray="18 6"/>
+          <circle cx="100" cy="88" r="62" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3"/>
+          <circle cx="100" cy="88" r="50" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.5" stroke-width="1.2"/>
+          <polygon points="100,8 106,24 94,24" fill="${c1}"/><polygon points="100,168 106,152 94,152" fill="${c1}"/>
+          <polygon points="20,88 36,82 36,94" fill="${c1}"/><polygon points="180,88 164,82 164,94" fill="${c1}"/>`;
+        break;
+      case 'sunburst':
+        framePath = `
+          <polygon points="100,8 116,32 144,18 144,46 174,48 160,74 184,90 158,104 170,132 140,130 136,158 110,144 100,168 90,144 64,158 60,130 30,132 42,104 16,90 40,74 26,48 56,46 56,18 84,32" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="2.2"/>
+          <circle cx="100" cy="88" r="46" fill="url(#${uid}_core)" stroke="${acc}" stroke-width="2"/>`;
+        break;
+      case 'sovereign':
+      default:
+        framePath = `
+          <path d="M22,48 L4,68 L28,84 L12,104 L42,116 L58,144 L100,166 L142,144 L158,116 L188,104 L172,84 L196,68 L178,48 L146,56 L124,20 L100,38 L76,20 L54,56 Z" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="2.8"/>
+          <polygon points="100,36 146,66 134,126 100,150 66,126 54,66" fill="url(#${uid}_core)" stroke="${c1}" stroke-width="1.6"/>`;
+        break;
+    }
+
+    // 10 símbolos heráldicos centrais exclusivos
+    let symPath = '';
+    switch (tierObj.sym) {
+      case 'chain':
+        symPath = `
+          <path d="M74,98 L86,86 M114,74 L126,62" stroke="${c1}" stroke-width="5" stroke-linecap="round"/>
+          <rect x="64" y="88" width="24" height="14" rx="7" transform="rotate(-45 76 95)" fill="none" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
+          <rect x="112" y="64" width="24" height="14" rx="7" transform="rotate(-45 124 71)" fill="none" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
+          <path d="M96,68 L104,80 M92,90 L108,86 M100,104 L106,94" stroke="${c1}" stroke-width="2.2" stroke-linecap="round"/>`;
+        break;
+      case 'north':
+        symPath = `<polygon points="100,44 109,78 140,86 109,94 100,128 91,94 60,86 91,78" fill="url(#${uid}_rim)" stroke="#ffffff" stroke-width="1"/>`;
+        break;
+      case 'prism':
+        symPath = `
+          <polygon points="100,44 132,86 100,128 68,86" fill="url(#${uid}_rim)" stroke="#ffffff" stroke-width="1.3"/>
+          <polyline points="100,44 100,128" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.2"/>
+          <polyline points="68,86 132,86" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1"/>`;
+        break;
+      case 'blades':
+        symPath = `
+          <path d="M72,56 L128,116 M128,56 L72,116" stroke="url(#${uid}_rim)" stroke-width="5.5" stroke-linecap="round"/>
+          <circle cx="100" cy="86" r="11" fill="${c3}" stroke="${c1}" stroke-width="2.2"/>`;
+        break;
+      case 'torch':
+        symPath = `
+          <path d="M100,42 C114,56 118,70 100,82 C82,70 86,56 100,42 Z" fill="url(#${uid}_rim)"/>
+          <path d="M88,86 L112,86 L106,124 L94,124 Z" fill="url(#${uid}_rim)" stroke="${c3}" stroke-width="1.2"/>`;
+        break;
+      case 'lotus':
+        symPath = `
+          <path d="M100,44 C112,62 112,84 100,104 C88,84 88,62 100,44 Z" fill="url(#${uid}_rim)"/>
+          <path d="M100,104 C118,92 132,76 130,58 C114,66 104,82 100,104 Z" fill="url(#${uid}_rim)" opacity="0.85"/>
+          <path d="M100,104 C82,92 68,76 70,58 C86,66 96,82 100,104 Z" fill="url(#${uid}_rim)" opacity="0.85"/>
+          <path d="M74,108 Q100,122 126,108" fill="none" stroke="${c1}" stroke-width="2.5" stroke-linecap="round"/>`;
+        break;
+      case 'phoenix':
+        symPath = `
+          <path d="M100,46 C116,66 134,64 136,88 C124,84 114,92 100,122 C86,92 76,84 64,88 C66,64 84,66 100,46 Z" fill="url(#${uid}_rim)" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1"/>`;
+        break;
+      case 'compass':
+        symPath = `
+          <circle cx="100" cy="88" r="30" fill="none" stroke="${c1}" stroke-opacity="0.45" stroke-width="1.4"/>
+          <polygon points="100,50 107,82 136,88 107,94 100,126 93,94 64,88 93,82" fill="url(#${uid}_rim)"/>
+          <circle cx="100" cy="88" r="5" fill="#ffffff"/>`;
+        break;
+      case 'kintsu':
+        symPath = `
+          <circle cx="100" cy="88" r="28" fill="#09090d" stroke="${acc}" stroke-width="2"/>
+          <path d="M80,68 L96,84 L88,108 M118,68 L102,88 L116,106 M96,84 L114,88" fill="none" stroke="#fef08a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+        break;
+      case 'crown':
+      default:
+        symPath = `
+          <polygon points="100,48 124,82 100,118 76,82" fill="url(#${uid}_rim)" stroke="#ffffff" stroke-width="1.4"/>
+          <path d="M74,64 L84,48 L100,58 L116,48 L126,64 Z" fill="#fde047" stroke="#ffffff" stroke-width="1"/>`;
+        break;
+    }
+
+    return `
+      <svg class="kh-ach-svg-medal ${unlocked ? 'is-unlocked' : 'is-locked'}" viewBox="0 0 200 200" width="${size}" height="${size}" aria-label="Medalha ${tierObj.short} — ${this._esc(tierObj.name)}">
+        <defs>
+          <linearGradient id="${uid}_metal" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="${c3}"/>
+            <stop offset="30%" stop-color="${c2}"/>
+            <stop offset="52%" stop-color="${c1}"/>
+            <stop offset="76%" stop-color="${acc}"/>
+            <stop offset="100%" stop-color="${c3}"/>
+          </linearGradient>
+          <linearGradient id="${uid}_rim" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="28%" stop-color="${c1}"/>
+            <stop offset="68%" stop-color="${acc}"/>
+            <stop offset="100%" stop-color="${c2}"/>
+          </linearGradient>
+          <radialGradient id="${uid}_core" cx="50%" cy="38%" r="62%">
+            <stop offset="0%" stop-color="${isApex ? '#2b194d' : c3}"/>
+            <stop offset="65%" stop-color="#0d0d16"/>
+            <stop offset="100%" stop-color="#050509"/>
+          </radialGradient>
+        </defs>
+        ${framePath}
+        ${symPath}
+        <!-- Faixa Heráldica Gravada com o Marco de Tempo -->
+        <g transform="translate(100, 166)">
+          <path d="M-54,-11 L-68,0 L-54,11 L-44,0 Z" fill="${c3}" stroke="${acc}" stroke-width="1"/>
+          <path d="M54,-11 L68,0 L54,11 L44,0 Z" fill="${c3}" stroke="${acc}" stroke-width="1"/>
+          <rect x="-54" y="-12" width="108" height="24" rx="5" fill="#0b0912" stroke="url(#${uid}_rim)" stroke-width="1.8"/>
+          <text x="0" y="4.5" text-anchor="middle" font-family="'Orbitron', sans-serif" font-weight="900" font-size="11.5" letter-spacing="1.4" fill="${c1}">${tierObj.short}</text>
+        </g>
+      </svg>
+    `;
   },
 
   getAchievementsWithDays(listOverride = null) {
@@ -785,21 +981,6 @@ const AchievementAwards = {
     const remaining = unlocked ? 0 : (inProgress ? Math.max(0, t.days - currentDays) : stepSize);
 
     return { unlocked, inProgress, waiting, prevTarget, stepSize, stepEarned, pct, remaining };
-  },
-
-  getMedalArt(tierObj, unlocked = true, size = 118) {
-    const ribbonHtml = !tierObj.hasRibbon
-      ? `<span class="kh-ach-medal-ribbon" style="--medal-accent:${tierObj.accent};--medal-c1:${tierObj.c1};">${tierObj.short}</span>`
-      : '';
-    return `
-      <div class="kh-ach-medal-wrap" style="width:${size}px;height:${size}px;">
-        <img src="${tierObj.img}" alt="Medalha ${tierObj.short} — ${this._esc(tierObj.name)}"
-             width="${size}" height="${size}" loading="lazy" decoding="async"
-             class="kh-medal-img ${unlocked ? 'is-unlocked' : 'is-locked'}"
-             style="width:${size}px;height:${size}px;">
-        ${ribbonHtml}
-      </div>
-    `;
   },
 
   selectAchievement(achId) {
@@ -878,7 +1059,7 @@ const AchievementAwards = {
                   <span class="kh-medal-status-pill ${p.unlocked ? 'ok' : (p.inProgress ? 'active' : '')}">${statusText}</span>
                 </div>
                 <div class="kh-medal-emblem-wrap">
-                  ${this.getMedalArt(t, p.unlocked || p.inProgress, 118)}
+                  ${this.getMedalArt(t, p.unlocked || p.inProgress, 122)}
                 </div>
                 <div class="kh-medal-name-lg">${t.name}</div>
                 <div class="kh-medal-cat-chip">
@@ -915,6 +1096,7 @@ const AchievementAwards = {
     const pct = Math.min(100, Math.round((curDays / tier.days) * 100));
     const remaining = Math.max(0, tier.days - curDays);
     const achLabel = owner ? owner.name : 'Sua Conquista';
+    const ownerId = owner ? owner.id : '';
 
     const modal = document.createElement('div');
     modal.id = 'kh-ach-medal-detail-modal';
@@ -966,7 +1148,7 @@ const AchievementAwards = {
           </div>
         </div>
         <div class="modal-footer kh-studio-footer" style="justify-content:space-between !important;">
-          <button type="button" class="btn btn-secondary sm" onclick="document.getElementById('kh-ach-medal-detail-modal')?.remove(); AchievementAwards.showCelebration(${tier.days}, '${this._esc(achLabel).replace(/'/g, "\\'")}');">Ver Cena de Prêmio</button>
+          <button type="button" class="btn btn-secondary sm" onclick="document.getElementById('kh-ach-medal-detail-modal')?.remove(); AchievementAwards.showCelebration(${tier.days}, '${this._esc(ownerId).replace(/'/g, "\\'")}');">Ver Cena de Prêmio</button>
           <button type="button" class="btn btn-primary sm" onclick="document.getElementById('kh-ach-medal-detail-modal')?.remove()">Fechar</button>
         </div>
       </div>
@@ -978,10 +1160,9 @@ const AchievementAwards = {
   checkAndCelebrate() {
     const items = this.getAchievementsWithDays();
     if (!items.length) return;
-    const key = 'korhaven_celebrated_ach_medals';
+    const key = 'korhaven_celebrated_ach_medals_v2';
     const raw = localStorage.getItem(key);
 
-    // Na primeira execução, registra marcos antigos silenciosamente para não dar spam
     if (!raw) {
       const seed = [];
       items.forEach(a => {
@@ -1000,19 +1181,19 @@ const AchievementAwards = {
         const top = newly[newly.length - 1];
         newly.forEach(t => seen.push(`${a.id}_${t.days}`));
         try { localStorage.setItem(key, JSON.stringify(seen)); } catch (e) {}
-        this.showCelebration(top.days, a.name);
+        this.showCelebration(top.days, a.id);
         return;
       }
     }
   },
 
-  _pickRandomFallbackCopy(tier, firstName, achName) {
+  _pickRandomFallbackCopy(tier, firstName, ctx) {
+    const sav = ctx.savings > 0 ? ` e ainda preservou ${Utils.formatCurrency(ctx.savings)}` : '';
     const pool = [
-      `${firstName}, ${tier.short.toLowerCase()} firme em "${achName}"! Você está provando todos os dias quem realmente manda na sua vida.`,
-      `Vitória silenciosa de alto nível: ${tier.days} dias superando "${achName}". Seu caráter e sua mente ficaram mais fortes.`,
-      `Parabéns, ${firstName}! Completar ${tier.short.toLowerCase()} em "${achName}" mostra autocontrole raro — siga blindado.`,
-      `${tier.days} dias de domínio próprio em "${achName}". Cada dia vencido constrói a versão mais livre e poderosa de você.`,
-      `Você manteve sua palavra por ${tier.short.toLowerCase()} em "${achName}". Poucos sustentam essa postura — respeito máximo.`
+      `${firstName}, ${tier.days} dias firmes em ${ctx.meaning}${sav}. Você assumiu o controle absoluto da sua vida.`,
+      `Marca rara: ${tier.short.toLowerCase()} de domínio próprio (${ctx.meaning}). Sua disciplina já virou blindagem mental.`,
+      `Parabéns, ${firstName}! Vencer ${tier.days} dias em ${ctx.meaning} prova que nenhum impulso é maior que a sua decisão.`,
+      `${tier.days} dias limpos — ${ctx.meaning}${sav}. Pouquíssimas pessoas têm a força de caráter para sustentar isso.`
     ];
     let idx = Math.floor(Math.random() * pool.length);
     if (idx === this._lastFallbackIdx) idx = (idx + 1) % pool.length;
@@ -1020,7 +1201,7 @@ const AchievementAwards = {
     return pool[idx];
   },
 
-  async _generateMuseCopy(tier, firstName, achName, token) {
+  async _generateMuseCopy(tier, firstName, ctx, token) {
     try {
       const cfg = (typeof Store !== 'undefined' && Store.haven && Store.haven.getAIConfig)
         ? Store.haven.getAIConfig()
@@ -1050,7 +1231,7 @@ const AchievementAwards = {
         'mentor estoico de autocontrole e caráter',
         'treinador de alta performance celebrando força mental',
         'estrategista de liberdade pessoal e disciplina',
-        'narrador épico reconhecendo uma vitória de guerra interior'
+        'narrador épico celebrando uma grande vitória interior'
       ];
       const angle = angles[Math.floor(Math.random() * angles.length)];
       const seed = Math.floor(Math.random() * 99999);
@@ -1061,6 +1242,11 @@ const AchievementAwards = {
         headers['X-Title'] = 'Korhaven Dashboard';
       }
 
+      const extraCtx = [
+        ctx.reason ? `Motivação pessoal do usuário: "${ctx.reason}".` : '',
+        ctx.savings > 0 ? `Dinheiro economizado até agora: ${Utils.formatCurrency(ctx.savings)}.` : ''
+      ].filter(Boolean).join(' ');
+
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 9000);
       const resp = await fetch(endpoint, {
@@ -1070,15 +1256,15 @@ const AchievementAwards = {
         body: JSON.stringify({
           model,
           temperature: 0.95,
-          max_tokens: 110,
+          max_tokens: 120,
           messages: [
             {
               role: 'system',
-              content: `Você é o copywriter de conquistas do app Korhaven no estilo ${angle}. Escreva em português do Brasil uma mensagem curta, original e marcante de parabéns e motivação (máximo 2 frases, até 195 caracteres). Regras obrigatórias: sem emojis, sem aspas, sem markdown, mencione naturalmente o nome, o tempo de conquista (${tier.short} / ${tier.days} dias) e a conquista ("${achName}"). Nunca seja genérico. Seed #${seed}.`
+              content: `Você é o copywriter de conquistas do app Korhaven no estilo ${angle}. Contexto OBRIGATÓRIO: no Korhaven, "Conquistas" são vitórias de abstinência e superação de vícios/hábitos ruins (ex: "0 Álcool" significa que a pessoa está SEM BEBER bebidas alcoólicas; "Parar de Fumar" significa SEM FUMAR; "Pornografia" significa LIVRE da pornografia). Escreva em português do Brasil uma mensagem curta, original, certeira e emocionante de parabéns (máximo 2 frases, até 200 caracteres). Sem emojis, sem aspas, sem markdown. Cite naturalmente o nome, o tempo (${tier.short} / ${tier.days} dias) e o significado real da conquista. Seed #${seed}.`
             },
             {
               role: 'user',
-              content: `Usuário: ${firstName}. Medalha: "${tier.name}" (${tier.tier}). Tempo ativo: ${tier.short} (${tier.days} dias) na conquista "${achName}". Crie a copy de parabéns agora.`
+              content: `Usuário: ${firstName}. Medalha: "${tier.name}" (${tier.tier}). Marco: ${tier.short} (${tier.days} dias). Conquista: "${ctx.rawName}", que significa: ${ctx.meaning}. ${extraCtx} Escreva a copy de parabéns agora.`
             }
           ]
         })
@@ -1115,23 +1301,310 @@ const AchievementAwards = {
     }
   },
 
-  showCelebration(daysTarget, achievementName = '') {
+  // 10 Arquiteturas de Palco Exclusivas das Conquistas (100% diferentes do Cronômetro!)
+  _getExclusiveStage(animMode) {
+    switch (animMode) {
+      case 'ach-shatter':
+        return {
+          global: '<div class="kh-achfx-crack-line"></div>',
+          stage: '<div class="kh-achfx-ring-broken"></div>'
+        };
+      case 'ach-aurora':
+        return {
+          global: '<div class="kh-achfx-horizon"></div>',
+          stage: '<div class="kh-achfx-aurora-halo"></div>'
+        };
+      case 'ach-aegis':
+        return {
+          global: '',
+          stage: `
+            <div class="kh-stage-fx">
+              <svg class="kh-stage-svg" viewBox="0 0 300 300" fill="none">
+                <polygon class="kh-achfx-aegis-p1" points="150,8 272,79 272,221 150,292 28,221 28,79" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.7"/>
+                <polygon class="kh-achfx-aegis-p2" points="150,32 252,91 252,209 150,268 48,209 48,91" stroke="#e0f2fe" stroke-width="1.2" stroke-opacity="0.45"/>
+              </svg>
+            </div>`
+        };
+      case 'ach-monolith':
+        return {
+          global: '<div class="kh-achfx-door left"></div><div class="kh-achfx-door right"></div>',
+          stage: '<div class="kh-achfx-pillar-frame"></div>'
+        };
+      case 'ach-zenith':
+        return {
+          global: '<div class="kh-achfx-meteor-streak m1"></div><div class="kh-achfx-meteor-streak m2"></div>',
+          stage: '<div class="kh-achfx-zenith-halo"></div>'
+        };
+      case 'ach-lotus':
+        return {
+          global: '',
+          stage: `
+            <div class="kh-stage-fx">
+              <svg class="kh-stage-svg kh-achfx-lotus-svg" viewBox="0 0 300 300" fill="none">
+                ${Array.from({ length: 12 }, (_, i) => `<ellipse cx="150" cy="64" rx="18" ry="52" transform="rotate(${i * 30} 150 150)" stroke="#c084fc" stroke-opacity="0.38" stroke-width="1.2" fill="rgba(192,132,252,0.03)"/>`).join('')}
+              </svg>
+            </div>`
+        };
+      case 'ach-tsunami':
+        return {
+          global: '<div class="kh-achfx-sonar s1"></div><div class="kh-achfx-sonar s2"></div><div class="kh-achfx-sonar s3"></div>',
+          stage: ''
+        };
+      case 'ach-compass':
+        return {
+          global: '',
+          stage: `
+            <div class="kh-stage-fx">
+              <svg class="kh-stage-svg kh-achfx-compass-svg" viewBox="0 0 300 300" fill="none">
+                <circle cx="150" cy="150" r="134" stroke="#93c5fd" stroke-opacity="0.45" stroke-width="1.5" stroke-dasharray="4 8"/>
+                <line x1="150" y1="6" x2="150" y2="294" stroke="#93c5fd" stroke-opacity="0.35" stroke-width="1"/>
+                <line x1="6" y1="150" x2="294" y2="150" stroke="#93c5fd" stroke-opacity="0.35" stroke-width="1"/>
+                <text x="150" y="20" text-anchor="middle" fill="#e0f2fe" font-size="11" font-family="Orbitron" font-weight="800">N</text>
+                <text x="150" y="290" text-anchor="middle" fill="#93c5fd" font-size="10" font-family="Orbitron">S</text>
+                <text x="286" y="154" text-anchor="middle" fill="#93c5fd" font-size="10" font-family="Orbitron">E</text>
+                <text x="14" y="154" text-anchor="middle" fill="#93c5fd" font-size="10" font-family="Orbitron">W</text>
+              </svg>
+            </div>`
+        };
+      case 'ach-kintsugi':
+        return {
+          global: '<div class="kh-achfx-kintsugi-veil"></div>',
+          stage: '<div class="kh-achfx-gold-frame"></div>'
+        };
+      case 'ach-ascension':
+      default:
+        return {
+          global: '<div class="kh-achfx-wing-beam left"></div><div class="kh-achfx-wing-beam right"></div><div class="kh-achfx-ascend-shaft"></div>',
+          stage: '<div class="kh-achfx-ascend-ring"></div>'
+        };
+    }
+  },
+
+  // 10 Motores Canvas Exclusivos das Conquistas (100% diferentes do Cronômetro!)
+  _launchExclusiveVFX(tier) {
+    const canvas = document.getElementById('kh-celeb-confetti');
+    if (!canvas) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const ctx = canvas.getContext('2d');
+    const isMobile = window.innerWidth <= 768;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.2 : 1.5);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const mode = tier.anim;
+    const cx = w * 0.5;
+    const cy = h * 0.39;
+    const n = isMobile ? 22 : 40;
+    const items = [];
+
+    if (mode === 'ach-shatter') {
+      // Elos de corrente metálica voando em estilhaços
+      for (let i = 0; i < (isMobile ? 16 : 28); i++) {
+        const a = (Math.PI * 2 * i) / (isMobile ? 16 : 28) + (Math.random() - 0.5) * 0.3;
+        const sp = 3.5 + Math.random() * 7.5;
+        items.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5, rot: Math.random() * Math.PI, vRot: (Math.random() - 0.5) * 0.25, w: 12 + Math.random() * 10, h: 6 + Math.random() * 4, color: i % 2 === 0 ? '#ffd4a8' : '#e09145', maxLife: 2400 + Math.random() * 1000 });
+      }
+    } else if (mode === 'ach-aegis') {
+      // Grade hexagonal pulsante de escudo energético
+      const rHex = isMobile ? 26 : 34;
+      for (let gx = -5; gx <= 5; gx++) {
+        for (let gy = -4; gy <= 4; gy++) {
+          const px = cx + gx * rHex * 1.5;
+          const py = cy + (gy * Math.sqrt(3) + (Math.abs(gx) % 2) * (Math.sqrt(3) / 2)) * rHex;
+          const dist = Math.hypot(px - cx, py - cy);
+          if (dist < (isMobile ? 210 : 340)) items.push({ x: px, y: py, dist, r: rHex * 0.85 });
+        }
+      }
+    } else if (mode === 'ach-zenith') {
+      // Chuva diagonal de meteoros dourados
+      for (let i = 0; i < (isMobile ? 14 : 24); i++) {
+        items.push({ x: Math.random() * w * 1.3, y: -40 - Math.random() * h * 0.5, vx: -(7 + Math.random() * 8), vy: 6 + Math.random() * 7, len: 50 + Math.random() * 85, delay: Math.random() * 1400, color: i % 3 === 0 ? '#ffffff' : '#fbbf24', maxLife: 1400 + Math.random() * 900 });
+      }
+    } else if (mode === 'ach-kintsugi') {
+      // Veios dourados Kintsugi ramificando a partir do centro
+      for (let b = 0; b < (isMobile ? 6 : 10); b++) {
+        const pts = [{ x: cx, y: cy }];
+        let ang = (Math.PI * 2 * b) / (isMobile ? 6 : 10) + (Math.random() - 0.5) * 0.25;
+        let px = cx, py = cy;
+        for (let s = 0; s < 10; s++) {
+          ang += (Math.random() - 0.5) * 0.65;
+          const step = isMobile ? 26 : 42;
+          px += Math.cos(ang) * step;
+          py += Math.sin(ang) * step;
+          pts.push({ x: px, y: py });
+        }
+        items.push({ pts, color: b % 2 === 0 ? '#fef08a' : '#f59e0b' });
+      }
+    } else {
+      // Partículas temáticas para aurora, monolith, lotus, tsunami, compass, ascension
+      for (let i = 0; i < n; i++) {
+        items.push({
+          x: Math.random() * w,
+          y: h * (0.2 + Math.random() * 0.8),
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: -(0.8 + Math.random() * 2.6),
+          r: 2 + Math.random() * 4.5,
+          angle: (Math.PI * 2 * i) / n,
+          phase: Math.random() * Math.PI * 2,
+          color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? tier.c1 : tier.accent),
+          maxLife: 3000 + Math.random() * 1200
+        });
+      }
+    }
+
+    const start = performance.now();
+    const tick = (now) => {
+      if (!document.getElementById('kh-celeb-confetti')) { this._achRaf = null; return; }
+      const elapsed = now - start;
+      ctx.clearRect(0, 0, w, h);
+
+      if (elapsed >= 200) {
+        const t = elapsed - 200;
+        const fade = elapsed > 3700 ? Math.max(0, 1 - (elapsed - 3700) / 900) : 1;
+
+        if (mode === 'ach-shatter') {
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            p.x += p.vx; p.y += p.vy; p.vy += 0.16; p.rot += p.vRot;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - t / p.maxLife) * fade;
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 2.4;
+            ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          }
+        } else if (mode === 'ach-aurora') {
+          // Ondas fluidas de Aurora Boreal
+          for (let band = 0; band < 3; band++) {
+            ctx.beginPath();
+            const baseY = h * (0.22 + band * 0.14);
+            ctx.moveTo(0, baseY);
+            for (let x = 0; x <= w; x += 28) {
+              const y = baseY + Math.sin(x * 0.006 + t * 0.002 + band * 1.8) * 44 + Math.cos(x * 0.011 - t * 0.0015) * 20;
+              ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = band === 0 ? '#5eead4' : (band === 1 ? '#38bdf8' : '#a7f3d0');
+            ctx.lineWidth = 26 - band * 5;
+            ctx.globalAlpha = 0.14 * fade;
+            ctx.stroke();
+          }
+        } else if (mode === 'ach-aegis') {
+          // Pulso de onda na grade hexagonal
+          const waveR = (t * 0.28) % 420;
+          ctx.lineWidth = 1.2;
+          for (const cell of items) {
+            const diff = Math.abs(cell.dist - waveR);
+            if (diff > 75) continue;
+            ctx.globalAlpha = (1 - diff / 75) * 0.55 * fade;
+            ctx.strokeStyle = '#38bdf8';
+            ctx.beginPath();
+            for (let k = 0; k < 6; k++) {
+              const a = (Math.PI / 3) * k;
+              const hx = cell.x + Math.cos(a) * cell.r;
+              const hy = cell.y + Math.sin(a) * cell.r;
+              if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+            }
+            ctx.closePath();
+            ctx.stroke();
+          }
+        } else if (mode === 'ach-zenith') {
+          ctx.lineCap = 'round';
+          for (const p of items) {
+            if (t < p.delay || t - p.delay > p.maxLife) continue;
+            p.x += p.vx; p.y += p.vy;
+            ctx.globalAlpha = Math.max(0, 1 - (t - p.delay) / p.maxLife) * fade;
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - p.vx * 6.5, p.y - p.vy * 6.5);
+            ctx.stroke();
+          }
+        } else if (mode === 'ach-tsunami') {
+          // Equalizador radial sísmico carmesim
+          const bars = isMobile ? 36 : 56;
+          const baseR = isMobile ? 112 : 138;
+          ctx.lineCap = 'round';
+          for (let i = 0; i < bars; i++) {
+            const a = (Math.PI * 2 * i) / bars;
+            const amp = 14 + Math.abs(Math.sin(t * 0.008 + i * 0.55)) * 52 * Math.max(0.2, 1 - t / 3600);
+            ctx.globalAlpha = 0.72 * fade;
+            ctx.strokeStyle = i % 3 === 0 ? '#ffe4e6' : '#fb7185';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * baseR, cy + Math.sin(a) * baseR);
+            ctx.lineTo(cx + Math.cos(a) * (baseR + amp), cy + Math.sin(a) * (baseR + amp));
+            ctx.stroke();
+          }
+        } else if (mode === 'ach-kintsugi') {
+          const prog = Math.min(1, t / 1100);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          for (const vein of items) {
+            const maxSeg = Math.max(1, Math.floor(prog * (vein.pts.length - 1)));
+            ctx.globalAlpha = 0.78 * fade;
+            ctx.strokeStyle = vein.color;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(vein.pts[0].x, vein.pts[0].y);
+            for (let s = 1; s <= maxSeg; s++) ctx.lineTo(vein.pts[s].x, vein.pts[s].y);
+            ctx.stroke();
+          }
+        } else {
+          // Orbes de lótus, pilares esmeralda, poeira estelar da bússola e diamantes da ascensão
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            p.x += p.vx + Math.sin(p.phase + t * 0.004) * 0.5;
+            p.y += p.vy;
+            ctx.globalAlpha = Math.max(0, 1 - t / p.maxLife) * fade * 0.85;
+            ctx.fillStyle = p.color;
+            if (mode === 'ach-monolith') {
+              ctx.fillRect(p.x, p.y, 2.5, p.r * 9);
+            } else if (mode === 'ach-ascension') {
+              const s = p.r * 1.4;
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y - s); ctx.lineTo(p.x + s * 0.5, p.y);
+              ctx.lineTo(p.x, p.y + s); ctx.lineTo(p.x - s * 0.5, p.y);
+              ctx.closePath(); ctx.fill();
+            } else {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      }
+
+      ctx.globalAlpha = 1;
+      if (elapsed < 4600) this._achRaf = requestAnimationFrame(tick);
+      else { ctx.clearRect(0, 0, w, h); this._achRaf = null; }
+    };
+    this._achRaf = requestAnimationFrame(tick);
+  },
+
+  showCelebration(daysTarget, achievementIdOrName = '') {
+    if (this._achRaf) { cancelAnimationFrame(this._achRaf); this._achRaf = null; }
     if (typeof TimerAwards !== 'undefined' && TimerAwards.closeCelebration) {
       TimerAwards.closeCelebration(true);
     }
+
     const tier = this.TIERS.find(t => t.days === Number(daysTarget)) || this.TIERS[0];
-    const animMode = tier.anim || 'forge';
-    const stageFx = (typeof TimerAwards !== 'undefined' && TimerAwards._getStageMarkup)
-      ? TimerAwards._getStageMarkup(animMode)
-      : { global: '', stage: '' };
+    const animMode = tier.anim;
+    const stageFx = this._getExclusiveStage(animMode);
+    const items = this.getAchievementsWithDays();
+    const matchedAch = items.find(a => a.id === achievementIdOrName || a.name === achievementIdOrName) || items[0] || achievementIdOrName;
+    const ctx = this._describeConquest(matchedAch);
+
     const userName = (Store.settings && Store.settings.get) ? (Store.settings.get().userName || 'Campeão') : 'Campeão';
     const firstName = String(userName).trim().split(/\s+/)[0] || 'Campeão';
-    const resolvedAch = String(achievementName || '').trim() || (this.getAchievementsWithDays()[0]?.name || 'Conquista Pessoal');
     const token = ++this._celebToken;
-    const initialCopy = this._pickRandomFallbackCopy(tier, firstName, resolvedAch);
-    const ribbonOverlay = !tier.hasRibbon
-      ? `<span class="kh-ach-medal-ribbon is-cine" style="--medal-accent:${tier.accent};--medal-c1:${tier.c1};">${tier.short}</span>`
-      : '';
+    const initialCopy = this._pickRandomFallbackCopy(tier, firstName, ctx);
 
     const overlay = document.createElement('div');
     overlay.id = 'kh-medal-celebration';
@@ -1148,16 +1621,13 @@ const AchievementAwards = {
 
       <div class="kh-cine-content">
         <div class="kh-cine-congrats-hero">PARABÉNS, ${this._esc(firstName.toUpperCase())}!</div>
-        <div class="kh-cine-kicker">CONQUISTA DESBLOQUEADA · ${tier.tier.toUpperCase()}</div>
+        <div class="kh-cine-kicker">MEDALHA DE DOMÍNIO · ${tier.tier.toUpperCase()}</div>
 
         <div class="kh-cine-emblem-stage">
           <div class="kh-cine-aura"></div>
           ${stageFx.stage}
-          <div class="kh-cine-medal-3d">
-            <img src="${tier.img}"
-                 alt="Medalha ${tier.short} — ${this._esc(tier.name)}"
-                 class="kh-cine-medal-img">
-            ${ribbonOverlay}
+          <div class="kh-cine-medal-3d is-svg-crest">
+            ${this.getMedalArt(tier, true, 232)}
             <div class="kh-cine-sheen"></div>
           </div>
         </div>
@@ -1171,7 +1641,7 @@ const AchievementAwards = {
 
         <div class="kh-cine-cat-badge">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <span>CONQUISTA · ${this._esc(resolvedAch.toUpperCase())}</span>
+          <span>CONQUISTA · ${this._esc(ctx.rawName.toUpperCase())}</span>
         </div>
 
         <div class="kh-cine-divider"></div>
@@ -1179,7 +1649,7 @@ const AchievementAwards = {
         <div class="kh-cine-copy-tag" id="kh-cine-copy-tag">Meta Muse criando sua mensagem...</div>
 
         <div class="kh-cine-actions">
-          <button type="button" class="kh-cine-cta" onclick="TimerAwards.closeCelebration()">
+          <button type="button" class="kh-cine-cta" onclick="AchievementAwards.closeCelebration()">
             <span>Continuar Evoluindo</span>
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </button>
@@ -1188,15 +1658,24 @@ const AchievementAwards = {
     `;
     document.body.appendChild(overlay);
     if (typeof TimerAwards !== 'undefined') {
-      TimerAwards._onEscCeleb = (e) => { if (e.key === 'Escape') TimerAwards.closeCelebration(); };
+      TimerAwards._onEscCeleb = (e) => { if (e.key === 'Escape') AchievementAwards.closeCelebration(); };
       window.addEventListener('keydown', TimerAwards._onEscCeleb);
       requestAnimationFrame(() => overlay.classList.add('active'));
       TimerAwards._playVictoryChime({ hours: (this.TIERS.indexOf(tier) + 1) * 100 });
       TimerAwards._animateHoursCounter(tier.num);
-      TimerAwards._launchSceneVFX(tier);
     } else {
       requestAnimationFrame(() => overlay.classList.add('active'));
     }
-    this._generateMuseCopy(tier, firstName, resolvedAch, token);
+    this._launchExclusiveVFX(tier);
+    this._generateMuseCopy(tier, firstName, ctx, token);
+  },
+
+  closeCelebration() {
+    if (this._achRaf) { cancelAnimationFrame(this._achRaf); this._achRaf = null; }
+    if (typeof TimerAwards !== 'undefined' && TimerAwards.closeCelebration) {
+      TimerAwards.closeCelebration();
+    } else {
+      document.getElementById('kh-medal-celebration')?.remove();
+    }
   }
 };

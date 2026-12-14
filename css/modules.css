@@ -8178,3 +8178,181 @@
   font-size: 0.86rem;
   border-width: 1.5px;
 }
+
+/* ============================================================
+   10 EXCLUSIVE CONQUEST MEDALS & CELEBRATION SCENES (v6.79)
+   ============================================================ */
+.kh-ach-svg-medal {
+  display: block;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.72));
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+.kh-ach-svg-medal.is-locked {
+  filter: grayscale(0.92) brightness(0.42) contrast(0.95);
+  opacity: 0.62;
+}
+.kh-medal-card:hover .kh-ach-svg-medal.is-unlocked {
+  transform: translateY(-4px) scale(1.04);
+  filter: drop-shadow(0 12px 24px color-mix(in srgb, var(--medal-accent) 40%, rgba(0, 0, 0, 0.85)));
+}
+.kh-cine-medal-3d.is-svg-crest {
+  -webkit-mask-image: none;
+  mask-image: none;
+  overflow: visible;
+  border-radius: 0;
+}
+
+/* 10 Distinct Conquest Backdrops */
+.kh-anim-ach-shatter .kh-cine-backdrop { background: radial-gradient(circle at 50% 40%, rgba(224, 145, 69, 0.24) 0%, #070403 68%); }
+.kh-anim-ach-aurora .kh-cine-backdrop { background: linear-gradient(180deg, rgba(20, 184, 166, 0.16) 0%, rgba(15, 23, 42, 0.4) 48%, #02080a 100%); }
+.kh-anim-ach-aegis .kh-cine-backdrop { background: radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.22) 0%, #020817 68%); }
+.kh-anim-ach-monolith .kh-cine-backdrop { background: radial-gradient(ellipse 65% 65% at 50% 42%, rgba(16, 185, 129, 0.24) 0%, #020a07 70%); }
+.kh-anim-ach-zenith .kh-cine-backdrop { background: radial-gradient(circle at 75% 15%, rgba(251, 191, 36, 0.24) 0%, transparent 45%), radial-gradient(circle at 50% 42%, rgba(217, 119, 6, 0.16) 0%, #080602 68%); }
+.kh-anim-ach-lotus .kh-cine-backdrop { background: radial-gradient(circle at 50% 40%, rgba(192, 132, 252, 0.26) 0%, #080211 70%); }
+.kh-anim-ach-tsunami .kh-cine-backdrop { background: radial-gradient(circle at 50% 40%, rgba(225, 29, 72, 0.28) 0%, #0a0205 68%); }
+.kh-anim-ach-compass .kh-cine-backdrop { background: radial-gradient(circle at 50% 40%, rgba(59, 130, 246, 0.22) 0%, #030712 70%); }
+.kh-anim-ach-kintsugi .kh-cine-backdrop { background: radial-gradient(circle at 50% 40%, rgba(245, 158, 11, 0.26) 0%, #050506 66%); }
+.kh-anim-ach-ascension .kh-cine-backdrop { background: radial-gradient(ellipse 90% 55% at 50% 35%, rgba(253, 224, 71, 0.25) 0%, rgba(192, 132, 252, 0.16) 40%, #04020a 76%); }
+
+/* 1. SHATTER (180d) */
+.kh-achfx-crack-line {
+  position: fixed; left: 50%; top: 40%; width: 120vw; height: 2px;
+  background: linear-gradient(90deg, transparent, #e09145, #ffffff, #e09145, transparent);
+  opacity: 0; z-index: 3; pointer-events: none;
+}
+.kh-anim-ach-shatter.active .kh-achfx-crack-line { animation: kh-cine-flare-anim 1s ease 0.18s forwards; }
+.kh-achfx-ring-broken {
+  position: absolute; inset: 4px; border-radius: 50%;
+  border: 2.5px dashed rgba(255, 212, 168, 0.65); opacity: 0;
+}
+.kh-anim-ach-shatter.active .kh-achfx-ring-broken { animation: kh-shatter-burst 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards; }
+@keyframes kh-shatter-burst { 0% { opacity: 0; transform: scale(0.5); } 45% { opacity: 1; transform: scale(1.18); } 100% { opacity: 0.45; transform: scale(1.04) rotate(22deg); } }
+
+/* 2. AURORA (1 ANO) */
+.kh-achfx-horizon {
+  position: fixed; left: 0; right: 0; top: 46%; height: 1px;
+  background: linear-gradient(90deg, transparent, #5eead4, #ffffff, #5eead4, transparent);
+  opacity: 0; z-index: 2; pointer-events: none;
+}
+.kh-anim-ach-aurora.active .kh-achfx-horizon { animation: kh-cine-fade-in 1s ease 0.3s forwards; }
+.kh-achfx-aurora-halo {
+  position: absolute; inset: -16px; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent, rgba(94, 234, 212, 0.35), transparent 45%, rgba(56, 189, 248, 0.35), transparent 90%);
+  -webkit-mask-image: radial-gradient(circle, transparent 52%, #000 56%, transparent 72%);
+  mask-image: radial-gradient(circle, transparent 52%, #000 56%, transparent 72%);
+  opacity: 0;
+}
+.kh-anim-ach-aurora.active .kh-achfx-aurora-halo { animation: kh-cine-fade-in 0.8s ease 0.35s forwards, kh-celeb-spin 16s linear infinite; }
+
+/* 3. AEGIS (540d) */
+.kh-achfx-aegis-p1, .kh-achfx-aegis-p2 { transform-origin: 150px 150px; opacity: 0; }
+.kh-anim-ach-aegis.active .kh-achfx-aegis-p1 { animation: kh-aegis-lock 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards; }
+.kh-anim-ach-aegis.active .kh-achfx-aegis-p2 { animation: kh-aegis-lock 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.38s forwards; }
+@keyframes kh-aegis-lock { 0% { opacity: 0; transform: scale(1.45) rotate(30deg); } 100% { opacity: 0.9; transform: scale(1) rotate(0deg); } }
+
+/* 4. MONOLITH (2 ANOS — Portas de templo abrindo!) */
+.kh-achfx-door {
+  position: fixed; top: 0; bottom: 0; width: 52vw;
+  background: linear-gradient(90deg, #020806, #061811);
+  border-color: rgba(52, 211, 153, 0.45);
+  z-index: 5; pointer-events: none;
+}
+.kh-achfx-door.left { left: 0; border-right: 2px solid rgba(52, 211, 153, 0.5); }
+.kh-achfx-door.right { right: 0; border-left: 2px solid rgba(52, 211, 153, 0.5); }
+.kh-anim-ach-monolith.active .kh-achfx-door.left { animation: kh-door-l 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards; }
+.kh-anim-ach-monolith.active .kh-achfx-door.right { animation: kh-door-r 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards; }
+@keyframes kh-door-l { to { transform: translateX(-105%); opacity: 0; } }
+@keyframes kh-door-r { to { transform: translateX(105%); opacity: 0; } }
+.kh-achfx-pillar-frame {
+  position: absolute; inset: 4px; border-left: 2px solid rgba(52, 211, 153, 0.5); border-right: 2px solid rgba(52, 211, 153, 0.5);
+  opacity: 0; transform: scaleY(0.2);
+}
+.kh-anim-ach-monolith.active .kh-achfx-pillar-frame { animation: kh-pillar-open 0.8s ease 0.45s forwards; }
+@keyframes kh-pillar-open { to { opacity: 0.85; transform: scaleY(1); } }
+
+/* 5. ZENITH (900d) */
+.kh-achfx-meteor-streak {
+  position: fixed; top: 20%; left: 60%; width: 220px; height: 2px;
+  background: linear-gradient(90deg, #ffffff, #fbbf24, transparent);
+  opacity: 0; z-index: 3; pointer-events: none;
+}
+.kh-anim-ach-zenith.active .kh-achfx-meteor-streak.m1 { animation: kh-meteor-1 0.85s ease 0.15s forwards; }
+.kh-anim-ach-zenith.active .kh-achfx-meteor-streak.m2 { top: 38%; left: 72%; animation: kh-meteor-1 0.95s ease 0.38s forwards; }
+@keyframes kh-meteor-1 {
+  0% { opacity: 0; transform: translate(160px, -140px) rotate(-38deg); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-380px, 320px) rotate(-38deg); }
+}
+.kh-achfx-zenith-halo {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 2px solid rgba(251, 191, 36, 0.6); box-shadow: 0 0 36px rgba(251, 191, 36, 0.35);
+  opacity: 0; transform: scale(0.6);
+}
+.kh-anim-ach-zenith.active .kh-achfx-zenith-halo { animation: kh-pillar-open 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.3s forwards; }
+
+/* 6. LOTUS (3 ANOS) */
+.kh-achfx-lotus-svg { opacity: 0; transform-origin: center; }
+.kh-anim-ach-lotus.active .kh-achfx-lotus-svg { animation: kh-lotus-unfold 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.25s forwards, kh-celeb-spin 34s linear 1.35s infinite; }
+@keyframes kh-lotus-unfold { from { opacity: 0; transform: scale(0.35) rotate(-45deg); } to { opacity: 0.9; transform: scale(1.06) rotate(0deg); } }
+
+/* 7. TSUNAMI (1260d) */
+.kh-achfx-sonar {
+  position: fixed; left: 50%; top: 39%; width: 120px; height: 120px; border-radius: 50%;
+  border: 2.5px solid #fb7185; opacity: 0; z-index: 3; pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.4);
+}
+.kh-anim-ach-tsunami.active .kh-achfx-sonar.s1 { animation: kh-cine-wave 1.2s ease 0.2s forwards; }
+.kh-anim-ach-tsunami.active .kh-achfx-sonar.s2 { animation: kh-cine-wave 1.45s ease 0.42s forwards; }
+.kh-anim-ach-tsunami.active .kh-achfx-sonar.s3 { animation: kh-cine-wave 1.7s ease 0.64s forwards; }
+
+/* 8. COMPASS (4 ANOS) */
+.kh-achfx-compass-svg { opacity: 0; }
+.kh-anim-ach-compass.active .kh-achfx-compass-svg { animation: kh-compass-lock 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.22s forwards; }
+@keyframes kh-compass-lock { 0% { opacity: 0; transform: rotate(-120deg) scale(1.3); } 70% { opacity: 1; transform: rotate(8deg) scale(0.98); } 100% { opacity: 0.92; transform: rotate(0deg) scale(1); } }
+
+/* 9. KINTSUGI (1620d) */
+.kh-achfx-gold-frame {
+  position: absolute; inset: 8px; transform: rotate(45deg) scale(0.4);
+  border: 2px solid rgba(254, 240, 138, 0.72);
+  box-shadow: 0 0 28px rgba(245, 158, 11, 0.4); opacity: 0;
+}
+.kh-anim-ach-kintsugi.active .kh-achfx-gold-frame { animation: kh-kintsu-in 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.3s forwards; }
+@keyframes kh-kintsu-in { to { opacity: 0.85; transform: rotate(45deg) scale(0.92); } }
+
+/* 10. ASCENSION (5 ANOS) */
+.kh-achfx-wing-beam {
+  position: fixed; top: 38%; width: 42vw; height: 220px;
+  opacity: 0; z-index: 2; pointer-events: none;
+}
+.kh-achfx-wing-beam.left {
+  right: 50%; transform-origin: right center;
+  background: linear-gradient(270deg, rgba(253, 224, 71, 0.32), rgba(192, 132, 252, 0.14) 55%, transparent);
+  clip-path: polygon(100% 35%, 0% 0%, 14% 48%, 0% 100%, 100% 65%);
+}
+.kh-achfx-wing-beam.right {
+  left: 50%; transform-origin: left center;
+  background: linear-gradient(90deg, rgba(253, 224, 71, 0.32), rgba(6, 182, 212, 0.14) 55%, transparent);
+  clip-path: polygon(0% 35%, 100% 0%, 86% 48%, 100% 100%, 0% 65%);
+}
+.kh-anim-ach-ascension.active .kh-achfx-wing-beam.left { animation: kh-wing-spread-l 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.25s forwards; }
+.kh-anim-ach-ascension.active .kh-achfx-wing-beam.right { animation: kh-wing-spread-r 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.25s forwards; }
+@keyframes kh-wing-spread-l { from { opacity: 0; transform: translateY(-50%) scaleX(0.1) rotate(12deg); } to { opacity: 0.85; transform: translateY(-50%) scaleX(1) rotate(0deg); } }
+@keyframes kh-wing-spread-r { from { opacity: 0; transform: translateY(-50%) scaleX(0.1) rotate(-12deg); } to { opacity: 0.85; transform: translateY(-50%) scaleX(1) rotate(0deg); } }
+.kh-achfx-ascend-ring {
+  position: absolute; inset: -6px; border-radius: 50%;
+  border: 2px solid #fde047; box-shadow: 0 0 42px rgba(253, 224, 71, 0.45);
+  opacity: 0;
+}
+.kh-anim-ach-ascension.active .kh-achfx-ascend-ring { animation: kh-cine-fade-in 0.9s ease 0.35s forwards; }
+
+/* 10 Distinct Conquest Medal Entrances */
+.kh-anim-ach-shatter.active .kh-cine-medal-3d { animation: kh-ent-forge 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.15s infinite; }
+.kh-anim-ach-aurora.active .kh-cine-medal-3d { animation: kh-ent-inferno 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.25s infinite; }
+.kh-anim-ach-aegis.active .kh-cine-medal-3d { animation: kh-ent-orbital 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.15s infinite; }
+.kh-anim-ach-monolith.active .kh-cine-medal-3d { animation: kh-ent-vault 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.4s forwards, kh-cine-medal-float 4.2s ease-in-out 1.4s infinite; }
+.kh-anim-ach-zenith.active .kh-cine-medal-3d { animation: kh-ent-slash 0.82s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.15s infinite; }
+.kh-anim-ach-lotus.active .kh-cine-medal-3d { animation: kh-ent-prism 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.25s infinite; }
+.kh-anim-ach-tsunami.active .kh-cine-medal-3d { animation: kh-ent-eclipse 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.15s infinite; }
+.kh-anim-ach-compass.active .kh-cine-medal-3d { animation: kh-ent-vortex 1.0s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite; }
+.kh-anim-ach-kintsugi.active .kh-cine-medal-3d { animation: kh-ent-crown 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite; }
+.kh-anim-ach-ascension.active .kh-cine-medal-3d { animation: kh-ent-apex 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.45s infinite; }
