@@ -2121,12 +2121,11 @@ const Haven = {
   },
 
   startVoice() {
-    const aiCfg = Store.haven.getAIConfig();
-    const preferWhisper = (aiCfg.provider || 'groq') === 'groq' && HavenAI.canTranscribeAudio();
+    const hasGroqWhisper = HavenAI.hasGroqKey();
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    // No Groq, preferir Whisper (whisper-large-v3) direto — reconhece muito melhor termos técnicos e inglês (ex: NVIDIA, Vera Rubin) no iPhone
-    if ((preferWhisper || !SpeechRecognition || this._speechNetworkFailed) && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && HavenAI.canTranscribeAudio()) {
+    // Sempre preferir Groq Whisper (whisper-large-v3) quando houver chave Groq salva — mesmo usando OpenRouter/Meta Muse ou Gemini como IA principal
+    if ((hasGroqWhisper || !SpeechRecognition || this._speechNetworkFailed) && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && HavenAI.canTranscribeAudio()) {
       this._startAudioRecording();
       return;
     }
@@ -2231,6 +2230,7 @@ const Haven = {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          channelCount: 1,
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true
@@ -2243,9 +2243,11 @@ const Haven = {
       const chosenMime = mimeTypes.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
       let recorder;
       try {
-        recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+        recorder = chosenMime
+          ? new MediaRecorder(stream, { mimeType: chosenMime, audioBitsPerSecond: 128000 })
+          : new MediaRecorder(stream, { audioBitsPerSecond: 128000 });
       } catch (e) {
-        recorder = new MediaRecorder(stream);
+        recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
       }
       this._mediaRecorder = recorder;
 
@@ -2294,6 +2296,8 @@ const Haven = {
           const data = new Uint8Array(analyser.fftSize);
           let hasSpoken = false;
           let lastVoiceTs = Date.now();
+          let noiseFloor = 0.012;
+          let calibSamples = 0;
           const startTs = Date.now();
 
           this._vadTimer = setInterval(() => {
@@ -2306,11 +2310,18 @@ const Haven = {
             }
             const rms = Math.sqrt(sum / data.length);
             const now = Date.now();
-            if (rms > 0.025) {
+            // Calibra o ruído ambiente do microfone do PC nos primeiros 300ms
+            if (calibSamples < 2) {
+              noiseFloor = calibSamples === 0 ? rms : (noiseFloor + rms) / 2;
+              calibSamples++;
+              return;
+            }
+            const threshold = Math.max(0.016, Math.min(0.06, noiseFloor * 2.4));
+            if (rms > threshold) {
               hasSpoken = true;
               lastVoiceTs = now;
             }
-            if ((hasSpoken && now - lastVoiceTs > 1700) || (now - startTs > 30000)) {
+            if ((hasSpoken && now - lastVoiceTs > 1800) || (now - startTs > 30000)) {
               this.stopVoice();
             }
           }, 150);
@@ -2344,7 +2355,7 @@ const Haven = {
     const aiCfg = Store.haven.getAIConfig();
     const meta = HavenAI.getProviderMeta(aiCfg.provider);
 
-    if (meta.id === 'groq') {
+    if (HavenAI.hasGroqKey()) {
       this._isProcessing = true;
       this._showTypingIndicator();
       if (typeof HavenOrb !== 'undefined') HavenOrb.setState('thinking');
@@ -4011,15 +4022,22 @@ const HavenAI = {
     return usage.count < (cfg.dailyLimit || 50);
   },
 
+  hasGroqKey() {
+    const cfg = Store.haven.getAIConfig();
+    const key = String(cfg.apiKeys?.groq || (cfg.provider === 'groq' ? cfg.apiKey : '') || '').trim();
+    return key.length > 10;
+  },
+
   canTranscribeAudio() {
     const cfg = Store.haven.getAIConfig();
     const meta = this.getProviderMeta(cfg.provider);
-    return !!(cfg.apiKey && cfg.apiKey.trim().length > 10 && (meta.id === 'groq' || meta.id === 'gemini'));
+    const geminiKey = String(cfg.apiKeys?.gemini || (meta.id === 'gemini' ? cfg.apiKey : '') || '').trim();
+    return this.hasGroqKey() || geminiKey.length > 10;
   },
 
   async transcribeAudioGroq(blob, mimeType) {
     const cfg = Store.haven.getAIConfig();
-    const apiKey = (cfg.apiKey || '').trim();
+    const apiKey = String(cfg.apiKeys?.groq || (cfg.provider === 'groq' ? cfg.apiKey : '') || '').trim();
     if (!apiKey) throw new Error('Chave Groq não configurada.');
 
     const cleanMime = String(mimeType || 'audio/webm').toLowerCase();
@@ -4035,7 +4053,7 @@ const HavenAI = {
       form.append('model', whisperModel);
       form.append('language', 'pt');
       form.append('temperature', '0');
-      form.append('prompt', 'Conversa em português do Brasil com o assistente Haven no app Korhaven: Haven, Korhaven, creatina, suplemento, proteína, magnésio, ômega 3, jiu-jítsu, treino, academia, corrida, hábito, lembrete, finanças, metas, NVIDIA, Groq, Gemini, iPhone.');
+      form.append('prompt', 'Haven, Korhaven, Spotify, música, playlist, lembrete, finanças, metas.');
       form.append('response_format', 'json');
 
       const controller = new AbortController();
