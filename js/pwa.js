@@ -605,13 +605,24 @@ const PWA = {
     if (typeof Store === 'undefined') return reminders;
 
     const habits = Store.habits ? Store.habits.getAll() : [];
-    const todayStr = this._getLocalTodayStr();
+    const now = new Date();
+    const todayStr = this._getLocalTodayStr(now);
+    const todayDow = now.getDay();
     habits.forEach(h => {
       if (!h.reminder || !h.reminder.enabled) return;
       const time = this._normalizeTime(h.reminder.time);
       if (!time) return;
       const variants = this._buildHabitNotificationVariants(h);
       const msg = variants[0];
+      const isDoneToday = !!(h.checks && h.checks[todayStr]);
+      const isDismissedToday = h.reminder.dismissedDate === todayStr;
+      const rawDays = (Array.isArray(h.reminder.days) ? h.reminder.days : [0, 1, 2, 3, 4, 5, 6]).map(Number);
+      // Dupla trava anti-lembrete repetido: além de doneToday/dismissedToday, remove o dia da semana de hoje
+      // da lista `days` quando já concluído/dispensado — garante que NENHUMA versão do Worker dispare hoje,
+      // mantendo os demais dias (amanhã em diante) intactos mesmo com o app fechado.
+      const effectiveDays = (isDoneToday || isDismissedToday)
+        ? rawDays.filter(d => d !== todayDow)
+        : rawDays;
       reminders.push({
         kind: 'habit',
         id: h.id,
@@ -619,9 +630,9 @@ const PWA = {
         body: msg.body,
         variants,
         time,
-        days: Array.isArray(h.reminder.days) ? h.reminder.days : [0, 1, 2, 3, 4, 5, 6],
-        doneToday: (h.checks && h.checks[todayStr]) ? todayStr : '',
-        dismissedToday: h.reminder.dismissedDate === todayStr ? todayStr : '',
+        days: effectiveDays,
+        doneToday: isDoneToday ? todayStr : '',
+        dismissedToday: isDismissedToday ? todayStr : '',
         snoozeUntil: h.reminder.snoozeUntil ? Number(h.reminder.snoozeUntil) : 0
       });
     });

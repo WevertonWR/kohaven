@@ -399,20 +399,28 @@ const Haven = {
         const query = text
           .replace(/^(ei\s+|oi\s+|fala\s+|ok\s+)?(haven[,!:\s]*)+/i, '')
           .replace(/\b(por favor|pfv|pra mim|para mim|agora|ai|aí)\b/gi, '')
-          .replace(/\b(no|na|do|da|pelo|pela)?\s*spotify\b/gi, '')
-          .replace(/^\s*(toque|toca|tocar|coloca|coloque|abre|abra|abrir|bota|bote|poe|põe|ouvir)\s+(a\s+|o\s+|uma\s+|minha\s+)?(musica|música|faixa|som|playlist)?\s*(de\s+|do\s+|da\s+)?/i, '')
+          .replace(/\b(no|na|do|da|pelo|pela|o|a)?\s*spotify\b/gi, '')
+          .replace(/^\s*(toque|toca|tocar|coloca|coloque|abre|abra|abrir|bota|bote|poe|põe|solta|ouvir)\b(\s+(a|o|uma|minha))?(\s+(musica|música|faixa|som|playlist))?(\s+(de|do|da))?\s*/i, '')
+          .replace(/^(o|a|no|na)\s*$/i, '')
           .replace(/[.!?]+$/g, '')
           .trim();
-        spLabel = query || 'Spotify';
-        spPromise = SpotifyBridge.playQuery(query, isPl);
+        if (!query) {
+          spLabel = 'Spotify';
+          spPromise = Promise.resolve(SpotifyBridge.openApp());
+        } else {
+          spLabel = query;
+          spPromise = SpotifyBridge.playQuery(query, isPl);
+        }
       }
       spPromise.then(res => {
         const msg = (res && res.message) ? res.message : 'Acionei o Spotify.';
         const url = (res && res.url) ? res.url : (spLabel ? `https://open.spotify.com/search/${encodeURIComponent(spLabel)}` : 'https://open.spotify.com');
         const title = (res && res.title) ? res.title : spLabel;
+        const isNativeScheme = /^spotify:/i.test(url);
+        const linkAttrs = isNativeScheme ? `href="${this._escapeHtml(url)}"` : `href="${this._escapeHtml(url)}" target="_blank" rel="noopener noreferrer"`;
         const btnHtml = (res && res.mode === 'api')
-          ? `<div class="haven-ai-action-chip" style="margin-top:8px;border-color:rgba(29,185,84,0.45);color:#4ade80;">▶ Tocando no Spotify: <strong>${this._escapeHtml(title)}</strong></div>`
-          : `<div style="margin-top:8px;"><a href="${this._escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="haven-ai-action-chip" style="display:inline-flex;align-items:center;gap:8px;padding:9px 14px;background:rgba(29,185,84,0.2);border:1px solid rgba(29,185,84,0.55);color:#4ade80;text-decoration:none;font-weight:700;border-radius:12px;">▶ Abrir "${this._escapeHtml(title)}" no Spotify ↗</a></div>`;
+          ? `<div class="haven-ai-action-chip" style="margin-top:8px;border-color:rgba(29,185,84,0.45);color:#4ade80;">▶ Tocando no Spotify${res.deviceName ? ` (${this._escapeHtml(res.deviceName)})` : ''}: <strong>${this._escapeHtml(title)}</strong></div>`
+          : `<div style="margin-top:8px;"><a ${linkAttrs} class="haven-ai-action-chip" style="display:inline-flex;align-items:center;gap:8px;padding:10px 15px;background:rgba(29,185,84,0.22);border:1px solid rgba(29,185,84,0.6);color:#4ade80;text-decoration:none;font-weight:700;border-radius:12px;">▶ Abrir "${this._escapeHtml(title)}" no Spotify ↗</a></div>`;
         finish(`${this._escapeHtml(msg)}${btnHtml}`, 'local');
       }).catch(() => finish('Não consegui falar com o Spotify agora.', 'local'));
       return;

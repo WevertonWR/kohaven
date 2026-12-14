@@ -224,6 +224,28 @@ const SpotifyBridge = {
     }
   },
 
+  // ---- Abrir o app do Spotify diretamente (sem buscar música) ----
+  openApp() {
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+    const webUrl = 'https://open.spotify.com';
+    const appUrl = 'spotify:';
+    let win = null;
+    if (!isMobile) {
+      try { win = window.open(webUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
+    }
+    return {
+      ok: true,
+      mode: 'open_app',
+      blocked: isMobile || !win,
+      url: isMobile ? appUrl : webUrl,
+      webUrl,
+      title: 'Spotify',
+      message: isMobile
+        ? 'No iPhone a Apple exige 1 toque para abrir outro app — toque no botão verde abaixo para abrir o Spotify direto.'
+        : 'Abri o Spotify.'
+    };
+  },
+
   // ---- Fallback direto (funciona sem OAuth e quando Spotify está fechado no aparelho) ----
   openDirect(query) {
     const q = String(query || '').trim();
@@ -302,55 +324,75 @@ const SpotifyBridge = {
       ? { uris: [chosen.item.uri] }
       : { context_uri: chosen.item.uri };
 
-    let playRes = await this._api('/me/player/play', {
-      method: 'PUT',
-      body: JSON.stringify(body)
-    });
-
-    // Se 404 (nenhum dispositivo ativo selecionado), busca dispositivos disponíveis e ativa automaticamente
-    let availableDevices = [];
-    if (!playRes.ok && playRes.status === 404) {
-      const devRes = await this._api('/me/player/devices');
-      availableDevices = (devRes.ok && devRes.data && Array.isArray(devRes.data.devices))
-        ? devRes.data.devices.filter(d => d && d.id && !d.is_restricted)
-        : [];
-      const targetDev = availableDevices.find(d => d.is_active)
-        || availableDevices.find(d => /smartphone|iphone|android/i.test(String(d.type || d.name || '')))
-        || availableDevices[0];
-      if (targetDev && targetDev.id) {
-        // Transfere playback para o aparelho escolhido e inicia a música
-        await this._api('/me/player', {
-          method: 'PUT',
-          body: JSON.stringify({ device_ids: [targetDev.id], play: false })
-        }).catch(() => {});
-        playRes = await this._api(`/me/player/play?device_id=${encodeURIComponent(targetDev.id)}`, {
-          method: 'PUT',
-          body: JSON.stringify(body)
-        });
-      }
-    }
-
     const title = chosen.kind === 'track'
       ? `${chosen.item.name} — ${chosen.item.artists?.[0]?.name || ''}`.trim()
       : chosen.item.name;
-
     const webUrl = chosen.item.external_urls?.spotify || `https://open.spotify.com/search/${encodeURIComponent(q)}`;
     const appUrl = chosen.item.uri || webUrl;
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
 
-    if (playRes.ok) {
-      return { ok: true, mode: 'api', title, url: isMobile ? appUrl : webUrl, webUrl, message: `Tocando ${title} no Spotify.` };
+    // Busca dispositivos disponíveis para escolher o aparelho certo (celular no mobile, PC no desktop)
+    const devRes = await this._api('/me/player/devices');
+    const availableDevices = (devRes.ok && devRes.data && Array.isArray(devRes.data.devices))
+      ? devRes.data.devices.filter(d => d && d.id && !d.is_restricted)
+      : [];
+    const mobileDev = availableDevices.find(d => /smartphone|iphone|android|mobile/i.test(String(d.type || d.name || '')));
+    const activeDev = availableDevices.find(d => d.is_active);
+
+    // No celular: só dá play silencioso pela API se o próprio celular estiver ativo no Spotify Connect.
+    // Se só o PC/Web Player estiver aberto, avisa e dá o botão nativo spotify:track:... para abrir no celular!
+    if (isMobile && !mobileDev) {
+      const otherNames = availableDevices.map(d => d.name).join(', ');
+      const msg = otherNames
+        ? `Encontrei ${title}! Mas o Spotify do seu celular está fechado (só aparece ativo: ${otherNames}). Toque no botão verde abaixo para abrir direto no app do Spotify no celular.`
+        : `Encontrei ${title}! Como o Spotify está fechado no celular, toque no botão verde abaixo para abrir direto na música.`;
+      return { ok: true, mode: 'fallback', blocked: true, url: appUrl, webUrl, title, message: msg };
     }
 
-    // Sem dispositivo aberto no iPhone (404) ou erro de permissão → botão clicável com deep link nativo direto na música
+    const targetDev = isMobile ? mobileDev : (activeDev || availableDevices[0]);
+    let playRes;
+    if (targetDev && targetDev.id) {
+      if (!targetDev.is_active) {
+        await this._api('/me/player', {
+          method: 'PUT',
+          body: JSON.stringify({ device_ids: [targetDev.id], play: false })
+        }).catch(() => {});
+      }
+      playRes = await this._api(`/me/player/play?device_id=${encodeURIComponent(targetDev.id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(body)
+      });
+    } else {
+      playRes = await this._api('/me/player/play', {
+        method: 'PUT',
+        body: JSON.stringify(body)
+      });
+    }
+
+    if (playRes.ok) {
+      const devLabel = targetDev && targetDev.name ? ` (${targetDev.name})` : '';
+      return {
+        ok: true,
+        mode: 'api',
+        title,
+        deviceName: targetDev?.name || '',
+        url: isMobile ? appUrl : webUrl,
+        webUrl,
+        message: `Tocando ${title} no Spotify${devLabel}.`
+      };
+    }
+
+    // Erro de permissão ou aparelho inativo → botão clicável com deep link nativo direto na música
     let win = null;
-    try { win = window.open(webUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
+    if (!isMobile) {
+      try { win = window.open(webUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
+    }
     const reason = playRes.status === 404
-      ? `Encontrei ${title}, mas o Spotify não detectou nenhum aparelho ativo agora (abra o Spotify no celular ou PC para tocar sozinho). Toque no botão verde abaixo para abrir direto na música.`
+      ? `Encontrei ${title}, mas o Spotify não detectou nenhum aparelho ativo agora. Toque no botão verde abaixo para abrir direto na música.`
       : (playRes.status === 401
         ? `Sua sessão do Spotify expirou — reconecte em Menu → Spotify. Enquanto isso, toque abaixo para abrir ${title}.`
         : `Encontrei ${title} (Spotify respondeu erro ${playRes.status}${playRes.error ? ': ' + playRes.error : ''}). Toque no botão verde abaixo para abrir.`);
-    return { ok: true, mode: 'fallback', blocked: !win, url: isMobile ? appUrl : webUrl, webUrl, title, message: reason };
+    return { ok: true, mode: 'fallback', blocked: isMobile || !win, url: isMobile ? appUrl : webUrl, webUrl, title, message: reason };
   },
 
   async pause() {
