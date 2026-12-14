@@ -1125,6 +1125,9 @@ const Store = {
         provider: 'auto',
         geminiVoice: 'Charon',
         geminiVoiceKey: '',
+        azureKey: '',
+        azureRegion: 'brazilsouth',
+        azureVoice: 'pt-BR-AntonioNeural',
         elevenLabsKey: '',
         elevenLabsVoiceId: 'pNInz6obpgDQGcFmaJgB',
         elevenLabsVoices: [],
@@ -1179,7 +1182,7 @@ const Store = {
       const val = Store._get(key);
       if (val !== null) {
         if (key === 'haven_voice_config' && typeof val === 'object') {
-          const { elevenLabsKey, geminiVoiceKey, ...safeVoice } = val;
+          const { azureKey, elevenLabsKey, geminiVoiceKey, ...safeVoice } = val;
           data[key] = safeVoice;
         } else {
           data[key] = val;
