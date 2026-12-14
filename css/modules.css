@@ -7275,7 +7275,7 @@
   color: var(--medal-accent);
 }
 
-/* Fullscreen Cinematic Medal Reveal (v6.73 — Zero Box, Zero Black Square) */
+/* Fullscreen Cinematic Medal Reveal (v6.75 — 10 Distinct AAA Stages, Zero Blur Bug) */
 .kh-cine-overlay {
   position: fixed;
   inset: 0;
@@ -7284,12 +7284,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 56px 24px;
+  padding: 52px 24px;
   overflow: hidden;
   opacity: 0;
-  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .kh-cine-overlay.active { opacity: 1; }
+
 .kh-cine-canvas {
   position: fixed;
   inset: 0;
@@ -7298,13 +7299,65 @@
   pointer-events: none;
   z-index: 2;
 }
-.kh-cine-vignette {
+
+.kh-cine-backdrop {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 1;
-  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--medal-accent) 18%, transparent) 0%, rgba(3, 3, 7, 0.75) 54%, #020205 100%);
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--medal-accent) 18%, transparent) 0%, rgba(3, 3, 7, 0.82) 56%, #020205 100%);
 }
+
+/* Distinct Per-Tier Atmosphere Backdrops */
+.kh-anim-forge .kh-cine-backdrop {
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 100%, rgba(234, 88, 12, 0.34) 0%, rgba(154, 52, 18, 0.12) 45%, transparent 75%),
+    radial-gradient(circle at 50% 42%, rgba(224, 145, 69, 0.16) 0%, #050304 65%);
+}
+.kh-anim-slash .kh-cine-backdrop {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 6px),
+    radial-gradient(circle at 50% 40%, rgba(203, 213, 225, 0.16) 0%, #05070c 64%);
+}
+.kh-anim-prism .kh-cine-backdrop {
+  background:
+    conic-gradient(from 210deg at 50% 40%, rgba(56, 189, 248, 0.16), transparent 22%, rgba(29, 78, 216, 0.14) 50%, transparent 72%, rgba(56, 189, 248, 0.16)),
+    radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.14) 0%, #020612 68%);
+}
+.kh-anim-vault .kh-cine-backdrop {
+  background:
+    linear-gradient(90deg, transparent 12%, rgba(16, 185, 129, 0.07) 14%, transparent 16%, transparent 32%, rgba(52, 211, 153, 0.08) 34%, transparent 36%, transparent 64%, rgba(52, 211, 153, 0.08) 66%, transparent 68%, transparent 84%, rgba(16, 185, 129, 0.07) 86%, transparent 88%),
+    radial-gradient(ellipse 70% 55% at 50% 45%, rgba(16, 185, 129, 0.2) 0%, #020a07 70%);
+}
+.kh-anim-crown-drop .kh-cine-backdrop {
+  background:
+    conic-gradient(from 160deg at 50% -10%, transparent 0deg, rgba(251, 191, 36, 0.28) 18deg, rgba(254, 249, 195, 0.18) 24deg, rgba(251, 191, 36, 0.28) 30deg, transparent 48deg),
+    radial-gradient(circle at 50% 42%, rgba(234, 179, 8, 0.18) 0%, #080602 68%);
+}
+.kh-anim-vortex .kh-cine-backdrop {
+  background:
+    radial-gradient(circle at 50% 40%, rgba(168, 85, 247, 0.26) 0%, rgba(88, 28, 135, 0.18) 34%, #06020d 72%);
+}
+.kh-anim-inferno .kh-cine-backdrop {
+  background:
+    radial-gradient(ellipse 95% 50% at 50% 105%, rgba(244, 63, 94, 0.42) 0%, rgba(136, 19, 55, 0.22) 44%, transparent 76%),
+    radial-gradient(circle at 50% 42%, rgba(251, 113, 133, 0.18) 0%, #090204 66%);
+}
+.kh-anim-orbital .kh-cine-backdrop {
+  background:
+    radial-gradient(circle at 50% 40%, rgba(125, 211, 252, 0.22) 0%, rgba(30, 41, 59, 0.25) 38%, #02050c 74%);
+}
+.kh-anim-eclipse .kh-cine-backdrop {
+  background:
+    radial-gradient(circle at 50% 40%, rgba(245, 158, 11, 0.28) 0%, rgba(120, 53, 15, 0.14) 36%, #030303 68%);
+}
+.kh-anim-apex .kh-cine-backdrop {
+  background:
+    linear-gradient(125deg, rgba(253, 224, 71, 0.14) 0%, transparent 32%, rgba(192, 132, 252, 0.16) 52%, transparent 72%, rgba(6, 182, 212, 0.14) 100%),
+    radial-gradient(circle at 50% 38%, rgba(253, 224, 71, 0.24) 0%, rgba(192, 132, 252, 0.14) 35%, #04020a 72%);
+}
+
+/* Cinema Letterbox Bars */
 .kh-cine-letterbox {
   position: fixed;
   left: 0;
@@ -7312,62 +7365,13 @@
   height: 0;
   background: #000000;
   z-index: 6;
-  transition: height 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: height 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .kh-cine-letterbox.top { top: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .kh-cine-letterbox.bottom { bottom: 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
-.kh-cine-overlay.active .kh-cine-letterbox { height: 34px; }
+.kh-cine-overlay.active .kh-cine-letterbox { height: 28px; }
 
-/* Act I: Horizontal Anamorphic Lens Flare */
-.kh-cine-flare {
-  position: fixed;
-  left: 50%;
-  top: 40%;
-  width: 110vw;
-  height: 2px;
-  transform: translate(-50%, -50%) scaleX(0);
-  background: linear-gradient(90deg, transparent 0%, var(--medal-accent) 35%, #ffffff 50%, var(--medal-accent) 65%, transparent 100%);
-  box-shadow: 0 0 28px 6px color-mix(in srgb, var(--medal-accent) 70%, transparent);
-  z-index: 3;
-  pointer-events: none;
-  opacity: 0;
-}
-.kh-cine-overlay.active .kh-cine-flare {
-  animation: kh-cine-flare-anim 1.35s cubic-bezier(0.16, 1, 0.3, 1) 0.1s forwards;
-}
-@keyframes kh-cine-flare-anim {
-  0% { transform: translate(-50%, -50%) scaleX(0); opacity: 0; }
-  28% { transform: translate(-50%, -50%) scaleX(1); opacity: 1; }
-  100% { transform: translate(-50%, -50%) scaleX(1.15); opacity: 0; }
-}
-
-/* Act II: Expanding Impact Shockwaves */
-.kh-cine-shockwave {
-  position: fixed;
-  left: 50%;
-  top: 40%;
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--medal-accent) 80%, #ffffff);
-  transform: translate(-50%, -50%) scale(0.3);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 3;
-}
-.kh-cine-overlay.active .kh-cine-shockwave.s1 {
-  animation: kh-cine-wave 1.3s cubic-bezier(0.16, 1, 0.3, 1) 0.36s forwards;
-}
-.kh-cine-overlay.active .kh-cine-shockwave.s2 {
-  border-width: 1px;
-  animation: kh-cine-wave 1.55s cubic-bezier(0.16, 1, 0.3, 1) 0.52s forwards;
-}
-@keyframes kh-cine-wave {
-  0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.9; }
-  100% { transform: translate(-50%, -50%) scale(4.8); opacity: 0; }
-}
-
-/* Main Floating Cinema Content (NO BOX!) */
+/* Main Floating Cinema Content */
 .kh-cine-content {
   position: relative;
   z-index: 4;
@@ -7378,70 +7382,386 @@
   align-items: center;
   text-align: center;
 }
-.kh-cine-kicker {
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.34em;
-  color: var(--medal-c1);
-  opacity: 0;
-  transform: translateY(-10px);
+.kh-anim-forge.active .kh-cine-content {
+  animation: kh-forge-shake 0.42s ease 0.42s both;
 }
-.kh-cine-overlay.active .kh-cine-kicker {
-  animation: kh-cine-kicker-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.72s forwards;
-}
-@keyframes kh-cine-kicker-in {
-  0% { opacity: 0; letter-spacing: 0.48em; transform: translateY(-10px); }
-  100% { opacity: 0.92; letter-spacing: 0.22em; transform: translateY(0); }
+@keyframes kh-forge-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 4px); }
+  45% { transform: translate(4px, -3px); }
+  70% { transform: translate(-2px, 2px); }
 }
 
-/* 3D Medal Stage (Radial-feathered mask — ZERO black square!) */
+/* Hero Congratulatory Header */
+.kh-cine-congrats-hero {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(1.35rem, 3.4vw, 2.05rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  background: linear-gradient(180deg, #ffffff 10%, var(--medal-c1) 65%, var(--medal-accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0;
+  transform: translateY(-14px) scale(0.96);
+  will-change: transform, opacity;
+}
+.kh-cine-overlay.active .kh-cine-congrats-hero {
+  animation: kh-cine-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.52s forwards;
+}
+
+.kh-cine-kicker {
+  font-family: 'Exo 2', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  color: #a1a1aa;
+  margin-top: 4px;
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.kh-cine-overlay.active .kh-cine-kicker {
+  animation: kh-cine-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.66s forwards;
+}
+
+/* 3D Medal Stage Container */
 .kh-cine-emblem-stage {
   position: relative;
-  width: 270px;
-  height: 270px;
+  width: 280px;
+  height: 280px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 14px 0 8px;
+  margin: 12px 0 8px;
   perspective: 1100px;
 }
+
 .kh-cine-aura {
   position: absolute;
-  inset: 10px;
+  inset: 14px;
   border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--medal-accent) 44%, transparent) 0%, color-mix(in srgb, var(--medal-accent) 12%, transparent) 48%, transparent 72%);
   opacity: 0;
   pointer-events: none;
 }
 .kh-cine-overlay.active .kh-cine-aura {
-  animation: kh-cine-aura-in 1.2s ease 0.35s forwards, kh-cine-aura-breathe 4s ease-in-out 1.55s infinite;
+  animation: kh-cine-aura-in 1.1s ease 0.3s forwards, kh-cine-aura-breathe 4s ease-in-out 1.4s infinite;
 }
 @keyframes kh-cine-aura-in {
   from { opacity: 0; transform: scale(0.5); }
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes kh-cine-aura-breathe {
-  0%, 100% { transform: scale(1); opacity: 0.9; }
+  0%, 100% { transform: scale(1); opacity: 0.88; }
   50% { transform: scale(1.12); opacity: 1; }
 }
 
-.kh-cine-orbit {
+/* ============================================================
+   10 UNIQUE STAGE ARCHITECTURE FRAMES (SVG / CSS — NOT COPIES!)
+   ============================================================ */
+.kh-stage-fx {
   position: absolute;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--medal-accent) 28%, transparent);
+  inset: -16px;
   pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kh-stage-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* 100h FORGE: Molten Anvil Floor Bar + Heat Shock */
+.kh-fx-forge-bar {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  width: 240px;
+  height: 3px;
+  transform: translateX(-50%) scaleX(0);
+  background: linear-gradient(90deg, transparent, #f97316, #fff7ed, #f97316, transparent);
+  box-shadow: 0 0 22px 4px rgba(249, 115, 22, 0.75);
   opacity: 0;
 }
-.kh-cine-orbit.o1 { inset: 14px; border-style: dashed; }
-.kh-cine-orbit.o2 { inset: -4px; border-color: color-mix(in srgb, var(--medal-c1) 18%, transparent); }
-.kh-cine-overlay.active .kh-cine-orbit.o1 {
-  animation: kh-cine-fade-in 0.8s ease 0.6s forwards, kh-celeb-spin 22s linear infinite;
+.kh-anim-forge.active .kh-fx-forge-bar {
+  animation: kh-forge-bar-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.4s forwards;
 }
-.kh-cine-overlay.active .kh-cine-orbit.o2 {
-  animation: kh-cine-fade-in 0.8s ease 0.75s forwards, kh-celeb-spin 34s linear reverse infinite;
+@keyframes kh-forge-bar-in {
+  0% { transform: translateX(-50%) scaleX(0); opacity: 0; }
+  35% { transform: translateX(-50%) scaleX(1.15); opacity: 1; }
+  100% { transform: translateX(-50%) scaleX(0.88); opacity: 0.65; }
+}
+
+/* 200h SLASH: Tactical HUD Brackets + Twin Diagonal Blades */
+.kh-fx-hud-bracket {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-color: rgba(226, 232, 240, 0.85);
+  border-style: solid;
+  border-width: 0;
+  opacity: 0;
+}
+.kh-fx-hud-bracket.tl { top: 22px; left: 22px; border-top-width: 2.5px; border-left-width: 2.5px; transform: translate(-26px, -26px); }
+.kh-fx-hud-bracket.tr { top: 22px; right: 22px; border-top-width: 2.5px; border-right-width: 2.5px; transform: translate(26px, -26px); }
+.kh-fx-hud-bracket.bl { bottom: 22px; left: 22px; border-bottom-width: 2.5px; border-left-width: 2.5px; transform: translate(-26px, 26px); }
+.kh-fx-hud-bracket.br { bottom: 22px; right: 22px; border-bottom-width: 2.5px; border-right-width: 2.5px; transform: translate(26px, 26px); }
+.kh-anim-slash.active .kh-fx-hud-bracket {
+  animation: kh-hud-lock 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.32s forwards;
+}
+@keyframes kh-hud-lock {
+  to { opacity: 0.9; transform: translate(0, 0); }
+}
+.kh-fx-blade {
+  position: fixed;
+  left: 50%;
+  top: 40%;
+  width: 130vw;
+  height: 3px;
+  background: linear-gradient(90deg, transparent 5%, #94a3b8 32%, #ffffff 50%, #94a3b8 68%, transparent 95%);
+  box-shadow: 0 0 24px 4px rgba(226, 232, 240, 0.65);
+  opacity: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.kh-anim-slash.active .kh-fx-blade.b1 { animation: kh-blade-cut-1 0.82s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards; }
+.kh-anim-slash.active .kh-fx-blade.b2 { animation: kh-blade-cut-2 0.82s cubic-bezier(0.16, 1, 0.3, 1) 0.22s forwards; }
+@keyframes kh-blade-cut-1 {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-28deg) scaleX(0); }
+  30% { opacity: 1; transform: translate(-50%, -50%) rotate(-28deg) scaleX(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(-28deg) scaleX(1.1); }
+}
+@keyframes kh-blade-cut-2 {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(28deg) scaleX(0); }
+  30% { opacity: 1; transform: translate(-50%, -50%) rotate(28deg) scaleX(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(28deg) scaleX(1.1); }
+}
+
+/* 300h PRISM: Faceted Rotating Hexagonal Crystal */
+.kh-fx-hex-outer {
+  transform-origin: 150px 150px;
+  opacity: 0;
+}
+.kh-fx-hex-inner {
+  transform-origin: 150px 150px;
+  opacity: 0;
+}
+.kh-anim-prism.active .kh-fx-hex-outer {
+  animation: kh-cine-fade-in 0.7s ease 0.35s forwards, kh-celeb-spin 28s linear infinite;
+}
+.kh-anim-prism.active .kh-fx-hex-inner {
+  animation: kh-cine-fade-in 0.7s ease 0.48s forwards, kh-celeb-spin 18s linear reverse infinite;
+}
+
+/* 400h VAULT: Precision Emerald Lock Dial */
+.kh-fx-vault-ring {
+  transform-origin: 150px 150px;
+  opacity: 0;
+}
+.kh-anim-vault.active .kh-fx-vault-ring {
+  animation: kh-vault-dial 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.25s forwards;
+}
+@keyframes kh-vault-dial {
+  0% { opacity: 0; transform: rotate(-90deg) scale(0.75); }
+  65% { opacity: 0.95; transform: rotate(10deg) scale(1.03); }
+  100% { opacity: 0.82; transform: rotate(0deg) scale(1); }
+}
+
+/* 500h CROWN-DROP: Royal Golden Sunburst Rays */
+.kh-fx-sunburst {
+  position: absolute;
+  inset: -42px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(251, 191, 36, 0.22) 0deg 8deg, transparent 8deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, #000 32%, transparent 72%);
+  mask-image: radial-gradient(circle, #000 32%, transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+}
+.kh-anim-crown-drop.active .kh-fx-sunburst {
+  animation: kh-cine-fade-in 0.9s ease 0.38s forwards, kh-celeb-spin 36s linear infinite;
+}
+
+/* 600h VORTEX: Arcane Runic Segmented Arcs */
+.kh-fx-arc-1, .kh-fx-arc-2 {
+  transform-origin: 150px 150px;
+  opacity: 0;
+}
+.kh-anim-vortex.active .kh-fx-arc-1 {
+  animation: kh-cine-fade-in 0.6s ease 0.28s forwards, kh-celeb-spin 12s linear infinite;
+}
+.kh-anim-vortex.active .kh-fx-arc-2 {
+  animation: kh-cine-fade-in 0.6s ease 0.38s forwards, kh-celeb-spin 19s linear reverse infinite;
+}
+
+/* 700h INFERNO: Twin Phoenix Flame Wings */
+.kh-fx-wing {
+  position: absolute;
+  top: 50%;
+  width: 110px;
+  height: 170px;
+  opacity: 0;
+  pointer-events: none;
+}
+.kh-fx-wing.left {
+  left: -34px;
+  transform: translateY(-50%) scaleX(0.4) rotate(-18deg);
+  background: radial-gradient(ellipse at 90% 50%, rgba(244, 63, 94, 0.55), rgba(251, 113, 133, 0.16) 52%, transparent 74%);
+  border-radius: 80% 20% 60% 40%;
+}
+.kh-fx-wing.right {
+  right: -34px;
+  transform: translateY(-50%) scaleX(0.4) rotate(18deg);
+  background: radial-gradient(ellipse at 10% 50%, rgba(244, 63, 94, 0.55), rgba(251, 113, 133, 0.16) 52%, transparent 74%);
+  border-radius: 20% 80% 40% 60%;
+}
+.kh-anim-inferno.active .kh-fx-wing.left { animation: kh-wing-l 1s cubic-bezier(0.16, 1, 0.3, 1) 0.32s forwards; }
+.kh-anim-inferno.active .kh-fx-wing.right { animation: kh-wing-r 1s cubic-bezier(0.16, 1, 0.3, 1) 0.32s forwards; }
+@keyframes kh-wing-l {
+  to { opacity: 0.9; transform: translateY(-50%) scaleX(1) rotate(-8deg); }
+}
+@keyframes kh-wing-r {
+  to { opacity: 0.9; transform: translateY(-50%) scaleX(1) rotate(8deg); }
+}
+
+/* 800h ORBITAL: 3D Tilted Elliptical Armillary Rings */
+.kh-fx-orrery-ring {
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(125, 211, 252, 0.55);
+  box-shadow: 0 0 18px rgba(125, 211, 252, 0.25);
+  opacity: 0;
+}
+.kh-anim-orbital.active .kh-fx-orrery-ring.r1 {
+  animation: kh-orrery-1 0.9s ease 0.3s forwards, kh-orrery-spin-1 14s linear 1.2s infinite;
+}
+.kh-anim-orbital.active .kh-fx-orrery-ring.r2 {
+  inset: -24px;
+  border-color: rgba(255, 255, 255, 0.32);
+  animation: kh-orrery-2 0.9s ease 0.42s forwards, kh-orrery-spin-2 20s linear 1.3s infinite;
+}
+@keyframes kh-orrery-1 {
+  from { opacity: 0; transform: rotateX(70deg) rotateY(-25deg) scale(0.5); }
+  to { opacity: 0.92; transform: rotateX(70deg) rotateY(-25deg) scale(1); }
+}
+@keyframes kh-orrery-2 {
+  from { opacity: 0; transform: rotateX(68deg) rotateY(32deg) scale(0.5); }
+  to { opacity: 0.72; transform: rotateX(68deg) rotateY(32deg) scale(1); }
+}
+@keyframes kh-orrery-spin-1 {
+  from { transform: rotateX(70deg) rotateY(-25deg) rotateZ(0deg); }
+  to { transform: rotateX(70deg) rotateY(-25deg) rotateZ(360deg); }
+}
+@keyframes kh-orrery-spin-2 {
+  from { transform: rotateX(68deg) rotateY(32deg) rotateZ(360deg); }
+  to { transform: rotateX(68deg) rotateY(32deg) rotateZ(0deg); }
+}
+
+/* 900h ECLIPSE: Blazing Solar Corona Ring + Dark Eclipse Veil */
+.kh-fx-corona {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 3px solid #fef08a;
+  box-shadow: 0 0 38px 10px rgba(245, 158, 11, 0.75), inset 0 0 28px 6px rgba(245, 158, 11, 0.55);
+  opacity: 0;
+  transform: scale(0.6);
+}
+.kh-anim-eclipse.active .kh-fx-corona {
+  animation: kh-corona-ignite 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.25s forwards;
+}
+@keyframes kh-corona-ignite {
+  0% { opacity: 0; transform: scale(0.55); }
+  50% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0.88; transform: scale(1); }
+}
+.kh-fx-eclipse-flare {
+  position: fixed;
+  left: 50%;
+  top: 40%;
+  width: 115vw;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #f59e0b 32%, #ffffff 50%, #f59e0b 68%, transparent);
+  box-shadow: 0 0 26px 6px rgba(245, 158, 11, 0.72);
+  opacity: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.kh-anim-eclipse.active .kh-fx-eclipse-flare {
+  animation: kh-cine-flare-anim 1.3s cubic-bezier(0.16, 1, 0.3, 1) 0.22s forwards;
+}
+
+/* 1000h APEX: Prismatic Grandmaster Star Halo + Cathedral Beams + Triple Shockwave */
+.kh-fx-apex-star {
+  transform-origin: 150px 150px;
+  opacity: 0;
+}
+.kh-anim-apex.active .kh-fx-apex-star {
+  animation: kh-cine-fade-in 0.8s ease 0.32s forwards, kh-celeb-spin 30s linear infinite;
+}
+.kh-fx-cathedral-beam {
+  position: fixed;
+  top: -10%;
+  left: 50%;
+  width: 340px;
+  height: 120vh;
+  transform: translateX(-50%) scaleX(0);
+  background: linear-gradient(90deg, transparent, rgba(253, 224, 71, 0.14) 28%, rgba(255, 255, 255, 0.22) 50%, rgba(192, 132, 252, 0.14) 72%, transparent);
+  opacity: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.kh-anim-apex.active .kh-fx-cathedral-beam {
+  animation: kh-cathedral-in 1.3s cubic-bezier(0.16, 1, 0.3, 1) 0.18s forwards;
+}
+@keyframes kh-cathedral-in {
+  0% { opacity: 0; transform: translateX(-50%) scaleX(0); }
+  40% { opacity: 1; transform: translateX(-50%) scaleX(1.1); }
+  100% { opacity: 0.55; transform: translateX(-50%) scaleX(0.95); }
+}
+
+/* Expanding Impact Shockwave (used selectively by forge, vortex, eclipse, apex) */
+.kh-cine-shockwave {
+  position: fixed;
+  left: 50%;
+  top: 40%;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--medal-accent) 82%, #ffffff);
+  transform: translate(-50%, -50%) scale(0.3);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.kh-cine-overlay.active .kh-cine-shockwave.s1 {
+  animation: kh-cine-wave 1.25s cubic-bezier(0.16, 1, 0.3, 1) 0.34s forwards;
+}
+.kh-cine-overlay.active .kh-cine-shockwave.s2 {
+  border-width: 1.5px;
+  border-color: #c084fc;
+  animation: kh-cine-wave 1.55s cubic-bezier(0.16, 1, 0.3, 1) 0.52s forwards;
+}
+.kh-cine-overlay.active .kh-cine-shockwave.s3 {
+  border-width: 1px;
+  border-color: #22d3ee;
+  animation: kh-cine-wave 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.68s forwards;
+}
+@keyframes kh-cine-wave {
+  0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.92; }
+  100% { transform: translate(-50%, -50%) scale(4.8); opacity: 0; }
+}
+@keyframes kh-cine-flare-anim {
+  0% { transform: translate(-50%, -50%) scaleX(0); opacity: 0; }
+  28% { transform: translate(-50%, -50%) scaleX(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scaleX(1.15); opacity: 0; }
 }
 @keyframes kh-cine-fade-in { to { opacity: 1; } }
 
+/* 3D Medal Core (Radial-feathered mask — ZERO black square!) */
 .kh-cine-medal-3d {
   position: relative;
   width: 244px;
@@ -7450,25 +7770,11 @@
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transform: scale(0.42) rotateY(-32deg) translateY(20px);
   border-radius: 50%;
   overflow: hidden;
   -webkit-mask-image: radial-gradient(circle, #000 54%, transparent 74%);
   mask-image: radial-gradient(circle, #000 54%, transparent 74%);
-}
-.kh-cine-overlay.active .kh-cine-medal-3d {
-  animation:
-    kh-cine-medal-enter 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.34s forwards,
-    kh-cine-medal-float 4.2s ease-in-out 1.45s infinite;
-}
-@keyframes kh-cine-medal-enter {
-  0% { opacity: 0; transform: scale(0.38) rotateY(-38deg) translateY(24px); filter: brightness(2.2); }
-  55% { opacity: 1; transform: scale(1.07) rotateY(8deg) translateY(-4px); filter: brightness(1.3); }
-  100% { opacity: 1; transform: scale(1) rotateY(0deg) translateY(0); filter: brightness(1.06); }
-}
-@keyframes kh-cine-medal-float {
-  0%, 100% { transform: translateY(0) rotateY(-4deg); }
-  50% { transform: translateY(-8px) rotateY(4deg); }
+  will-change: transform, opacity;
 }
 .kh-cine-medal-img {
   width: 100%;
@@ -7482,66 +7788,159 @@
 .kh-cine-sheen {
   position: absolute;
   inset: -40%;
-  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.42) 50%, transparent 60%);
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.45) 50%, transparent 60%);
   transform: translateX(-120%);
   pointer-events: none;
 }
 .kh-cine-overlay.active .kh-cine-sheen {
-  animation: kh-cine-sheen-pass 1.1s ease 1.05s forwards;
+  animation: kh-cine-sheen-pass 1.05s ease 0.98s forwards;
 }
-@keyframes kh-cine-sheen-pass {
-  to { transform: translateX(120%); }
+@keyframes kh-cine-sheen-pass { to { transform: translateX(120%); } }
+@keyframes kh-cine-medal-float {
+  0%, 100% { transform: translateY(0) rotateY(-4deg); }
+  50% { transform: translateY(-7px) rotateY(4deg); }
 }
 
-/* Act III: Editorial Typography Reveal */
-.kh-cine-tier-line {
-  display: flex;
-  align-items: center;
+/* 10 Distinct Tier Medal Entrances (GPU transform + opacity ONLY) */
+.kh-anim-forge.active .kh-cine-medal-3d { animation: kh-ent-forge 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.15s infinite; }
+@keyframes kh-ent-forge {
+  0% { opacity: 0; transform: translateY(-135px) scale(1.42); }
+  60% { opacity: 1; transform: translateY(8px) scale(0.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.kh-anim-slash.active .kh-cine-medal-3d { animation: kh-ent-slash 0.72s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.1s infinite; }
+@keyframes kh-ent-slash {
+  0% { opacity: 0; transform: translateX(-120px) skewX(-16deg) scale(0.72); }
+  65% { opacity: 1; transform: translateX(8px) skewX(3deg) scale(1.04); }
+  100% { opacity: 1; transform: translateX(0) skewX(0) scale(1); }
+}
+
+.kh-anim-prism.active .kh-cine-medal-3d { animation: kh-ent-prism 0.88s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.2s infinite; }
+@keyframes kh-ent-prism {
+  0% { opacity: 0; transform: scale(0.16) rotateZ(-45deg); }
+  65% { opacity: 1; transform: scale(1.08) rotateZ(5deg); }
+  100% { opacity: 1; transform: scale(1) rotateZ(0); }
+}
+
+.kh-anim-vault.active .kh-cine-medal-3d { animation: kh-ent-vault 0.92s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.25s infinite; }
+@keyframes kh-ent-vault {
+  0% { opacity: 0; transform: rotateY(90deg) scale(0.72); }
+  70% { opacity: 1; transform: rotateY(-12deg) scale(1.05); }
+  100% { opacity: 1; transform: rotateY(0deg) scale(1); }
+}
+
+.kh-anim-crown-drop.active .kh-cine-medal-3d { animation: kh-ent-crown 0.92s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.25s infinite; }
+@keyframes kh-ent-crown {
+  0% { opacity: 0; transform: translateY(-82px) scale(0.55) rotateX(36deg); }
+  60% { opacity: 1; transform: translateY(6px) scale(1.08) rotateX(-6deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotateX(0); }
+}
+
+.kh-anim-vortex.active .kh-cine-medal-3d { animation: kh-ent-vortex 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.25s infinite; }
+@keyframes kh-ent-vortex {
+  0% { opacity: 0; transform: scale(0.2) rotateZ(210deg); }
+  72% { opacity: 1; transform: scale(1.07) rotateZ(-8deg); }
+  100% { opacity: 1; transform: scale(1) rotateZ(0); }
+}
+
+.kh-anim-inferno.active .kh-cine-medal-3d { animation: kh-ent-inferno 0.84s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.15s infinite; }
+@keyframes kh-ent-inferno {
+  0% { opacity: 0; transform: translateY(105px) scale(0.58); }
+  58% { opacity: 1; transform: translateY(-12px) scale(1.1); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.kh-anim-orbital.active .kh-cine-medal-3d { animation: kh-ent-orbital 0.92s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.25s infinite; }
+@keyframes kh-ent-orbital {
+  0% { opacity: 0; transform: scale(1.8) rotateZ(20deg); }
+  68% { opacity: 1; transform: scale(0.95) rotateZ(-3deg); }
+  100% { opacity: 1; transform: scale(1) rotateZ(0); }
+}
+
+.kh-anim-eclipse.active .kh-cine-medal-3d { animation: kh-ent-eclipse 1.0s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite; }
+@keyframes kh-ent-eclipse {
+  0% { opacity: 0; transform: scale(0.15); }
+  55% { opacity: 1; transform: scale(1.13); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.kh-anim-apex.active .kh-cine-medal-3d { animation: kh-ent-apex 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.4s infinite; }
+@keyframes kh-ent-apex {
+  0% { opacity: 0; transform: translateY(65px) scale(0.22) rotateY(-180deg); }
+  62% { opacity: 1; transform: translateY(-10px) scale(1.12) rotateY(10deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotateY(0); }
+}
+
+/* Monumental Hours Counter */
+.kh-cine-hours-monument {
+  display: inline-flex;
+  align-items: baseline;
   justify-content: center;
   gap: 10px;
-  flex-wrap: wrap;
-  opacity: 0;
-  transform: translateY(10px);
-}
-.kh-cine-overlay.active .kh-cine-tier-line {
-  animation: kh-cine-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.92s forwards;
-}
-.kh-cine-pill {
-  padding: 4px 12px;
+  margin-top: 2px;
+  padding: 6px 22px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--medal-accent) 18%, rgba(255, 255, 255, 0.04));
-  border: 1px solid color-mix(in srgb, var(--medal-accent) 50%, transparent);
-  color: var(--medal-c1);
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--medal-accent) 16%, rgba(16, 16, 26, 0.85)), rgba(10, 10, 16, 0.92));
+  border: 1px solid color-mix(in srgb, var(--medal-accent) 55%, transparent);
+  box-shadow: 0 0 32px color-mix(in srgb, var(--medal-accent) 24%, transparent);
+  opacity: 0;
+  transform: scale(0.86) translateY(10px);
+  will-change: transform, opacity;
 }
+.kh-cine-overlay.active .kh-cine-hours-monument {
+  animation: kh-cine-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.78s forwards;
+}
+.kh-cine-hours-num {
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(2.1rem, 5.6vw, 3.2rem);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 15%, var(--medal-c1) 60%, var(--medal-accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.kh-cine-hours-unit {
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(0.85rem, 2vw, 1.05rem);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--medal-c1);
+}
+
+/* Crisp Editorial Trophy Title (Cinzel — ZERO blur!) */
+.kh-cine-title {
+  font-family: 'Cinzel', Georgia, serif;
+  margin: 12px 0 4px;
+  font-size: clamp(1.85rem, 4.8vw, 2.95rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.08;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #ffffff 12%, var(--medal-c1) 62%, var(--medal-accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: none;
+  opacity: 0;
+  transform: translateY(14px) scale(0.95);
+  will-change: transform, opacity;
+}
+.kh-cine-overlay.active .kh-cine-title {
+  animation: kh-cine-rise 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.9s forwards;
+}
+
 .kh-cine-reason {
   font-size: 0.8rem;
   font-weight: 600;
   color: #cbd5e1;
-}
-
-.kh-cine-title {
-  margin: 10px 0 0;
-  font-size: clamp(2rem, 5.2vw, 3.1rem);
-  font-weight: 850;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
-  background: linear-gradient(180deg, #ffffff 15%, var(--medal-c1) 68%, var(--medal-accent) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
   opacity: 0;
-  filter: blur(10px);
-  transform: translateY(16px);
+  transform: translateY(8px);
 }
-.kh-cine-overlay.active .kh-cine-title {
-  animation: kh-cine-title-in 0.85s cubic-bezier(0.16, 1, 0.3, 1) 1.05s forwards;
-}
-@keyframes kh-cine-title-in {
-  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+.kh-cine-overlay.active .kh-cine-reason {
+  animation: kh-cine-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1.02s forwards;
 }
 
 .kh-cine-divider {
@@ -7552,7 +7951,7 @@
   transform: scaleX(0);
 }
 .kh-cine-overlay.active .kh-cine-divider {
-  animation: kh-cine-div-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) 1.28s forwards;
+  animation: kh-cine-div-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 1.12s forwards;
 }
 @keyframes kh-cine-div-in { to { transform: scaleX(1); } }
 
@@ -7561,12 +7960,12 @@
   line-height: 1.62;
   color: #cbd5e1;
   max-width: 480px;
-  margin: 0 auto 24px;
+  margin: 0 auto 22px;
   opacity: 0;
   transform: translateY(12px);
 }
 .kh-cine-overlay.active .kh-cine-msg {
-  animation: kh-cine-rise 0.75s cubic-bezier(0.22, 1, 0.36, 1) 1.38s forwards;
+  animation: kh-cine-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 1.2s forwards;
 }
 
 .kh-cine-actions {
@@ -7574,7 +7973,7 @@
   transform: translateY(12px);
 }
 .kh-cine-overlay.active .kh-cine-actions {
-  animation: kh-cine-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 1.58s forwards;
+  animation: kh-cine-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1.38s forwards;
 }
 .kh-cine-cta {
   display: inline-flex;
@@ -7600,225 +7999,10 @@
 .kh-cine-cta:active { transform: scale(0.97); }
 
 @keyframes kh-cine-rise {
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes kh-celeb-spin {
   to { transform: rotate(360deg); }
-}
-/* Typography Monument + 10 Unique GPU-Composited Tier Animations (v6.74) */
-.kh-cine-congrats-hero {
-  font-family: 'Cinzel', Georgia, serif;
-  font-size: clamp(1.35rem, 3.4vw, 2.05rem);
-  font-weight: 800;
-  letter-spacing: 0.2em;
-  background: linear-gradient(180deg, #ffffff 10%, var(--medal-c1) 65%, var(--medal-accent) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  opacity: 0;
-  transform: translateY(-14px) scale(0.96);
-  will-change: transform, opacity;
-}
-.kh-cine-overlay.active .kh-cine-congrats-hero {
-  animation: kh-cine-rise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.58s forwards;
-}
-.kh-cine-kicker {
-  font-family: 'Exo 2', sans-serif;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.26em;
-  color: #a1a1aa;
-  margin-top: 4px;
-  opacity: 0;
-  transform: translateY(-6px);
-}
-.kh-cine-overlay.active .kh-cine-kicker {
-  animation: kh-cine-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.72s forwards;
-}
-
-/* Monumental Hours Counter (Orbitron engraved metallic) */
-.kh-cine-hours-monument {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 2px;
-  padding: 6px 22px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--medal-accent) 16%, rgba(16, 16, 26, 0.85)), rgba(10, 10, 16, 0.92));
-  border: 1px solid color-mix(in srgb, var(--medal-accent) 55%, transparent);
-  box-shadow: 0 0 32px color-mix(in srgb, var(--medal-accent) 24%, transparent);
-  opacity: 0;
-  transform: scale(0.86) translateY(10px);
-  will-change: transform, opacity;
-}
-.kh-cine-overlay.active .kh-cine-hours-monument {
-  animation: kh-cine-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.82s forwards;
-}
-.kh-cine-hours-num {
-  font-family: 'Orbitron', sans-serif;
-  font-size: clamp(2.1rem, 5.6vw, 3.2rem);
-  font-weight: 900;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  background: linear-gradient(180deg, #ffffff 15%, var(--medal-c1) 60%, var(--medal-accent) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.kh-cine-hours-unit {
-  font-family: 'Orbitron', sans-serif;
-  font-size: clamp(0.85rem, 2vw, 1.05rem);
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  color: var(--medal-c1);
-}
-
-/* Editorial Trophy Title (Cinzel — GPU-only transform + opacity, ZERO blur animation!) */
-.kh-cine-title {
-  font-family: 'Cinzel', Georgia, serif;
-  margin: 12px 0 4px;
-  font-size: clamp(1.85rem, 4.8vw, 2.95rem);
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  line-height: 1.08;
-  text-transform: uppercase;
-  background: linear-gradient(180deg, #ffffff 12%, var(--medal-c1) 62%, var(--medal-accent) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  opacity: 0;
-  transform: translateY(14px) scale(0.95);
-  will-change: transform, opacity;
-}
-.kh-cine-overlay.active .kh-cine-title {
-  animation: kh-cine-rise 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.96s forwards;
-}
-
-/* Diagonal Slash Beams (used by 200h Slash & 1000h Apex) */
-.kh-cine-slash {
-  position: fixed;
-  left: 50%;
-  top: 40%;
-  width: 120vw;
-  height: 2px;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 3;
-  background: linear-gradient(90deg, transparent, var(--medal-c1), #ffffff, var(--medal-accent), transparent);
-}
-.kh-cine-overlay.kh-anim-slash.active .kh-cine-slash.s-a,
-.kh-cine-overlay.kh-anim-apex.active .kh-cine-slash.s-a {
-  animation: kh-slash-a 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
-}
-.kh-cine-overlay.kh-anim-slash.active .kh-cine-slash.s-b,
-.kh-cine-overlay.kh-anim-apex.active .kh-cine-slash.s-b {
-  animation: kh-slash-b 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards;
-}
-@keyframes kh-slash-a {
-  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-24deg) scaleX(0); }
-  35% { opacity: 1; transform: translate(-50%, -50%) rotate(-24deg) scaleX(1); }
-  100% { opacity: 0; transform: translate(-50%, -50%) rotate(-24deg) scaleX(1.1); }
-}
-@keyframes kh-slash-b {
-  0% { opacity: 0; transform: translate(-50%, -50%) rotate(24deg) scaleX(0); }
-  35% { opacity: 1; transform: translate(-50%, -50%) rotate(24deg) scaleX(1); }
-  100% { opacity: 0; transform: translate(-50%, -50%) rotate(24deg) scaleX(1.1); }
-}
-.kh-cine-overlay.kh-anim-apex.active .kh-cine-shockwave.s3 {
-  border-color: #c084fc;
-  animation: kh-cine-wave 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.68s forwards;
-}
-
-/* 10 Distinct Tier Medal Entrances (GPU transform + opacity ONLY) */
-.kh-cine-overlay.kh-anim-forge.active .kh-cine-medal-3d {
-  animation: kh-ent-forge 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.2s infinite;
-}
-@keyframes kh-ent-forge {
-  0% { opacity: 0; transform: translateY(-120px) scale(1.38); }
-  62% { opacity: 1; transform: translateY(6px) scale(0.95); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.kh-cine-overlay.kh-anim-slash.active .kh-cine-medal-3d {
-  animation: kh-ent-slash 0.78s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.15s infinite;
-}
-@keyframes kh-ent-slash {
-  0% { opacity: 0; transform: translateX(-110px) skewX(-14deg) scale(0.75); }
-  65% { opacity: 1; transform: translateX(6px) skewX(3deg) scale(1.04); }
-  100% { opacity: 1; transform: translateX(0) skewX(0) scale(1); }
-}
-
-.kh-cine-overlay.kh-anim-prism.active .kh-cine-medal-3d {
-  animation: kh-ent-prism 0.92s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.25s infinite;
-}
-@keyframes kh-ent-prism {
-  0% { opacity: 0; transform: scale(0.18) rotateZ(-30deg); }
-  65% { opacity: 1; transform: scale(1.08) rotateZ(4deg); }
-  100% { opacity: 1; transform: scale(1) rotateZ(0); }
-}
-
-.kh-cine-overlay.kh-anim-vault.active .kh-cine-medal-3d {
-  animation: kh-ent-vault 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite;
-}
-@keyframes kh-ent-vault {
-  0% { opacity: 0; transform: rotateY(90deg) scale(0.72); }
-  70% { opacity: 1; transform: rotateY(-10deg) scale(1.05); }
-  100% { opacity: 1; transform: rotateY(0deg) scale(1); }
-}
-
-.kh-cine-overlay.kh-anim-crown-drop.active .kh-cine-medal-3d {
-  animation: kh-ent-crown 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite;
-}
-@keyframes kh-ent-crown {
-  0% { opacity: 0; transform: translateY(-75px) scale(0.55) rotateX(35deg); }
-  60% { opacity: 1; transform: translateY(5px) scale(1.09) rotateX(-6deg); }
-  100% { opacity: 1; transform: translateY(0) scale(1) rotateX(0); }
-}
-
-.kh-cine-overlay.kh-anim-vortex.active .kh-cine-medal-3d {
-  animation: kh-ent-vortex 1.0s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite;
-}
-@keyframes kh-ent-vortex {
-  0% { opacity: 0; transform: scale(0.25) rotateZ(180deg); }
-  72% { opacity: 1; transform: scale(1.06) rotateZ(-6deg); }
-  100% { opacity: 1; transform: scale(1) rotateZ(0); }
-}
-
-.kh-cine-overlay.kh-anim-inferno.active .kh-cine-medal-3d {
-  animation: kh-ent-inferno 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.2s infinite;
-}
-@keyframes kh-ent-inferno {
-  0% { opacity: 0; transform: translateY(95px) scale(0.6); }
-  58% { opacity: 1; transform: translateY(-10px) scale(1.1); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.kh-cine-overlay.kh-anim-orbital.active .kh-cine-medal-3d {
-  animation: kh-ent-orbital 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite;
-}
-@keyframes kh-ent-orbital {
-  0% { opacity: 0; transform: scale(1.65) rotateZ(22deg); }
-  68% { opacity: 1; transform: scale(0.96) rotateZ(-3deg); }
-  100% { opacity: 1; transform: scale(1) rotateZ(0); }
-}
-
-.kh-cine-overlay.kh-anim-eclipse.active .kh-cine-medal-3d {
-  animation: kh-ent-eclipse 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.35s infinite;
-}
-@keyframes kh-ent-eclipse {
-  0% { opacity: 0; transform: scale(0.12); }
-  55% { opacity: 1; transform: scale(1.14); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
-.kh-cine-overlay.kh-anim-apex.active .kh-cine-medal-3d {
-  animation: kh-ent-apex 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.45s infinite;
-}
-@keyframes kh-ent-apex {
-  0% { opacity: 0; transform: translateY(60px) scale(0.22) rotateY(-180deg); }
-  62% { opacity: 1; transform: translateY(-8px) scale(1.12) rotateY(10deg); }
-  100% { opacity: 1; transform: translateY(0) scale(1) rotateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -7830,7 +8014,7 @@
 }
 
 @media (max-width: 600px) {
-  .kh-cine-overlay.active .kh-cine-letterbox { height: 22px; }
-  .kh-cine-emblem-stage { width: 220px; height: 220px; }
+  .kh-cine-overlay.active .kh-cine-letterbox { height: 20px; }
+  .kh-cine-emblem-stage { width: 224px; height: 224px; }
   .kh-cine-medal-3d { width: 200px; height: 200px; }
 }

@@ -1155,12 +1155,117 @@ const TimerAwards = {
     } catch (e) {}
   },
 
+  _getStageMarkup(animMode) {
+    switch (animMode) {
+      case 'forge':
+        return {
+          global: '<div class="kh-cine-shockwave s1"></div>',
+          stage: '<div class="kh-fx-forge-bar"></div>'
+        };
+      case 'slash':
+        return {
+          global: '<div class="kh-fx-blade b1"></div><div class="kh-fx-blade b2"></div>',
+          stage: `
+            <div class="kh-stage-fx">
+              <span class="kh-fx-hud-bracket tl"></span>
+              <span class="kh-fx-hud-bracket tr"></span>
+              <span class="kh-fx-hud-bracket bl"></span>
+              <span class="kh-fx-hud-bracket br"></span>
+            </div>`
+        };
+      case 'prism':
+        return {
+          global: '',
+          stage: `
+            <div class="kh-stage-fx">
+              <svg class="kh-stage-svg" viewBox="0 0 300 300" fill="none">
+                <polygon class="kh-fx-hex-outer" points="150,12 269,81 269,219 150,288 31,219 31,81" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.6"/>
+                <polygon class="kh-fx-hex-inner" points="150,36 248,93 248,207 150,264 52,207 52,93" stroke="#e0f2fe" stroke-opacity="0.38" stroke-width="1.2" stroke-dasharray="10 6"/>
+              </svg>
+            </div>`
+        };
+      case 'vault': {
+        const ticks = Array.from({ length: 24 }, (_, i) => {
+          const ang = (i * 15 * Math.PI) / 180;
+          const r1 = i % 3 === 0 ? 124 : 132;
+          const r2 = 142;
+          return `<line x1="${(150 + Math.cos(ang) * r1).toFixed(1)}" y1="${(150 + Math.sin(ang) * r1).toFixed(1)}" x2="${(150 + Math.cos(ang) * r2).toFixed(1)}" y2="${(150 + Math.sin(ang) * r2).toFixed(1)}" stroke="#34d399" stroke-opacity="${i % 3 === 0 ? '0.8' : '0.38'}" stroke-width="${i % 3 === 0 ? '2.2' : '1.1'}"/>`;
+        }).join('');
+        return {
+          global: '',
+          stage: `
+            <div class="kh-stage-fx">
+              <svg class="kh-stage-svg" viewBox="0 0 300 300" fill="none">
+                <g class="kh-fx-vault-ring">
+                  <circle cx="150" cy="150" r="142" stroke="#10b981" stroke-opacity="0.35" stroke-width="1.4"/>
+                  ${ticks}
+                </g>
+              </svg>
+            </div>`
+        };
+      }
+      case 'crown-drop':
+        return {
+          global: '',
+          stage: '<div class="kh-fx-sunburst"></div>'
+        };
+      case 'vortex':
+        return {
+          global: '<div class="kh-cine-shockwave s1"></div>',
+          stage: `
+            <div class="kh-stage-fx">
+              <svg class="kh-stage-svg" viewBox="0 0 300 300" fill="none">
+                <circle class="kh-fx-arc-1" cx="150" cy="150" r="136" stroke="#c084fc" stroke-opacity="0.65" stroke-width="2" stroke-dasharray="62 34 18 34"/>
+                <circle class="kh-fx-arc-2" cx="150" cy="150" r="118" stroke="#f3e8ff" stroke-opacity="0.4" stroke-width="1.4" stroke-dasharray="40 50"/>
+              </svg>
+            </div>`
+        };
+      case 'inferno':
+        return {
+          global: '',
+          stage: '<div class="kh-fx-wing left"></div><div class="kh-fx-wing right"></div>'
+        };
+      case 'orbital':
+        return {
+          global: '',
+          stage: `
+            <div class="kh-stage-fx" style="perspective:800px;transform-style:preserve-3d;">
+              <div class="kh-fx-orrery-ring r1"></div>
+              <div class="kh-fx-orrery-ring r2"></div>
+            </div>`
+        };
+      case 'eclipse':
+        return {
+          global: '<div class="kh-fx-eclipse-flare"></div><div class="kh-cine-shockwave s1"></div>',
+          stage: '<div class="kh-fx-corona"></div>'
+        };
+      case 'apex':
+      default:
+        return {
+          global: `
+            <div class="kh-fx-cathedral-beam"></div>
+            <div class="kh-cine-shockwave s1"></div>
+            <div class="kh-cine-shockwave s2"></div>
+            <div class="kh-cine-shockwave s3"></div>`,
+          stage: `
+            <div class="kh-stage-fx">
+              <svg class="kh-stage-svg" viewBox="0 0 300 300" fill="none">
+                <g class="kh-fx-apex-star">
+                  <polygon points="150,4 166,118 296,150 166,182 150,296 134,182 4,150 134,118" stroke="#fde047" stroke-opacity="0.42" stroke-width="1.3" fill="rgba(253,224,71,0.04)"/>
+                  <polygon points="150,28 176,124 272,150 176,176 150,272 124,176 28,150 124,124" transform="rotate(45 150 150)" stroke="#c084fc" stroke-opacity="0.35" stroke-width="1.1"/>
+                </g>
+              </svg>
+            </div>`
+        };
+    }
+  },
+
   showCelebration(hours, categoryName = '') {
-    const existing = document.getElementById('kh-medal-celebration');
-    if (existing) existing.remove();
+    this.closeCelebration(true);
 
     const tier = this.TIERS.find(t => t.hours === Number(hours)) || this.TIERS[0];
     const animMode = tier.anim || 'forge';
+    const stageFx = this._getStageMarkup(animMode);
     const userName = (Store.settings && Store.settings.get) ? (Store.settings.get().userName || 'Campeão') : 'Campeão';
     const firstName = String(userName).trim().split(/\s+/)[0] || 'Campeão';
     const reasonText = categoryName ? `Foco em ${categoryName}` : 'Marco de Evolução no Cronômetro';
@@ -1175,15 +1280,8 @@ const TimerAwards = {
       <canvas id="kh-celeb-confetti" class="kh-cine-canvas"></canvas>
       <div class="kh-cine-letterbox top"></div>
       <div class="kh-cine-letterbox bottom"></div>
-      <div class="kh-cine-vignette"></div>
-
-      <!-- Efeitos de assinatura únicos por tier -->
-      <div class="kh-cine-flare"></div>
-      <div class="kh-cine-slash s-a"></div>
-      <div class="kh-cine-slash s-b"></div>
-      <div class="kh-cine-shockwave s1"></div>
-      <div class="kh-cine-shockwave s2"></div>
-      <div class="kh-cine-shockwave s3"></div>
+      <div class="kh-cine-backdrop"></div>
+      ${stageFx.global}
 
       <div class="kh-cine-content">
         <div class="kh-cine-congrats-hero">PARABÉNS, ${this._esc(firstName.toUpperCase())}!</div>
@@ -1191,8 +1289,7 @@ const TimerAwards = {
 
         <div class="kh-cine-emblem-stage">
           <div class="kh-cine-aura"></div>
-          <div class="kh-cine-orbit o1"></div>
-          <div class="kh-cine-orbit o2"></div>
+          ${stageFx.stage}
           <div class="kh-cine-medal-3d">
             <img src="assets/medals/medal_${tier.hours}h.jpg"
                  alt="Medalha ${tier.hours}h — ${this._esc(tier.name)}"
@@ -1201,7 +1298,6 @@ const TimerAwards = {
           </div>
         </div>
 
-        <!-- Monumento de Horas em Destaque (conta rapidamente de 0 até a marca) -->
         <div class="kh-cine-hours-monument">
           <span class="kh-cine-hours-num" id="kh-cine-hours-counter">0</span>
           <span class="kh-cine-hours-unit">HORAS</span>
@@ -1226,19 +1322,18 @@ const TimerAwards = {
     requestAnimationFrame(() => overlay.classList.add('active'));
     this._playVictoryChime(tier);
     this._animateHoursCounter(tier.hours);
-    this._launchConfettiBurst(tier);
+    this._launchSceneVFX(tier);
   },
 
   _animateHoursCounter(targetHours) {
     const el = document.getElementById('kh-cine-hours-counter');
     if (!el) return;
-    const start = performance.now() + 360;
-    const duration = 950;
+    const start = performance.now() + 340;
+    const duration = 900;
     const step = (now) => {
       if (!document.getElementById('kh-cine-hours-counter')) return;
       if (now < start) { requestAnimationFrame(step); return; }
       const t = Math.min(1, (now - start) / duration);
-      // Ease out expo
       const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
       el.textContent = Math.round(eased * targetHours);
       if (t < 1) requestAnimationFrame(step);
@@ -1247,21 +1342,28 @@ const TimerAwards = {
     requestAnimationFrame(step);
   },
 
-  closeCelebration() {
+  closeCelebration(immediate = false) {
+    if (this._celebRaf) {
+      cancelAnimationFrame(this._celebRaf);
+      this._celebRaf = null;
+    }
     if (this._onEscCeleb) {
       window.removeEventListener('keydown', this._onEscCeleb);
       this._onEscCeleb = null;
     }
     const el = document.getElementById('kh-medal-celebration');
     if (el) {
+      if (immediate) { el.remove(); return; }
       el.classList.remove('active');
-      setTimeout(() => el.remove(), 320);
+      setTimeout(() => el.remove(), 300);
     }
   },
 
-  _launchConfettiBurst(tier) {
+  _launchSceneVFX(tier) {
     const canvas = document.getElementById('kh-celeb-confetti');
     if (!canvas) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
     const ctx = canvas.getContext('2d');
     const isMobile = window.innerWidth <= 768;
     const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.2 : 1.5);
@@ -1272,93 +1374,391 @@ const TimerAwards = {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const mode = tier.anim || 'forge';
-    const count = isMobile ? 26 : 46;
-    const colors = mode === 'apex'
-      ? ['#fde047', '#c084fc', '#22d3ee', '#ffffff']
-      : [tier.c1, tier.accent, '#ffffff'];
     const cx = w * 0.5;
-    const cy = h * 0.40;
-    const parts = [];
+    const cy = h * 0.39;
+    const n = isMobile ? 28 : 52;
+    const items = [];
 
-    for (let i = 0; i < count; i++) {
-      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
-      const sp = 2.2 + Math.random() * 6.2;
-      if (mode === 'vault' || mode === 'inferno') {
-        // Raios / brasas subindo com força de baixo
-        parts.push({
-          x: cx + (Math.random() - 0.5) * (isMobile ? 220 : 420),
-          y: h * (0.65 + Math.random() * 0.35),
-          vx: (Math.random() - 0.5) * 0.9,
-          vy: -(3.2 + Math.random() * 4.8),
-          r: 1.4 + Math.random() * 2.4,
-          color: colors[i % colors.length],
-          maxLife: 1900 + Math.random() * 1400
+    // 10 motores de física e geometria completamente distintos
+    if (mode === 'forge') {
+      // 100h: Faíscas incandescentes de bigorna que quicam no chão da forja
+      const floorY = h * 0.78;
+      for (let i = 0; i < n; i++) {
+        const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
+        const spd = 4 + Math.random() * 9.5;
+        items.push({
+          x: cx + (Math.random() - 0.5) * 40, y: cy + 30,
+          vx: Math.cos(ang) * spd * (Math.random() < 0.5 ? -1 : 1),
+          vy: Math.sin(ang) * spd - 2,
+          floorY, len: 6 + Math.random() * 14,
+          color: i % 3 === 0 ? '#fff7ed' : (i % 2 === 0 ? '#fb923c' : '#ea580c'),
+          maxLife: 2200 + Math.random() * 1400
         });
-      } else if (mode === 'vortex' || mode === 'orbital') {
-        // Partículas em espiral orbital convergindo e expandindo
-        parts.push({
+      }
+    } else if (mode === 'slash') {
+      // 200h: Estilhaços metálicos diagonais + linhas de telemetria HUD
+      for (let i = 0; i < n; i++) {
+        const fromLeft = i % 2 === 0;
+        items.push({
+          x: fromLeft ? -40 : w + 40,
+          y: cy + (Math.random() - 0.5) * h * 0.65,
+          vx: (fromLeft ? 1 : -1) * (10 + Math.random() * 16),
+          vy: (Math.random() - 0.5) * 3.5,
+          len: 28 + Math.random() * 64,
+          thick: 1 + Math.random() * 2,
+          color: i % 3 === 0 ? '#ffffff' : '#cbd5e1',
+          delay: Math.random() * 550,
+          maxLife: 1600 + Math.random() * 900
+        });
+      }
+    } else if (mode === 'prism') {
+      // 300h: Raios elétricos safira + fragmentos de diamante poligonais
+      for (let i = 0; i < (isMobile ? 22 : 38); i++) {
+        const a = (Math.PI * 2 * i) / (isMobile ? 22 : 38) + (Math.random() - 0.5) * 0.25;
+        const sp = 2.6 + Math.random() * 5.8;
+        items.push({
+          x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          size: 4 + Math.random() * 7, rot: Math.random() * Math.PI, vRot: (Math.random() - 0.5) * 0.14,
+          color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? '#38bdf8' : '#7dd3fc'),
+          maxLife: 2100 + Math.random() * 1100
+        });
+      }
+    } else if (mode === 'vault') {
+      // 400h: Colunas verticais de luz esmeralda + losangos ascendentes
+      for (let i = 0; i < (isMobile ? 18 : 30); i++) {
+        items.push({
+          x: (w / (isMobile ? 18 : 30)) * i + Math.random() * 20,
+          y: h + Math.random() * 120,
+          vy: -(3.2 + Math.random() * 5.2),
+          width: i % 3 === 0 ? 3 + Math.random() * 4 : 6 + Math.random() * 8,
+          height: i % 3 === 0 ? 55 + Math.random() * 95 : 8 + Math.random() * 10,
+          isBeam: i % 3 === 0,
+          color: i % 2 === 0 ? '#34d399' : '#d1fae5',
+          maxLife: 2500 + Math.random() * 1300
+        });
+      }
+    } else if (mode === 'crown-drop') {
+      // 500h: Folhas de ouro metálicas caindo com brilho especular no holofote
+      for (let i = 0; i < n; i++) {
+        items.push({
+          x: cx + (Math.random() - 0.5) * Math.min(w * 0.85, 560),
+          y: -20 - Math.random() * 260,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: 2.2 + Math.random() * 3.4,
+          w: 6 + Math.random() * 8, h: 3 + Math.random() * 4,
+          phase: Math.random() * Math.PI * 2, spin: 0.08 + Math.random() * 0.12,
+          color: i % 3 === 0 ? '#fef9c3' : (i % 2 === 0 ? '#fbbf24' : '#eab308'),
+          maxLife: 3200 + Math.random() * 1000
+        });
+      }
+    } else if (mode === 'vortex') {
+      // 600h: Fitas espirais arcanas de ametista convergindo e explodindo
+      for (let i = 0; i < (isMobile ? 18 : 30); i++) {
+        items.push({
+          angle: (Math.PI * 2 * i) / (isMobile ? 18 : 30),
+          radius: 230 + Math.random() * 130,
+          vAngle: 0.055 + Math.random() * 0.03,
+          arcLen: 0.28 + Math.random() * 0.35,
+          thick: 1.5 + Math.random() * 2.2,
+          color: i % 3 === 0 ? '#f3e8ff' : (i % 2 === 0 ? '#c084fc' : '#a855f7'),
+          maxLife: 2900 + Math.random() * 800
+        });
+      }
+    } else if (mode === 'inferno') {
+      // 700h: Línguas de chama carmesim e brasas subindo com turbulência térmica
+      for (let i = 0; i < n; i++) {
+        items.push({
+          x: cx + (Math.random() - 0.5) * Math.min(w * 0.9, 620),
+          y: h + Math.random() * 140,
+          vy: -(3.4 + Math.random() * 5.6),
+          size: 4 + Math.random() * 9,
+          swayAmp: 1.2 + Math.random() * 2.4,
+          phase: Math.random() * Math.PI * 2,
+          color: i % 3 === 0 ? '#ffe4e6' : (i % 2 === 0 ? '#fb7185' : '#e11d48'),
+          maxLife: 2400 + Math.random() * 1400
+        });
+      }
+    } else if (mode === 'orbital') {
+      // 800h: Estrelas em dobra espacial (hyperspace warp streaks)
+      for (let i = 0; i < (isMobile ? 38 : 70); i++) {
+        const a = Math.random() * Math.PI * 2;
+        items.push({
           angle: a,
-          radius: 18 + Math.random() * 40,
-          vRadius: 1.8 + Math.random() * 2.8,
-          vAngle: (mode === 'vortex' ? 0.065 : 0.035) * (i % 2 === 0 ? 1 : -1),
-          r: 1.3 + Math.random() * 2.2,
-          color: colors[i % colors.length],
-          maxLife: 2100 + Math.random() * 1100,
-          orbital: true
+          dist: 35 + Math.random() * 90,
+          speed: 5.5 + Math.random() * 12,
+          len: 18 + Math.random() * 44,
+          color: i % 3 === 0 ? '#ffffff' : '#7dd3fc',
+          maxLife: 2300 + Math.random() * 1200
         });
-      } else {
-        // Explosão radial cinematográfica (forge, slash, prism, crown-drop, eclipse, apex)
-        parts.push({
-          x: cx, y: cy,
-          vx: Math.cos(a) * sp * (mode === 'slash' ? 1.5 : 1),
-          vy: Math.sin(a) * sp * (mode === 'slash' ? 0.45 : 1) + (mode === 'forge' ? -1.4 : 0),
-          gravity: mode === 'forge' || mode === 'crown-drop' ? 0.11 : 0.01,
-          r: 1.3 + Math.random() * 2.5,
+      }
+    } else if (mode === 'eclipse') {
+      // 900h: Filamentos de plasma solar em arco + raios dourados da coroa
+      for (let i = 0; i < (isMobile ? 28 : 48); i++) {
+        const a = (Math.PI * 2 * i) / (isMobile ? 28 : 48);
+        items.push({
+          angle: a,
+          baseR: 112 + Math.random() * 20,
+          rayLen: 35 + Math.random() * 110,
+          speed: 0.008 + Math.random() * 0.014,
+          color: i % 3 === 0 ? '#fef08a' : '#f59e0b',
+          maxLife: 3100 + Math.random() * 900
+        });
+      }
+    } else {
+      // 1000h APEX: Constelação prismática de diamantes + linhas conectadas + estrelas 4 pontas
+      const colors = ['#fde047', '#c084fc', '#22d3ee', '#ffffff'];
+      for (let i = 0; i < (isMobile ? 24 : 40); i++) {
+        const a = (Math.PI * 2 * i) / (isMobile ? 24 : 40) + (Math.random() - 0.5) * 0.3;
+        const sp = 2.0 + Math.random() * 4.5;
+        items.push({
+          x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          size: 4 + Math.random() * 6,
           color: colors[i % colors.length],
-          maxLife: 1600 + Math.random() * 1300
+          maxLife: 3200 + Math.random() * 900
         });
       }
     }
 
     const start = performance.now();
     const tick = (now) => {
-      if (!document.getElementById('kh-celeb-confetti')) return;
+      if (!document.getElementById('kh-celeb-confetti')) { this._celebRaf = null; return; }
       const elapsed = now - start;
       ctx.clearRect(0, 0, w, h);
 
-      if (elapsed >= 280) {
-        const t = elapsed - 280;
-        for (let i = 0; i < parts.length; i++) {
-          const p = parts[i];
-          if (t > p.maxLife) continue;
-          const alpha = Math.max(0, 1 - t / p.maxLife);
-          ctx.globalAlpha = alpha * 0.92;
-          ctx.fillStyle = p.color;
-          if (p.orbital) {
-            p.angle += p.vAngle;
-            p.radius += p.vRadius;
-            p.vRadius *= 0.985;
-            const px = cx + Math.cos(p.angle) * p.radius;
-            const py = cy + Math.sin(p.angle) * p.radius * 0.72;
-            ctx.beginPath();
-            ctx.arc(px, py, p.r, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
+      if (elapsed >= 220) {
+        const t = elapsed - 220;
+        const globalFade = elapsed > 3600 ? Math.max(0, 1 - (elapsed - 3600) / 1000) : 1;
+
+        if (mode === 'forge') {
+          ctx.lineCap = 'round';
+          for (const p of items) {
+            if (t > p.maxLife) continue;
             p.x += p.vx;
             p.y += p.vy;
-            p.vy += (p.gravity || 0);
-            p.vx *= 0.98;
+            p.vy += 0.24;
+            if (p.y > p.floorY) {
+              p.y = p.floorY;
+              p.vy *= -0.46;
+              p.vx *= 0.82;
+            }
+            const a = Math.max(0, 1 - t / p.maxLife) * globalFade;
+            ctx.globalAlpha = a;
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 2.2;
             ctx.beginPath();
-            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - p.vx * 2.1, p.y - p.vy * 2.1);
+            ctx.stroke();
+          }
+        } else if (mode === 'slash') {
+          for (const p of items) {
+            if (t < p.delay || t - p.delay > p.maxLife) continue;
+            p.x += p.vx;
+            p.y += p.vy;
+            const a = Math.max(0, 1 - (t - p.delay) / p.maxLife) * globalFade;
+            ctx.globalAlpha = a * 0.85;
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = p.thick;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - Math.sign(p.vx) * p.len, p.y - p.vy * 2);
+            ctx.stroke();
+          }
+        } else if (mode === 'prism') {
+          // Raios elétricos safira durante o primeiro 1.4s
+          if (t < 1500) {
+            const boltAlpha = (1 - t / 1500) * 0.78;
+            ctx.strokeStyle = '#7dd3fc';
+            ctx.lineWidth = 1.6;
+            ctx.globalAlpha = boltAlpha;
+            for (let b = 0; b < 5; b++) {
+              let bx = cx, by = cy;
+              const baseAng = (Math.PI * 2 * b) / 5 + t * 0.0012;
+              ctx.beginPath();
+              ctx.moveTo(bx, by);
+              for (let seg = 1; seg <= 6; seg++) {
+                const dist = seg * (isMobile ? 28 : 42);
+                const jitter = Math.sin(t * 0.04 + b * 7 + seg * 3) * 16;
+                bx = cx + Math.cos(baseAng) * dist + Math.cos(baseAng + 1.57) * jitter;
+                by = cy + Math.sin(baseAng) * dist + Math.sin(baseAng + 1.57) * jitter;
+                ctx.lineTo(bx, by);
+              }
+              ctx.stroke();
+            }
+          }
+          // Fragmentos de cristal poligonais girando
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            p.x += p.vx; p.y += p.vy;
+            p.vx *= 0.982; p.vy *= 0.982;
+            p.rot += p.vRot;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - t / p.maxLife) * globalFade;
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.moveTo(0, -p.size);
+            ctx.lineTo(p.size * 0.65, 0);
+            ctx.lineTo(0, p.size);
+            ctx.lineTo(-p.size * 0.65, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (mode === 'vault') {
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            p.y += p.vy;
+            const a = Math.max(0, 1 - t / p.maxLife) * globalFade;
+            ctx.globalAlpha = a * (p.isBeam ? 0.42 : 0.85);
+            ctx.fillStyle = p.color;
+            if (p.isBeam) {
+              ctx.fillRect(p.x, p.y, p.width, p.height);
+            } else {
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y - p.height);
+              ctx.lineTo(p.x + p.width, p.y);
+              ctx.lineTo(p.x, p.y + p.height);
+              ctx.lineTo(p.x - p.width, p.y);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+        } else if (mode === 'crown-drop') {
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            p.x += p.vx + Math.sin(p.phase + t * 0.004) * 0.7;
+            p.y += p.vy;
+            p.phase += p.spin;
+            const flip = Math.cos(p.phase);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - t / p.maxLife) * globalFade;
+            ctx.translate(p.x, p.y);
+            ctx.rotate(Math.sin(p.phase) * 0.5);
+            ctx.fillStyle = Math.abs(flip) > 0.88 ? '#ffffff' : p.color;
+            ctx.fillRect(-p.w / 2, (-p.h * Math.abs(flip)) / 2, p.w, Math.max(1.2, p.h * Math.abs(flip)));
+            ctx.restore();
+          }
+        } else if (mode === 'vortex') {
+          ctx.lineCap = 'round';
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            p.angle += p.vAngle;
+            // Primeiro 0.6s puxa para dentro (singularidade), depois expande!
+            if (t < 650) p.radius = Math.max(58, p.radius - 3.6);
+            else p.radius += 2.4;
+            const a = Math.max(0, 1 - t / p.maxLife) * globalFade;
+            ctx.globalAlpha = a * 0.82;
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = p.thick;
+            ctx.beginPath();
+            ctx.arc(cx, cy, p.radius, p.angle, p.angle + p.arcLen);
+            ctx.stroke();
+          }
+        } else if (mode === 'inferno') {
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            p.y += p.vy;
+            p.x += Math.sin(p.phase + t * 0.008) * p.swayAmp;
+            const a = Math.max(0, 1 - t / p.maxLife) * globalFade;
+            ctx.globalAlpha = a * 0.88;
+            ctx.fillStyle = p.color;
+            // Desenha língua de chama em gota invertida
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y - p.size * 1.7);
+            ctx.quadraticCurveTo(p.x + p.size * 0.8, p.y, p.x, p.y + p.size * 0.8);
+            ctx.quadraticCurveTo(p.x - p.size * 0.8, p.y, p.x, p.y - p.size * 1.7);
+            ctx.fill();
+          }
+        } else if (mode === 'orbital') {
+          ctx.lineCap = 'round';
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            p.dist += p.speed;
+            p.speed *= 1.015;
+            const x1 = cx + Math.cos(p.angle) * p.dist;
+            const y1 = cy + Math.sin(p.angle) * p.dist;
+            const x2 = cx + Math.cos(p.angle) * Math.max(20, p.dist - p.len);
+            const y2 = cy + Math.sin(p.angle) * Math.max(20, p.dist - p.len);
+            ctx.globalAlpha = Math.max(0, 1 - t / p.maxLife) * globalFade * 0.9;
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+          }
+        } else if (mode === 'eclipse') {
+          ctx.lineCap = 'round';
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            p.angle += p.speed;
+            const pulse = 0.65 + 0.35 * Math.sin(t * 0.009 + p.angle * 4);
+            const rStart = p.baseR;
+            const rEnd = p.baseR + p.rayLen * pulse * Math.min(1, t / 400);
+            ctx.globalAlpha = Math.max(0, 1 - t / p.maxLife) * globalFade * 0.72;
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(p.angle) * rStart, cy + Math.sin(p.angle) * rStart);
+            ctx.lineTo(cx + Math.cos(p.angle) * rEnd, cy + Math.sin(p.angle) * rEnd);
+            ctx.stroke();
+          }
+        } else {
+          // 1000h APEX: Constelação prismática conectada + estrelas 4 pontas
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            p.x += p.vx; p.y += p.vy;
+            p.vx *= 0.985; p.vy *= 0.985;
+          }
+          // Linhas geométricas conectando estrelas próximas
+          ctx.lineWidth = 0.8;
+          for (let i = 0; i < items.length; i++) {
+            const a = items[i];
+            if (t > a.maxLife) continue;
+            for (let j = i + 1; j < items.length; j++) {
+              const b = items[j];
+              const dx = a.x - b.x;
+              const dy = a.y - b.y;
+              if (dx * dx + dy * dy < 8800) {
+                ctx.globalAlpha = Math.max(0, 1 - t / a.maxLife) * globalFade * 0.25;
+                ctx.strokeStyle = a.color;
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+                ctx.stroke();
+              }
+            }
+          }
+          // Estrelas 4 pontas brilhantes
+          for (const p of items) {
+            if (t > p.maxLife) continue;
+            const s = p.size;
+            ctx.globalAlpha = Math.max(0, 1 - t / p.maxLife) * globalFade;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y - s);
+            ctx.lineTo(p.x + s * 0.28, p.y - s * 0.28);
+            ctx.lineTo(p.x + s, p.y);
+            ctx.lineTo(p.x + s * 0.28, p.y + s * 0.28);
+            ctx.lineTo(p.x, p.y + s);
+            ctx.lineTo(p.x - s * 0.28, p.y + s * 0.28);
+            ctx.lineTo(p.x - s, p.y);
+            ctx.lineTo(p.x - s * 0.28, p.y - s * 0.28);
+            ctx.closePath();
             ctx.fill();
           }
         }
       }
+
       ctx.globalAlpha = 1;
-      // Para automaticamente após 4.2s para 0% de uso de CPU/GPU em repouso
-      if (elapsed < 4200) requestAnimationFrame(tick);
-      else ctx.clearRect(0, 0, w, h);
+      if (elapsed < 4600) this._celebRaf = requestAnimationFrame(tick);
+      else {
+        ctx.clearRect(0, 0, w, h);
+        this._celebRaf = null;
+      }
     };
-    requestAnimationFrame(tick);
+    this._celebRaf = requestAnimationFrame(tick);
   }
 };
