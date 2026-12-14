@@ -3272,7 +3272,7 @@ const Haven = {
           <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: rgba(168,85,247,0.08); border: 1px solid rgba(168,85,247,0.28); border-radius: var(--radius-md);">
             <div style="padding-right: 10px;">
               <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-primary);">Modo Dupla IA (Groq + Meta Muse)</div>
-              <div style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.35;">Groq responde voz e comandos rápidos (~0,3s); Meta Muse assume análises, planos e conversas profundas automaticamente.</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.35;">Meta Muse responde suas conversas com mais naturalidade; Groq cuida da voz (Whisper), ações do app e backup automático.</div>
             </div>
             <label class="haven-switch">
               <input type="checkbox" id="haven-ai-dual" ${cfg.dualAI !== false ? 'checked' : ''}>
@@ -4128,19 +4128,15 @@ const HavenAI = {
     const text = String(userText || '').trim();
     const low = String(userLower || text.toLowerCase());
 
-    // 1) Ações diretas do app (criar/concluir hábito, registrar gasto, lembrete, cronômetro, navegar) → Groq (ultrarrápido + tool calling estável)
+    // Ações diretas no app (criar/concluir hábito, lançar gasto, lembrete, cronômetro, abrir aba) → Groq (execução instantânea com tool calling)
     const isAppAction = /\b(cria|crie|criar|adiciona|adicione|marca|marque|conclui|concluir|fiz o habito|ja fiz|já fiz|gastei|recebi|paguei|emprestei|registra|registre|lembrete|me lembre|me lembra|alarme|cronometro|cronômetro|abre a aba|abrir aba|vai pra|ir para|exclui|excluir|apaga|apagar|edita|editar)\b/i.test(low);
-    // 2) Análises profundas, estratégia, planejamento, conselhos, comparações ou textos longos → Meta Muse
-    const isDeepReasoning = /\b(analis|planej|estrateg|estratég|conselh|opiniao|opinião|compar|explic|por que|porque|como melhorar|diagnostic|diagnóstic|revisao|revisão|evolucao|evolução|investiment|resumo completo|me ajude a pensar|qual melhor|ideias|rotina completa|negocio|negócio|codigo|código|escreva|redija|discurso|filosof|psicolog|espiritual|mental|carreira|futuro|decisao|decisão|dilema|pros e contras|prós e contras)\b/i.test(low);
+    const isDeepReasoning = /\b(analis|planej|estrateg|estratég|conselh|opiniao|opinião|compar|explic|por que|porque|como melhorar|diagnostic|diagnóstic|revisao|revisão|evolucao|evolução|investiment|resumo completo|me ajude a pensar|qual melhor|ideias|rotina completa|negocio|negócio|codigo|código|escreva|redija|discurso|filosof|psicolog|espiritual|mental|carreira|futuro|decisao|decisão|dilema)\b/i.test(low);
 
     if (isAppAction && !isDeepReasoning) {
-      return { order: ['groq', 'openrouter', 'gemini'], mode: 'fast', statusText: 'Groq executando...' };
+      return { order: ['groq', 'openrouter', 'gemini'], mode: 'action', statusText: 'Groq executando ação...' };
     }
-    if (isDeepReasoning || (!fromVoice && text.length >= 110) || (fromVoice && text.length >= 150)) {
-      return { order: ['openrouter', 'groq', 'gemini'], mode: 'deep', statusText: 'Meta Muse analisando...' };
-    }
-    // Conversa curta / voz rápida → Groq responde em ~0,3s
-    return { order: ['groq', 'openrouter', 'gemini'], mode: 'fast', statusText: 'Groq respondendo...' };
+    // Todas as conversas, perguntas e análises → Meta Muse responde (com Groq de backup instantâneo caso dê limite)
+    return { order: ['openrouter', 'groq', 'gemini'], mode: 'muse', statusText: 'Meta Muse pensando...' };
   },
 
   statusLabel() {
@@ -4446,7 +4442,9 @@ const HavenAI = {
         const providerTag = pid === 'openrouter'
           ? (/muse/i.test(pCfg.model || '') ? 'Meta Muse' : 'OpenRouter')
           : meta.label;
-        const modeTag = dualActive ? (pid === 'groq' ? ' · Rápido' : (routeMode === 'deep' ? ' · Profundo' : ' · Backup')) : '';
+        const modeTag = dualActive
+          ? (pid === 'openrouter' ? '' : (routeMode === 'action' ? ' · Ação' : ' · Backup'))
+          : '';
         this._lastBadgeLabel = `${providerTag}${modeTag}`;
         return result;
       } catch (err) {
