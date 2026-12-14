@@ -299,9 +299,16 @@ const PWA = {
         document.querySelectorAll('video').forEach(v => { try { v.pause(); } catch (e) {} });
       } else {
         this.checkReminders();
+        if (this._pendingPushSync) this.syncRemindersToWorker().catch(() => { });
       }
     });
-    window.addEventListener('focus', () => this.checkReminders());
+    window.addEventListener('online', () => {
+      if (this._pendingPushSync) this.syncRemindersToWorker().catch(() => { });
+    });
+    window.addEventListener('focus', () => {
+      this.checkReminders();
+      if (this._pendingPushSync) this.syncRemindersToWorker().catch(() => { });
+    });
     this.syncRemindersToWorker().catch(() => { });
   },
 
@@ -666,52 +673,156 @@ const PWA = {
     }
   },
 
+  _syncInFlight: false,
+  _syncQueued: false,
+  _pendingPushSync: false,
+  _syncRetryTimer: null,
+
   async syncRemindersToWorker(subscriptionOverride = null, showToast = false) {
-    const cfg = this.getPushConfig();
-    const baseUrl = (cfg.workerUrl || '').trim().replace(/\/+$/, '');
-    if (!baseUrl) return { synced: false, reason: 'no_url' };
-    if (typeof Cloud !== 'undefined' && !Cloud.hasSession()) {
+    if (typeof Cloud === 'undefined' || !Cloud.hasSession()) {
       return { synced: false, reason: 'no_auth_session' };
     }
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      return { synced: false, reason: 'no_push_support' };
+
+    // Coalesce chamadas concorrentes (evita corrida entre Store + UI e garante sempre o estado mais recente)
+    if (this._syncInFlight && !subscriptionOverride) {
+      this._syncQueued = true;
+      return { synced: false, reason: 'queued' };
     }
 
-    const reg = (await navigator.serviceWorker.getRegistration()) || await navigator.serviceWorker.ready;
-    if (!reg || !reg.pushManager) return { synced: false, reason: 'no_sw' };
+    this._syncInFlight = true;
+    this._syncQueued = false;
+    clearTimeout(this._syncRetryTimer);
 
-    const sub = subscriptionOverride || await this._ensurePushSubscription(reg, baseUrl);
-    if (!sub) return { synced: false, reason: 'no_subscription' };
+    try {
+      const cfg = this.getPushConfig();
+      const baseUrl = (cfg.workerUrl || '').trim().replace(/\/+$/, '');
+      const reminders = this._collectRemindersPayload();
+      const tz = -new Date().getTimezoneOffset();
+      const nowIso = new Date().toISOString();
 
-    const reminders = this._collectRemindersPayload();
-    const token = (typeof Cloud !== 'undefined' && Cloud.ensureValidToken)
-      ? await Cloud.ensureValidToken()
-      : null;
-    const res = await fetch(`${baseUrl}/sync`, {
-      method: 'POST',
-      keepalive: true,
-      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-      body: JSON.stringify({
-        _token: token || undefined,
-        deviceId: cfg.deviceId,
-        subscription: sub.toJSON ? sub.toJSON() : sub,
-        timezoneOffset: -new Date().getTimezoneOffset(),
-        reminders
-      })
-    });
+      const token = Cloud.ensureValidToken ? await Cloud.ensureValidToken() : null;
+      const session = Cloud.getSession ? Cloud.getSession() : null;
+      const userId = session && session.user && session.user.id ? session.user.id : null;
+      if (!token || !userId) {
+        this._pendingPushSync = true;
+        return { synced: false, reason: 'no_valid_token' };
+      }
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || `SYNC_HTTP_${res.status}`);
+      // Tenta obter inscrição Push deste aparelho (se suportado e permitido)
+      let sub = subscriptionOverride || null;
+      if (!sub && ('serviceWorker' in navigator) && ('PushManager' in window)) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && reg.pushManager) {
+            sub = await this._ensurePushSubscription(reg, baseUrl);
+          }
+        } catch (e) { }
+      }
+
+      let syncedOk = false;
+
+      // 1) Se este aparelho tem inscrição Push, faz UPSERT da própria linha direto no Supabase (RLS)
+      if (sub && sub.endpoint) {
+        const subJson = sub.toJSON ? sub.toJSON() : sub;
+        try {
+          const upsertRes = await fetch(`${Cloud.URL}/rest/v1/korhaven_push_devices`, {
+            method: 'POST',
+            keepalive: true,
+            headers: {
+              'apikey': Cloud.KEY,
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates,return=minimal'
+            },
+            body: JSON.stringify({
+              device_id: cfg.deviceId,
+              user_id: userId,
+              subscription: subJson,
+              timezone_offset: tz,
+              reminders,
+              updated_at: nowIso
+            })
+          });
+          if (upsertRes.ok) syncedOk = true;
+        } catch (e) { }
+
+        // Fallback pelo Worker caso o upsert direto falhe
+        if (!syncedOk && baseUrl) {
+          const res = await fetch(`${baseUrl}/sync`, {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: JSON.stringify({
+              _token: token,
+              deviceId: cfg.deviceId,
+              subscription: subJson,
+              timezoneOffset: tz,
+              reminders
+            })
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || `SYNC_HTTP_${res.status}`);
+          }
+          syncedOk = true;
+        }
+      }
+
+      // 2) SEMPRE atualiza reminders em TODOS os aparelhos registrados desta conta no Supabase!
+      // Assim, marcar um hábito como concluído no PC, Safari ou outro aparelho cancela imediatamente
+      // os lembretes no celular (iPhone/Android) mesmo sem Push ativo no aparelho atual.
+      try {
+        const patchRes = await fetch(
+          `${Cloud.URL}/rest/v1/korhaven_push_devices?user_id=eq.${encodeURIComponent(userId)}`,
+          {
+            method: 'PATCH',
+            keepalive: true,
+            headers: {
+              'apikey': Cloud.KEY,
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json',
+              'Prefer': 'return=minimal'
+            },
+            body: JSON.stringify({
+              reminders,
+              timezone_offset: tz,
+              updated_at: nowIso
+            })
+          }
+        );
+        if (patchRes.ok) syncedOk = true;
+      } catch (e) { }
+
+      if (!syncedOk) {
+        this._pendingPushSync = true;
+        this._syncRetryTimer = setTimeout(() => {
+          this.syncRemindersToWorker().catch(() => { });
+        }, 3000);
+        return { synced: false, reason: 'network_retry_scheduled' };
+      }
+
+      this._pendingPushSync = false;
+      this.savePushConfig({ lastSync: Date.now() });
+      if (typeof KorhavenLogs !== 'undefined') {
+        KorhavenLogs.success('push', `Sync Push OK (${reminders.length} lembretes)`, { deviceId: cfg.deviceId });
+      }
+      if (showToast && typeof Utils !== 'undefined') {
+        Utils.toast(`☁️ Push em 2º plano sincronizado (${reminders.length})`, 'info');
+      }
+      return { synced: true, count: reminders.length };
+    } catch (err) {
+      this._pendingPushSync = true;
+      this._syncRetryTimer = setTimeout(() => {
+        this.syncRemindersToWorker().catch(() => { });
+      }, 3000);
+      throw err;
+    } finally {
+      this._syncInFlight = false;
+      if (this._syncQueued) {
+        this._syncQueued = false;
+        setTimeout(() => this.syncRemindersToWorker().catch(() => { }), 120);
+      }
     }
-    this.savePushConfig({ lastSync: Date.now() });
-    if (typeof KorhavenLogs !== 'undefined') {
-      KorhavenLogs.success('push', `Sync Push OK (${reminders.length} lembretes)`, { deviceId: cfg.deviceId });
-    }
-    if (showToast && typeof Utils !== 'undefined') {
-      Utils.toast(`☁️ Push em 2º plano sincronizado (${reminders.length})`, 'info');
-    }
-    return { synced: true, count: reminders.length };
   },
 
   async connectWebPush(workerUrl) {

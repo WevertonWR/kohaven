@@ -396,39 +396,55 @@ export default {
 
       if (request.method === 'POST' && url.pathname === '/sync') {
         const body = parsedPostBody || await request.json();
-        if (!body.deviceId || !body.subscription || !body.subscription.endpoint) {
-          return jsonResponse({ error: 'deviceId e subscription são obrigatórios.' }, 400, request);
-        }
         const userId = authUser.id;
         const sb = getSupabaseConfig(env);
         const tz = Number.isFinite(body.timezoneOffset) ? body.timezoneOffset : -180;
         const reminders = Array.isArray(body.reminders) ? body.reminders : [];
+        const nowIso = new Date().toISOString();
 
-        // Salva direto no Supabase Postgres (sem limite de 1000/dia do KV) usando o JWT do usuário (RLS)
-        const sbResp = await fetch(`${sb.url}/rest/v1/korhaven_push_devices`, {
-          method: 'POST',
+        // Se trouxe subscription, faz upsert do aparelho atual
+        if (body.deviceId && body.subscription && body.subscription.endpoint) {
+          const sbResp = await fetch(`${sb.url}/rest/v1/korhaven_push_devices`, {
+            method: 'POST',
+            headers: {
+              'apikey': sb.anonKey,
+              'Authorization': `Bearer ${authUser._token}`,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates,return=minimal'
+            },
+            body: JSON.stringify({
+              device_id: body.deviceId,
+              user_id: userId,
+              subscription: body.subscription,
+              timezone_offset: tz,
+              reminders,
+              updated_at: nowIso
+            })
+          });
+
+          if (!sbResp.ok) {
+            const errTxt = await sbResp.text().catch(() => '');
+            return jsonResponse({ ok: false, error: `Supabase sync (${sbResp.status}): ${errTxt.slice(0, 140)}` }, 500, request);
+          }
+        }
+
+        // Atualiza reminders em TODOS os aparelhos da conta do usuário (sync cross-device)
+        await fetch(`${sb.url}/rest/v1/korhaven_push_devices?user_id=eq.${encodeURIComponent(userId)}`, {
+          method: 'PATCH',
           headers: {
             'apikey': sb.anonKey,
             'Authorization': `Bearer ${authUser._token}`,
             'Content-Type': 'application/json',
-            'Prefer': 'resolution=merge-duplicates,return=minimal'
+            'Prefer': 'return=minimal'
           },
           body: JSON.stringify({
-            device_id: body.deviceId,
-            user_id: userId,
-            subscription: body.subscription,
-            timezone_offset: tz,
             reminders,
-            updated_at: new Date().toISOString()
+            timezone_offset: tz,
+            updated_at: nowIso
           })
-        });
+        }).catch(() => {});
 
-        if (!sbResp.ok) {
-          const errTxt = await sbResp.text().catch(() => '');
-          return jsonResponse({ ok: false, error: `Supabase sync (${sbResp.status}): ${errTxt.slice(0, 140)}` }, 500, request);
-        }
-
-        await appendServerLog(env, 'success', 'push', `Sync Supabase OK (${reminders.length} lembretes)`, { deviceId: body.deviceId });
+        await appendServerLog(env, 'success', 'push', `Sync Supabase OK (${reminders.length} lembretes)`, { deviceId: body.deviceId || 'all-devices' });
         return jsonResponse({ ok: true, count: reminders.length }, 200, request);
       }
 

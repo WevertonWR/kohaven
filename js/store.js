@@ -287,6 +287,10 @@ const Store = {
 
     delete(id) {
       Store._set('habits', this.getAll().filter(h => h.id !== id));
+      if (window.PWA) {
+        if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
+        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+      }
     },
 
     toggleCheck(habitId, date, skipSession = false) {

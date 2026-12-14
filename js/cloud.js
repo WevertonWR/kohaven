@@ -480,6 +480,9 @@ const Cloud = {
           updated_at: new Date().toISOString()
         })
       });
+      if (resp.ok && typeof PWA !== 'undefined' && PWA._pendingPushSync && typeof PWA.syncRemindersToWorker === 'function') {
+        PWA.syncRemindersToWorker().catch(() => {});
+      }
       return resp.ok;
     } catch (e) {
       return false;
