@@ -401,7 +401,7 @@ const Cloud = {
             const localVoice = Store._get('haven_voice_config') || {};
             Store._set(key, {
               ...payload[key],
-              azureKey: payload[key].azureKey || localVoice.azureKey || '',
+              openaiVoiceKey: payload[key].openaiVoiceKey || localVoice.openaiVoiceKey || '',
               elevenLabsKey: payload[key].elevenLabsKey || localVoice.elevenLabsKey || '',
               geminiVoiceKey: payload[key].geminiVoiceKey || localVoice.geminiVoiceKey || ''
             });

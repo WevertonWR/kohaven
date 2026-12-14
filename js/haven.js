@@ -1444,7 +1444,7 @@ const Haven = {
 
     const cfg = overrideCfg || Store.haven.getVoiceConfig();
     const aiCfg = Store.haven.getAIConfig();
-    const hasAzureKey = !!(cfg.azureKey && cfg.azureKey.trim().length > 10);
+    const hasOpenAIKey = !!(cfg.openaiVoiceKey && cfg.openaiVoiceKey.trim().length > 10);
     const hasElevenKey = !!(cfg.elevenLabsKey && cfg.elevenLabsKey.trim().length > 10);
     const geminiVoiceKey = String(
       cfg.geminiVoiceKey ||
@@ -1452,7 +1452,7 @@ const Haven = {
       ((aiCfg.provider === 'gemini' || String(aiCfg.apiKey || '').trim().startsWith('AIza')) ? aiCfg.apiKey : '')
     ).trim();
     const canUseGeminiVoice = geminiVoiceKey.length > 10;
-    const azureOnCooldown = parseInt(localStorage.getItem('haven_azure_cooldown_until') || '0', 10) > Date.now();
+    const openaiOnCooldown = parseInt(localStorage.getItem('haven_openai_tts_cooldown_until') || '0', 10) > Date.now();
     const elevenOnCooldown = parseInt(localStorage.getItem('haven_eleven_cooldown_until') || '0', 10) > Date.now();
     const geminiOnCooldown = parseInt(localStorage.getItem('haven_tts_cooldown_until') || '0', 10) > Date.now();
 
@@ -1469,24 +1469,24 @@ const Haven = {
       }
     };
 
-    const useAzure = hasAzureKey && !azureOnCooldown && (cfg.provider === 'azure' || cfg.provider === 'auto');
-    const useEleven = !useAzure && hasElevenKey && !elevenOnCooldown && (
+    const useOpenAI = hasOpenAIKey && !openaiOnCooldown && (cfg.provider === 'openai' || cfg.provider === 'auto');
+    const useEleven = !useOpenAI && hasElevenKey && !elevenOnCooldown && (
       cfg.provider === 'elevenlabs' ||
       cfg.provider === 'auto' ||
-      (cfg.provider === 'azure' && azureOnCooldown)
+      (cfg.provider === 'openai' && openaiOnCooldown)
     );
-    const useGemini = !useAzure && !useEleven && canUseGeminiVoice && (
+    const useGemini = !useOpenAI && !useEleven && canUseGeminiVoice && (
       cfg.provider === 'gemini' ||
       cfg.provider === 'auto' ||
       (cfg.provider === 'elevenlabs' && elevenOnCooldown) ||
-      (cfg.provider === 'azure' && azureOnCooldown)
+      (cfg.provider === 'openai' && openaiOnCooldown)
     );
 
-    if (useAzure) {
-      this._speakWithAzure(plain, cfg, token).catch((err) => {
-        console.warn('[Haven TTS Azure]', err);
+    if (useOpenAI) {
+      this._speakWithOpenAI(plain, cfg, token).catch((err) => {
+        console.warn('[Haven TTS OpenAI]', err);
         if (token !== this._speechToken) return;
-        const msg = err?.isQuota ? 'Cota Azure indisponível' : `Azure indisponível (${err?.message || 'verifique chave/região'})`;
+        const msg = err?.isQuota ? 'Créditos OpenAI TTS esgotados' : `OpenAI TTS indisponível (${err?.message || 'verifique chave'})`;
         if (hasElevenKey && !elevenOnCooldown) {
           if (typeof Utils !== 'undefined') Utils.toast(`${msg} — trocando para ElevenLabs`, 'warning');
           this._speakWithElevenLabs(plain, cfg, token).catch(() => tryGeminiOrBrowser());
@@ -1505,9 +1505,9 @@ const Haven = {
           const msg = isQuota
             ? 'Créditos da ElevenLabs acabaram'
             : `ElevenLabs indisponível (${err?.message || 'erro'})`;
-          if (hasAzureKey && !azureOnCooldown) {
-            if (typeof Utils !== 'undefined') Utils.toast(`${msg} — trocando para Azure Neural`, 'warning');
-            this._speakWithAzure(plain, cfg, token).catch(() => tryGeminiOrBrowser());
+          if (hasOpenAIKey && !openaiOnCooldown) {
+            if (typeof Utils !== 'undefined') Utils.toast(`${msg} — trocando para OpenAI TTS`, 'warning');
+            this._speakWithOpenAI(plain, cfg, token).catch(() => tryGeminiOrBrowser());
           } else {
             tryGeminiOrBrowser(msg);
           }
@@ -1542,44 +1542,47 @@ const Haven = {
     this._speakWithBrowser(plain, cfg, token);
   },
 
-  async _speakWithAzure(plain, cfg, token) {
-    const apiKey = (cfg.azureKey || '').trim();
-    if (!apiKey) throw new Error('NO_AZURE_KEY');
-    const region = String(cfg.azureRegion || 'brazilsouth').trim().toLowerCase().replace(/[^a-z0-9-]/g, '') || 'brazilsouth';
-    const voice = String(cfg.azureVoice || 'pt-BR-AntonioNeural').trim();
+  async _speakWithOpenAI(plain, cfg, token) {
+    const apiKey = (cfg.openaiVoiceKey || '').trim();
+    if (!apiKey) throw new Error('NO_OPENAI_KEY');
+    const voice = String(cfg.openaiVoice || 'ash').trim();
+    const speed = Math.min(1.5, Math.max(0.75, Number(cfg.rate) || 1.05));
 
     if (typeof HavenOrb !== 'undefined') HavenOrb.setState('thinking');
 
-    const rateNum = Number(cfg.rate || 1.05);
-    const ratePct = Math.round((rateNum - 1) * 100);
-    const rateAttr = `${ratePct >= 0 ? '+' : ''}${ratePct}%`;
-    const xmlSafe = String(plain || '').slice(0, 1800)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;');
-
-    const ssml = `<speak version='1.0' xml:lang='pt-BR'><voice xml:lang='pt-BR' name='${voice}'><prosody rate='${rateAttr}'>${xmlSafe}</prosody></voice></speak>`;
-
-    const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-      method: 'POST',
-      headers: {
-        'Ocp-Apim-Subscription-Key': apiKey,
-        'Content-Type': 'application/ssml+xml',
-        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3'
-      },
-      body: ssml
-    });
+    const controller = new AbortController();
+    const fetchTimer = setTimeout(() => controller.abort(), 14000);
+    let res;
+    try {
+      res = await fetch('https://api.openai.com/v1/audio/speech', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: 'gpt-4o-mini-tts',
+          input: String(plain || '').slice(0, 1800),
+          voice,
+          instructions: 'Fale em português do Brasil com naturalidade, ritmo fluido de conversa e dicção clara.',
+          response_format: 'mp3',
+          speed
+        })
+      });
+    } finally {
+      clearTimeout(fetchTimer);
+    }
 
     if (!res.ok) {
-      const errTxt = (await res.text().catch(() => '')).slice(0, 120);
-      const err = new Error(errTxt || `HTTP ${res.status}`);
+      const errBody = await res.json().catch(() => ({}));
+      const msg = errBody?.error?.message || `HTTP ${res.status}`;
+      const err = new Error(msg);
       err.status = res.status;
-      if (res.status === 401 || res.status === 403 || res.status === 429) {
-        err.isQuota = res.status === 429;
-        if (res.status === 429) {
-          try { localStorage.setItem('haven_azure_cooldown_until', String(Date.now() + 10 * 60 * 1000)); } catch (e) {}
+      if (res.status === 401 || res.status === 402 || res.status === 429 || /quota|billing|insufficient/i.test(msg)) {
+        err.isQuota = res.status === 429 || /quota|billing|insufficient/i.test(msg);
+        if (err.isQuota) {
+          try { localStorage.setItem('haven_openai_tts_cooldown_until', String(Date.now() + 15 * 60 * 1000)); } catch (e) {}
         }
       }
       throw err;
@@ -3710,7 +3713,7 @@ const Haven = {
             <input type="hidden" id="haven-voice-provider" value="${this._escapeHtml(curVoiceProv)}">
             ${[
               { id: 'auto', label: 'Auto' },
-              { id: 'azure', label: 'Azure' },
+              { id: 'openai', label: 'OpenAI' },
               { id: 'elevenlabs', label: 'Eleven' },
               { id: 'gemini', label: 'Gemini' },
               { id: 'browser', label: 'Aparelho' }
@@ -3721,48 +3724,33 @@ const Haven = {
             `).join('')}
           </div>
 
-          <!-- Microsoft Azure Neural (500k grátis/mês) -->
-          <div class="kh-studio-card kh-studio-stack" style="border-color: rgba(56, 189, 248, 0.25);">
+          <!-- OpenAI TTS (gpt-4o-mini-tts) -->
+          <div class="kh-studio-card kh-studio-stack" style="border-color: rgba(16, 185, 129, 0.3);">
             <div class="kh-studio-section-head">
-              <span>Microsoft Azure Neural <span class="kh-studio-badge" style="background:rgba(56,189,248,0.16);color:#7dd3fc;border-color:rgba(56,189,248,0.35);">500k/mês grátis</span></span>
-              <a href="https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices" target="_blank" rel="noopener noreferrer" class="kh-studio-link">
-                <span>Criar chave grátis</span>${extIco}
+              <span>OpenAI TTS <span class="kh-studio-badge" style="background:rgba(16,185,129,0.16);color:#6ee7b7;border-color:rgba(16,185,129,0.35);">gpt-4o-mini-tts</span></span>
+              <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" class="kh-studio-link">
+                <span>Criar chave</span>${extIco}
               </a>
             </div>
-            <input type="password" class="form-input" id="haven-voice-azure-key" value="${this._escapeHtml(cfg.azureKey || '')}" placeholder="Cole a Chave 1 (KEY 1) do recurso Speech no Azure" autocomplete="off">
-            <div class="kh-studio-grid-2" style="grid-template-columns: 1fr 125px;">
-              <div class="form-group" style="margin-bottom:0;">
-                <label class="form-label">Voz PT-BR</label>
-                <select class="form-select" id="haven-voice-azure-voice">
-                  ${[
-                    { id: 'pt-BR-AntonioNeural', label: 'Antonio — Masculina natural (PT-BR)' },
-                    { id: 'pt-BR-FabioNeural', label: 'Fabio — Masculina jovem (PT-BR)' },
-                    { id: 'pt-BR-DonatoNeural', label: 'Donato — Masculina firme (PT-BR)' },
-                    { id: 'pt-BR-JulioNeural', label: 'Julio — Masculina grave (PT-BR)' },
-                    { id: 'pt-BR-NicolauNeural', label: 'Nicolau — Masculina expressiva' },
-                    { id: 'pt-BR-FranciscaNeural', label: 'Francisca — Feminina natural (PT-BR)' },
-                    { id: 'pt-BR-ThalitaMultilingualNeural', label: 'Thalita — Feminina moderna (PT-BR)' },
-                    { id: 'pt-BR-GiovannaNeural', label: 'Giovanna — Feminina leve (PT-BR)' },
-                    { id: 'pt-BR-BrendaNeural', label: 'Brenda — Feminina direta (PT-BR)' },
-                    { id: 'pt-BR-YaraNeural', label: 'Yara — Feminina suave (PT-BR)' }
-                  ].map(av => `<option value="${av.id}" ${(cfg.azureVoice || 'pt-BR-AntonioNeural') === av.id ? 'selected' : ''}>${av.label}</option>`).join('')}
-                </select>
-              </div>
-              <div class="form-group" style="margin-bottom:0;">
-                <label class="form-label">Região</label>
-                <select class="form-select" id="haven-voice-azure-region">
-                  ${[
-                    { id: 'brazilsouth', label: 'Brasil Sul' },
-                    { id: 'eastus', label: 'East US' },
-                    { id: 'eastus2', label: 'East US 2' },
-                    { id: 'westus', label: 'West US' },
-                    { id: 'westus2', label: 'West US 2' },
-                    { id: 'westeurope', label: 'West Europe' }
-                  ].map(rg => `<option value="${rg.id}" ${(cfg.azureRegion || 'brazilsouth') === rg.id ? 'selected' : ''}>${rg.label}</option>`).join('')}
-                </select>
-              </div>
+            <input type="password" class="form-input" id="haven-voice-openai-key" value="${this._escapeHtml(cfg.openaiVoiceKey || '')}" placeholder="Cole sua chave sk-proj-... da OpenAI" autocomplete="off">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Voz OpenAI (PT-BR)</label>
+              <select class="form-select" id="haven-voice-openai-voice">
+                ${[
+                  { id: 'ash', label: 'Ash — Masculina natural e clara (Recomendada)' },
+                  { id: 'onyx', label: 'Onyx — Masculina grave e firme' },
+                  { id: 'echo', label: 'Echo — Masculina leve e jovem' },
+                  { id: 'verse', label: 'Verse — Masculina expressiva' },
+                  { id: 'ballad', label: 'Ballad — Calorosa e fluida' },
+                  { id: 'nova', label: 'Nova — Feminina natural e amigável' },
+                  { id: 'coral', label: 'Coral — Feminina moderna e clara' },
+                  { id: 'sage', label: 'Sage — Neutra calma e equilibrada' },
+                  { id: 'shimmer', label: 'Shimmer — Feminina suave' },
+                  { id: 'alloy', label: 'Alloy — Neutra clássica' }
+                ].map(ov => `<option value="${ov.id}" ${(cfg.openaiVoice || 'ash') === ov.id ? 'selected' : ''}>${ov.label}</option>`).join('')}
+              </select>
             </div>
-            <div class="kh-studio-hint">Vozes 100% brasileiras no plano gratuito F0 (500 mil caracteres/mês). Criptografada na sua conta.</div>
+            <div class="kh-studio-hint">Voz de estúdio em PT-BR (~15x mais barata que ElevenLabs). Criptografada na sua conta.</div>
           </div>
 
           <!-- ElevenLabs Card -->
@@ -3912,9 +3900,8 @@ const Haven = {
   _readVoiceModalValues() {
     return {
       provider: document.getElementById('haven-voice-provider')?.value || 'auto',
-      azureKey: (document.getElementById('haven-voice-azure-key')?.value || '').trim(),
-      azureRegion: document.getElementById('haven-voice-azure-region')?.value || 'brazilsouth',
-      azureVoice: document.getElementById('haven-voice-azure-voice')?.value || 'pt-BR-AntonioNeural',
+      openaiVoiceKey: (document.getElementById('haven-voice-openai-key')?.value || '').trim(),
+      openaiVoice: document.getElementById('haven-voice-openai-voice')?.value || 'ash',
       elevenLabsKey: (document.getElementById('haven-voice-eleven-key')?.value || '').trim(),
       elevenLabsVoiceId: document.getElementById('haven-voice-eleven-id')?.value || 'pNInz6obpgDQGcFmaJgB',
       geminiVoice: document.getElementById('haven-voice-gemini')?.value || 'Charon',
@@ -3965,7 +3952,7 @@ const Haven = {
     try {
       localStorage.removeItem('haven_eleven_cooldown_until');
       localStorage.removeItem('haven_tts_cooldown_until');
-      localStorage.removeItem('haven_azure_cooldown_until');
+      localStorage.removeItem('haven_openai_tts_cooldown_until');
     } catch (e) {}
     const cfg = this._readVoiceModalValues();
     this._speakText('Olá! Eu sou o Haven. Agora estou falando de um jeito mais natural e fluido com você.', cfg);
@@ -3977,7 +3964,7 @@ const Haven = {
     try {
       localStorage.removeItem('haven_eleven_cooldown_until');
       localStorage.removeItem('haven_tts_cooldown_until');
-      localStorage.removeItem('haven_azure_cooldown_until');
+      localStorage.removeItem('haven_openai_tts_cooldown_until');
     } catch (e) {}
     this.closeVoiceSettings();
     Utils.toast('Configurações de voz salvas!', 'success');
