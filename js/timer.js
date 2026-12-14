@@ -200,8 +200,8 @@ const Timer = {
           </div>
         </div>
 
-        <!-- Galeria de Medalhas do Cronômetro (100h -> 1000h) -->
-        <div id="kh-timer-awards-mount">${typeof TimerAwards !== 'undefined' ? TimerAwards.renderGallerySection() : ''}</div>
+        <!-- Banner Compacto de Medalhas (abre aba dedicada em Conquistas -> Medalhas) -->
+        ${typeof TimerAwards !== 'undefined' ? TimerAwards.renderCompactBanner() : ''}
 
         <div class="grid-2" style="margin-bottom: var(--space-8);">
           <!-- Weekly Chart -->
@@ -851,18 +851,43 @@ const TimerAwards = {
     if (mount) mount.innerHTML = this.renderGallerySection();
   },
 
+  renderCompactBanner() {
+    const bd = this.getBreakdown();
+    const unlockedCount = this.TIERS.filter(t => bd.totalHours >= t.hours).length;
+    const nextTier = this.TIERS.find(t => bd.totalHours < t.hours) || this.TIERS[this.TIERS.length - 1];
+    const pct = Math.min(100, Math.round((bd.totalHours / nextTier.hours) * 100));
+    const remaining = Math.max(0, Math.round((nextTier.hours - bd.totalHours) * 10) / 10);
+    const topCat = bd.categories[0] ? `${bd.categories[0].name} (${bd.categories[0].hours}h)` : 'Foco Geral';
+
+    return `
+      <div class="kh-medal-banner" style="--medal-accent:${nextTier.accent};" onclick="Achievements.openMedalsTab()">
+        <div class="kh-medal-banner-left">
+          ${this.getMedalArt(nextTier, unlockedCount > 0, 56)}
+          <div class="kh-medal-banner-info">
+            <div class="kh-medals-kicker" style="margin-bottom:2px;">PRÓXIMA MEDALHA · ${unlockedCount}/10 CONQUISTADAS</div>
+            <div class="kh-medal-banner-title">${nextTier.name} <span>(${nextTier.hours}h)</span></div>
+            <div class="kh-medal-banner-sub">${bd.totalHours}h / ${nextTier.hours}h · Faltam ${remaining}h · Principal: ${this._esc(topCat)}</div>
+          </div>
+        </div>
+        <div class="kh-medal-banner-right">
+          <div class="kh-medal-banner-pct">${pct}%</div>
+          <span class="btn btn-secondary sm">Sala de Medalhas →</span>
+        </div>
+      </div>
+    `;
+  },
+
   renderGallerySection() {
     const bd = this.getBreakdown();
     const sel = this._selectedCat || '__all__';
     const activeCatObj = sel === '__all__' ? null : bd.categories.find(c => c.name === sel);
     const currentHours = activeCatObj ? activeCatObj.hours : bd.totalHours;
-    const reasonPrefix = activeCatObj ? activeCatObj.name : (bd.categories[0] ? bd.categories[0].name : 'Foco Geral');
+    const topCat = bd.categories[0] ? `${bd.categories[0].name} (${bd.categories[0].hours}h)` : 'Foco Geral';
 
     const unlockedCount = this.TIERS.filter(t => currentHours >= t.hours).length;
     const nextTier = this.TIERS.find(t => currentHours < t.hours) || this.TIERS[this.TIERS.length - 1];
     const nextPct = Math.min(100, Math.round((currentHours / nextTier.hours) * 100));
 
-    // Conta medalhas conquistadas por cada categoria para mostrar badge no filtro
     const catPills = [
       { key: '__all__', label: `Geral (${bd.totalHours}h)` },
       ...bd.categories.slice(0, 8).map(c => ({ key: c.name, label: `${c.name} (${c.hours}h)` }))
@@ -873,11 +898,11 @@ const TimerAwards = {
         <div class="kh-medals-head">
           <div>
             <div class="kh-medals-kicker">CONDECORAÇÕES DO CRONÔMETRO</div>
-            <h2 class="kh-medals-title">Galeria de Medalhas · 100h a 1000h</h2>
+            <h2 class="kh-medals-title">Medalhas de Evolução · 100h a 1000h</h2>
           </div>
           <div class="kh-medals-summary">
             <span class="kh-studio-badge">${unlockedCount}/10 Desbloqueadas</span>
-            <span class="kh-medals-next">Próxima: <strong>${nextTier.hours}h</strong> (${nextPct}%)</span>
+            <span class="kh-medals-next">Próxima: <strong>${nextTier.name} (${nextTier.hours}h)</strong> · ${nextPct}%</span>
           </div>
         </div>
 
@@ -890,26 +915,32 @@ const TimerAwards = {
           `).join('')}
         </div>
 
-        <!-- Grid das 10 Medalhas Exclusivas -->
-        <div class="kh-medals-grid">
+        <!-- Grid das 10 Medalhas com Informações em Destaque -->
+        <div class="kh-medals-grid kh-medals-grid-rich">
           ${this.TIERS.map(t => {
             const unlocked = currentHours >= t.hours;
             const pct = Math.min(100, Math.round((currentHours / t.hours) * 100));
-            const reasonText = activeCatObj
-              ? `${t.hours}h de ${activeCatObj.name}`
-              : (unlocked ? `Principal: ${reasonPrefix}` : `${currentHours}h / ${t.hours}h`);
+            const remaining = Math.max(0, Math.round((t.hours - currentHours) * 10) / 10);
+            const motivoLabel = activeCatObj ? `${t.hours}h em ${activeCatObj.name}` : `Principal: ${topCat}`;
             return `
-              <button type="button" class="kh-medal-card ${unlocked ? 'is-unlocked' : 'is-locked'}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '${this._esc(sel).replace(/'/g, "\\'")}')">
+              <button type="button" class="kh-medal-card kh-medal-card-rich ${unlocked ? 'is-unlocked' : 'is-locked'}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '${this._esc(sel).replace(/'/g, "\\'")}')">
                 <div class="kh-medal-tier-row">
-                  <span>${t.tier}</span>
-                  <span>${unlocked ? 'Conquistada' : `${pct}%`}</span>
+                  <span class="kh-medal-hours-pill">${t.tier} · ${t.hours}H</span>
+                  <span class="kh-medal-status-pill ${unlocked ? 'ok' : ''}">${unlocked ? 'Conquistada' : `${pct}%`}</span>
                 </div>
                 <div class="kh-medal-emblem-wrap">
-                  ${this.getMedalArt(t, unlocked, 108)}
+                  ${this.getMedalArt(t, unlocked, 118)}
                 </div>
-                <div class="kh-medal-name">${t.name}</div>
-                <div class="kh-medal-reason">${this._esc(reasonText)}</div>
-                <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${pct}%;"></div></div>
+                <div class="kh-medal-name-lg">${t.name}</div>
+                <p class="kh-medal-lore">${this._esc(t.lore || '')}</p>
+                <div class="kh-medal-stats-box">
+                  <div class="kh-medal-stats-row">
+                    <strong>${currentHours}h / ${t.hours}h</strong>
+                    <span>${unlocked ? 'Meta batida' : `Faltam ${remaining}h`}</span>
+                  </div>
+                  <div class="kh-medal-bar" style="height:6px;"><div class="kh-medal-bar-fill" style="width:${pct}%;"></div></div>
+                  <div class="kh-medal-motivo">${this._esc(motivoLabel)}</div>
+                </div>
               </button>
             `;
           }).join('')}

@@ -4,8 +4,27 @@
    ============================================ */
 
 const Achievements = {
+  _activeTab: 'conquistas', // 'conquistas' | 'medals'
+
+  setTab(tab) {
+    this._activeTab = tab === 'medals' ? 'medals' : 'conquistas';
+    if (typeof App !== 'undefined') App.renderCurrentPage();
+  },
+
+  openMedalsTab() {
+    this._activeTab = 'medals';
+    if (typeof App !== 'undefined') {
+      if (App.currentPage === 'achievements') {
+        App.renderCurrentPage();
+      } else {
+        App.navigate('achievements');
+      }
+    }
+  },
+
   render() {
     const achievements = Store.achievements.getAll();
+    const isMedals = this._activeTab === 'medals';
 
     // Auto-update records on render (check if current streak > saved record)
     achievements.forEach(a => {
@@ -16,19 +35,37 @@ const Achievements = {
       }
     });
 
+    const medalsUnlocked = (typeof TimerAwards !== 'undefined')
+      ? TimerAwards.TIERS.filter(t => TimerAwards.getBreakdown().totalHours >= t.hours).length
+      : 0;
+
     return `
       <div class="animate-fadeIn">
         <div class="page-header">
           <div class="page-header-left">
-            <h1 class="page-title">Painel de Conquistas</h1>
-            <p class="page-subtitle">Acompanhe seus marcos, streaks e evolução contínua</p>
+            <h1 class="page-title">${isMedals ? 'Sala de Medalhas' : 'Painel de Conquistas'}</h1>
+            <p class="page-subtitle">${isMedals ? 'Condecorações de 100h a 1000h por categoria e evolução no Cronômetro' : 'Acompanhe seus marcos, streaks e evolução contínua'}</p>
           </div>
-          <div class="page-header-right">
-            <button class="btn btn-primary" onclick="Achievements.openModal()">
-              ${Utils.icon('plus')} Nova Conquista
-            </button>
+          <div class="page-header-right" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="kh-seg-wrap" style="grid-template-columns:repeat(2, auto);padding:3px;min-width:220px;">
+              <button type="button" class="kh-seg-btn ${!isMedals ? 'active' : ''}" style="padding:7px 14px;" onclick="Achievements.setTab('conquistas')">Conquistas</button>
+              <button type="button" class="kh-seg-btn ${isMedals ? 'active' : ''}" style="padding:7px 14px;" onclick="Achievements.setTab('medals')">Medalhas (${medalsUnlocked}/10)</button>
+            </div>
+            ${!isMedals ? `
+              <button class="btn btn-primary" onclick="Achievements.openModal()">
+                ${Utils.icon('plus')} Nova Conquista
+              </button>
+            ` : `
+              <button class="btn btn-secondary" onclick="App.navigate('timer')">
+                ${Utils.icon('timer')} Ir pro Cronômetro
+              </button>
+            `}
           </div>
         </div>
+
+        ${isMedals ? `
+          <div id="kh-timer-awards-mount">${typeof TimerAwards !== 'undefined' ? TimerAwards.renderGallerySection() : ''}</div>
+        ` : `
 
         <!-- Telemetry Summary -->
         <div class="kh-telemetry-bar stagger" style="margin-bottom: var(--space-5);">
@@ -123,6 +160,7 @@ const Achievements = {
               </button>
             </div>
           </div>
+        `}
         `}
       </div>
 

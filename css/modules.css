@@ -7138,3 +7138,129 @@
   .kh-medals-section { padding: 14px; }
   .kh-medals-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
 }
+
+/* Compact Next-Medal Banner (Cronômetro) + Rich Medal Cards (Conquistas -> Medalhas) (v6.71) */
+.kh-medal-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  margin-bottom: var(--space-7);
+  border-radius: 16px;
+  background: linear-gradient(95deg, color-mix(in srgb, var(--medal-accent) 13%, #13131d) 0%, #11111a 60%);
+  border: 1px solid color-mix(in srgb, var(--medal-accent) 32%, rgba(255, 255, 255, 0.08));
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+  flex-wrap: wrap;
+}
+.kh-medal-banner:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--medal-accent) 55%, rgba(255, 255, 255, 0.16));
+}
+.kh-medal-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.kh-medal-banner-title {
+  font-size: 0.96rem;
+  font-weight: 750;
+  color: #f4f4f5;
+  letter-spacing: -0.01em;
+}
+.kh-medal-banner-title span { color: var(--medal-accent); font-weight: 700; }
+.kh-medal-banner-sub {
+  font-size: 0.76rem;
+  color: #a1a1aa;
+  margin-top: 2px;
+}
+.kh-medal-banner-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.kh-medal-banner-pct {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--medal-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.kh-medals-grid-rich {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.kh-medal-card-rich {
+  padding: 16px 15px 14px;
+  gap: 8px;
+  justify-content: space-between;
+}
+.kh-medal-hours-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--medal-accent) 16%, rgba(255, 255, 255, 0.04));
+  border: 1px solid color-mix(in srgb, var(--medal-accent) 34%, transparent);
+  color: var(--medal-accent);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.kh-medal-status-pill {
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: #a1a1aa;
+  font-variant-numeric: tabular-nums;
+}
+.kh-medal-status-pill.ok { color: #4ade80; }
+.kh-medal-name-lg {
+  font-size: 0.98rem;
+  font-weight: 750;
+  color: #f8fafc;
+  letter-spacing: -0.015em;
+  margin-top: 2px;
+}
+.kh-medal-lore {
+  font-size: 0.76rem;
+  line-height: 1.42;
+  color: #a1a1aa;
+  margin: 0;
+  min-height: 2.8em;
+}
+.kh-medal-stats-box {
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+.kh-medal-stats-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+.kh-medal-stats-row strong { color: #f4f4f5; font-weight: 750; }
+.kh-medal-stats-row span { color: var(--medal-accent); font-weight: 650; font-size: 0.71rem; }
+.kh-medal-motivo {
+  font-size: 0.71rem;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 960px) {
+  .kh-medals-grid-rich { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 580px) {
+  .kh-medals-grid-rich { grid-template-columns: 1fr; }
+}
