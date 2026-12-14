@@ -831,90 +831,18 @@ const TimerAwards = {
     };
   },
 
-  getMedalSvg(tierObj, unlocked = true, size = 76, uidPrefix = 'm') {
-    const gId = `${uidPrefix}_g_${tierObj.hours}`;
-    const cId = `${uidPrefix}_c_${tierObj.hours}`;
-    // Sempre renderiza o gradiente metálico real para os detalhes ficarem nítidos e atraentes;
-    // medalhas conquistadas ganham brilho total + aura luminosa via CSS (.is-unlocked)
-    const rim = `url(#${gId})`;
-    const strokeHi = tierObj.c1;
-    const coreStroke = tierObj.accent;
-    const numColor = unlocked ? '#ffffff' : tierObj.c1;
-
-    const shapes = {
-      octagon: {
-        outer: `<polygon points="32,8 68,8 92,32 92,68 68,92 32,92 8,68 8,32" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
-        inner: `<polygon points="35,15 65,15 85,35 85,65 65,85 35,85 15,65 15,35" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.45" stroke-width="1.2"/>`,
-        motif: `<circle cx="50" cy="40" r="10" fill="none" stroke="${rim}" stroke-width="2.6"/><polyline points="50,34 50,40 55,43" fill="none" stroke="${rim}" stroke-width="2.4" stroke-linecap="round"/>`
-      },
-      shield: {
-        outer: `<path d="M50 7 L87 20 V50 C87 72 68 86 50 94 C32 86 13 72 13 50 V20 Z" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
-        inner: `<path d="M50 14 L80 25 V50 C80 68 64 80 50 86 C36 80 20 68 20 50 V25 Z" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.45" stroke-width="1.2"/>`,
-        motif: `<polyline points="35,44 50,31 65,44" fill="none" stroke="${rim}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="35,54 50,41 65,54" fill="none" stroke="${rim}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
-      },
-      hex: {
-        outer: `<polygon points="50,6 88,28 88,72 50,94 12,72 12,28" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
-        inner: `<polygon points="50,14 81,32 81,68 50,86 19,68 19,32" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.5" stroke-width="1.2"/>`,
-        motif: `<polygon points="50,25 63,40 50,55 37,40" fill="none" stroke="${rim}" stroke-width="2.5"/><polygon points="50,32 56,40 50,48 44,40" fill="${rim}"/>`
-      },
-      diamond: {
-        outer: `<polygon points="50,5 94,50 50,95 6,50" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
-        inner: `<polygon points="50,14 85,50 50,86 15,50" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.5" stroke-width="1.2"/>`,
-        motif: `<path d="M50 24 L54 36 L66 40 L54 44 L50 56 L46 44 L34 40 L46 36 Z" fill="${rim}"/>`
-      },
-      laurel: {
-        outer: `<circle cx="50" cy="50" r="43" fill="${rim}" stroke="${strokeHi}" stroke-width="2"/>`,
-        inner: `<circle cx="50" cy="50" r="35" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.55" stroke-width="1.3"/><path d="M23 64 C16 50 19 34 30 25" fill="none" stroke="${rim}" stroke-width="2.4" stroke-linecap="round"/><path d="M77 64 C84 50 81 34 70 25" fill="none" stroke="${rim}" stroke-width="2.4" stroke-linecap="round"/>`,
-        motif: `<polygon points="50,24 54.5,35 66,35.5 57,43 60,54 50,47.5 40,54 43,43 34,35.5 45.5,35" fill="${rim}"/>`
-      },
-      crest: {
-        outer: `<path d="M50 5 L86 16 L90 54 L50 95 L10 54 L14 16 Z" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
-        inner: `<path d="M50 13 L79 22 L82 52 L50 86 L18 52 L21 22 Z" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.55" stroke-width="1.2"/>`,
-        motif: `<polygon points="50,24 64,37 58,53 42,53 36,37" fill="none" stroke="${rim}" stroke-width="2.4"/><line x1="50" y1="24" x2="50" y2="53" stroke="${rim}" stroke-width="1.6"/>`
-      },
-      winged: {
-        outer: `<path d="M10 34 L28 24 L50 8 L72 24 L90 34 L82 64 L50 94 L18 64 Z" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
-        inner: `<path d="M18 37 L32 29 L50 16 L68 29 L82 37 L75 61 L50 85 L25 61 Z" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.55" stroke-width="1.2"/>`,
-        motif: `<path d="M50 24 C57 33 61 38 61 45 C61 52 56 56 50 56 C44 56 39 52 39 45 C39 40 42 36 45 33 C45 38 48 40 50 38 C52 35 50 29 50 24 Z" fill="${rim}"/>`
-      },
-      orbital: {
-        outer: `<circle cx="50" cy="50" r="42" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
-        inner: `<circle cx="50" cy="50" r="34" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.55" stroke-width="1.2"/>`,
-        motif: `<ellipse cx="50" cy="40" rx="22" ry="8" transform="rotate(-22 50 40)" fill="none" stroke="${rim}" stroke-width="2.2"/><circle cx="50" cy="40" r="8" fill="${rim}"/>`
-      },
-      star8: {
-        outer: `<polygon points="50,4 61,24 83,17 76,39 96,50 76,61 83,83 61,76 50,96 39,76 17,83 24,61 4,50 24,39 17,17 39,24" fill="${rim}" stroke="${strokeHi}" stroke-width="1.5"/>`,
-        inner: `<circle cx="50" cy="50" r="30" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.7" stroke-width="1.6"/>`,
-        motif: `<circle cx="50" cy="40" r="9" fill="none" stroke="${rim}" stroke-width="2.6"/><circle cx="50" cy="40" r="3.5" fill="${rim}"/>`
-      },
-      apex: {
-        outer: `<path d="M50 4 L66 16 L90 14 L84 40 L96 58 L74 74 L50 96 L26 74 L4 58 L16 40 L10 14 L34 16 Z" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
-        inner: `<polygon points="50,14 78,28 82,56 50,86 18,56 22,28" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.75" stroke-width="1.5"/>`,
-        motif: `<path d="M32 48 L36 31 L45 40 L50 27 L55 40 L64 31 L68 48 Z" fill="${rim}"/><rect x="33" y="50" width="34" height="3.5" rx="1.7" fill="${rim}"/>`
-      }
-    };
-
-    const s = shapes[tierObj.shape] || shapes.hex;
+  getMedalArt(tierObj, unlocked = true, size = 96) {
+    const src = `assets/medals/medal_${tierObj.hours}h.jpg`;
     return `
-      <svg viewBox="0 0 100 100" width="${size}" height="${size}" class="kh-medal-svg ${unlocked ? 'is-unlocked' : 'is-locked'}" aria-hidden="true">
-        <defs>
-          <linearGradient id="${gId}" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="${tierObj.c1}"/>
-            <stop offset="45%" stop-color="${tierObj.c2}"/>
-            <stop offset="75%" stop-color="${tierObj.c1}"/>
-            <stop offset="100%" stop-color="${tierObj.c3}"/>
-          </linearGradient>
-          <radialGradient id="${cId}" cx="50%" cy="32%" r="72%">
-            <stop offset="0%" stop-color="${unlocked ? '#252636' : '#181922'}"/>
-            <stop offset="100%" stop-color="#0b0b11"/>
-          </radialGradient>
-        </defs>
-        ${s.outer}
-        ${s.inner}
-        ${s.motif}
-        <text x="50" y="74" text-anchor="middle" fill="${numColor}" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" letter-spacing="0.4">${tierObj.hours}H</text>
-      </svg>
+      <img src="${src}" alt="Medalha ${tierObj.hours}h — ${this._esc(tierObj.name)}"
+           width="${size}" height="${size}" loading="lazy" decoding="async"
+           class="kh-medal-img ${unlocked ? 'is-unlocked' : 'is-locked'}"
+           style="width:${size}px;height:${size}px;">
     `;
+  },
+
+  getMedalSvg(tierObj, unlocked = true, size = 96) {
+    return this.getMedalArt(tierObj, unlocked, size);
   },
 
   selectCategory(catKey) {
@@ -977,7 +905,7 @@ const TimerAwards = {
                   <span>${unlocked ? 'Conquistada' : `${pct}%`}</span>
                 </div>
                 <div class="kh-medal-emblem-wrap">
-                  ${this.getMedalSvg(t, unlocked, 76, 'gal')}
+                  ${this.getMedalArt(t, unlocked, 108)}
                 </div>
                 <div class="kh-medal-name">${t.name}</div>
                 <div class="kh-medal-reason">${this._esc(reasonText)}</div>
@@ -1010,7 +938,7 @@ const TimerAwards = {
         return `
           <button type="button" class="kh-medal-card is-compact ${isUnlocked ? 'is-unlocked' : 'is-locked'}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '__all__')">
             <div class="kh-medal-emblem-wrap">
-              ${this.getMedalSvg(t, isUnlocked, 58, 'prof')}
+              ${this.getMedalArt(t, isUnlocked, 76)}
             </div>
             <div class="kh-medal-name">${t.name}</div>
             <div class="kh-medal-reason">${isUnlocked ? `${t.hours}h · ${this._esc(topCat)}` : `${bd.totalHours}h / ${t.hours}h`}</div>
@@ -1051,7 +979,7 @@ const TimerAwards = {
         </div>
         <div class="modal-body kh-studio-body" style="align-items:center;text-align:center;">
           <div class="kh-medal-hero-ring" style="--medal-accent:${tier.accent};">
-            ${this.getMedalSvg(tier, true, 138, 'det')}
+            ${this.getMedalArt(tier, true, 184)}
           </div>
           <div style="font-size:0.84rem;font-weight:700;color:${unlocked ? tier.accent : '#a1a1aa'};">
             ${unlocked ? 'Medalha Desbloqueada' : `Faltam ${remaining}h para desbloquear (${pct}%)`}
