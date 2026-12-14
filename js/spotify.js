@@ -70,6 +70,9 @@ const SpotifyBridge = {
     } else {
       localStorage.setItem(this.TOKEN_KEY, JSON.stringify(normalized));
     }
+    if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && typeof Cloud.pushNow === 'function') {
+      Cloud.pushNow().catch(() => {});
+    }
   },
 
   isConnected() {
@@ -221,15 +224,20 @@ const SpotifyBridge = {
     }
   },
 
-  // ---- Fallback direto (funciona sem OAuth e em conta Free) ----
+  // ---- Fallback direto (funciona sem OAuth e quando Spotify está fechado no aparelho) ----
   openDirect(query) {
     const q = String(query || '').trim();
-    const url = q
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+    const webUrl = q
       ? `https://open.spotify.com/search/${encodeURIComponent(q)}`
       : 'https://open.spotify.com';
+    const appUrl = q
+      ? `spotify:search:${encodeURIComponent(q)}`
+      : 'spotify:';
+    const url = isMobile ? appUrl : webUrl;
     let win = null;
     try {
-      win = window.open(url, '_blank', 'noopener,noreferrer');
+      win = window.open(webUrl, '_blank', 'noopener,noreferrer');
     } catch (e) {}
     const blocked = !win;
     return {
@@ -237,8 +245,9 @@ const SpotifyBridge = {
       mode: 'direct',
       blocked,
       url,
+      webUrl,
       message: blocked
-        ? (q ? `Encontrei "${q}" no Spotify — toque no botão verde abaixo para abrir (o iPhone bloqueia abertura automática sem OAuth).` : 'Toque no botão verde abaixo para abrir o Spotify.')
+        ? (q ? `Spotify ainda não conectado no Haven — toque no botão verde abaixo para abrir "${q}" no app do Spotify.` : 'Toque no botão verde abaixo para abrir o Spotify.')
         : (q ? `Abri "${q}" no Spotify.` : 'Abri o Spotify.')
     };
   },
@@ -298,12 +307,22 @@ const SpotifyBridge = {
       body: JSON.stringify(body)
     });
 
-    // Se 404 (nenhum dispositivo ativo selecionado), tenta selecionar automaticamente o primeiro dispositivo disponível
+    // Se 404 (nenhum dispositivo ativo selecionado), busca dispositivos disponíveis e ativa automaticamente
+    let availableDevices = [];
     if (!playRes.ok && playRes.status === 404) {
       const devRes = await this._api('/me/player/devices');
-      const devices = (devRes.ok && devRes.data && Array.isArray(devRes.data.devices)) ? devRes.data.devices : [];
-      const targetDev = devices.find(d => d.is_active) || devices[0];
+      availableDevices = (devRes.ok && devRes.data && Array.isArray(devRes.data.devices))
+        ? devRes.data.devices.filter(d => d && d.id && !d.is_restricted)
+        : [];
+      const targetDev = availableDevices.find(d => d.is_active)
+        || availableDevices.find(d => /smartphone|iphone|android/i.test(String(d.type || d.name || '')))
+        || availableDevices[0];
       if (targetDev && targetDev.id) {
+        // Transfere playback para o aparelho escolhido e inicia a música
+        await this._api('/me/player', {
+          method: 'PUT',
+          body: JSON.stringify({ device_ids: [targetDev.id], play: false })
+        }).catch(() => {});
         playRes = await this._api(`/me/player/play?device_id=${encodeURIComponent(targetDev.id)}`, {
           method: 'PUT',
           body: JSON.stringify(body)
@@ -315,20 +334,23 @@ const SpotifyBridge = {
       ? `${chosen.item.name} — ${chosen.item.artists?.[0]?.name || ''}`.trim()
       : chosen.item.name;
 
+    const webUrl = chosen.item.external_urls?.spotify || `https://open.spotify.com/search/${encodeURIComponent(q)}`;
+    const appUrl = chosen.item.uri || webUrl;
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+
     if (playRes.ok) {
-      return { ok: true, mode: 'api', title, url: chosen.item.external_urls?.spotify || '', message: `Tocando ${title} no Spotify.` };
+      return { ok: true, mode: 'api', title, url: isMobile ? appUrl : webUrl, webUrl, message: `Tocando ${title} no Spotify.` };
     }
 
-    // Sem dispositivo aberto no iPhone (404) ou conta Free (403) → mostra botão clicável direto na música exata
-    const extUrl = chosen.item.external_urls?.spotify || `https://open.spotify.com/search/${encodeURIComponent(q)}`;
+    // Sem dispositivo aberto no iPhone (404) ou erro de permissão → botão clicável com deep link nativo direto na música
     let win = null;
-    try { win = window.open(extUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
+    try { win = window.open(webUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
     const reason = playRes.status === 404
-      ? `Encontrei ${title}! Como o Spotify estava fechado no aparelho, toque no botão verde abaixo para abrir direto na música.`
-      : (playRes.status === 403
-        ? `Encontrei ${title}! Toque no botão verde abaixo para abrir no Spotify.`
-        : `Encontrei ${title}! Toque no botão verde abaixo para abrir no Spotify.`);
-    return { ok: true, mode: 'fallback', blocked: !win, url: extUrl, title, message: reason };
+      ? `Encontrei ${title}, mas o Spotify não detectou nenhum aparelho ativo agora (abra o Spotify no celular ou PC para tocar sozinho). Toque no botão verde abaixo para abrir direto na música.`
+      : (playRes.status === 401
+        ? `Sua sessão do Spotify expirou — reconecte em Menu → Spotify. Enquanto isso, toque abaixo para abrir ${title}.`
+        : `Encontrei ${title} (Spotify respondeu erro ${playRes.status}${playRes.error ? ': ' + playRes.error : ''}). Toque no botão verde abaixo para abrir.`);
+    return { ok: true, mode: 'fallback', blocked: !win, url: isMobile ? appUrl : webUrl, webUrl, title, message: reason };
   },
 
   async pause() {
@@ -457,9 +479,17 @@ const SpotifyBridge = {
   async _refreshNowPlayingUI() {
     const box = document.getElementById('kh-sp-now-playing');
     if (!box) return;
-    const np = await this.getNowPlaying();
+    const [np, devRes] = await Promise.all([
+      this.getNowPlaying(),
+      this._api('/me/player/devices')
+    ]);
+    const devices = (devRes.ok && devRes.data && Array.isArray(devRes.data.devices)) ? devRes.data.devices : [];
+    const devLine = devices.length > 0
+      ? `<div style="font-size:0.72rem;color:#4ade80;margin-top:6px;">Aparelhos ativos: ${devices.map(d => `${d.name}${d.is_active ? ' (ativo)' : ''}`).join(', ')}</div>`
+      : `<div style="font-size:0.72rem;color:#fbbf24;margin-top:6px;">Nenhum aparelho ativo detectado — abra o app do Spotify uma vez para o Haven conseguir dar play automático.</div>`;
+
     if (!np) {
-      box.innerHTML = `<div style="font-size:0.76rem;color:#94a3b8;text-align:center;padding:8px;">Nenhuma música tocando no Spotify agora.</div>`;
+      box.innerHTML = `<div style="font-size:0.76rem;color:#94a3b8;text-align:center;padding:8px;border-radius:12px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);">Nenhuma música tocando agora.${devLine}</div>`;
       return;
     }
     box.innerHTML = `
@@ -475,6 +505,7 @@ const SpotifyBridge = {
           <button type="button" class="btn btn-icon btn-secondary sm" onclick="SpotifyBridge.next().then(() => setTimeout(() => SpotifyBridge._refreshNowPlayingUI(), 450))" title="Próxima">⏭</button>
         </div>
       </div>
+      ${devLine}
     `;
   },
 
@@ -484,9 +515,11 @@ const SpotifyBridge = {
   }
 };
 
-// Processa retorno OAuth automaticamente ao abrir o app
+// Processa retorno OAuth automaticamente (mesmo se DOMContentLoaded já tiver disparado)
 if (typeof window !== 'undefined') {
-  window.addEventListener('DOMContentLoaded', () => {
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', () => SpotifyBridge.handleCallbackIfPresent());
+  } else {
     SpotifyBridge.handleCallbackIfPresent();
-  });
+  }
 }

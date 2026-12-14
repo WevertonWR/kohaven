@@ -379,7 +379,7 @@ const Haven = {
     };
 
     // ---- Rota Direta Determinística: Spotify (executa sem risco de alucinação da IA) ----
-    if (typeof SpotifyBridge !== 'undefined' && /\b(spotify|toque|toca|tocar|coloca|coloque|pausa|pausar|pula|pular|proxima musica|próxima música|musica anterior|música anterior)\b/i.test(lower) && /\b(spotify|musica|música|som|faixa|playlist|pausa|pausar|pula|pular|proxima|próxima|anterior)\b/i.test(lower)) {
+    if (typeof SpotifyBridge !== 'undefined' && /\b(spotify|toque|toca|tocar|coloca|coloque|bota|bote|poe|põe|solta|ouvir|abre|abra|abrir|pausa|pausar|pula|pular|proxima musica|próxima música|musica anterior|música anterior)\b/i.test(lower) && /\b(spotify|musica|música|som|faixa|playlist|pausa|pausar|pula|pular|proxima|próxima|anterior)\b/i.test(lower)) {
       let spPromise = null;
       let spLabel = '';
       if (/\b(pausa|pausar|para a musica|pare a musica|parar a musica)\b/i.test(lower)) {

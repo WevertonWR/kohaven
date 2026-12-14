@@ -416,6 +416,20 @@ const Cloud = {
               apiKey: payload[key].apiKey || localAI.apiKey || mergedKeys[payload[key].provider || localAI.provider || 'groq'] || '',
               tavilyKey: payload[key].tavilyKey || localAI.tavilyKey || ''
             });
+          } else if (key === 'spotify_token') {
+            const localTok = Store._get('spotify_token');
+            if (payload[key] && payload[key].access_token) {
+              Store._set(key, payload[key]);
+            } else if (localTok && localTok.access_token) {
+              Store._set(key, localTok);
+            }
+          } else if (key === 'spotify_cfg' && payload[key] && typeof payload[key] === 'object') {
+            const localCfg = Store._get('spotify_cfg') || {};
+            Store._set(key, {
+              ...localCfg,
+              ...payload[key],
+              clientId: payload[key].clientId || localCfg.clientId || ''
+            });
           } else {
             Store._set(key, payload[key]);
           }
