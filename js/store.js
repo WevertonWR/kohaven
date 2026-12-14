@@ -1097,6 +1097,9 @@ const Store = {
         apiKeys: nextKeys,
         apiKey: activeKey
       });
+      if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && typeof Cloud.pushNow === 'function') {
+        Cloud.pushNow().catch(() => {});
+      }
     },
 
     getAIUsage() {
@@ -1130,6 +1133,9 @@ const Store = {
 
     saveVoiceConfig(cfg) {
       Store._set('haven_voice_config', { ...this.getVoiceConfig(), ...cfg });
+      if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && typeof Cloud.pushNow === 'function') {
+        Cloud.pushNow().catch(() => {});
+      }
     }
   },
 
