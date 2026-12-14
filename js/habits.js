@@ -1109,9 +1109,9 @@ const Habits = {
     if (window.PWA && typeof PWA.checkReminders === 'function') PWA.checkReminders();
     if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker(null, true).catch(() => {});
 
-    // Gera variações contextuais com IA em segundo plano (se configurada) e re-sincroniza
+    // Gera variações contextuais com IA respeitando o horário/período do dia e re-sincroniza
     if (savedHabit && savedHabit.reminder && savedHabit.reminder.enabled && typeof HavenAI !== 'undefined' && HavenAI.isReady()) {
-      HavenAI.generateReminderVariants(savedHabit.name, 'habit').then((variants) => {
+      HavenAI.generateReminderVariants(savedHabit.name, 'habit', savedHabit.reminder.time || '').then((variants) => {
         if (!variants || !variants.length) return;
         const latest = Store.habits.getAll().find(h => h.id === savedHabit.id);
         if (!latest || !latest.reminder || !latest.reminder.enabled) return;

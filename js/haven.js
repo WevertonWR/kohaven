@@ -441,6 +441,14 @@ const Haven = {
       return;
     }
 
+    // ---- Rota Direta: Verificar horários com IA e disparar notificações pendentes agora ----
+    if (/\b(verific|confer|chec|olh|dispar|mand).{0,25}\b(horario|horário|lembrete|notificac|notificaç|alarme)/i.test(lower) && !/\b(cria|crie|criar|muda|mude|altera|altere|daqui a)\b/i.test(lower)) {
+      HavenAI.auditScheduleAndDispatch(true).then(reportHtml => {
+        finish(reportHtml, 'ai', 'IA · Horários');
+      }).catch(() => finish('Não consegui verificar os horários agora.', 'local'));
+      return;
+    }
+
     // ---- Rota IA (só quando necessário) ----
     if (HavenAI.isReady() && this._needsAI(lower, intent)) {
       if (!HavenAI.canUse()) {
@@ -6091,14 +6099,25 @@ const HavenAI = {
     return { result: { ok: false, error: 'Ação desconhecida' }, badgeHtml: '' };
   },
 
-  async generateReminderVariants(title, kind = 'habit') {
+  async generateReminderVariants(title, kind = 'habit', scheduledTime = '') {
     try {
       if (!title || !this.isReady() || !this.canUse()) return null;
       const cfg = Store.haven.getAIConfig();
-      const meta = this.getProviderMeta(cfg.provider);
-      const model = cfg.model || meta.defaultModels[0];
-      const prompt = `Gere exatamente 4 variações curtas, humanas e cheias de energia em português (Brasil) para notificações push no celular inspiradas na atividade "${String(title).trim()}" (${kind === 'habit' ? 'hábito diário' : 'lembrete'}).
+      const pid = this.hasGroqKey() ? 'groq' : this.getProviderMeta(cfg.provider).id;
+      const meta = this.getProviderMeta(pid);
+      const apiKey = String(cfg.apiKeys?.[pid] || cfg.apiKey || '').trim();
+      const model = (cfg.modelsByProvider && cfg.modelsByProvider[pid]) || (pid === cfg.provider ? cfg.model : meta.defaultModels[0]) || meta.defaultModels[0];
+
+      let periodCtx = '';
+      if (scheduledTime && /^\d{1,2}:\d{2}/.test(scheduledTime)) {
+        const h = parseInt(scheduledTime.split(':')[0], 10);
+        const period = h < 6 ? 'madrugada' : h < 12 ? 'manhã' : h < 18 ? 'tarde' : 'noite';
+        periodCtx = ` agendado para às ${scheduledTime} (${period})`;
+      }
+
+      const prompt = `Gere exatamente 4 variações curtas, humanas e cheias de energia em português (Brasil) para notificações push no celular inspiradas na atividade "${String(title).trim()}" (${kind === 'habit' ? 'hábito diário' : 'lembrete'}${periodCtx}).
 Regras:
+- Respeite o período do dia (${periodCtx || 'horário agendado'}) — nunca mande mensagem de manhã pra algo da noite nem vice-versa.
 - Interprete a atividade e fale direto sobre a ação/contexto (ex: se for jiu-jítsu, fale de tatame/faixa/rola; se for escovar os dentes, fale de sorriso/espelho; se for creatina, fale de dose com água).
 - EVITE ficar repetindo o nome literal da tarefa dentro da frase — converse naturalmente como um parceiro/treinador.
 - Cada item deve ter "title" (máx 42 chars, com 1 emoji relevante) e "body" (máx 110 chars, motivador e direto).
@@ -6113,13 +6132,13 @@ Regras:
           ],
           temperature: 0.85,
           max_tokens: 450
-        }, cfg.apiKey, model, meta);
+        }, apiKey, model, meta);
         rawText = res?.data?.choices?.[0]?.message?.content || '';
       } else {
         const res = await this._callGeminiAutoModel({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.85, maxOutputTokens: 450 }
-        }, cfg.apiKey, model);
+        }, apiKey, model);
         rawText = res?.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       }
 
@@ -6138,6 +6157,137 @@ Regras:
     } catch (e) {
       return null;
     }
+  },
+
+  async composeLiveNotification(habit, nowTimeStr, diffMinutes = 0) {
+    try {
+      if (!habit || !this.isReady() || !this.canUse()) return null;
+      const cfg = Store.haven.getAIConfig();
+      const pid = this.hasGroqKey() ? 'groq' : this.getProviderMeta(cfg.provider).id;
+      const meta = this.getProviderMeta(pid);
+      const apiKey = String(cfg.apiKeys?.[pid] || cfg.apiKey || '').trim();
+      if (!apiKey) return null;
+      const model = (cfg.modelsByProvider && cfg.modelsByProvider[pid]) || (pid === cfg.provider ? cfg.model : meta.defaultModels[0]) || meta.defaultModels[0];
+      const streak = (Store.habits && Store.habits.getStreak) ? Store.habits.getStreak(habit.id) : 0;
+
+      const prompt = `Agora são exatamente ${nowTimeStr}. O hábito "${habit.name}" estava marcado para ${habit.reminder?.time || nowTimeStr} (${diffMinutes > 0 ? `${diffMinutes} min de atraso` : 'no horário exato'}). Streak atual: ${streak} dias.
+Crie 1 notificação push curta, humana e contextual em português (Brasil), sem repetir roboticamente o nome do hábito, levando em conta o horário atual (${nowTimeStr}).
+Responda APENAS JSON válido: {"title":"(máx 42 chars com 1 emoji)","body":"(máx 110 chars)"}`;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      try {
+        let rawText = '';
+        if (meta.type === 'openai') {
+          const resp = await fetch(`${meta.baseUrl}/chat/completions`, {
+            method: 'POST',
+            headers: this._openAIHeaders(apiKey, meta),
+            signal: controller.signal,
+            body: JSON.stringify({
+              model,
+              messages: [
+                { role: 'system', content: 'Responda apenas JSON puro {"title":"...","body":"..."}, sem markdown.' },
+                { role: 'user', content: prompt }
+              ],
+              temperature: 0.85,
+              max_tokens: 140
+            })
+          });
+          if (!resp.ok) return null;
+          const data = await resp.json();
+          rawText = data?.choices?.[0]?.message?.content || '';
+        } else {
+          const resp = await fetch(`${this.API_BASE}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.85, maxOutputTokens: 140 }
+            })
+          });
+          if (!resp.ok) return null;
+          const data = await resp.json();
+          rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        }
+        const m = String(rawText).match(/\{[\s\S]*\}/);
+        if (!m) return null;
+        const obj = JSON.parse(m[0]);
+        if (!obj || (!obj.title && !obj.body)) return null;
+        return {
+          title: String(obj.title || `🔥 ${habit.name}`).slice(0, 52),
+          body: String(obj.body || 'Bora executar agora!').slice(0, 140)
+        };
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (e) {
+      return null;
+    }
+  },
+
+  async auditScheduleAndDispatch(sendNow = true) {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const nowTimeStr = `${hh}:${mm}`;
+    const todayStr = (typeof PWA !== 'undefined' && PWA._getLocalTodayStr) ? PWA._getLocalTodayStr(now) : Utils.today();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const dow = now.getDay();
+
+    const habits = (Store.habits && Store.habits.getAll) ? Store.habits.getAll() : [];
+    const dueNow = [];
+    const upcoming = [];
+    const doneList = [];
+
+    habits.forEach(h => {
+      if (!h.reminder || !h.reminder.enabled) return;
+      const t = (typeof PWA !== 'undefined' && PWA._normalizeTime) ? PWA._normalizeTime(h.reminder.time) : (h.reminder.time || '');
+      const tMin = (typeof PWA !== 'undefined' && PWA._toMinutes) ? PWA._toMinutes(t) : -1;
+      const days = (Array.isArray(h.reminder.days) ? h.reminder.days : [0, 1, 2, 3, 4, 5, 6]).map(Number);
+      if (!t || tMin < 0 || !days.includes(dow)) return;
+      if (h.checks && h.checks[todayStr]) {
+        doneList.push({ h, t });
+        return;
+      }
+      if (h.reminder.dismissedDate === todayStr || (h.reminder.snoozeUntil && Date.now() < Number(h.reminder.snoozeUntil))) {
+        return;
+      }
+      const diff = nowMin - tMin;
+      if (diff >= 0 && diff <= 120) {
+        dueNow.push({ h, t, diff });
+      } else if (diff < 0) {
+        upcoming.push({ h, t, inMin: -diff });
+      }
+    });
+
+    let sentCount = 0;
+    if (sendNow && dueNow.length > 0 && typeof PWA !== 'undefined') {
+      for (const item of dueNow) {
+        const aiMsg = await this.composeLiveNotification(item.h, nowTimeStr, item.diff);
+        const msg = aiMsg || PWA._buildHabitNotification(item.h, Math.floor(item.diff / 10));
+        await PWA.sendNotification(msg.title, msg.body, '#habits', null, `ai_live_${item.h.id}_${Date.now()}`);
+        sentCount++;
+      }
+    }
+
+    if (typeof PWA !== 'undefined' && typeof PWA.syncRemindersToWorker === 'function') {
+      PWA.syncRemindersToWorker().catch(() => {});
+    }
+
+    const lines = [`<strong>Verificação de Horários (${nowTimeStr})</strong>`];
+    if (dueNow.length > 0) {
+      lines.push(`Na hora / pendentes agora (${dueNow.length}): ${dueNow.map(x => `<strong>${Haven._escapeHtml(x.h.name)}</strong> (${x.t})`).join(', ')}.${sentCount ? ` Notificação contextual enviada pela IA.` : ''}`);
+    } else {
+      lines.push(`Nenhum hábito atrasado ou na janela atual — nenhuma cobrança enviada fora de hora.`);
+    }
+    if (upcoming.length > 0) {
+      lines.push(`Próximos de hoje: ${upcoming.map(x => `${Haven._escapeHtml(x.h.name)} (${x.t})`).join(', ')}.`);
+    }
+    if (doneList.length > 0) {
+      lines.push(`Já concluídos hoje (silenciados): ${doneList.map(x => `${Haven._escapeHtml(x.h.name)} (${x.t})`).join(', ')}.`);
+    }
+    return lines.join('<br>');
   },
 
   _formatMarkdown(md) {

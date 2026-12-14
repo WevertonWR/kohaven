@@ -499,14 +499,18 @@ const PWA = {
           const triggerKey = `habit_${h.id}_${todayStr}_${targetTime}_s${slot}`;
           if (!this._triggeredReminders[triggerKey]) {
             this._markTriggered(triggerKey);
-            const msg = this._buildHabitNotification(h, slot);
-            this.sendNotification(
-              msg.title,
-              msg.body,
-              '#habits',
-              null,
-              triggerKey
-            );
+            const nowTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const fallbackMsg = this._buildHabitNotification(h, slot);
+            if (typeof HavenAI !== 'undefined' && HavenAI.isReady() && typeof HavenAI.composeLiveNotification === 'function') {
+              HavenAI.composeLiveNotification(h, nowTimeStr, diff).then((aiMsg) => {
+                const msg = aiMsg || fallbackMsg;
+                this.sendNotification(msg.title, msg.body, '#habits', null, triggerKey);
+              }).catch(() => {
+                this.sendNotification(fallbackMsg.title, fallbackMsg.body, '#habits', null, triggerKey);
+              });
+            } else {
+              this.sendNotification(fallbackMsg.title, fallbackMsg.body, '#habits', null, triggerKey);
+            }
           }
           // Agenda próxima verificação para o próximo bloco de 10 minutos
           const nextMin = targetMinutes + (slot + 1) * 10;
