@@ -794,16 +794,16 @@ const TimerAwards = {
   _selectedCat: '__all__',
 
   TIERS: [
-    { hours: 100,  name: 'Bronze Forjado',    tier: 'Tier I',    accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', c3: '#7c4314', shape: 'octagon' },
-    { hours: 200,  name: 'Aço Escovado',      tier: 'Tier II',   accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', c3: '#475569', shape: 'shield' },
-    { hours: 300,  name: 'Safira Elétrica',   tier: 'Tier III',  accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', c3: '#1d4ed8', shape: 'hex' },
-    { hours: 400,  name: 'Esmeralda Real',    tier: 'Tier IV',   accent: '#34d399', c1: '#d1fae5', c2: '#10b981', c3: '#065f46', shape: 'diamond' },
-    { hours: 500,  name: 'Ouro Soberano',     tier: 'Tier V',    accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', c3: '#854d0e', shape: 'laurel' },
-    { hours: 600,  name: 'Ametista Imperial', tier: 'Tier VI',   accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', c3: '#581c87', shape: 'crest' },
-    { hours: 700,  name: 'Rubi Carmesim',     tier: 'Tier VII',  accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', c3: '#881337', shape: 'winged' },
-    { hours: 800,  name: 'Platina Orbital',   tier: 'Tier VIII', accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', c3: '#334155', shape: 'orbital' },
-    { hours: 900,  name: 'Obsidiana Solar',   tier: 'Tier IX',   accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', c3: '#27272a', shape: 'star8' },
-    { hours: 1000, name: 'Coroa Eterna',      tier: 'Apex X',    accent: '#fde047', c1: '#fde047', c2: '#c084fc', c3: '#06b6d4', shape: 'apex' }
+    { hours: 100,  name: 'Base de Disciplina',     tier: 'Nível I',   accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', c3: '#7c4314', lore: 'As primeiras 100 horas que separam intenção de execução real.' },
+    { hours: 200,  name: 'Mente Executiva',        tier: 'Nível II',  accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', c3: '#475569', lore: 'Ritmo constante, clareza mental e entregas acima da média.' },
+    { hours: 300,  name: 'Mente Estratégica',      tier: 'Nível III', accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', c3: '#1d4ed8', lore: 'Conhecimento acumulado que já transforma decisões em resultado.' },
+    { hours: 400,  name: 'Capital Intelectual',    tier: 'Nível IV',  accent: '#34d399', c1: '#d1fae5', c2: '#10b981', c3: '#065f46', lore: 'Tempo investido em estudo, trabalho e habilidades que geram riqueza.' },
+    { hours: 500,  name: 'Alta Performance',       tier: 'Nível V',   accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', c3: '#854d0e', lore: 'Meio milhar de horas em foco profundo — consistência de alto nível.' },
+    { hours: 600,  name: 'Domínio & Evolução',     tier: 'Nível VI',  accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', c3: '#581c87', lore: 'Evolução pessoal visível nos números, na mente e nos resultados.' },
+    { hours: 700,  name: 'Força de Execução',      tier: 'Nível VII', accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', c3: '#881337', lore: 'Produção implacável mesmo nos dias difíceis.' },
+    { hours: 800,  name: 'Visão de Império',       tier: 'Nível VIII',accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', c3: '#334155', lore: 'Mentalidade de escala, patrimônio e construção de longo prazo.' },
+    { hours: 900,  name: 'Elite Korhaven',         tier: 'Nível IX',  accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', c3: '#27272a', lore: 'Entre o topo 1% em disciplina, foco e acúmulo de valor.' },
+    { hours: 1000, name: 'Legado 1000H',           tier: 'Ápice X',   accent: '#fde047', c1: '#fde047', c2: '#c084fc', c3: '#06b6d4', lore: 'Mil horas registradas de evolução, conhecimento e construção de riqueza.' }
   ],
 
   _esc(s) {
@@ -985,6 +985,7 @@ const TimerAwards = {
             ${unlocked ? 'Medalha Desbloqueada' : `Faltam ${remaining}h para desbloquear (${pct}%)`}
           </div>
           <div style="font-size:0.76rem;color:#94a3b8;margin-top:-6px;">${this._esc(scopeLabel)}</div>
+          ${tier.lore ? `<div style="font-size:0.74rem;color:#a1a1aa;max-width:340px;line-height:1.4;">${this._esc(tier.lore)}</div>` : ''}
 
           <div class="kh-studio-card kh-studio-stack" style="width:100%;text-align:left;margin-top:6px;">
             <div class="kh-studio-section-head">
