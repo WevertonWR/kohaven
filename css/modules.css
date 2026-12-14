@@ -7034,11 +7034,13 @@
 }
 .kh-medal-card:active { transform: scale(0.97); }
 .kh-medal-card.is-unlocked {
-  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--medal-accent) 16%, #14141f) 0%, #11111a 72%);
-  border-color: color-mix(in srgb, var(--medal-accent) 42%, transparent);
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--medal-accent) 22%, #14141f) 0%, #11111a 72%);
+  border-color: color-mix(in srgb, var(--medal-accent) 55%, transparent);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--medal-accent) 16%, rgba(0, 0, 0, 0.5));
 }
 .kh-medal-card.is-locked {
-  opacity: 0.72;
+  background: radial-gradient(110% 80% at 50% 0%, color-mix(in srgb, var(--medal-accent) 9%, #14141f) 0%, #11111a 74%);
+  border-color: color-mix(in srgb, var(--medal-accent) 20%, rgba(255, 255, 255, 0.08));
 }
 .kh-medal-card.is-compact {
   padding: 10px 8px;
@@ -7053,7 +7055,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #71717a;
+  color: #8b8d98;
 }
 .kh-medal-card.is-unlocked .kh-medal-tier-row span:last-child {
   color: var(--medal-accent);
@@ -7065,11 +7067,10 @@
   padding: 2px 0;
 }
 .kh-medal-svg.is-unlocked {
-  filter: drop-shadow(0 8px 16px color-mix(in srgb, var(--medal-accent) 32%, rgba(0,0,0,0.65)));
+  filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--medal-accent) 42%, rgba(0,0,0,0.7)));
 }
 .kh-medal-svg.is-locked {
-  filter: grayscale(0.45);
-  opacity: 0.75;
+  filter: saturate(0.82) brightness(0.9) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
 }
 .kh-medal-name {
   font-size: 0.77rem;

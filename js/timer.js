@@ -834,10 +834,12 @@ const TimerAwards = {
   getMedalSvg(tierObj, unlocked = true, size = 76, uidPrefix = 'm') {
     const gId = `${uidPrefix}_g_${tierObj.hours}`;
     const cId = `${uidPrefix}_c_${tierObj.hours}`;
-    const rim = unlocked ? `url(#${gId})` : '#323442';
-    const strokeHi = unlocked ? tierObj.c1 : '#4b4e63';
-    const coreStroke = unlocked ? tierObj.accent : '#3f4254';
-    const numColor = unlocked ? '#ffffff' : '#71717a';
+    // Sempre renderiza o gradiente metálico real para os detalhes ficarem nítidos e atraentes;
+    // medalhas conquistadas ganham brilho total + aura luminosa via CSS (.is-unlocked)
+    const rim = `url(#${gId})`;
+    const strokeHi = tierObj.c1;
+    const coreStroke = tierObj.accent;
+    const numColor = unlocked ? '#ffffff' : tierObj.c1;
 
     const shapes = {
       octagon: {
@@ -1049,7 +1051,7 @@ const TimerAwards = {
         </div>
         <div class="modal-body kh-studio-body" style="align-items:center;text-align:center;">
           <div class="kh-medal-hero-ring" style="--medal-accent:${tier.accent};">
-            ${this.getMedalSvg(tier, unlocked, 132, 'det')}
+            ${this.getMedalSvg(tier, true, 138, 'det')}
           </div>
           <div style="font-size:0.84rem;font-weight:700;color:${unlocked ? tier.accent : '#a1a1aa'};">
             ${unlocked ? 'Medalha Desbloqueada' : `Faltam ${remaining}h para desbloquear (${pct}%)`}
