@@ -5,14 +5,21 @@
 
 const Achievements = {
   _activeTab: 'conquistas', // 'conquistas' | 'medals'
+  _medalsSubTab: 'conquistas', // 'conquistas' | 'timer'
 
   setTab(tab) {
     this._activeTab = tab === 'medals' ? 'medals' : 'conquistas';
     if (typeof App !== 'undefined') App.renderCurrentPage();
   },
 
-  openMedalsTab() {
+  setMedalsSubTab(sub) {
+    this._medalsSubTab = sub === 'timer' ? 'timer' : 'conquistas';
+    if (typeof App !== 'undefined') App.renderCurrentPage();
+  },
+
+  openMedalsTab(sub = 'timer') {
     this._activeTab = 'medals';
+    this._medalsSubTab = sub === 'conquistas' ? 'conquistas' : 'timer';
     if (typeof App !== 'undefined') {
       if (App.currentPage === 'achievements') {
         App.renderCurrentPage();
@@ -20,6 +27,15 @@ const Achievements = {
         App.navigate('achievements');
       }
     }
+  },
+
+  openAchievementMedals(achievementId) {
+    this._activeTab = 'medals';
+    this._medalsSubTab = 'conquistas';
+    if (typeof AchievementAwards !== 'undefined') {
+      AchievementAwards._selectedAchId = achievementId || '__all__';
+    }
+    if (typeof App !== 'undefined') App.renderCurrentPage();
   },
 
   render() {
@@ -35,21 +51,25 @@ const Achievements = {
       }
     });
 
-    const medalsUnlocked = (typeof TimerAwards !== 'undefined')
+    const timerMedalsUnlocked = (typeof TimerAwards !== 'undefined')
       ? TimerAwards.TIERS.filter(t => TimerAwards.getBreakdown().totalHours >= t.hours).length
       : 0;
+    const achMedalsUnlocked = (typeof AchievementAwards !== 'undefined')
+      ? AchievementAwards.getTotalUnlockedCount(achievements)
+      : 0;
+    const totalMedalsUnlocked = timerMedalsUnlocked + achMedalsUnlocked;
 
     return `
       <div class="animate-fadeIn">
         <div class="page-header">
           <div class="page-header-left">
             <h1 class="page-title">${isMedals ? 'Sala de Medalhas' : 'Painel de Conquistas'}</h1>
-            <p class="page-subtitle">${isMedals ? 'Condecorações de 100h a 1000h por categoria e evolução no Cronômetro' : 'Acompanhe seus marcos, streaks e evolução contínua'}</p>
+            <p class="page-subtitle">${isMedals ? 'Condecorações exclusivas das suas Conquistas e do Cronômetro' : 'Acompanhe seus marcos, streaks e evolução contínua'}</p>
           </div>
           <div class="page-header-right" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div class="kh-seg-wrap" style="grid-template-columns:repeat(2, auto);padding:3px;min-width:220px;">
+            <div class="kh-seg-wrap" style="grid-template-columns:repeat(2, auto);padding:3px;min-width:230px;">
               <button type="button" class="kh-seg-btn ${!isMedals ? 'active' : ''}" style="padding:7px 14px;" onclick="Achievements.setTab('conquistas')">Conquistas</button>
-              <button type="button" class="kh-seg-btn ${isMedals ? 'active' : ''}" style="padding:7px 14px;" onclick="Achievements.setTab('medals')">Medalhas (${medalsUnlocked}/10)</button>
+              <button type="button" class="kh-seg-btn ${isMedals ? 'active' : ''}" style="padding:7px 14px;" onclick="Achievements.setTab('medals')">Medalhas (${totalMedalsUnlocked}/20)</button>
             </div>
             ${!isMedals ? `
               <button class="btn btn-primary" onclick="Achievements.openModal()">
@@ -64,7 +84,20 @@ const Achievements = {
         </div>
 
         ${isMedals ? `
-          <div id="kh-timer-awards-mount">${typeof TimerAwards !== 'undefined' ? TimerAwards.renderGallerySection() : ''}</div>
+          <div class="kh-medals-source-tabs">
+            <button type="button" class="kh-medals-source-btn ${this._medalsSubTab === 'conquistas' ? 'active' : ''}" onclick="Achievements.setMedalsSubTab('conquistas')">
+              <span>Medalhas de Conquistas</span>
+              <span class="kh-studio-badge">${achMedalsUnlocked}/10</span>
+            </button>
+            <button type="button" class="kh-medals-source-btn ${this._medalsSubTab === 'timer' ? 'active' : ''}" onclick="Achievements.setMedalsSubTab('timer')">
+              <span>Medalhas do Cronômetro</span>
+              <span class="kh-studio-badge">${timerMedalsUnlocked}/10</span>
+            </button>
+          </div>
+          ${this._medalsSubTab === 'conquistas'
+            ? `<div id="kh-ach-awards-mount">${typeof AchievementAwards !== 'undefined' ? AchievementAwards.renderGallerySection() : ''}</div>`
+            : `<div id="kh-timer-awards-mount">${typeof TimerAwards !== 'undefined' ? TimerAwards.renderGallerySection() : ''}</div>`
+          }
         ` : `
 
         <!-- Telemetry Summary -->
@@ -261,6 +294,9 @@ const Achievements = {
 
   afterRender() {
     this._renderStreakChart();
+    if (typeof AchievementAwards !== 'undefined') {
+      setTimeout(() => AchievementAwards.checkAndCelebrate(), 400);
+    }
   },
 
   _renderStreakChart() {
@@ -353,6 +389,7 @@ const Achievements = {
 
         <div class="kh-ach-foot" onclick="event.stopPropagation()">
           <button type="button" class="btn btn-secondary sm" style="font-size:0.74rem;padding:4px 10px;" onclick="Achievements.openDetailModal('${a.id}')">Ver detalhes</button>
+          <button type="button" class="btn btn-secondary sm" style="font-size:0.74rem;padding:4px 10px;" onclick="Achievements.openAchievementMedals('${a.id}')">Medalhas (${achievedCount}/10)</button>
           <div style="display:flex;gap:4px;margin-left:auto;">
             <button type="button" class="btn btn-icon btn-ghost sm" onclick="Achievements.openNotesModal('${a.id}')" title="Notas">${Utils.icons.edit}</button>
             <button type="button" class="btn btn-icon btn-ghost sm" onclick="Achievements.openModal('${a.id}')" title="Editar">${Utils.icons.settings}</button>
@@ -689,5 +726,477 @@ const Achievements = {
       const days = Utils.daysBetween(a.startDate);
       return sum + (a.dailyCost || 0) * days;
     }, 0);
+  }
+};
+
+/* ============================================
+   KORHAVEN — ACHIEVEMENT AWARDS & MEDALS (1d -> 2 anos)
+   10 Medalhas Exclusivas por Tempo de Conquista Ativa
+   + Cenas Cinematográficas + Copy Aleatória via Meta Muse
+   ============================================ */
+const AchievementAwards = {
+  _selectedAchId: '__all__',
+  _lastFallbackIdx: -1,
+  _celebToken: 0,
+
+  TIERS: [
+    { days: 1,   short: '1 DIA',    unit: 'DIA',   num: 1,   anim: 'forge',      name: 'Primeiro Passo',     tier: 'Nível I',    img: 'assets/medals/ach_1d.jpg',     hasRibbon: true,  accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', lore: 'As primeiras 24 horas limpo provam que você assumiu o comando.' },
+    { days: 3,   short: '3 DIAS',   unit: 'DIAS',  num: 3,   anim: 'slash',      name: 'Quebra de Ciclo',    tier: 'Nível II',   img: 'assets/medals/ach_3d.jpg',     hasRibbon: true,  accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', lore: 'Os 3 dias mais críticos vencidos. O impulso começa a perder força.' },
+    { days: 7,   short: '1 SEMANA', unit: 'DIAS',  num: 7,   anim: 'prism',      name: 'Semana Limpa',       tier: 'Nível III',  img: 'assets/medals/ach_7d.jpg',     hasRibbon: true,  accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', lore: 'Sete dias inteiros no controle. Sua palavra agora vale mais que o hábito.' },
+    { days: 14,  short: '14 DIAS',  unit: 'DIAS',  num: 14,  anim: 'vault',      name: 'Mente Firme',        tier: 'Nível IV',   img: 'assets/medals/ach_14d.jpg',    hasRibbon: true,  accent: '#34d399', c1: '#d1fae5', c2: '#10b981', lore: 'Duas semanas de clareza mental, energia renovada e postura firme.' },
+    { days: 30,  short: '1 MÊS',    unit: 'DIAS',  num: 30,  anim: 'crown-drop', name: 'Domínio de 1 Mês',   tier: 'Nível V',    img: 'assets/medals/medal_500h.jpg', hasRibbon: false, accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', lore: 'Trinta dias de vitória diária — um novo padrão foi instalado.' },
+    { days: 60,  short: '2 MESES',  unit: 'DIAS',  num: 60,  anim: 'vortex',     name: 'Reconstrução',       tier: 'Nível VI',   img: 'assets/medals/medal_600h.jpg', hasRibbon: false, accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', lore: 'Dois meses reconstruindo sua mente, saúde e autoestima.' },
+    { days: 90,  short: '3 MESES',  unit: 'DIAS',  num: 90,  anim: 'inferno',    name: 'Autocontrole Total', tier: 'Nível VII',  img: 'assets/medals/medal_700h.jpg', hasRibbon: false, accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', lore: 'Noventa dias limpo — o marco científico da reprogramação mental.' },
+    { days: 180, short: '6 MESES',  unit: 'DIAS',  num: 180, anim: 'orbital',    name: 'Força Inabalável',   tier: 'Nível VIII', img: 'assets/medals/medal_800h.jpg', hasRibbon: false, accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', lore: 'Meio ano de domínio próprio. Poucos chegam a este nível de caráter.' },
+    { days: 365, short: '1 ANO',    unit: 'DIAS',  num: 365, anim: 'eclipse',    name: 'Soberania de 1 Ano', tier: 'Nível IX',   img: 'assets/medals/medal_900h.jpg', hasRibbon: false, accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', lore: '365 dias vencendo todas as estações sem ceder. Respeito máximo.' },
+    { days: 730, short: '2 ANOS',   unit: 'DIAS',  num: 730, anim: 'apex',       name: 'Liberdade Eterna',   tier: 'Ápice X',    img: 'assets/medals/medal_1000h.jpg',hasRibbon: false, accent: '#fde047', c1: '#fde047', c2: '#c084fc', lore: 'Dois anos de soberania absoluta. O passado já não manda em você.' }
+  ],
+
+  _esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  },
+
+  getAchievementsWithDays(listOverride = null) {
+    const list = listOverride || ((typeof Store !== 'undefined' && Store.achievements) ? Store.achievements.getAll() : []);
+    return list.map(a => {
+      const days = Utils.daysBetween(a.startDate);
+      const record = Math.max(a.record || 0, days);
+      const savings = (a.dailyCost || 0) * days;
+      return { ...a, days, record, savings };
+    }).sort((a, b) => b.days - a.days);
+  },
+
+  getTotalUnlockedCount(listOverride = null) {
+    const items = this.getAchievementsWithDays(listOverride);
+    const maxDays = items.length > 0 ? Math.max(...items.map(i => i.days)) : 0;
+    return this.TIERS.filter(t => maxDays >= t.days).length;
+  },
+
+  getSequentialProgress(tierIndex, currentDays) {
+    const t = this.TIERS[tierIndex];
+    const prevTarget = tierIndex === 0 ? 0 : this.TIERS[tierIndex - 1].days;
+    const stepSize = Math.max(1, t.days - prevTarget);
+    const unlocked = currentDays >= t.days;
+    const inProgress = currentDays >= prevTarget && currentDays < t.days;
+    const waiting = currentDays < prevTarget;
+
+    const stepEarned = unlocked ? stepSize : (inProgress ? Math.max(0, currentDays - prevTarget) : 0);
+    const pct = unlocked ? 100 : (inProgress ? Math.min(99, Math.round((stepEarned / stepSize) * 100)) : 0);
+    const remaining = unlocked ? 0 : (inProgress ? Math.max(0, t.days - currentDays) : stepSize);
+
+    return { unlocked, inProgress, waiting, prevTarget, stepSize, stepEarned, pct, remaining };
+  },
+
+  getMedalArt(tierObj, unlocked = true, size = 118) {
+    const ribbonHtml = !tierObj.hasRibbon
+      ? `<span class="kh-ach-medal-ribbon" style="--medal-accent:${tierObj.accent};--medal-c1:${tierObj.c1};">${tierObj.short}</span>`
+      : '';
+    return `
+      <div class="kh-ach-medal-wrap" style="width:${size}px;height:${size}px;">
+        <img src="${tierObj.img}" alt="Medalha ${tierObj.short} — ${this._esc(tierObj.name)}"
+             width="${size}" height="${size}" loading="lazy" decoding="async"
+             class="kh-medal-img ${unlocked ? 'is-unlocked' : 'is-locked'}"
+             style="width:${size}px;height:${size}px;">
+        ${ribbonHtml}
+      </div>
+    `;
+  },
+
+  selectAchievement(achId) {
+    this._selectedAchId = achId || '__all__';
+    const mount = document.getElementById('kh-ach-awards-mount');
+    if (mount) mount.innerHTML = this.renderGallerySection();
+  },
+
+  _resolveOwnerForTier(tierDays, items, selectedAch) {
+    if (selectedAch) return selectedAch;
+    const earners = items.filter(a => a.days >= tierDays);
+    if (earners.length > 0) return earners[0];
+    return items[0] || null;
+  },
+
+  renderGallerySection() {
+    const items = this.getAchievementsWithDays();
+    const sel = this._selectedAchId || '__all__';
+    const activeAch = sel === '__all__' ? null : items.find(a => a.id === sel) || null;
+    const currentDays = activeAch ? activeAch.days : (items[0] ? items[0].days : 0);
+
+    const unlockedCount = this.TIERS.filter(t => currentDays >= t.days).length;
+    const nextTier = this.TIERS.find(t => currentDays < t.days) || this.TIERS[this.TIERS.length - 1];
+    const nextPct = Math.min(100, Math.round((currentDays / nextTier.days) * 100));
+
+    const filterPills = [
+      { key: '__all__', label: `Todas (Melhor: ${items[0] ? items[0].days : 0}d)` },
+      ...items.map(a => ({ key: a.id, label: `${a.name} (${a.days}d)` }))
+    ];
+
+    return `
+      <section class="kh-medals-section">
+        <div class="kh-medals-head">
+          <div>
+            <div class="kh-medals-kicker">CONDECORAÇÕES DE CONQUISTAS</div>
+            <h2 class="kh-medals-title">Medalhas de Domínio · 1 Dia a 2 Anos</h2>
+          </div>
+          <div class="kh-medals-summary">
+            <span class="kh-studio-badge">${unlockedCount}/10 Desbloqueadas</span>
+            <span class="kh-medals-next">Próxima: <strong>${nextTier.name} (${nextTier.short})</strong> · ${nextPct}%</span>
+          </div>
+        </div>
+
+        <div class="kh-medals-filters">
+          ${filterPills.map(p => `
+            <button type="button" class="kh-medal-filter-btn ${sel === p.key ? 'active' : ''}" onclick="AchievementAwards.selectAchievement('${this._esc(p.key).replace(/'/g, "\\'")}')">
+              ${this._esc(p.label)}
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="kh-medals-grid kh-medals-grid-rich">
+          ${this.TIERS.map((t, idx) => {
+            const p = this.getSequentialProgress(idx, currentDays);
+            const owner = this._resolveOwnerForTier(t.days, items, activeAch);
+            const earners = items.filter(a => a.days >= t.days);
+            const achName = owner ? owner.name : 'Sem conquistas';
+            const tagText = p.unlocked
+              ? (earners.length > 1 && !activeAch ? `Conquistada em ${achName} +${earners.length - 1}` : `Conquistada em ${achName}`)
+              : `Conquista: ${achName}`;
+            const statusText = p.unlocked ? 'Conquistada' : (p.inProgress ? `${p.pct}% · Em andamento` : 'Bloqueada');
+            const progressText = p.unlocked
+              ? `${t.days}d / ${t.days}d`
+              : (p.inProgress ? `${currentDays}d / ${t.days}d` : `0d / ${t.days}d`);
+            const rightText = p.unlocked
+              ? 'Meta batida'
+              : (p.inProgress ? `Faltam ${p.remaining}d` : `Libera após ${p.prevTarget}d`);
+            const motivoFoot = owner
+              ? `${t.short} · ${owner.name} (${owner.days} dias ativos)`
+              : `Crie uma conquista para desbloquear`;
+
+            return `
+              <button type="button" class="kh-medal-card kh-medal-card-rich ${p.unlocked ? 'is-unlocked' : (p.inProgress ? 'is-active-tier' : 'is-locked')}" style="--medal-accent:${t.accent};" onclick="AchievementAwards.openDetail(${t.days}, '${this._esc(sel).replace(/'/g, "\\'")}')">
+                <div class="kh-medal-tier-row">
+                  <span class="kh-medal-hours-pill">${t.tier} · ${t.short}</span>
+                  <span class="kh-medal-status-pill ${p.unlocked ? 'ok' : (p.inProgress ? 'active' : '')}">${statusText}</span>
+                </div>
+                <div class="kh-medal-emblem-wrap">
+                  ${this.getMedalArt(t, p.unlocked || p.inProgress, 118)}
+                </div>
+                <div class="kh-medal-name-lg">${t.name}</div>
+                <div class="kh-medal-cat-chip">
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  <span>${this._esc(tagText)}</span>
+                </div>
+                <p class="kh-medal-lore">${this._esc(t.lore)}</p>
+                <div class="kh-medal-stats-box">
+                  <div class="kh-medal-stats-row">
+                    <strong>${progressText}</strong>
+                    <span>${rightText}</span>
+                  </div>
+                  <div class="kh-medal-bar" style="height:6px;"><div class="kh-medal-bar-fill" style="width:${p.pct}%;"></div></div>
+                  <div class="kh-medal-motivo">${this._esc(motivoFoot)}</div>
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </section>
+    `;
+  },
+
+  openDetail(daysTarget, achId = '__all__') {
+    const existing = document.getElementById('kh-ach-medal-detail-modal');
+    if (existing) existing.remove();
+
+    const tier = this.TIERS.find(t => t.days === Number(daysTarget)) || this.TIERS[0];
+    const items = this.getAchievementsWithDays();
+    const activeAch = (achId && achId !== '__all__') ? items.find(a => a.id === achId) : null;
+    const owner = this._resolveOwnerForTier(tier.days, items, activeAch);
+    const curDays = owner ? owner.days : 0;
+    const unlocked = curDays >= tier.days;
+    const pct = Math.min(100, Math.round((curDays / tier.days) * 100));
+    const remaining = Math.max(0, tier.days - curDays);
+    const achLabel = owner ? owner.name : 'Sua Conquista';
+
+    const modal = document.createElement('div');
+    modal.id = 'kh-ach-medal-detail-modal';
+    modal.className = 'modal-overlay';
+    modal.style.zIndex = '1150';
+    modal.innerHTML = `
+      <div class="modal kh-studio-modal" style="max-width: 450px;">
+        <div class="modal-header kh-studio-header">
+          <div>
+            <div class="kh-medals-kicker">${tier.tier} · ${tier.short} · ${this._esc(achLabel.toUpperCase())}</div>
+            <h3 class="modal-title">${tier.name}</h3>
+          </div>
+          <button class="modal-close" onclick="document.getElementById('kh-ach-medal-detail-modal')?.remove()" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="modal-body kh-studio-body" style="align-items:center;text-align:center;">
+          <div class="kh-medal-hero-ring" style="--medal-accent:${tier.accent};">
+            ${this.getMedalArt(tier, true, 184)}
+          </div>
+          <div class="kh-medal-detail-chips" style="--medal-accent:${tier.accent};">
+            <span class="kh-medal-detail-chip is-hours">${tier.short}</span>
+            <span class="kh-medal-detail-chip is-cat">${this._esc(achLabel)}</span>
+            <span class="kh-medal-detail-chip ${unlocked ? 'is-ok' : ''}">${unlocked ? 'Conquistada' : `${pct}%`}</span>
+          </div>
+          <div style="font-size:0.82rem;font-weight:700;color:${unlocked ? tier.accent : '#a1a1aa'};">
+            ${unlocked ? `Conquistada em ${this._esc(achLabel)} (${curDays} dias ativos)` : `Faltam ${remaining} dia(s) para ${tier.short}`}
+          </div>
+          <div style="font-size:0.74rem;color:#a1a1aa;max-width:340px;line-height:1.45;">${this._esc(tier.lore)}</div>
+
+          <div class="kh-studio-card kh-studio-stack" style="width:100%;text-align:left;margin-top:6px;">
+            <div class="kh-studio-section-head">
+              <span>Progresso por Conquista</span>
+              <span style="color:#a1a1aa;">Meta: ${tier.days}d</span>
+            </div>
+            ${items.length > 0 ? items.map(a => {
+              const aPct = Math.min(100, Math.round((a.days / tier.days) * 100));
+              const aOk = a.days >= tier.days;
+              return `
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="display:flex;justify-content:space-between;font-size:0.75rem;">
+                    <span style="color:#e4e4e7;font-weight:600;">${this._esc(a.name)} ${aOk ? `<span class="kh-studio-badge" style="margin-left:4px;">${tier.short} ok</span>` : ''}</span>
+                    <span style="color:#94a3b8;font-variant-numeric:tabular-nums;">${a.days}d / ${tier.days}d</span>
+                  </div>
+                  <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${aPct}%;background:${aOk ? tier.accent : '#8b5cf6'};"></div></div>
+                </div>
+              `;
+            }).join('') : `<div class="kh-studio-hint">Crie uma conquista (0 Álcool, Parar de Fumar, Sem Luxúria, etc.) para acompanhar suas medalhas aqui.</div>`}
+          </div>
+        </div>
+        <div class="modal-footer kh-studio-footer" style="justify-content:space-between !important;">
+          <button type="button" class="btn btn-secondary sm" onclick="document.getElementById('kh-ach-medal-detail-modal')?.remove(); AchievementAwards.showCelebration(${tier.days}, '${this._esc(achLabel).replace(/'/g, "\\'")}');">Ver Cena de Prêmio</button>
+          <button type="button" class="btn btn-primary sm" onclick="document.getElementById('kh-ach-medal-detail-modal')?.remove()">Fechar</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    setTimeout(() => modal.classList.add('active'), 20);
+  },
+
+  checkAndCelebrate() {
+    const items = this.getAchievementsWithDays();
+    if (!items.length) return;
+    const key = 'korhaven_celebrated_ach_medals';
+    const raw = localStorage.getItem(key);
+
+    // Na primeira execução, registra marcos antigos silenciosamente para não dar spam
+    if (!raw) {
+      const seed = [];
+      items.forEach(a => {
+        this.TIERS.filter(t => a.days >= t.days).forEach(t => seed.push(`${a.id}_${t.days}`));
+      });
+      try { localStorage.setItem(key, JSON.stringify(seed)); } catch (e) {}
+      return;
+    }
+
+    let seen = [];
+    try { seen = JSON.parse(raw) || []; } catch (e) {}
+
+    for (const a of items) {
+      const newly = this.TIERS.filter(t => a.days >= t.days && !seen.includes(`${a.id}_${t.days}`));
+      if (newly.length > 0) {
+        const top = newly[newly.length - 1];
+        newly.forEach(t => seen.push(`${a.id}_${t.days}`));
+        try { localStorage.setItem(key, JSON.stringify(seen)); } catch (e) {}
+        this.showCelebration(top.days, a.name);
+        return;
+      }
+    }
+  },
+
+  _pickRandomFallbackCopy(tier, firstName, achName) {
+    const pool = [
+      `${firstName}, ${tier.short.toLowerCase()} firme em "${achName}"! Você está provando todos os dias quem realmente manda na sua vida.`,
+      `Vitória silenciosa de alto nível: ${tier.days} dias superando "${achName}". Seu caráter e sua mente ficaram mais fortes.`,
+      `Parabéns, ${firstName}! Completar ${tier.short.toLowerCase()} em "${achName}" mostra autocontrole raro — siga blindado.`,
+      `${tier.days} dias de domínio próprio em "${achName}". Cada dia vencido constrói a versão mais livre e poderosa de você.`,
+      `Você manteve sua palavra por ${tier.short.toLowerCase()} em "${achName}". Poucos sustentam essa postura — respeito máximo.`
+    ];
+    let idx = Math.floor(Math.random() * pool.length);
+    if (idx === this._lastFallbackIdx) idx = (idx + 1) % pool.length;
+    this._lastFallbackIdx = idx;
+    return pool[idx];
+  },
+
+  async _generateMuseCopy(tier, firstName, achName, token) {
+    try {
+      const cfg = (typeof Store !== 'undefined' && Store.haven && Store.haven.getAIConfig)
+        ? Store.haven.getAIConfig()
+        : null;
+      const tagElInit = document.getElementById('kh-cine-copy-tag');
+      if (!cfg) { if (tagElInit) tagElInit.style.display = 'none'; return; }
+
+      const keys = cfg.apiKeys || {};
+      const orKey = String(keys.openrouter || (cfg.provider === 'openrouter' ? cfg.apiKey : '') || '').trim();
+      const groqKey = String(keys.groq || (cfg.provider === 'groq' ? cfg.apiKey : '') || '').trim();
+      const useMuse = orKey.length > 10;
+      const apiKey = useMuse ? orKey : groqKey;
+      if (!apiKey || apiKey.length <= 10) {
+        if (tagElInit) tagElInit.style.display = 'none';
+        return;
+      }
+
+      const endpoint = useMuse
+        ? 'https://openrouter.ai/api/v1/chat/completions'
+        : 'https://api.groq.com/openai/v1/chat/completions';
+      const configuredOrModel = (cfg.models && cfg.models.openrouter) || (cfg.provider === 'openrouter' ? cfg.model : '') || '';
+      const model = useMuse
+        ? (/muse/i.test(configuredOrModel) ? configuredOrModel : 'meta/muse-ember-1.1:free')
+        : 'llama-3.3-70b-versatile';
+
+      const angles = [
+        'mentor estoico de autocontrole e caráter',
+        'treinador de alta performance celebrando força mental',
+        'estrategista de liberdade pessoal e disciplina',
+        'narrador épico reconhecendo uma vitória de guerra interior'
+      ];
+      const angle = angles[Math.floor(Math.random() * angles.length)];
+      const seed = Math.floor(Math.random() * 99999);
+
+      const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` };
+      if (useMuse) {
+        headers['HTTP-Referer'] = (typeof location !== 'undefined' && location.origin && location.origin !== 'null') ? location.origin : 'https://korhaven.app';
+        headers['X-Title'] = 'Korhaven Dashboard';
+      }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 9000);
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature: 0.95,
+          max_tokens: 110,
+          messages: [
+            {
+              role: 'system',
+              content: `Você é o copywriter de conquistas do app Korhaven no estilo ${angle}. Escreva em português do Brasil uma mensagem curta, original e marcante de parabéns e motivação (máximo 2 frases, até 195 caracteres). Regras obrigatórias: sem emojis, sem aspas, sem markdown, mencione naturalmente o nome, o tempo de conquista (${tier.short} / ${tier.days} dias) e a conquista ("${achName}"). Nunca seja genérico. Seed #${seed}.`
+            },
+            {
+              role: 'user',
+              content: `Usuário: ${firstName}. Medalha: "${tier.name}" (${tier.tier}). Tempo ativo: ${tier.short} (${tier.days} dias) na conquista "${achName}". Crie a copy de parabéns agora.`
+            }
+          ]
+        })
+      });
+      clearTimeout(timeoutId);
+      if (!resp.ok) {
+        const tagElErr = document.getElementById('kh-cine-copy-tag');
+        if (tagElErr && this._celebToken === token) tagElErr.style.display = 'none';
+        return;
+      }
+
+      const data = await resp.json();
+      let text = String(data?.choices?.[0]?.message?.content || '').trim();
+      text = text.replace(/^["'«»\s]+|["'«»\s]+$/g, '').replace(/\s+/g, ' ');
+      if (!text || text.length < 18 || this._celebToken !== token) return;
+
+      const msgEl = document.getElementById('kh-cine-msg-text');
+      const tagEl = document.getElementById('kh-cine-copy-tag');
+      if (msgEl) {
+        msgEl.classList.add('is-swapping');
+        setTimeout(() => {
+          if (this._celebToken !== token) return;
+          msgEl.textContent = text;
+          msgEl.classList.remove('is-swapping');
+          if (tagEl) {
+            tagEl.textContent = useMuse ? 'Copy exclusiva · Meta Muse' : 'Copy exclusiva · Haven IA';
+            tagEl.classList.add('is-ready');
+          }
+        }, 180);
+      }
+    } catch (e) {
+      const tagElErr = document.getElementById('kh-cine-copy-tag');
+      if (tagElErr && this._celebToken === token) tagElErr.style.display = 'none';
+    }
+  },
+
+  showCelebration(daysTarget, achievementName = '') {
+    if (typeof TimerAwards !== 'undefined' && TimerAwards.closeCelebration) {
+      TimerAwards.closeCelebration(true);
+    }
+    const tier = this.TIERS.find(t => t.days === Number(daysTarget)) || this.TIERS[0];
+    const animMode = tier.anim || 'forge';
+    const stageFx = (typeof TimerAwards !== 'undefined' && TimerAwards._getStageMarkup)
+      ? TimerAwards._getStageMarkup(animMode)
+      : { global: '', stage: '' };
+    const userName = (Store.settings && Store.settings.get) ? (Store.settings.get().userName || 'Campeão') : 'Campeão';
+    const firstName = String(userName).trim().split(/\s+/)[0] || 'Campeão';
+    const resolvedAch = String(achievementName || '').trim() || (this.getAchievementsWithDays()[0]?.name || 'Conquista Pessoal');
+    const token = ++this._celebToken;
+    const initialCopy = this._pickRandomFallbackCopy(tier, firstName, resolvedAch);
+    const ribbonOverlay = !tier.hasRibbon
+      ? `<span class="kh-ach-medal-ribbon is-cine" style="--medal-accent:${tier.accent};--medal-c1:${tier.c1};">${tier.short}</span>`
+      : '';
+
+    const overlay = document.createElement('div');
+    overlay.id = 'kh-medal-celebration';
+    overlay.className = `kh-cine-overlay kh-anim-${animMode}`;
+    overlay.style.setProperty('--medal-accent', tier.accent);
+    overlay.style.setProperty('--medal-c1', tier.c1);
+    overlay.style.setProperty('--medal-c2', tier.c2);
+    overlay.innerHTML = `
+      <canvas id="kh-celeb-confetti" class="kh-cine-canvas"></canvas>
+      <div class="kh-cine-letterbox top"></div>
+      <div class="kh-cine-letterbox bottom"></div>
+      <div class="kh-cine-backdrop"></div>
+      ${stageFx.global}
+
+      <div class="kh-cine-content">
+        <div class="kh-cine-congrats-hero">PARABÉNS, ${this._esc(firstName.toUpperCase())}!</div>
+        <div class="kh-cine-kicker">CONQUISTA DESBLOQUEADA · ${tier.tier.toUpperCase()}</div>
+
+        <div class="kh-cine-emblem-stage">
+          <div class="kh-cine-aura"></div>
+          ${stageFx.stage}
+          <div class="kh-cine-medal-3d">
+            <img src="${tier.img}"
+                 alt="Medalha ${tier.short} — ${this._esc(tier.name)}"
+                 class="kh-cine-medal-img">
+            ${ribbonOverlay}
+            <div class="kh-cine-sheen"></div>
+          </div>
+        </div>
+
+        <div class="kh-cine-hours-monument">
+          <span class="kh-cine-hours-num" id="kh-cine-hours-counter">0</span>
+          <span class="kh-cine-hours-unit">${tier.unit}</span>
+        </div>
+
+        <h1 class="kh-cine-title">${tier.name}</h1>
+
+        <div class="kh-cine-cat-badge">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>CONQUISTA · ${this._esc(resolvedAch.toUpperCase())}</span>
+        </div>
+
+        <div class="kh-cine-divider"></div>
+        <p class="kh-cine-msg" id="kh-cine-msg-text">${this._esc(initialCopy)}</p>
+        <div class="kh-cine-copy-tag" id="kh-cine-copy-tag">Meta Muse criando sua mensagem...</div>
+
+        <div class="kh-cine-actions">
+          <button type="button" class="kh-cine-cta" onclick="TimerAwards.closeCelebration()">
+            <span>Continuar Evoluindo</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    if (typeof TimerAwards !== 'undefined') {
+      TimerAwards._onEscCeleb = (e) => { if (e.key === 'Escape') TimerAwards.closeCelebration(); };
+      window.addEventListener('keydown', TimerAwards._onEscCeleb);
+      requestAnimationFrame(() => overlay.classList.add('active'));
+      TimerAwards._playVictoryChime({ hours: (this.TIERS.indexOf(tier) + 1) * 100 });
+      TimerAwards._animateHoursCounter(tier.num);
+      TimerAwards._launchSceneVFX(tier);
+    } else {
+      requestAnimationFrame(() => overlay.classList.add('active'));
+    }
+    this._generateMuseCopy(tier, firstName, resolvedAch, token);
   }
 };

@@ -8112,3 +8112,69 @@
 .kh-cine-copy-tag.is-ready {
   color: color-mix(in srgb, var(--medal-c1) 72%, #a1a1aa);
 }
+
+/* Medals Source Switcher (Conquistas vs Cronômetro) & Conquest Ribbon (v6.77) */
+.kh-medals-source-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.kh-medals-source-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #a1a1aa;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.kh-medals-source-btn:hover {
+  color: #ffffff;
+  border-color: rgba(168, 85, 247, 0.4);
+}
+.kh-medals-source-btn.active {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.18), rgba(16, 16, 28, 0.92));
+  border-color: rgba(168, 85, 247, 0.58);
+  color: #ffffff;
+  box-shadow: 0 6px 22px rgba(168, 85, 247, 0.16);
+}
+.kh-ach-medal-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.kh-ach-medal-ribbon {
+  position: absolute;
+  left: 50%;
+  bottom: 13%;
+  transform: translateX(-50%);
+  min-width: 60%;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1b1824 0%, #0b0911 100%);
+  border: 1px solid color-mix(in srgb, var(--medal-accent) 75%, #ffffff);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: var(--medal-c1);
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+.kh-ach-medal-ribbon.is-cine {
+  bottom: 15%;
+  padding: 4px 14px;
+  font-size: 0.86rem;
+  border-width: 1.5px;
+}
