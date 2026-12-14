@@ -1,5 +1,5 @@
 // KORHAVEN — Service Worker
-const CACHE_NAME = 'korhaven-v6.54';
+const CACHE_NAME = 'korhaven-v6.55';
 
 const PRECACHE_ASSETS = [
   './',

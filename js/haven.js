@@ -3259,7 +3259,7 @@ const Haven = {
             <label class="form-label">Provedor de IA</label>
             <select class="form-select" id="haven-ai-provider" onchange="Haven.onAIProviderChange(this.value)">
               <option value="groq" ${provider === 'groq' ? 'selected' : ''}>Groq — Grátis, sem cartão e ultra rápido (Recomendado)</option>
-              <option value="openrouter" ${provider === 'openrouter' ? 'selected' : ''}>OpenRouter — Modelos :free gratuitos</option>
+              <option value="openrouter" ${provider === 'openrouter' ? 'selected' : ''}>OpenRouter — Meta Muse (Ember / Spark / Wonder) e :free</option>
               <option value="gemini" ${provider === 'gemini' ? 'selected' : ''}>Google Gemini</option>
             </select>
             <div id="haven-ai-provider-hint" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">
@@ -3277,7 +3277,7 @@ const Haven = {
               <button type="button" class="btn btn-secondary sm" onclick="Haven.toggleAIKeyVisibility()" id="haven-key-eye" title="Mostrar/Ocultar">👁️</button>
             </div>
             <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">
-              🔒 Fica salva somente neste aparelho e nunca vai para o arquivo de backup.
+              Criptografada (AES-256-GCM) na sua conta Supabase e nunca vai para o arquivo JSON de backup.
             </div>
           </div>
 
@@ -3980,8 +3980,8 @@ const HavenAI = {
       keyUrl: 'https://openrouter.ai/keys',
       keyLabel: 'Chave da API (OpenRouter)',
       placeholder: 'Cole sua chave sk-or-...',
-      hint: 'Acesso a modelos gratuitos (:free) e família Muse sem precisar de cartão.',
-      defaultModels: ['meta-llama/llama-3.3-70b-instruct:free', 'meta/muse-spark-open', 'meta/muse-glimmer-30b', 'google/gemma-3-27b-it:free', 'qwen/qwen3-235b-a22b:free']
+      hint: 'Acesso à família Meta Muse (Ember 1.1 :free, Spark 1.3 e Wonder) e modelos :free sem precisar de cartão.',
+      defaultModels: ['meta/muse-ember-1.1:free', 'meta/muse-spark-1.3', 'meta/muse-spark-open', 'meta/muse-wonder', 'meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-3-27b-it:free']
     },
     gemini: {
       id: 'gemini',
@@ -4134,10 +4134,14 @@ const HavenAI = {
         };
         rawModels.sort((a, b) => rank(b) - rank(a));
       } else if (meta.id === 'openrouter') {
-        rawModels = rawModels.filter(id => (id.endsWith(':free') || /muse-(spark|glimmer)/i.test(id)) && !/image|vision-only|tts|embedding/i.test(id));
+        rawModels = rawModels.filter(id => (id.endsWith(':free') || /meta\/muse-|muse-(ember|spark|wonder|glimmer)/i.test(id)) && !/image|vision-only|tts|embedding/i.test(id));
         const rank = (id) => {
-          if (/llama-3\.3-70b-instruct:free/i.test(id)) return 1000;
-          if (/muse-spark/i.test(id)) return 950;
+          if (/muse-ember.*:free/i.test(id)) return 1050;
+          if (/muse-spark-1\.3/i.test(id)) return 980;
+          if (/muse-spark/i.test(id)) return 960;
+          if (/muse-wonder/i.test(id)) return 950;
+          if (/llama-3\.3-70b-instruct:free/i.test(id)) return 940;
+          if (/muse-ember/i.test(id)) return 930;
           if (/muse-glimmer/i.test(id)) return 920;
           if (/gemma-3-27b-it:free/i.test(id)) return 900;
           if (/qwen.*:free/i.test(id)) return 850;
