@@ -904,12 +904,43 @@ const TimerAwards = {
     `;
   },
 
+  getMedalRecords() {
+    try { return JSON.parse(localStorage.getItem('korhaven_medal_records') || '{}') || {}; } catch (e) { return {}; }
+  },
+
+  saveMedalRecord(hours, categoryName) {
+    if (!categoryName) return;
+    try {
+      const rec = this.getMedalRecords();
+      if (!rec[hours]) {
+        rec[hours] = { category: categoryName, unlockedAt: new Date().toISOString() };
+        localStorage.setItem('korhaven_medal_records', JSON.stringify(rec));
+      }
+    } catch (e) {}
+  },
+
+  getMedalCategory(tierHours, catKey = '__all__', bdOverride = null) {
+    const bd = bdOverride || this.getBreakdown();
+    if (catKey && catKey !== '__all__') {
+      const found = bd.categories.find(c => c.name === catKey);
+      return found ? { name: found.name, hours: found.hours } : { name: catKey, hours: 0 };
+    }
+    const rec = this.getMedalRecords()[tierHours];
+    if (rec && rec.category) {
+      const found = bd.categories.find(c => c.name === rec.category);
+      return { name: rec.category, hours: found ? found.hours : bd.totalHours };
+    }
+    const catHit = bd.categories.find(c => c.hours >= tierHours);
+    if (catHit) return { name: catHit.name, hours: catHit.hours };
+    if (bd.categories.length > 0) return { name: bd.categories[0].name, hours: bd.categories[0].hours };
+    return { name: 'Foco Geral', hours: bd.totalHours };
+  },
+
   renderGallerySection() {
     const bd = this.getBreakdown();
     const sel = this._selectedCat || '__all__';
     const activeCatObj = sel === '__all__' ? null : bd.categories.find(c => c.name === sel);
     const currentHours = activeCatObj ? activeCatObj.hours : bd.totalHours;
-    const topCat = bd.categories[0] ? `${bd.categories[0].name} (${bd.categories[0].hours}h)` : 'Foco Geral';
 
     const unlockedCount = this.TIERS.filter(t => currentHours >= t.hours).length;
     const nextTier = this.TIERS.find(t => currentHours < t.hours) || this.TIERS[this.TIERS.length - 1];
@@ -946,7 +977,8 @@ const TimerAwards = {
         <div class="kh-medals-grid kh-medals-grid-rich">
           ${this.TIERS.map((t, idx) => {
             const p = this.getSequentialProgress(idx, currentHours);
-            const motivoLabel = activeCatObj ? `${t.hours}h em ${activeCatObj.name}` : `Principal: ${topCat}`;
+            const catInfo = this.getMedalCategory(t.hours, sel, bd);
+            const catTagText = p.unlocked ? `Conquistada em ${catInfo.name}` : `Categoria: ${catInfo.name}`;
             const statusText = p.unlocked ? 'Conquistada' : (p.inProgress ? `${p.pct}% · Em andamento` : 'Bloqueada');
             const progressText = p.unlocked
               ? `${t.hours}h / ${t.hours}h`
@@ -964,6 +996,10 @@ const TimerAwards = {
                   ${this.getMedalArt(t, p.unlocked || p.inProgress, 118)}
                 </div>
                 <div class="kh-medal-name-lg">${t.name}</div>
+                <div class="kh-medal-cat-chip">
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                  <span>${this._esc(catTagText)}</span>
+                </div>
                 <p class="kh-medal-lore">${this._esc(t.lore || '')}</p>
                 <div class="kh-medal-stats-box">
                   <div class="kh-medal-stats-row">
@@ -971,7 +1007,7 @@ const TimerAwards = {
                     <span>${rightText}</span>
                   </div>
                   <div class="kh-medal-bar" style="height:6px;"><div class="kh-medal-bar-fill" style="width:${p.pct}%;"></div></div>
-                  <div class="kh-medal-motivo">${this._esc(motivoLabel)}</div>
+                  <div class="kh-medal-motivo">${t.hours}h · ${this._esc(catInfo.name)} (${catInfo.hours}h registradas)</div>
                 </div>
               </button>
             `;
@@ -985,26 +1021,25 @@ const TimerAwards = {
     const bd = this.getBreakdown();
     const unlocked = this.TIERS.filter(t => bd.totalHours >= t.hours);
     const nextTiers = this.TIERS.filter(t => bd.totalHours < t.hours);
-    // Mostra até 6 medalhas no perfil: as mais altas já conquistadas + as próximas metas
     const featured = [
       ...unlocked.slice(-3).reverse(),
       ...nextTiers.slice(0, Math.max(3, 6 - unlocked.slice(-3).length))
     ].slice(0, 6);
 
-    const topCat = bd.categories[0] ? bd.categories[0].name : 'Foco';
     return {
       unlockedCount: unlocked.length,
       totalCount: this.TIERS.length,
       html: featured.map(t => {
         const idx = this.TIERS.findIndex(x => x.hours === t.hours);
         const p = this.getSequentialProgress(idx, bd.totalHours);
+        const catInfo = this.getMedalCategory(t.hours, '__all__', bd);
         return `
           <button type="button" class="kh-medal-card is-compact ${p.unlocked ? 'is-unlocked' : (p.inProgress ? 'is-active-tier' : 'is-locked')}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '__all__')">
             <div class="kh-medal-emblem-wrap">
               ${this.getMedalArt(t, p.unlocked || p.inProgress, 76)}
             </div>
             <div class="kh-medal-name">${t.name}</div>
-            <div class="kh-medal-reason">${p.unlocked ? `${t.hours}h · ${this._esc(topCat)}` : (p.inProgress ? `${p.stepEarned}h / ${p.stepSize}h` : `Após ${p.prevTarget}h`)}</div>
+            <div class="kh-medal-reason">${t.hours}h · ${this._esc(catInfo.name)}</div>
             <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${p.pct}%;"></div></div>
           </button>
         `;
@@ -1019,11 +1054,11 @@ const TimerAwards = {
     const tier = this.TIERS.find(t => t.hours === Number(hours)) || this.TIERS[0];
     const bd = this.getBreakdown();
     const activeCatObj = (catKey && catKey !== '__all__') ? bd.categories.find(c => c.name === catKey) : null;
+    const catInfo = this.getMedalCategory(tier.hours, catKey, bd);
     const curHours = activeCatObj ? activeCatObj.hours : bd.totalHours;
     const unlocked = curHours >= tier.hours;
     const pct = Math.min(100, Math.round((curHours / tier.hours) * 100));
     const remaining = Math.max(0, Math.round((tier.hours - curHours) * 10) / 10);
-    const scopeLabel = activeCatObj ? `Motivo: ${tier.hours}h de ${activeCatObj.name}` : `Acumulado Geral (${tier.hours}h de foco)`;
 
     const modal = document.createElement('div');
     modal.id = 'kh-medal-detail-modal';
@@ -1033,7 +1068,7 @@ const TimerAwards = {
       <div class="modal kh-studio-modal" style="max-width: 440px;">
         <div class="modal-header kh-studio-header">
           <div>
-            <div class="kh-medals-kicker">${tier.tier} · ${tier.hours} HORAS</div>
+            <div class="kh-medals-kicker">${tier.tier} · ${tier.hours} HORAS · ${this._esc(catInfo.name.toUpperCase())}</div>
             <h3 class="modal-title">${tier.name}</h3>
           </div>
           <button class="modal-close" onclick="document.getElementById('kh-medal-detail-modal')?.remove()" aria-label="Fechar">
@@ -1044,15 +1079,19 @@ const TimerAwards = {
           <div class="kh-medal-hero-ring" style="--medal-accent:${tier.accent};">
             ${this.getMedalArt(tier, true, 184)}
           </div>
-          <div style="font-size:0.84rem;font-weight:700;color:${unlocked ? tier.accent : '#a1a1aa'};">
-            ${unlocked ? 'Medalha Desbloqueada' : `Faltam ${remaining}h para desbloquear (${pct}%)`}
+          <div class="kh-medal-detail-chips" style="--medal-accent:${tier.accent};">
+            <span class="kh-medal-detail-chip is-hours">${tier.hours}H</span>
+            <span class="kh-medal-detail-chip is-cat">${this._esc(catInfo.name)}</span>
+            <span class="kh-medal-detail-chip ${unlocked ? 'is-ok' : ''}">${unlocked ? 'Conquistada' : `${pct}%`}</span>
           </div>
-          <div style="font-size:0.76rem;color:#94a3b8;margin-top:-6px;">${this._esc(scopeLabel)}</div>
-          ${tier.lore ? `<div style="font-size:0.74rem;color:#a1a1aa;max-width:340px;line-height:1.4;">${this._esc(tier.lore)}</div>` : ''}
+          <div style="font-size:0.82rem;font-weight:700;color:${unlocked ? tier.accent : '#a1a1aa'};">
+            ${unlocked ? `Conquistada em ${this._esc(catInfo.name)} (${tier.hours}h)` : `Faltam ${remaining}h para completar ${tier.hours}h`}
+          </div>
+          ${tier.lore ? `<div style="font-size:0.74rem;color:#a1a1aa;max-width:340px;line-height:1.45;">${this._esc(tier.lore)}</div>` : ''}
 
           <div class="kh-studio-card kh-studio-stack" style="width:100%;text-align:left;margin-top:6px;">
             <div class="kh-studio-section-head">
-              <span>Origem das Horas (Motivo)</span>
+              <span>Horas por Categoria</span>
               <span style="color:#a1a1aa;font-variant-numeric:tabular-nums;">${bd.totalHours}h total</span>
             </div>
             ${bd.categories.length > 0 ? bd.categories.slice(0, 6).map(c => {
@@ -1067,11 +1106,11 @@ const TimerAwards = {
                   <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${catPct}%;background:${catUnlocked ? tier.accent : '#8b5cf6'};"></div></div>
                 </div>
               `;
-            }).join('') : `<div class="kh-studio-hint">Registre sessões no cronômetro selecionando uma categoria (Estudo, Trabalho, etc.) para ver o detalhamento aqui.</div>`}
+            }).join('') : `<div class="kh-studio-hint">Registre sessões no cronômetro selecionando uma categoria (Estudo, Trabalho, Livro, etc.) para ver o detalhamento aqui.</div>`}
           </div>
         </div>
         <div class="modal-footer kh-studio-footer" style="justify-content:space-between !important;">
-          <button type="button" class="btn btn-secondary sm" onclick="document.getElementById('kh-medal-detail-modal')?.remove(); TimerAwards.showCelebration(${tier.hours}, '${this._esc(activeCatObj ? activeCatObj.name : '').replace(/'/g, "\\'")}');">Ver Cena de Prêmio</button>
+          <button type="button" class="btn btn-secondary sm" onclick="document.getElementById('kh-medal-detail-modal')?.remove(); TimerAwards.showCelebration(${tier.hours}, '${this._esc(catInfo.name).replace(/'/g, "\\'")}');">Ver Cena de Prêmio</button>
           <button type="button" class="btn btn-primary sm" onclick="document.getElementById('kh-medal-detail-modal')?.remove()">Fechar</button>
         </div>
       </div>
@@ -1089,9 +1128,12 @@ const TimerAwards = {
     const newlyUnlocked = this.TIERS.filter(t => bd.totalHours >= t.hours && !seen.includes(`all_${t.hours}`));
     if (newlyUnlocked.length > 0) {
       const top = newlyUnlocked[newlyUnlocked.length - 1];
-      newlyUnlocked.forEach(t => seen.push(`all_${t.hours}`));
+      const topCat = bd.categories[0] ? bd.categories[0].name : 'Foco Geral';
+      newlyUnlocked.forEach(t => {
+        seen.push(`all_${t.hours}`);
+        this.saveMedalRecord(t.hours, topCat);
+      });
       try { localStorage.setItem('korhaven_celebrated_medals', JSON.stringify(seen)); } catch (e) {}
-      const topCat = bd.categories[0] ? bd.categories[0].name : '';
       this.showCelebration(top.hours, topCat);
       return;
     }
@@ -1101,7 +1143,10 @@ const TimerAwards = {
       const catNew = this.TIERS.filter(t => cat.hours >= t.hours && !seen.includes(`${cat.name}_${t.hours}`));
       if (catNew.length > 0) {
         const top = catNew[catNew.length - 1];
-        catNew.forEach(t => seen.push(`${cat.name}_${t.hours}`));
+        catNew.forEach(t => {
+          seen.push(`${cat.name}_${t.hours}`);
+          this.saveMedalRecord(t.hours, cat.name);
+        });
         try { localStorage.setItem('korhaven_celebrated_medals', JSON.stringify(seen)); } catch (e) {}
         this.showCelebration(top.hours, cat.name);
         return;
@@ -1260,6 +1305,127 @@ const TimerAwards = {
     }
   },
 
+  _lastFallbackIdx: -1,
+  _celebToken: 0,
+
+  _pickRandomFallbackCopy(tier, firstName, catName) {
+    const h = tier.hours;
+    const pool = [
+      `${firstName}, ${h} horas em ${catName} não acontecem por acaso — você transformou disciplina em patrimônio real.`,
+      `Marca histórica: ${h} horas de foco em ${catName}. Enquanto a maioria só planeja, você constrói resultados concretos.`,
+      `${h} horas acumuladas em ${catName}! Cada sessão silenciosa elevou seu padrão mental e aproximou você do topo.`,
+      `Parabéns, ${firstName}! Atingir ${h} horas em ${catName} prova que sua constância é mais forte que qualquer distração.`,
+      `${h} horas em ${catName} conquistadas com mérito. Quem domina o próprio tempo constrói riqueza, clareza e liberdade.`,
+      `Você acabou de gravar ${h} horas de ${catName} na sua história. Orgulhe-se do nível que alcançou e mire o próximo marco.`
+    ];
+    let idx = Math.floor(Math.random() * pool.length);
+    if (idx === this._lastFallbackIdx) idx = (idx + 1) % pool.length;
+    this._lastFallbackIdx = idx;
+    return pool[idx];
+  },
+
+  async _generateMuseCopy(tier, firstName, catName, token) {
+    try {
+      const cfg = (typeof Store !== 'undefined' && Store.haven && Store.haven.getAIConfig)
+        ? Store.haven.getAIConfig()
+        : null;
+      if (!cfg) return;
+
+      const keys = cfg.apiKeys || {};
+      const orKey = String(keys.openrouter || (cfg.provider === 'openrouter' ? cfg.apiKey : '') || '').trim();
+      const groqKey = String(keys.groq || (cfg.provider === 'groq' ? cfg.apiKey : '') || '').trim();
+
+      const useMuse = orKey.length > 10;
+      const apiKey = useMuse ? orKey : groqKey;
+      const tagElInit = document.getElementById('kh-cine-copy-tag');
+      if (!apiKey || apiKey.length <= 10) {
+        if (tagElInit) tagElInit.style.display = 'none';
+        return;
+      }
+
+      const endpoint = useMuse
+        ? 'https://openrouter.ai/api/v1/chat/completions'
+        : 'https://api.groq.com/openai/v1/chat/completions';
+      const configuredOrModel = (cfg.models && cfg.models.openrouter) || (cfg.provider === 'openrouter' ? cfg.model : '') || '';
+      const model = useMuse
+        ? (/muse/i.test(configuredOrModel) ? configuredOrModel : 'meta/muse-ember-1.1:free')
+        : 'llama-3.3-70b-versatile';
+
+      const angles = [
+        'mentor executivo direto e inspirador',
+        'estrategista de riqueza e alto desempenho',
+        'filósofo estoico moderno e profundo',
+        'treinador de elite reconhecendo disciplina rara',
+        'narrador cinematográfico celebrando um marco épico'
+      ];
+      const angle = angles[Math.floor(Math.random() * angles.length)];
+      const seed = Math.floor(Math.random() * 99999);
+
+      const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      };
+      if (useMuse) {
+        headers['HTTP-Referer'] = (typeof location !== 'undefined' && location.origin && location.origin !== 'null') ? location.origin : 'https://korhaven.app';
+        headers['X-Title'] = 'Korhaven Dashboard';
+      }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 9000);
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature: 0.95,
+          max_tokens: 110,
+          messages: [
+            {
+              role: 'system',
+              content: `Você é o copywriter de conquistas do app Korhaven no estilo ${angle}. Escreva em português do Brasil uma mensagem curta, original e marcante de parabéns e motivação (máximo 2 frases, até 195 caracteres). Regras obrigatórias: sem emojis, sem aspas, sem markdown, sem hashtags, mencione naturalmente o nome, as horas e a categoria conquistada. Nunca use clichês genéricos. Seed criativa #${seed}.`
+            },
+            {
+              role: 'user',
+              content: `Usuário: ${firstName}. Medalha conquistada: "${tier.name}" (${tier.tier}). Marco: ${tier.hours} horas na categoria "${catName}". Crie a copy de parabéns agora.`
+            }
+          ]
+        })
+      });
+      clearTimeout(timeoutId);
+      if (!resp.ok) {
+        const tagElErr = document.getElementById('kh-cine-copy-tag');
+        if (tagElErr && this._celebToken === token) tagElErr.style.display = 'none';
+        return;
+      }
+
+      const data = await resp.json();
+      let text = String(data?.choices?.[0]?.message?.content || '').trim();
+      text = text.replace(/^["'«»\s]+|["'«»\s]+$/g, '').replace(/\s+/g, ' ');
+      if (!text || text.length < 18) return;
+
+      // Só aplica se a mesma cena ainda estiver aberta
+      if (this._celebToken !== token) return;
+      const msgEl = document.getElementById('kh-cine-msg-text');
+      const tagEl = document.getElementById('kh-cine-copy-tag');
+      if (msgEl) {
+        msgEl.classList.add('is-swapping');
+        setTimeout(() => {
+          if (this._celebToken !== token) return;
+          msgEl.textContent = text;
+          msgEl.classList.remove('is-swapping');
+          if (tagEl) {
+            tagEl.textContent = useMuse ? 'Copy exclusiva · Meta Muse' : 'Copy exclusiva · Haven IA';
+            tagEl.classList.add('is-ready');
+          }
+        }, 180);
+      }
+    } catch (e) {
+      const tagElErr = document.getElementById('kh-cine-copy-tag');
+      if (tagElErr && this._celebToken === token) tagElErr.style.display = 'none';
+    }
+  },
+
   showCelebration(hours, categoryName = '') {
     this.closeCelebration(true);
 
@@ -1268,7 +1434,11 @@ const TimerAwards = {
     const stageFx = this._getStageMarkup(animMode);
     const userName = (Store.settings && Store.settings.get) ? (Store.settings.get().userName || 'Campeão') : 'Campeão';
     const firstName = String(userName).trim().split(/\s+/)[0] || 'Campeão';
-    const reasonText = categoryName ? `Foco em ${categoryName}` : 'Marco de Evolução no Cronômetro';
+    const resolvedCat = (categoryName && categoryName !== '__all__')
+      ? String(categoryName).trim()
+      : this.getMedalCategory(tier.hours).name;
+    const token = ++this._celebToken;
+    const initialCopy = this._pickRandomFallbackCopy(tier, firstName, resolvedCat);
 
     const overlay = document.createElement('div');
     overlay.id = 'kh-medal-celebration';
@@ -1304,9 +1474,15 @@ const TimerAwards = {
         </div>
 
         <h1 class="kh-cine-title">${tier.name}</h1>
-        <div class="kh-cine-reason">${this._esc(reasonText)}</div>
+
+        <div class="kh-cine-cat-badge">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+          <span>CATEGORIA · ${this._esc(resolvedCat.toUpperCase())}</span>
+        </div>
+
         <div class="kh-cine-divider"></div>
-        <p class="kh-cine-msg">${this._esc(tier.congrats || tier.lore)}</p>
+        <p class="kh-cine-msg" id="kh-cine-msg-text">${this._esc(initialCopy)}</p>
+        <div class="kh-cine-copy-tag" id="kh-cine-copy-tag">Meta Muse criando sua mensagem...</div>
 
         <div class="kh-cine-actions">
           <button type="button" class="kh-cine-cta" onclick="TimerAwards.closeCelebration()">
@@ -1323,6 +1499,7 @@ const TimerAwards = {
     this._playVictoryChime(tier);
     this._animateHoursCounter(tier.hours);
     this._launchSceneVFX(tier);
+    this._generateMuseCopy(tier, firstName, resolvedCat, token);
   },
 
   _animateHoursCounter(targetHours) {

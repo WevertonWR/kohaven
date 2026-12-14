@@ -8018,3 +8018,97 @@
   .kh-cine-emblem-stage { width: 224px; height: 224px; }
   .kh-cine-medal-3d { width: 200px; height: 200px; }
 }
+
+/* Medal Category Badges & Meta Muse Copy Tag (v6.76) */
+.kh-medal-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--medal-accent) 14%, rgba(255, 255, 255, 0.04));
+  border: 1px solid color-mix(in srgb, var(--medal-accent) 36%, transparent);
+  color: color-mix(in srgb, var(--medal-accent) 88%, #ffffff);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.kh-medal-detail-chips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 4px;
+}
+.kh-medal-detail-chip {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+.kh-medal-detail-chip.is-hours {
+  font-family: 'Orbitron', sans-serif;
+  color: #ffffff;
+  border-color: color-mix(in srgb, var(--medal-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--medal-accent) 18%, rgba(16, 16, 26, 0.8));
+}
+.kh-medal-detail-chip.is-cat {
+  color: color-mix(in srgb, var(--medal-accent) 90%, #ffffff);
+  border-color: color-mix(in srgb, var(--medal-accent) 42%, transparent);
+  background: color-mix(in srgb, var(--medal-accent) 12%, rgba(255, 255, 255, 0.03));
+}
+.kh-medal-detail-chip.is-ok {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.kh-cine-cat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 5px 15px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--medal-accent) 16%, rgba(12, 12, 20, 0.88));
+  border: 1px solid color-mix(in srgb, var(--medal-accent) 52%, transparent);
+  color: var(--medal-c1);
+  font-family: 'Exo 2', sans-serif;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  opacity: 0;
+  transform: translateY(8px);
+}
+.kh-cine-overlay.active .kh-cine-cat-badge {
+  animation: kh-cine-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1.0s forwards;
+}
+
+.kh-cine-msg {
+  transition: opacity 0.18s ease;
+}
+.kh-cine-msg.is-swapping {
+  opacity: 0.15 !important;
+}
+.kh-cine-copy-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #71717a;
+  margin: -14px auto 20px;
+  opacity: 0;
+  transform: translateY(6px);
+}
+.kh-cine-overlay.active .kh-cine-copy-tag {
+  animation: kh-cine-rise 0.6s ease 1.28s forwards;
+}
+.kh-cine-copy-tag.is-ready {
+  color: color-mix(in srgb, var(--medal-c1) 72%, #a1a1aa);
+}
