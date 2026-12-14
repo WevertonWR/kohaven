@@ -436,6 +436,9 @@ const Timer = {
 
     Utils.toast(`Sessão salva: ${Utils.formatDuration(savedDuration)} ✅`, 'success');
     App.renderCurrentPage();
+    if (typeof TimerAwards !== 'undefined' && typeof TimerAwards.checkAndCelebrate === 'function') {
+      setTimeout(() => TimerAwards.checkAndCelebrate(), 450);
+    }
   },
 
   deleteSession(id) {
@@ -498,6 +501,9 @@ const Timer = {
         Cloud.pushNow().catch(() => {});
       }
       App.renderCurrentPage();
+      if (typeof TimerAwards !== 'undefined' && typeof TimerAwards.checkAndCelebrate === 'function') {
+        setTimeout(() => TimerAwards.checkAndCelebrate(), 450);
+      }
     });
   },
 
@@ -794,17 +800,38 @@ const TimerAwards = {
   _selectedCat: '__all__',
 
   TIERS: [
-    { hours: 100,  name: 'Base de Disciplina',     tier: 'Nível I',   accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', c3: '#7c4314', lore: 'As primeiras 100 horas que separam intenção de execução real.' },
-    { hours: 200,  name: 'Mente Executiva',        tier: 'Nível II',  accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', c3: '#475569', lore: 'Ritmo constante, clareza mental e entregas acima da média.' },
-    { hours: 300,  name: 'Mente Estratégica',      tier: 'Nível III', accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', c3: '#1d4ed8', lore: 'Conhecimento acumulado que já transforma decisões em resultado.' },
-    { hours: 400,  name: 'Capital Intelectual',    tier: 'Nível IV',  accent: '#34d399', c1: '#d1fae5', c2: '#10b981', c3: '#065f46', lore: 'Tempo investido em estudo, trabalho e habilidades que geram riqueza.' },
-    { hours: 500,  name: 'Alta Performance',       tier: 'Nível V',   accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', c3: '#854d0e', lore: 'Meio milhar de horas em foco profundo — consistência de alto nível.' },
-    { hours: 600,  name: 'Domínio & Evolução',     tier: 'Nível VI',  accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', c3: '#581c87', lore: 'Evolução pessoal visível nos números, na mente e nos resultados.' },
-    { hours: 700,  name: 'Força de Execução',      tier: 'Nível VII', accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', c3: '#881337', lore: 'Produção implacável mesmo nos dias difíceis.' },
-    { hours: 800,  name: 'Visão de Império',       tier: 'Nível VIII',accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', c3: '#334155', lore: 'Mentalidade de escala, patrimônio e construção de longo prazo.' },
-    { hours: 900,  name: 'Elite Korhaven',         tier: 'Nível IX',  accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', c3: '#27272a', lore: 'Entre o topo 1% em disciplina, foco e acúmulo de valor.' },
-    { hours: 1000, name: 'Legado 1000H',           tier: 'Ápice X',   accent: '#fde047', c1: '#fde047', c2: '#c084fc', c3: '#06b6d4', lore: 'Mil horas registradas de evolução, conhecimento e construção de riqueza.' }
+    { hours: 100,  name: 'Base de Disciplina',  tier: 'Nível I',    accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', c3: '#7c4314', lore: 'As primeiras 100 horas que separam intenção de execução real.', congrats: 'Parabéns! Você venceu a inércia e provou que sua palavra tem peso. Quem constrói 100 horas de foco real já está à frente da maioria — agora o ritmo é seu aliado.' },
+    { hours: 200,  name: 'Mente Executiva',     tier: 'Nível II',   accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', c3: '#475569', lore: 'Ritmo constante, clareza mental e entregas acima da média.', congrats: '200 horas de foco concluídas! Sua disciplina deixou de ser esforço pontual e virou padrão de execução. Continue empilhando vitórias silenciosas.' },
+    { hours: 300,  name: 'Mente Estratégica',   tier: 'Nível III',  accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', c3: '#1d4ed8', lore: 'Conhecimento acumulado que já transforma decisões em resultado.', congrats: '300 horas na conta! Você está lapidando repertório, visão e inteligência prática. O retorno desse investimento aparece em cada decisão que você toma.' },
+    { hours: 400,  name: 'Capital Intelectual', tier: 'Nível IV',   accent: '#34d399', c1: '#d1fae5', c2: '#10b981', c3: '#065f46', lore: 'Tempo investido em estudo, trabalho e habilidades que geram riqueza.', congrats: '400 horas de pura construção de valor! Habilidade afiada é o único ativo que ninguém tira de você — e o seu patrimônio mental acaba de subir de patamar.' },
+    { hours: 500,  name: 'Alta Performance',    tier: 'Nível V',    accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', c3: '#854d0e', lore: 'Meio milhar de horas em foco profundo — consistência de alto nível.', congrats: 'Meio milhar de horas! Pouquíssimas pessoas sustentam esse nível de entrega. Você entrou oficialmente na zona de alta performance — orgulhe-se e mire mais alto.' },
+    { hours: 600,  name: 'Domínio & Evolução',  tier: 'Nível VI',   accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', c3: '#581c87', lore: 'Evolução pessoal visível nos números, na mente e nos resultados.', congrats: '600 horas registradas! Sua evolução já é impossível de ignorar — tanto na mente quanto nos resultados concretos do seu trabalho.' },
+    { hours: 700,  name: 'Força de Execução',   tier: 'Nível VII',  accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', c3: '#881337', lore: 'Produção implacável mesmo nos dias difíceis.', congrats: '700 horas de foco! Você provou que não depende de motivação passageira: você entrega no dia bom e no dia difícil. Isso é mentalidade de vencedor.' },
+    { hours: 800,  name: 'Visão de Império',    tier: 'Nível VIII', accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', c3: '#334155', lore: 'Mentalidade de escala, patrimônio e construção de longo prazo.', congrats: '800 horas! Você está construindo algo grande com paciência estratégica e execução diária. Grandes impérios nascem exatamente dessa consistência.' },
+    { hours: 900,  name: 'Elite Korhaven',      tier: 'Nível IX',   accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', c3: '#27272a', lore: 'Entre o topo 1% em disciplina, foco e acúmulo de valor.', congrats: '900 horas — bem-vindo à Elite Korhaven! Falta apenas um último degrau para a marca histórica das 1000 horas. Feche essa jornada como lenda.' },
+    { hours: 1000, name: 'Legado 1000H',        tier: 'Ápice X',    accent: '#fde047', c1: '#fde047', c2: '#c084fc', c3: '#06b6d4', lore: 'Mil horas registradas de evolução, conhecimento e construção de riqueza.', congrats: 'HISTÓRICO! 1.000 HORAS DE FOCO REAL! Você dominou seu tempo, elevou sua mente e construiu um legado que pouquíssimos alcançam na vida. Respeito máximo.' }
   ],
+
+  getSequentialProgress(tierIndex, currentHours) {
+    const t = this.TIERS[tierIndex];
+    const prevTarget = tierIndex === 0 ? 0 : this.TIERS[tierIndex - 1].hours;
+    const stepSize = t.hours - prevTarget; // 100h por medalha
+    const unlocked = currentHours >= t.hours;
+    const inProgress = currentHours >= prevTarget && currentHours < t.hours;
+    const waiting = currentHours < prevTarget;
+
+    const stepEarned = unlocked
+      ? stepSize
+      : (inProgress ? Math.max(0, Math.round((currentHours - prevTarget) * 10) / 10) : 0);
+    const pct = unlocked
+      ? 100
+      : (inProgress ? Math.min(99, Math.round((stepEarned / stepSize) * 100)) : 0);
+    const remaining = unlocked
+      ? 0
+      : (inProgress ? Math.max(0, Math.round((t.hours - currentHours) * 10) / 10) : stepSize);
+
+    return { unlocked, inProgress, waiting, prevTarget, stepSize, stepEarned, pct, remaining };
+  },
 
   _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -915,30 +942,35 @@ const TimerAwards = {
           `).join('')}
         </div>
 
-        <!-- Grid das 10 Medalhas com Informações em Destaque -->
+        <!-- Grid das 10 Medalhas com Progresso Sequencial (medalha por medalha) -->
         <div class="kh-medals-grid kh-medals-grid-rich">
-          ${this.TIERS.map(t => {
-            const unlocked = currentHours >= t.hours;
-            const pct = Math.min(100, Math.round((currentHours / t.hours) * 100));
-            const remaining = Math.max(0, Math.round((t.hours - currentHours) * 10) / 10);
+          ${this.TIERS.map((t, idx) => {
+            const p = this.getSequentialProgress(idx, currentHours);
             const motivoLabel = activeCatObj ? `${t.hours}h em ${activeCatObj.name}` : `Principal: ${topCat}`;
+            const statusText = p.unlocked ? 'Conquistada' : (p.inProgress ? `${p.pct}% · Em andamento` : 'Bloqueada');
+            const progressText = p.unlocked
+              ? `${t.hours}h / ${t.hours}h`
+              : (p.inProgress ? `${p.stepEarned}h / ${p.stepSize}h` : `0h / ${p.stepSize}h`);
+            const rightText = p.unlocked
+              ? 'Meta batida'
+              : (p.inProgress ? `Faltam ${p.remaining}h` : `Libera após ${p.prevTarget}h`);
             return `
-              <button type="button" class="kh-medal-card kh-medal-card-rich ${unlocked ? 'is-unlocked' : 'is-locked'}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '${this._esc(sel).replace(/'/g, "\\'")}')">
+              <button type="button" class="kh-medal-card kh-medal-card-rich ${p.unlocked ? 'is-unlocked' : (p.inProgress ? 'is-active-tier' : 'is-locked')}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '${this._esc(sel).replace(/'/g, "\\'")}')">
                 <div class="kh-medal-tier-row">
                   <span class="kh-medal-hours-pill">${t.tier} · ${t.hours}H</span>
-                  <span class="kh-medal-status-pill ${unlocked ? 'ok' : ''}">${unlocked ? 'Conquistada' : `${pct}%`}</span>
+                  <span class="kh-medal-status-pill ${p.unlocked ? 'ok' : (p.inProgress ? 'active' : '')}">${statusText}</span>
                 </div>
                 <div class="kh-medal-emblem-wrap">
-                  ${this.getMedalArt(t, unlocked, 118)}
+                  ${this.getMedalArt(t, p.unlocked || p.inProgress, 118)}
                 </div>
                 <div class="kh-medal-name-lg">${t.name}</div>
                 <p class="kh-medal-lore">${this._esc(t.lore || '')}</p>
                 <div class="kh-medal-stats-box">
                   <div class="kh-medal-stats-row">
-                    <strong>${currentHours}h / ${t.hours}h</strong>
-                    <span>${unlocked ? 'Meta batida' : `Faltam ${remaining}h`}</span>
+                    <strong>${progressText}</strong>
+                    <span>${rightText}</span>
                   </div>
-                  <div class="kh-medal-bar" style="height:6px;"><div class="kh-medal-bar-fill" style="width:${pct}%;"></div></div>
+                  <div class="kh-medal-bar" style="height:6px;"><div class="kh-medal-bar-fill" style="width:${p.pct}%;"></div></div>
                   <div class="kh-medal-motivo">${this._esc(motivoLabel)}</div>
                 </div>
               </button>
@@ -964,16 +996,16 @@ const TimerAwards = {
       unlockedCount: unlocked.length,
       totalCount: this.TIERS.length,
       html: featured.map(t => {
-        const isUnlocked = bd.totalHours >= t.hours;
-        const pct = Math.min(100, Math.round((bd.totalHours / t.hours) * 100));
+        const idx = this.TIERS.findIndex(x => x.hours === t.hours);
+        const p = this.getSequentialProgress(idx, bd.totalHours);
         return `
-          <button type="button" class="kh-medal-card is-compact ${isUnlocked ? 'is-unlocked' : 'is-locked'}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '__all__')">
+          <button type="button" class="kh-medal-card is-compact ${p.unlocked ? 'is-unlocked' : (p.inProgress ? 'is-active-tier' : 'is-locked')}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '__all__')">
             <div class="kh-medal-emblem-wrap">
-              ${this.getMedalArt(t, isUnlocked, 76)}
+              ${this.getMedalArt(t, p.unlocked || p.inProgress, 76)}
             </div>
             <div class="kh-medal-name">${t.name}</div>
-            <div class="kh-medal-reason">${isUnlocked ? `${t.hours}h · ${this._esc(topCat)}` : `${bd.totalHours}h / ${t.hours}h`}</div>
-            <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${pct}%;"></div></div>
+            <div class="kh-medal-reason">${p.unlocked ? `${t.hours}h · ${this._esc(topCat)}` : (p.inProgress ? `${p.stepEarned}h / ${p.stepSize}h` : `Após ${p.prevTarget}h`)}</div>
+            <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${p.pct}%;"></div></div>
           </button>
         `;
       }).join('')
@@ -1038,12 +1070,160 @@ const TimerAwards = {
             }).join('') : `<div class="kh-studio-hint">Registre sessões no cronômetro selecionando uma categoria (Estudo, Trabalho, etc.) para ver o detalhamento aqui.</div>`}
           </div>
         </div>
-        <div class="modal-footer kh-studio-footer" style="justify-content:flex-end !important;">
+        <div class="modal-footer kh-studio-footer" style="justify-content:space-between !important;">
+          <button type="button" class="btn btn-secondary sm" onclick="document.getElementById('kh-medal-detail-modal')?.remove(); TimerAwards.showCelebration(${tier.hours}, '${this._esc(activeCatObj ? activeCatObj.name : '').replace(/'/g, "\\'")}');">Ver Cena de Prêmio</button>
           <button type="button" class="btn btn-primary sm" onclick="document.getElementById('kh-medal-detail-modal')?.remove()">Fechar</button>
         </div>
       </div>
     `;
     document.body.appendChild(modal);
     setTimeout(() => modal.classList.add('active'), 20);
+  },
+
+  checkAndCelebrate() {
+    const bd = this.getBreakdown();
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem('korhaven_celebrated_medals') || '[]') || []; } catch (e) {}
+
+    // Verifica medalha geral recém-conquistada
+    const newlyUnlocked = this.TIERS.filter(t => bd.totalHours >= t.hours && !seen.includes(`all_${t.hours}`));
+    if (newlyUnlocked.length > 0) {
+      const top = newlyUnlocked[newlyUnlocked.length - 1];
+      newlyUnlocked.forEach(t => seen.push(`all_${t.hours}`));
+      try { localStorage.setItem('korhaven_celebrated_medals', JSON.stringify(seen)); } catch (e) {}
+      const topCat = bd.categories[0] ? bd.categories[0].name : '';
+      this.showCelebration(top.hours, topCat);
+      return;
+    }
+
+    // Verifica medalha por categoria específica recém-conquistada
+    for (const cat of bd.categories) {
+      const catNew = this.TIERS.filter(t => cat.hours >= t.hours && !seen.includes(`${cat.name}_${t.hours}`));
+      if (catNew.length > 0) {
+        const top = catNew[catNew.length - 1];
+        catNew.forEach(t => seen.push(`${cat.name}_${t.hours}`));
+        try { localStorage.setItem('korhaven_celebrated_medals', JSON.stringify(seen)); } catch (e) {}
+        this.showCelebration(top.hours, cat.name);
+        return;
+      }
+    }
+  },
+
+  _playVictoryChime() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const notes = [523.25, 659.25, 783.99, 1046.5]; // C5 - E5 - G5 - C6
+      const now = ctx.currentTime;
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+        gain.gain.setValueAtTime(0.001, now + i * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.09 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.75);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.09);
+        osc.stop(now + i * 0.09 + 0.78);
+      });
+      setTimeout(() => { try { ctx.close(); } catch (e) {} }, 1500);
+    } catch (e) {}
+  },
+
+  showCelebration(hours, categoryName = '') {
+    const existing = document.getElementById('kh-medal-celebration');
+    if (existing) existing.remove();
+
+    const tier = this.TIERS.find(t => t.hours === Number(hours)) || this.TIERS[0];
+    const userName = (Store.settings && Store.settings.get) ? (Store.settings.get().userName || 'Campeão') : 'Campeão';
+    const firstName = String(userName).trim().split(/\s+/)[0] || 'Campeão';
+    const reasonText = categoryName ? `${tier.hours}h focadas em ${categoryName}` : `${tier.hours} horas acumuladas no Cronômetro`;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'kh-medal-celebration';
+    overlay.className = 'kh-celeb-overlay';
+    overlay.style.setProperty('--medal-accent', tier.accent);
+    overlay.innerHTML = `
+      <canvas id="kh-celeb-confetti" class="kh-celeb-confetti"></canvas>
+      <div class="kh-celeb-card">
+        <div class="kh-celeb-kicker">PARABÉNS, ${this._esc(firstName.toUpperCase())} · NOVA CONDECORAÇÃO</div>
+        <div class="kh-celeb-stage">
+          <div class="kh-celeb-rays"></div>
+          <div class="kh-celeb-medal-pop">
+            ${this.getMedalArt(tier, true, 210)}
+          </div>
+        </div>
+        <div class="kh-medal-hours-pill" style="font-size:0.74rem;padding:4px 12px;">${tier.tier} · ${tier.hours} HORAS</div>
+        <h2 class="kh-celeb-title">${tier.name}</h2>
+        <div class="kh-celeb-reason">${this._esc(reasonText)}</div>
+        <p class="kh-celeb-msg">${this._esc(tier.congrats || tier.lore)}</p>
+        <div class="kh-celeb-actions">
+          <button type="button" class="btn btn-primary" style="min-width:190px;justify-content:center;" onclick="TimerAwards.closeCelebration()">Continuar Evoluindo</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('active'));
+    this._playVictoryChime();
+    this._launchConfettiBurst(tier);
+  },
+
+  closeCelebration() {
+    const el = document.getElementById('kh-medal-celebration');
+    if (el) {
+      el.classList.remove('active');
+      setTimeout(() => el.remove(), 260);
+    }
+  },
+
+  _launchConfettiBurst(tier) {
+    const canvas = document.getElementById('kh-celeb-confetti');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width = window.innerWidth;
+    const h = canvas.height = window.innerHeight;
+    const colors = [tier.accent, tier.c1, '#a855f7', '#ffffff', '#38bdf8'];
+    const particles = [];
+    for (let i = 0; i < 72; i++) {
+      const angle = (Math.PI * 2 * i) / 72 + (Math.random() - 0.5) * 0.4;
+      const speed = 3 + Math.random() * 8;
+      particles.push({
+        x: w / 2, y: h * 0.42,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 3.5,
+        size: 4 + Math.random() * 5,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.25,
+        color: colors[i % colors.length],
+        alpha: 1
+      });
+    }
+    const start = performance.now();
+    const tick = (now) => {
+      if (!document.getElementById('kh-celeb-confetti')) return;
+      const elapsed = now - start;
+      ctx.clearRect(0, 0, w, h);
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.16;
+        p.vx *= 0.985;
+        p.rot += p.vrot;
+        p.alpha = Math.max(0, 1 - elapsed / 2600);
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size * 0.35, p.size, p.size * 0.7);
+        ctx.restore();
+      });
+      if (elapsed < 2600) requestAnimationFrame(tick);
+      else ctx.clearRect(0, 0, w, h);
+    };
+    requestAnimationFrame(tick);
   }
 };
