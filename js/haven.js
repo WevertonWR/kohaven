@@ -1257,10 +1257,18 @@ const Haven = {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (AudioCtx) {
       try {
-        if (!this._audioCtx) this._audioCtx = new AudioCtx();
-        if (this._audioCtx.state === 'suspended') await this._audioCtx.resume();
+        if (!this._audioCtx || this._audioCtx.state === 'closed') this._audioCtx = new AudioCtx();
+        if (this._audioCtx.state !== 'running') {
+          await Promise.race([
+            this._audioCtx.resume(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('AUDIO_CTX_RESUME_TIMEOUT')), 1200))
+          ]);
+        }
         const arr = await blob.arrayBuffer();
-        const decoded = await this._audioCtx.decodeAudioData(arr.slice(0));
+        const decoded = await Promise.race([
+          this._audioCtx.decodeAudioData(arr.slice(0)),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('AUDIO_DECODE_TIMEOUT')), 3000))
+        ]);
         if (token !== this._speechToken) return;
 
         const src = this._audioCtx.createBufferSource();
@@ -1514,7 +1522,7 @@ const Haven = {
               const mins = Math.max(1, Math.round((until - Date.now()) / 60000));
               Utils.toast(`Cota grátis da voz neural esgotou. Volta em ~${mins} min — usando voz do aparelho.`, 'warning');
             } else {
-              Utils.toast('Voz neural indisponível — usando voz do aparelho.', 'warning');
+              Utils.toast(`Voz Gemini indisponível (${err?.message || 'verifique chave'}) — usando voz do aparelho.`, 'warning');
             }
           }
           this._speakWithBrowser(plain, cfg, token);
@@ -1656,23 +1664,31 @@ const Haven = {
     if (typeof HavenOrb !== 'undefined') HavenOrb.setState('thinking');
 
     const url = `${HavenAI.API_BASE}/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: plain.slice(0, 1800) }] }],
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: {
-                voiceName: cfg.geminiVoice || 'Charon'
+    const controller = new AbortController();
+    const fetchTimer = setTimeout(() => controller.abort(), 14000);
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `Fale em português do Brasil de forma natural: ${plain.slice(0, 1400)}` }] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName: cfg.geminiVoice || 'Charon'
+                }
               }
             }
           }
-        }
-      })
-    });
+        })
+      });
+    } finally {
+      clearTimeout(fetchTimer);
+    }
 
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
@@ -3938,6 +3954,11 @@ const Haven = {
 
   testVoiceSettings() {
     this._unlockAudio();
+    try {
+      localStorage.removeItem('haven_eleven_cooldown_until');
+      localStorage.removeItem('haven_tts_cooldown_until');
+      localStorage.removeItem('haven_azure_cooldown_until');
+    } catch (e) {}
     const cfg = this._readVoiceModalValues();
     this._speakText('Olá! Eu sou o Haven. Agora estou falando de um jeito mais natural e fluido com você.', cfg);
   },
@@ -3945,7 +3966,11 @@ const Haven = {
   saveVoiceSettings() {
     const cfg = this._readVoiceModalValues();
     Store.haven.saveVoiceConfig(cfg);
-    try { localStorage.removeItem('haven_eleven_cooldown_until'); } catch (e) {}
+    try {
+      localStorage.removeItem('haven_eleven_cooldown_until');
+      localStorage.removeItem('haven_tts_cooldown_until');
+      localStorage.removeItem('haven_azure_cooldown_until');
+    } catch (e) {}
     this.closeVoiceSettings();
     Utils.toast('Configurações de voz salvas!', 'success');
   },
