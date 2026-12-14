@@ -740,16 +740,16 @@ const AchievementAwards = {
   _celebToken: 0,
 
   TIERS: [
-    { days: 1,   short: '1 DIA',    unit: 'DIA',   num: 1,   anim: 'forge',      name: 'Primeiro Passo',     tier: 'Nível I',    img: 'assets/medals/ach_1d.jpg',     hasRibbon: true,  accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', lore: 'As primeiras 24 horas limpo provam que você assumiu o comando.' },
-    { days: 3,   short: '3 DIAS',   unit: 'DIAS',  num: 3,   anim: 'slash',      name: 'Quebra de Ciclo',    tier: 'Nível II',   img: 'assets/medals/ach_3d.jpg',     hasRibbon: true,  accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', lore: 'Os 3 dias mais críticos vencidos. O impulso começa a perder força.' },
-    { days: 7,   short: '1 SEMANA', unit: 'DIAS',  num: 7,   anim: 'prism',      name: 'Semana Limpa',       tier: 'Nível III',  img: 'assets/medals/ach_7d.jpg',     hasRibbon: true,  accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', lore: 'Sete dias inteiros no controle. Sua palavra agora vale mais que o hábito.' },
-    { days: 14,  short: '14 DIAS',  unit: 'DIAS',  num: 14,  anim: 'vault',      name: 'Mente Firme',        tier: 'Nível IV',   img: 'assets/medals/ach_14d.jpg',    hasRibbon: true,  accent: '#34d399', c1: '#d1fae5', c2: '#10b981', lore: 'Duas semanas de clareza mental, energia renovada e postura firme.' },
-    { days: 30,  short: '1 MÊS',    unit: 'DIAS',  num: 30,  anim: 'crown-drop', name: 'Domínio de 1 Mês',   tier: 'Nível V',    img: 'assets/medals/medal_500h.jpg', hasRibbon: false, accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', lore: 'Trinta dias de vitória diária — um novo padrão foi instalado.' },
-    { days: 60,  short: '2 MESES',  unit: 'DIAS',  num: 60,  anim: 'vortex',     name: 'Reconstrução',       tier: 'Nível VI',   img: 'assets/medals/medal_600h.jpg', hasRibbon: false, accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', lore: 'Dois meses reconstruindo sua mente, saúde e autoestima.' },
-    { days: 90,  short: '3 MESES',  unit: 'DIAS',  num: 90,  anim: 'inferno',    name: 'Autocontrole Total', tier: 'Nível VII',  img: 'assets/medals/medal_700h.jpg', hasRibbon: false, accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', lore: 'Noventa dias limpo — o marco científico da reprogramação mental.' },
-    { days: 180, short: '6 MESES',  unit: 'DIAS',  num: 180, anim: 'orbital',    name: 'Força Inabalável',   tier: 'Nível VIII', img: 'assets/medals/medal_800h.jpg', hasRibbon: false, accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', lore: 'Meio ano de domínio próprio. Poucos chegam a este nível de caráter.' },
-    { days: 365, short: '1 ANO',    unit: 'DIAS',  num: 365, anim: 'eclipse',    name: 'Soberania de 1 Ano', tier: 'Nível IX',   img: 'assets/medals/medal_900h.jpg', hasRibbon: false, accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', lore: '365 dias vencendo todas as estações sem ceder. Respeito máximo.' },
-    { days: 730, short: '2 ANOS',   unit: 'DIAS',  num: 730, anim: 'apex',       name: 'Liberdade Eterna',   tier: 'Ápice X',    img: 'assets/medals/medal_1000h.jpg',hasRibbon: false, accent: '#fde047', c1: '#fde047', c2: '#c084fc', lore: 'Dois anos de soberania absoluta. O passado já não manda em você.' }
+    { days: 180,  short: '180 DIAS',  unit: 'DIAS', num: 180,  anim: 'forge',      name: 'Base de Domínio',      tier: 'Nível I',    img: 'assets/medals/ach_1d.jpg',      hasRibbon: false, accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', lore: '180 dias limpo: meio ano provando que sua disciplina é real.' },
+    { days: 360,  short: '1 ANO',     unit: 'DIAS', num: 360,  anim: 'slash',      name: 'Soberania de 1 Ano',   tier: 'Nível II',   img: 'assets/medals/ach_3d.jpg',      hasRibbon: false, accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', lore: '360 dias vencendo todas as estações sem ceder um milímetro.' },
+    { days: 540,  short: '540 DIAS',  unit: 'DIAS', num: 540,  anim: 'prism',      name: 'Mente Blindada',       tier: 'Nível III',  img: 'assets/medals/ach_7d.jpg',      hasRibbon: false, accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', lore: 'Um ano e meio de clareza mental e controle absoluto.' },
+    { days: 720,  short: '2 ANOS',    unit: 'DIAS', num: 720,  anim: 'vault',      name: 'Força de Caráter',     tier: 'Nível IV',   img: 'assets/medals/ach_14d.jpg',     hasRibbon: false, accent: '#34d399', c1: '#d1fae5', c2: '#10b981', lore: '720 dias de constância — o antigo padrão já não existe em você.' },
+    { days: 900,  short: '900 DIAS',  unit: 'DIAS', num: 900,  anim: 'crown-drop', name: 'Alta Disciplina',      tier: 'Nível V',    img: 'assets/medals/medal_500h.jpg',  hasRibbon: false, accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', lore: 'Dois anos e meio sustentando postura de alto nível todos os dias.' },
+    { days: 1080, short: '3 ANOS',    unit: 'DIAS', num: 1080, anim: 'vortex',     name: 'Domínio Absoluto',     tier: 'Nível VI',   img: 'assets/medals/medal_600h.jpg',  hasRibbon: false, accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', lore: 'Três anos completos de evolução mental, física e financeira.' },
+    { days: 1260, short: '1260 DIAS', unit: 'DIAS', num: 1260, anim: 'inferno',    name: 'Vontade Inquebrável',  tier: 'Nível VII',  img: 'assets/medals/medal_700h.jpg',  hasRibbon: false, accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', lore: 'Três anos e meio de firmeza inabalável nos dias bons e difíceis.' },
+    { days: 1440, short: '4 ANOS',    unit: 'DIAS', num: 1440, anim: 'orbital',    name: 'Visão Soberana',       tier: 'Nível VIII', img: 'assets/medals/medal_800h.jpg',  hasRibbon: false, accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', lore: 'Quatro anos de soberania total sobre seus impulsos e escolhas.' },
+    { days: 1620, short: '1620 DIAS', unit: 'DIAS', num: 1620, anim: 'eclipse',    name: 'Elite do Autocontrole',tier: 'Nível IX',   img: 'assets/medals/medal_900h.jpg',  hasRibbon: false, accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', lore: 'Quatro anos e meio no topo 1% de domínio próprio e caráter.' },
+    { days: 1800, short: '5 ANOS',    unit: 'DIAS', num: 1800, anim: 'apex',       name: 'Legado 5 Anos',        tier: 'Ápice X',    img: 'assets/medals/medal_1000h.jpg', hasRibbon: false, accent: '#fde047', c1: '#fde047', c2: '#c084fc', lore: '1.800 dias — 5 anos de liberdade definitiva. Respeito eterno.' }
   ],
 
   _esc(s) {
@@ -835,7 +835,7 @@ const AchievementAwards = {
         <div class="kh-medals-head">
           <div>
             <div class="kh-medals-kicker">CONDECORAÇÕES DE CONQUISTAS</div>
-            <h2 class="kh-medals-title">Medalhas de Domínio · 1 Dia a 2 Anos</h2>
+            <h2 class="kh-medals-title">Medalhas de Domínio · 180 Dias a 5 Anos</h2>
           </div>
           <div class="kh-medals-summary">
             <span class="kh-studio-badge">${unlockedCount}/10 Desbloqueadas</span>

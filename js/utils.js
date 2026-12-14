@@ -103,16 +103,16 @@ const Utils = {
   // ---- Milestones ----
   getMilestones() {
     return [
-      { days: 1, label: '1 dia' },
-      { days: 3, label: '3 dias' },
-      { days: 7, label: '1 semana' },
-      { days: 14, label: '2 semanas' },
-      { days: 30, label: '1 mês' },
-      { days: 60, label: '2 meses' },
-      { days: 90, label: '3 meses' },
-      { days: 180, label: '6 meses' },
-      { days: 365, label: '1 ano' },
-      { days: 730, label: '2 anos' }
+      { days: 180,  label: '6 meses (180d)' },
+      { days: 360,  label: '1 ano (360d)' },
+      { days: 540,  label: '1,5 anos (540d)' },
+      { days: 720,  label: '2 anos (720d)' },
+      { days: 900,  label: '2,5 anos (900d)' },
+      { days: 1080, label: '3 anos (1080d)' },
+      { days: 1260, label: '3,5 anos (1260d)' },
+      { days: 1440, label: '4 anos (1440d)' },
+      { days: 1620, label: '4,5 anos (1620d)' },
+      { days: 1800, label: '5 anos (1800d)' }
     ];
   },
 
