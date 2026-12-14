@@ -14,19 +14,66 @@ const Timer = {
   _sessionHabitId: null,
   _startIso: null,
   _presetMinutes: 0,
+  _totalPaused: 0,
+
+  _persistActiveState(pushImmediate = false) {
+    if (typeof Store === 'undefined' || !Store._set) return;
+    if (this._state === 'stopped') {
+      Store._set('timer_active_state', null);
+    } else {
+      Store._set('timer_active_state', {
+        state: this._state,
+        startTime: this._startTime,
+        startIso: this._startIso,
+        elapsed: this._elapsed,
+        pausedAt: this._pausedAt,
+        totalPaused: this._totalPaused || 0,
+        sessionName: this._sessionName || '',
+        sessionCategory: this._sessionCategory || '',
+        sessionHabitId: this._sessionHabitId || null,
+        presetMinutes: this._presetMinutes || 0
+      });
+    }
+    if (pushImmediate && typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && typeof Cloud.pushNow === 'function') {
+      Cloud.pushNow().catch(() => {});
+    }
+  },
+
+  _restoreActiveState() {
+    if (typeof Store === 'undefined' || !Store._get) return;
+    const saved = Store._get('timer_active_state');
+    if (!saved || !saved.state || saved.state === 'stopped' || !saved.startTime) return;
+    this._state = saved.state;
+    this._startTime = Number(saved.startTime);
+    this._startIso = saved.startIso || new Date(this._startTime).toISOString();
+    this._pausedAt = Number(saved.pausedAt) || 0;
+    this._totalPaused = Number(saved.totalPaused) || 0;
+    this._sessionName = saved.sessionName || '';
+    this._sessionCategory = saved.sessionCategory || '';
+    this._sessionHabitId = saved.sessionHabitId || null;
+    this._presetMinutes = Number(saved.presetMinutes) || 0;
+
+    if (this._state === 'running') {
+      this._elapsed = Math.max(0, Date.now() - this._startTime - this._totalPaused);
+    } else if (this._state === 'paused') {
+      this._elapsed = Number(saved.elapsed) || Math.max(0, (this._pausedAt || Date.now()) - this._startTime - this._totalPaused);
+    }
+  },
 
   setPreset(mins) {
     this._presetMinutes = mins || 0;
     const lbl = document.getElementById('timer-preset-badge');
     if (lbl) {
-      lbl.textContent = mins > 0 ? `🎯 Meta da sessão: ${mins} min` : '⏱️ Sessão livre';
+      lbl.textContent = mins > 0 ? `Meta da sessão: ${mins} min` : 'Sessão livre';
     }
     document.querySelectorAll('.timer-preset-pill').forEach(el => {
       el.classList.toggle('active', Number(el.dataset.mins) === this._presetMinutes);
     });
+    if (this._state !== 'stopped') this._persistActiveState(false);
   },
 
   render() {
+    if (this._state === 'stopped') this._restoreActiveState();
     const stats = Store.timer.getStats();
     const sessions = Store.timer.getSessions();
     const categories = Store.timer.getCategories();
@@ -49,10 +96,10 @@ const Timer = {
           <div class="timer-display" style="padding: var(--space-4) 0;">
             <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: var(--space-3); flex-wrap: wrap;">
               <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: ${this._state === 'running' ? 'rgba(52, 211, 153, 0.14)' : this._state === 'paused' ? 'rgba(251, 191, 36, 0.14)' : 'rgba(147, 51, 234, 0.14)'}; color: ${this._state === 'running' ? '#34d399' : this._state === 'paused' ? '#fbbf24' : '#d8b4fe'}; border: 1px solid rgba(255,255,255,0.08);" id="timer-label">
-                ${this._state === 'running' ? '● Gravando sessão' : this._state === 'paused' ? '⏸ Pausado' : '● Pronto para focar'}
+                ${this._state === 'running' ? '● Gravando sessão' : this._state === 'paused' ? '● Pausado' : '● Pronto para focar'}
               </span>
               <span id="timer-preset-badge" style="font-size: 0.74rem; color: var(--text-muted); font-weight: 600;">
-                ${this._presetMinutes > 0 ? `🎯 Meta da sessão: ${this._presetMinutes} min` : '⏱️ Sessão livre'}
+                ${this._presetMinutes > 0 ? `Meta da sessão: ${this._presetMinutes} min` : 'Sessão livre'}
               </span>
             </div>
 
@@ -291,6 +338,7 @@ const Timer = {
     this._pausedAt = 0;
     this._totalPaused = 0;
     this._state = 'running';
+    this._persistActiveState(true);
     this._startLoop();
     this._updateUI();
   },
@@ -302,6 +350,7 @@ const Timer = {
     this._pausedAt = Date.now();
     // Freeze elapsed at the exact pause moment
     this._elapsed = Date.now() - this._startTime - this._totalPaused;
+    this._persistActiveState(true);
     this._stopLoop();
     this._updateUI();
   },
@@ -311,6 +360,7 @@ const Timer = {
     this._totalPaused += Date.now() - this._pausedAt;
     this._pausedAt = 0;
     this._state = 'running';
+    this._persistActiveState(true);
     this._startLoop();
     this._updateUI();
   },
@@ -379,6 +429,7 @@ const Timer = {
     }
 
     this._resetState();
+    this._persistActiveState(true);
 
     Utils.toast(`Sessão salva: ${Utils.formatDuration(savedDuration)} ✅`, 'success');
     App.renderCurrentPage();
@@ -440,6 +491,9 @@ const Timer = {
       }
 
       Utils.toast(`Tempo manual registrado: ${Utils.formatDurationShort(durationMs)} ✅`, 'success');
+      if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && typeof Cloud.pushNow === 'function') {
+        Cloud.pushNow().catch(() => {});
+      }
       App.renderCurrentPage();
     });
   },

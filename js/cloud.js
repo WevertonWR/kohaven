@@ -11,7 +11,7 @@ const Cloud = {
 
   // Chaves sincronizadas na nuvem (TUDO sobe criptografado com AES-256-GCM antes de sair do aparelho)
   SYNC_KEYS: [
-    'achievements', 'timer_sessions', 'timer_categories',
+    'achievements', 'timer_sessions', 'timer_categories', 'timer_active_state',
     'quotes', 'pinned_quote', 'habits', 'transactions',
     'loans', 'loan_borrowers', 'bank_accounts', 'investments',
     'saving_goals', 'debts', 'finance_categories', 'goals',
