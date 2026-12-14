@@ -227,8 +227,9 @@ const SpotifyBridge = {
   // ---- Abrir o app do Spotify diretamente (sem buscar música) ----
   openApp() {
     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+    // No iOS PWA (Tela de Início), esquema "spotify:" é bloqueado silenciosamente pelo WebKit;
+    // Universal Link "https://open.spotify.com" com target="_blank" sempre aciona o app nativo do Spotify.
     const webUrl = 'https://open.spotify.com';
-    const appUrl = 'spotify:';
     let win = null;
     if (!isMobile) {
       try { win = window.open(webUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
@@ -237,11 +238,11 @@ const SpotifyBridge = {
       ok: true,
       mode: 'open_app',
       blocked: isMobile || !win,
-      url: isMobile ? appUrl : webUrl,
+      url: webUrl,
       webUrl,
       title: 'Spotify',
       message: isMobile
-        ? 'No iPhone a Apple exige 1 toque para abrir outro app — toque no botão verde abaixo para abrir o Spotify direto.'
+        ? 'No iPhone a Apple bloqueia abrir outro app sem toque — toque no botão verde abaixo para abrir o Spotify.'
         : 'Abri o Spotify.'
     };
   },
@@ -253,23 +254,19 @@ const SpotifyBridge = {
     const webUrl = q
       ? `https://open.spotify.com/search/${encodeURIComponent(q)}`
       : 'https://open.spotify.com';
-    const appUrl = q
-      ? `spotify:search:${encodeURIComponent(q)}`
-      : 'spotify:';
-    const url = isMobile ? appUrl : webUrl;
     let win = null;
-    try {
-      win = window.open(webUrl, '_blank', 'noopener,noreferrer');
-    } catch (e) {}
-    const blocked = !win;
+    if (!isMobile) {
+      try { win = window.open(webUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
+    }
+    const blocked = isMobile || !win;
     return {
       ok: true,
       mode: 'direct',
       blocked,
-      url,
+      url: webUrl,
       webUrl,
       message: blocked
-        ? (q ? `Spotify ainda não conectado no Haven — toque no botão verde abaixo para abrir "${q}" no app do Spotify.` : 'Toque no botão verde abaixo para abrir o Spotify.')
+        ? (q ? `Toque no botão verde abaixo para abrir "${q}" no Spotify.` : 'Toque no botão verde abaixo para abrir o Spotify.')
         : (q ? `Abri "${q}" no Spotify.` : 'Abri o Spotify.')
     };
   },
@@ -340,13 +337,13 @@ const SpotifyBridge = {
     const activeDev = availableDevices.find(d => d.is_active);
 
     // No celular: só dá play silencioso pela API se o próprio celular estiver ativo no Spotify Connect.
-    // Se só o PC/Web Player estiver aberto, avisa e dá o botão nativo spotify:track:... para abrir no celular!
+    // Se só o PC/Web Player estiver aberto, avisa e dá o Universal Link https://open.spotify.com/track/... (que o iOS abre direto no app!)
     if (isMobile && !mobileDev) {
       const otherNames = availableDevices.map(d => d.name).join(', ');
       const msg = otherNames
-        ? `Encontrei ${title}! Mas o Spotify do seu celular está fechado (só aparece ativo: ${otherNames}). Toque no botão verde abaixo para abrir direto no app do Spotify no celular.`
+        ? `Encontrei ${title}! Mas o Spotify do seu celular está fechado (só aparece ativo: ${otherNames}). Toque no botão verde abaixo para abrir direto no Spotify do celular.`
         : `Encontrei ${title}! Como o Spotify está fechado no celular, toque no botão verde abaixo para abrir direto na música.`;
-      return { ok: true, mode: 'fallback', blocked: true, url: appUrl, webUrl, title, message: msg };
+      return { ok: true, mode: 'fallback', blocked: true, url: webUrl, webUrl, title, message: msg };
     }
 
     const targetDev = isMobile ? mobileDev : (activeDev || availableDevices[0]);
@@ -376,13 +373,13 @@ const SpotifyBridge = {
         mode: 'api',
         title,
         deviceName: targetDev?.name || '',
-        url: isMobile ? appUrl : webUrl,
+        url: webUrl,
         webUrl,
         message: `Tocando ${title} no Spotify${devLabel}.`
       };
     }
 
-    // Erro de permissão ou aparelho inativo → botão clicável com deep link nativo direto na música
+    // Erro de permissão ou aparelho inativo → botão clicável com Universal Link direto na música
     let win = null;
     if (!isMobile) {
       try { win = window.open(webUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
@@ -392,7 +389,7 @@ const SpotifyBridge = {
       : (playRes.status === 401
         ? `Sua sessão do Spotify expirou — reconecte em Menu → Spotify. Enquanto isso, toque abaixo para abrir ${title}.`
         : `Encontrei ${title} (Spotify respondeu erro ${playRes.status}${playRes.error ? ': ' + playRes.error : ''}). Toque no botão verde abaixo para abrir.`);
-    return { ok: true, mode: 'fallback', blocked: isMobile || !win, url: isMobile ? appUrl : webUrl, webUrl, title, message: reason };
+    return { ok: true, mode: 'fallback', blocked: isMobile || !win, url: webUrl, webUrl, title, message: reason };
   },
 
   async pause() {
