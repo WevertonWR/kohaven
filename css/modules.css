@@ -7605,6 +7605,230 @@
 @keyframes kh-celeb-spin {
   to { transform: rotate(360deg); }
 }
+/* Typography Monument + 10 Unique GPU-Composited Tier Animations (v6.74) */
+.kh-cine-congrats-hero {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(1.35rem, 3.4vw, 2.05rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  background: linear-gradient(180deg, #ffffff 10%, var(--medal-c1) 65%, var(--medal-accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0;
+  transform: translateY(-14px) scale(0.96);
+  will-change: transform, opacity;
+}
+.kh-cine-overlay.active .kh-cine-congrats-hero {
+  animation: kh-cine-rise 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.58s forwards;
+}
+.kh-cine-kicker {
+  font-family: 'Exo 2', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  color: #a1a1aa;
+  margin-top: 4px;
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.kh-cine-overlay.active .kh-cine-kicker {
+  animation: kh-cine-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.72s forwards;
+}
+
+/* Monumental Hours Counter (Orbitron engraved metallic) */
+.kh-cine-hours-monument {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 2px;
+  padding: 6px 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--medal-accent) 16%, rgba(16, 16, 26, 0.85)), rgba(10, 10, 16, 0.92));
+  border: 1px solid color-mix(in srgb, var(--medal-accent) 55%, transparent);
+  box-shadow: 0 0 32px color-mix(in srgb, var(--medal-accent) 24%, transparent);
+  opacity: 0;
+  transform: scale(0.86) translateY(10px);
+  will-change: transform, opacity;
+}
+.kh-cine-overlay.active .kh-cine-hours-monument {
+  animation: kh-cine-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.82s forwards;
+}
+.kh-cine-hours-num {
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(2.1rem, 5.6vw, 3.2rem);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 15%, var(--medal-c1) 60%, var(--medal-accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.kh-cine-hours-unit {
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(0.85rem, 2vw, 1.05rem);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--medal-c1);
+}
+
+/* Editorial Trophy Title (Cinzel — GPU-only transform + opacity, ZERO blur animation!) */
+.kh-cine-title {
+  font-family: 'Cinzel', Georgia, serif;
+  margin: 12px 0 4px;
+  font-size: clamp(1.85rem, 4.8vw, 2.95rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.08;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #ffffff 12%, var(--medal-c1) 62%, var(--medal-accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0;
+  transform: translateY(14px) scale(0.95);
+  will-change: transform, opacity;
+}
+.kh-cine-overlay.active .kh-cine-title {
+  animation: kh-cine-rise 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.96s forwards;
+}
+
+/* Diagonal Slash Beams (used by 200h Slash & 1000h Apex) */
+.kh-cine-slash {
+  position: fixed;
+  left: 50%;
+  top: 40%;
+  width: 120vw;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(90deg, transparent, var(--medal-c1), #ffffff, var(--medal-accent), transparent);
+}
+.kh-cine-overlay.kh-anim-slash.active .kh-cine-slash.s-a,
+.kh-cine-overlay.kh-anim-apex.active .kh-cine-slash.s-a {
+  animation: kh-slash-a 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.14s forwards;
+}
+.kh-cine-overlay.kh-anim-slash.active .kh-cine-slash.s-b,
+.kh-cine-overlay.kh-anim-apex.active .kh-cine-slash.s-b {
+  animation: kh-slash-b 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards;
+}
+@keyframes kh-slash-a {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-24deg) scaleX(0); }
+  35% { opacity: 1; transform: translate(-50%, -50%) rotate(-24deg) scaleX(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(-24deg) scaleX(1.1); }
+}
+@keyframes kh-slash-b {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(24deg) scaleX(0); }
+  35% { opacity: 1; transform: translate(-50%, -50%) rotate(24deg) scaleX(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(24deg) scaleX(1.1); }
+}
+.kh-cine-overlay.kh-anim-apex.active .kh-cine-shockwave.s3 {
+  border-color: #c084fc;
+  animation: kh-cine-wave 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.68s forwards;
+}
+
+/* 10 Distinct Tier Medal Entrances (GPU transform + opacity ONLY) */
+.kh-cine-overlay.kh-anim-forge.active .kh-cine-medal-3d {
+  animation: kh-ent-forge 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.2s infinite;
+}
+@keyframes kh-ent-forge {
+  0% { opacity: 0; transform: translateY(-120px) scale(1.38); }
+  62% { opacity: 1; transform: translateY(6px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.kh-cine-overlay.kh-anim-slash.active .kh-cine-medal-3d {
+  animation: kh-ent-slash 0.78s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.15s infinite;
+}
+@keyframes kh-ent-slash {
+  0% { opacity: 0; transform: translateX(-110px) skewX(-14deg) scale(0.75); }
+  65% { opacity: 1; transform: translateX(6px) skewX(3deg) scale(1.04); }
+  100% { opacity: 1; transform: translateX(0) skewX(0) scale(1); }
+}
+
+.kh-cine-overlay.kh-anim-prism.active .kh-cine-medal-3d {
+  animation: kh-ent-prism 0.92s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.25s infinite;
+}
+@keyframes kh-ent-prism {
+  0% { opacity: 0; transform: scale(0.18) rotateZ(-30deg); }
+  65% { opacity: 1; transform: scale(1.08) rotateZ(4deg); }
+  100% { opacity: 1; transform: scale(1) rotateZ(0); }
+}
+
+.kh-cine-overlay.kh-anim-vault.active .kh-cine-medal-3d {
+  animation: kh-ent-vault 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite;
+}
+@keyframes kh-ent-vault {
+  0% { opacity: 0; transform: rotateY(90deg) scale(0.72); }
+  70% { opacity: 1; transform: rotateY(-10deg) scale(1.05); }
+  100% { opacity: 1; transform: rotateY(0deg) scale(1); }
+}
+
+.kh-cine-overlay.kh-anim-crown-drop.active .kh-cine-medal-3d {
+  animation: kh-ent-crown 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite;
+}
+@keyframes kh-ent-crown {
+  0% { opacity: 0; transform: translateY(-75px) scale(0.55) rotateX(35deg); }
+  60% { opacity: 1; transform: translateY(5px) scale(1.09) rotateX(-6deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotateX(0); }
+}
+
+.kh-cine-overlay.kh-anim-vortex.active .kh-cine-medal-3d {
+  animation: kh-ent-vortex 1.0s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite;
+}
+@keyframes kh-ent-vortex {
+  0% { opacity: 0; transform: scale(0.25) rotateZ(180deg); }
+  72% { opacity: 1; transform: scale(1.06) rotateZ(-6deg); }
+  100% { opacity: 1; transform: scale(1) rotateZ(0); }
+}
+
+.kh-cine-overlay.kh-anim-inferno.active .kh-cine-medal-3d {
+  animation: kh-ent-inferno 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.2s infinite;
+}
+@keyframes kh-ent-inferno {
+  0% { opacity: 0; transform: translateY(95px) scale(0.6); }
+  58% { opacity: 1; transform: translateY(-10px) scale(1.1); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.kh-cine-overlay.kh-anim-orbital.active .kh-cine-medal-3d {
+  animation: kh-ent-orbital 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite;
+}
+@keyframes kh-ent-orbital {
+  0% { opacity: 0; transform: scale(1.65) rotateZ(22deg); }
+  68% { opacity: 1; transform: scale(0.96) rotateZ(-3deg); }
+  100% { opacity: 1; transform: scale(1) rotateZ(0); }
+}
+
+.kh-cine-overlay.kh-anim-eclipse.active .kh-cine-medal-3d {
+  animation: kh-ent-eclipse 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.35s infinite;
+}
+@keyframes kh-ent-eclipse {
+  0% { opacity: 0; transform: scale(0.12); }
+  55% { opacity: 1; transform: scale(1.14); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.kh-cine-overlay.kh-anim-apex.active .kh-cine-medal-3d {
+  animation: kh-ent-apex 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.45s infinite;
+}
+@keyframes kh-ent-apex {
+  0% { opacity: 0; transform: translateY(60px) scale(0.22) rotateY(-180deg); }
+  62% { opacity: 1; transform: translateY(-8px) scale(1.12) rotateY(10deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-cine-overlay *, .kh-cine-overlay *::before, .kh-cine-overlay *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media (max-width: 600px) {
   .kh-cine-overlay.active .kh-cine-letterbox { height: 22px; }
   .kh-cine-emblem-stage { width: 220px; height: 220px; }

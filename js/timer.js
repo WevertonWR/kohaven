@@ -800,16 +800,16 @@ const TimerAwards = {
   _selectedCat: '__all__',
 
   TIERS: [
-    { hours: 100,  name: 'Base de Disciplina',  tier: 'Nível I',    accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', c3: '#7c4314', lore: 'As primeiras 100 horas que separam intenção de execução real.', congrats: 'Parabéns! Você venceu a inércia e provou que sua palavra tem peso. Quem constrói 100 horas de foco real já está à frente da maioria — agora o ritmo é seu aliado.' },
-    { hours: 200,  name: 'Mente Executiva',     tier: 'Nível II',   accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', c3: '#475569', lore: 'Ritmo constante, clareza mental e entregas acima da média.', congrats: '200 horas de foco concluídas! Sua disciplina deixou de ser esforço pontual e virou padrão de execução. Continue empilhando vitórias silenciosas.' },
-    { hours: 300,  name: 'Mente Estratégica',   tier: 'Nível III',  accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', c3: '#1d4ed8', lore: 'Conhecimento acumulado que já transforma decisões em resultado.', congrats: '300 horas na conta! Você está lapidando repertório, visão e inteligência prática. O retorno desse investimento aparece em cada decisão que você toma.' },
-    { hours: 400,  name: 'Capital Intelectual', tier: 'Nível IV',   accent: '#34d399', c1: '#d1fae5', c2: '#10b981', c3: '#065f46', lore: 'Tempo investido em estudo, trabalho e habilidades que geram riqueza.', congrats: '400 horas de pura construção de valor! Habilidade afiada é o único ativo que ninguém tira de você — e o seu patrimônio mental acaba de subir de patamar.' },
-    { hours: 500,  name: 'Alta Performance',    tier: 'Nível V',    accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', c3: '#854d0e', lore: 'Meio milhar de horas em foco profundo — consistência de alto nível.', congrats: 'Meio milhar de horas! Pouquíssimas pessoas sustentam esse nível de entrega. Você entrou oficialmente na zona de alta performance — orgulhe-se e mire mais alto.' },
-    { hours: 600,  name: 'Domínio & Evolução',  tier: 'Nível VI',   accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', c3: '#581c87', lore: 'Evolução pessoal visível nos números, na mente e nos resultados.', congrats: '600 horas registradas! Sua evolução já é impossível de ignorar — tanto na mente quanto nos resultados concretos do seu trabalho.' },
-    { hours: 700,  name: 'Força de Execução',   tier: 'Nível VII',  accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', c3: '#881337', lore: 'Produção implacável mesmo nos dias difíceis.', congrats: '700 horas de foco! Você provou que não depende de motivação passageira: você entrega no dia bom e no dia difícil. Isso é mentalidade de vencedor.' },
-    { hours: 800,  name: 'Visão de Império',    tier: 'Nível VIII', accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', c3: '#334155', lore: 'Mentalidade de escala, patrimônio e construção de longo prazo.', congrats: '800 horas! Você está construindo algo grande com paciência estratégica e execução diária. Grandes impérios nascem exatamente dessa consistência.' },
-    { hours: 900,  name: 'Elite Korhaven',      tier: 'Nível IX',   accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', c3: '#27272a', lore: 'Entre o topo 1% em disciplina, foco e acúmulo de valor.', congrats: '900 horas — bem-vindo à Elite Korhaven! Falta apenas um último degrau para a marca histórica das 1000 horas. Feche essa jornada como lenda.' },
-    { hours: 1000, name: 'Legado 1000H',        tier: 'Ápice X',    accent: '#fde047', c1: '#fde047', c2: '#c084fc', c3: '#06b6d4', lore: 'Mil horas registradas de evolução, conhecimento e construção de riqueza.', congrats: 'HISTÓRICO! 1.000 HORAS DE FOCO REAL! Você dominou seu tempo, elevou sua mente e construiu um legado que pouquíssimos alcançam na vida. Respeito máximo.' }
+    { hours: 100,  anim: 'forge',      name: 'Base de Disciplina',  tier: 'Nível I',    accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', c3: '#7c4314', lore: 'As primeiras 100 horas que separam intenção de execução real.', congrats: 'Você venceu a inércia e provou que sua palavra tem peso. Quem constrói 100 horas de foco real já está à frente da maioria — agora o ritmo é seu aliado.' },
+    { hours: 200,  anim: 'slash',      name: 'Mente Executiva',     tier: 'Nível II',   accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', c3: '#475569', lore: 'Ritmo constante, clareza mental e entregas acima da média.', congrats: '200 horas de foco concluídas! Sua disciplina deixou de ser esforço pontual e virou padrão de execução. Continue empilhando vitórias silenciosas.' },
+    { hours: 300,  anim: 'prism',      name: 'Mente Estratégica',   tier: 'Nível III',  accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', c3: '#1d4ed8', lore: 'Conhecimento acumulado que já transforma decisões em resultado.', congrats: '300 horas na conta! Você está lapidando repertório, visão e inteligência prática. O retorno desse investimento aparece em cada decisão que você toma.' },
+    { hours: 400,  anim: 'vault',      name: 'Capital Intelectual', tier: 'Nível IV',   accent: '#34d399', c1: '#d1fae5', c2: '#10b981', c3: '#065f46', lore: 'Tempo investido em estudo, trabalho e habilidades que geram riqueza.', congrats: '400 horas de pura construção de valor! Habilidade afiada é o único ativo que ninguém tira de você — e o seu patrimônio mental acaba de subir de patamar.' },
+    { hours: 500,  anim: 'crown-drop', name: 'Alta Performance',    tier: 'Nível V',    accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', c3: '#854d0e', lore: 'Meio milhar de horas em foco profundo — consistência de alto nível.', congrats: 'Meio milhar de horas! Pouquíssimas pessoas sustentam esse nível de entrega. Você entrou oficialmente na zona de alta performance — orgulhe-se e mire mais alto.' },
+    { hours: 600,  anim: 'vortex',     name: 'Domínio & Evolução',  tier: 'Nível VI',   accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', c3: '#581c87', lore: 'Evolução pessoal visível nos números, na mente e nos resultados.', congrats: '600 horas registradas! Sua evolução já é impossível de ignorar — tanto na mente quanto nos resultados concretos do seu trabalho.' },
+    { hours: 700,  anim: 'inferno',    name: 'Força de Execução',   tier: 'Nível VII',  accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', c3: '#881337', lore: 'Produção implacável mesmo nos dias difíceis.', congrats: '700 horas de foco! Você provou que não depende de motivação passageira: você entrega no dia bom e no dia difícil. Isso é mentalidade de vencedor.' },
+    { hours: 800,  anim: 'orbital',    name: 'Visão de Império',    tier: 'Nível VIII', accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', c3: '#334155', lore: 'Mentalidade de escala, patrimônio e construção de longo prazo.', congrats: '800 horas! Você está construindo algo grande com paciência estratégica e execução diária. Grandes impérios nascem exatamente dessa consistência.' },
+    { hours: 900,  anim: 'eclipse',    name: 'Elite Korhaven',      tier: 'Nível IX',   accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', c3: '#27272a', lore: 'Entre o topo 1% em disciplina, foco e acúmulo de valor.', congrats: '900 horas — bem-vindo à Elite Korhaven! Falta apenas um último degrau para a marca histórica das 1000 horas. Feche essa jornada como lenda.' },
+    { hours: 1000, anim: 'apex',       name: 'Legado 1000H',        tier: 'Ápice X',    accent: '#fde047', c1: '#fde047', c2: '#c084fc', c3: '#06b6d4', lore: 'Mil horas registradas de evolução, conhecimento e construção de riqueza.', congrats: 'HISTÓRICO! 1.000 HORAS DE FOCO REAL! Você dominou seu tempo, elevou sua mente e construiu um legado que pouquíssimos alcançam na vida. Respeito máximo.' }
   ],
 
   getSequentialProgress(tierIndex, currentHours) {
@@ -1109,45 +1109,49 @@ const TimerAwards = {
     }
   },
 
-  _playVictoryChime() {
+  _playVictoryChime(tier) {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
       const now = ctx.currentTime;
+      const idx = Math.max(0, this.TIERS.findIndex(t => t.hours === (tier?.hours || 100)));
+      // Cada nível sobe a tonalidade e riqueza harmônica
+      const baseRoots = [220, 246.94, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25];
+      const root = baseRoots[idx % baseRoots.length];
 
-      // 1) Sub-bass cinema swell (impacto cinematográfico)
+      // Sub-bass impacto
       const sub = ctx.createOscillator();
       const subGain = ctx.createGain();
       sub.type = 'sine';
-      sub.frequency.setValueAtTime(58, now);
-      sub.frequency.exponentialRampToValueAtTime(116, now + 0.48);
-      sub.frequency.exponentialRampToValueAtTime(48, now + 1.6);
+      sub.frequency.setValueAtTime(54, now);
+      sub.frequency.exponentialRampToValueAtTime(108, now + 0.36);
+      sub.frequency.exponentialRampToValueAtTime(46, now + 1.4);
       subGain.gain.setValueAtTime(0.001, now);
-      subGain.gain.exponentialRampToValueAtTime(0.16, now + 0.42);
-      subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.85);
+      subGain.gain.exponentialRampToValueAtTime(0.15, now + 0.32);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.55);
       sub.connect(subGain);
       subGain.connect(ctx.destination);
       sub.start(now);
-      sub.stop(now + 1.9);
+      sub.stop(now + 1.6);
 
-      // 2) Acorde harmônico metálico (C5 - G5 - B5 - D6 - E6) no impacto (0.42s)
-      const chord = [261.63, 392.0, 493.88, 587.33, 659.25, 1046.5];
-      chord.forEach((freq, i) => {
+      // Acorde signature (1000h ganha 6 notas épicas)
+      const ratios = idx === 9 ? [1, 1.25, 1.5, 1.875, 2, 2.5] : [1, 1.25, 1.5, 2];
+      ratios.forEach((r, i) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = i % 2 === 0 ? 'triangle' : 'sine';
-        const t0 = now + 0.38 + i * 0.055;
-        osc.frequency.setValueAtTime(freq, t0);
+        const t0 = now + 0.30 + i * 0.055;
+        osc.frequency.setValueAtTime(root * r, t0);
         gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.exponentialRampToValueAtTime(i < 2 ? 0.065 : 0.04, t0 + 0.05);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.2);
+        gain.gain.exponentialRampToValueAtTime(i === 0 ? 0.065 : 0.042, t0 + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.9);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(t0);
-        osc.stop(t0 + 2.25);
+        osc.stop(t0 + 1.95);
       });
-      setTimeout(() => { try { ctx.close(); } catch (e) {} }, 3200);
+      setTimeout(() => { try { ctx.close(); } catch (e) {} }, 2700);
     } catch (e) {}
   },
 
@@ -1156,13 +1160,14 @@ const TimerAwards = {
     if (existing) existing.remove();
 
     const tier = this.TIERS.find(t => t.hours === Number(hours)) || this.TIERS[0];
+    const animMode = tier.anim || 'forge';
     const userName = (Store.settings && Store.settings.get) ? (Store.settings.get().userName || 'Campeão') : 'Campeão';
     const firstName = String(userName).trim().split(/\s+/)[0] || 'Campeão';
-    const reasonText = categoryName ? `${tier.hours}h focadas em ${categoryName}` : `${tier.hours} horas acumuladas no Cronômetro`;
+    const reasonText = categoryName ? `Foco em ${categoryName}` : 'Marco de Evolução no Cronômetro';
 
     const overlay = document.createElement('div');
     overlay.id = 'kh-medal-celebration';
-    overlay.className = 'kh-cine-overlay';
+    overlay.className = `kh-cine-overlay kh-anim-${animMode}`;
     overlay.style.setProperty('--medal-accent', tier.accent);
     overlay.style.setProperty('--medal-c1', tier.c1);
     overlay.style.setProperty('--medal-c2', tier.c2);
@@ -1172,13 +1177,17 @@ const TimerAwards = {
       <div class="kh-cine-letterbox bottom"></div>
       <div class="kh-cine-vignette"></div>
 
-      <!-- Feixe anamórfico horizontal + ondas de impacto -->
+      <!-- Efeitos de assinatura únicos por tier -->
       <div class="kh-cine-flare"></div>
+      <div class="kh-cine-slash s-a"></div>
+      <div class="kh-cine-slash s-b"></div>
       <div class="kh-cine-shockwave s1"></div>
       <div class="kh-cine-shockwave s2"></div>
+      <div class="kh-cine-shockwave s3"></div>
 
       <div class="kh-cine-content">
-        <div class="kh-cine-kicker">PARABÉNS, ${this._esc(firstName.toUpperCase())} · CONDECORAÇÃO DESBLOQUEADA</div>
+        <div class="kh-cine-congrats-hero">PARABÉNS, ${this._esc(firstName.toUpperCase())}!</div>
+        <div class="kh-cine-kicker">CONQUISTA DESBLOQUEADA · ${tier.tier.toUpperCase()}</div>
 
         <div class="kh-cine-emblem-stage">
           <div class="kh-cine-aura"></div>
@@ -1192,12 +1201,14 @@ const TimerAwards = {
           </div>
         </div>
 
-        <div class="kh-cine-tier-line">
-          <span class="kh-cine-pill">${tier.tier} · ${tier.hours} HORAS</span>
-          <span class="kh-cine-reason">${this._esc(reasonText)}</span>
+        <!-- Monumento de Horas em Destaque (conta rapidamente de 0 até a marca) -->
+        <div class="kh-cine-hours-monument">
+          <span class="kh-cine-hours-num" id="kh-cine-hours-counter">0</span>
+          <span class="kh-cine-hours-unit">HORAS</span>
         </div>
 
         <h1 class="kh-cine-title">${tier.name}</h1>
+        <div class="kh-cine-reason">${this._esc(reasonText)}</div>
         <div class="kh-cine-divider"></div>
         <p class="kh-cine-msg">${this._esc(tier.congrats || tier.lore)}</p>
 
@@ -1213,8 +1224,27 @@ const TimerAwards = {
     this._onEscCeleb = (e) => { if (e.key === 'Escape') this.closeCelebration(); };
     window.addEventListener('keydown', this._onEscCeleb);
     requestAnimationFrame(() => overlay.classList.add('active'));
-    this._playVictoryChime();
+    this._playVictoryChime(tier);
+    this._animateHoursCounter(tier.hours);
     this._launchConfettiBurst(tier);
+  },
+
+  _animateHoursCounter(targetHours) {
+    const el = document.getElementById('kh-cine-hours-counter');
+    if (!el) return;
+    const start = performance.now() + 360;
+    const duration = 950;
+    const step = (now) => {
+      if (!document.getElementById('kh-cine-hours-counter')) return;
+      if (now < start) { requestAnimationFrame(step); return; }
+      const t = Math.min(1, (now - start) / duration);
+      // Ease out expo
+      const eased = t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+      el.textContent = Math.round(eased * targetHours);
+      if (t < 1) requestAnimationFrame(step);
+      else el.textContent = String(targetHours);
+    };
+    requestAnimationFrame(step);
   },
 
   closeCelebration() {
@@ -1225,7 +1255,7 @@ const TimerAwards = {
     const el = document.getElementById('kh-medal-celebration');
     if (el) {
       el.classList.remove('active');
-      setTimeout(() => el.remove(), 350);
+      setTimeout(() => el.remove(), 320);
     }
   },
 
@@ -1233,39 +1263,61 @@ const TimerAwards = {
     const canvas = document.getElementById('kh-celeb-confetti');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const isMobile = window.innerWidth <= 768;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.2 : 1.5);
     const w = window.innerWidth;
     const h = window.innerHeight;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Partículas cinematográficas: brasas douradas/metálicas subindo + explosão radial sutil de faíscas
-    const sparks = [];
-    const colors = [tier.c1, tier.accent, '#ffffff'];
-    for (let i = 0; i < 42; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 1.6 + Math.random() * 5.2;
-      sparks.push({
-        kind: 'burst',
-        x: w * 0.5, y: h * 0.40,
-        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        r: 1.1 + Math.random() * 2.2,
-        color: colors[i % colors.length],
-        life: 0, maxLife: 900 + Math.random() * 900
-      });
-    }
-    const embers = [];
-    for (let i = 0; i < 36; i++) {
-      embers.push({
-        x: Math.random() * w,
-        y: h + Math.random() * h * 0.4,
-        vx: (Math.random() - 0.5) * 0.45,
-        vy: -(0.5 + Math.random() * 1.15),
-        r: 0.9 + Math.random() * 2.1,
-        phase: Math.random() * Math.PI * 2,
-        color: colors[i % colors.length]
-      });
+    const mode = tier.anim || 'forge';
+    const count = isMobile ? 26 : 46;
+    const colors = mode === 'apex'
+      ? ['#fde047', '#c084fc', '#22d3ee', '#ffffff']
+      : [tier.c1, tier.accent, '#ffffff'];
+    const cx = w * 0.5;
+    const cy = h * 0.40;
+    const parts = [];
+
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+      const sp = 2.2 + Math.random() * 6.2;
+      if (mode === 'vault' || mode === 'inferno') {
+        // Raios / brasas subindo com força de baixo
+        parts.push({
+          x: cx + (Math.random() - 0.5) * (isMobile ? 220 : 420),
+          y: h * (0.65 + Math.random() * 0.35),
+          vx: (Math.random() - 0.5) * 0.9,
+          vy: -(3.2 + Math.random() * 4.8),
+          r: 1.4 + Math.random() * 2.4,
+          color: colors[i % colors.length],
+          maxLife: 1900 + Math.random() * 1400
+        });
+      } else if (mode === 'vortex' || mode === 'orbital') {
+        // Partículas em espiral orbital convergindo e expandindo
+        parts.push({
+          angle: a,
+          radius: 18 + Math.random() * 40,
+          vRadius: 1.8 + Math.random() * 2.8,
+          vAngle: (mode === 'vortex' ? 0.065 : 0.035) * (i % 2 === 0 ? 1 : -1),
+          r: 1.3 + Math.random() * 2.2,
+          color: colors[i % colors.length],
+          maxLife: 2100 + Math.random() * 1100,
+          orbital: true
+        });
+      } else {
+        // Explosão radial cinematográfica (forge, slash, prism, crown-drop, eclipse, apex)
+        parts.push({
+          x: cx, y: cy,
+          vx: Math.cos(a) * sp * (mode === 'slash' ? 1.5 : 1),
+          vy: Math.sin(a) * sp * (mode === 'slash' ? 0.45 : 1) + (mode === 'forge' ? -1.4 : 0),
+          gravity: mode === 'forge' || mode === 'crown-drop' ? 0.11 : 0.01,
+          r: 1.3 + Math.random() * 2.5,
+          color: colors[i % colors.length],
+          maxLife: 1600 + Math.random() * 1300
+        });
+      }
     }
 
     const start = performance.now();
@@ -1274,39 +1326,38 @@ const TimerAwards = {
       const elapsed = now - start;
       ctx.clearRect(0, 0, w, h);
 
-      // Explosão inicial sincronizada com o impacto (380ms)
-      if (elapsed >= 340) {
-        const bTime = elapsed - 340;
-        sparks.forEach(s => {
-          if (bTime > s.maxLife) return;
-          s.x += s.vx;
-          s.y += s.vy;
-          s.vx *= 0.97;
-          s.vy *= 0.97;
-          const alpha = Math.max(0, 1 - bTime / s.maxLife);
-          ctx.globalAlpha = alpha * 0.9;
-          ctx.fillStyle = s.color;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-          ctx.fill();
-        });
+      if (elapsed >= 280) {
+        const t = elapsed - 280;
+        for (let i = 0; i < parts.length; i++) {
+          const p = parts[i];
+          if (t > p.maxLife) continue;
+          const alpha = Math.max(0, 1 - t / p.maxLife);
+          ctx.globalAlpha = alpha * 0.92;
+          ctx.fillStyle = p.color;
+          if (p.orbital) {
+            p.angle += p.vAngle;
+            p.radius += p.vRadius;
+            p.vRadius *= 0.985;
+            const px = cx + Math.cos(p.angle) * p.radius;
+            const py = cy + Math.sin(p.angle) * p.radius * 0.72;
+            ctx.beginPath();
+            ctx.arc(px, py, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += (p.gravity || 0);
+            p.vx *= 0.98;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
       }
-
-      // Poeira luminosa / brasas flutuando suavemente no fundo
-      embers.forEach(e => {
-        e.y += e.vy;
-        e.x += e.vx + Math.sin(elapsed * 0.0018 + e.phase) * 0.25;
-        if (e.y < -12) { e.y = h + 12; e.x = Math.random() * w; }
-        const twinkle = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 0.004 + e.phase));
-        ctx.globalAlpha = twinkle;
-        ctx.fillStyle = e.color;
-        ctx.beginPath();
-        ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
       ctx.globalAlpha = 1;
-      if (elapsed < 9000) requestAnimationFrame(tick);
+      // Para automaticamente após 4.2s para 0% de uso de CPU/GPU em repouso
+      if (elapsed < 4200) requestAnimationFrame(tick);
+      else ctx.clearRect(0, 0, w, h);
     };
     requestAnimationFrame(tick);
   }
