@@ -249,7 +249,9 @@ const Haven = {
               ${msg.content}
               <div class="haven-msg-meta">
                 <span class="haven-src-badge ${isAI ? 'ai' : 'local'}">${srcLabel}</span>
-                <button class="haven-speak-btn" onclick="Haven.speak(${idx})" title="Ouvir resposta">🔊</button>
+                <button class="haven-speak-btn" onclick="Haven.speak(${idx})" title="Ouvir resposta" aria-label="Ouvir resposta">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                </button>
               </div>
             </div>
           </div>
@@ -399,14 +401,25 @@ const Haven = {
         spPromise = SpotifyBridge.resume();
       } else {
         const isPl = /\bplaylist\b/i.test(lower);
-        const query = text
-          .replace(/^(ei\s+|oi\s+|fala\s+|ok\s+)?(haven[,!:\s]*)+/i, '')
-          .replace(/\b(por favor|pfv|pra mim|para mim|agora|ai|aí)\b/gi, '')
-          .replace(/\b(no|na|do|da|pelo|pela|o|a)?\s*spotify\b/gi, '')
-          .replace(/^\s*(toque|toca|tocar|coloca|coloque|abre|abra|abrir|bota|bote|poe|põe|solta|ouvir)\b(\s+(a|o|uma|minha))?(\s+(musica|música|faixa|som|playlist))?(\s+(de|do|da))?\s*/i, '')
-          .replace(/^(o|a|no|na)\s*$/i, '')
+        let cleaned = text
+          .replace(/^(ei\s+|oi\s+|fala\s+|ok\s+)?((?:kor|ko)?haven[,!:\s]*)+/i, '')
+          .replace(/\b(por favor|pfv|pra mim|para mim|agora|a[ií])\b/gi, ' ')
+          .replace(/\b(no|na|do|da|pelo|pela)?\s*spotify\b/gi, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        // Se frase composta ("abre o spotify e começa a tocar a música X"), pega exatamente o trecho após o verbo de tocar
+        const afterPlayMatch = cleaned.match(/(?:come[cç]a(?:r)?\s+a\s+|vai\s+|pra\s+|para\s+)?(?:tocar|toque|toca|colocar|coloca|coloque|botar|bota|bote|p[oô]r|p[oõ]e|poe|soltar|solta|ouvir)\s+(?:a\s+|o\s+|uma\s+|minha\s+)?(?:m[uú]sica|faixa|som|playlist)?\s*(?:chamada\s+|de\s+|do\s+|da\s+)?(.+)$/i);
+        let query = afterPlayMatch
+          ? afterPlayMatch[1]
+          : cleaned.replace(/^\s*(abre|abra|abrir|toque|toca|tocar|coloca|coloque|bota|bote|poe|põe|solta|ouvir)\b(\s+(a|o|uma|minha))?(\s+(musica|música|faixa|som|playlist))?(\s+(de|do|da))?\s*/i, '');
+
+        query = String(query || '')
+          .replace(/\b(no|na|do|da|pelo|pela)\s*$/i, '')
+          .replace(/^(o|a|e|no|na)\s*$/i, '')
           .replace(/[.!?]+$/g, '')
           .trim();
+
         if (!query) {
           spLabel = 'Spotify';
           spPromise = Promise.resolve(SpotifyBridge.openApp());
@@ -421,9 +434,11 @@ const Haven = {
         const title = (res && res.title) ? res.title : spLabel;
         const isNativeScheme = /^spotify:/i.test(url);
         const linkAttrs = isNativeScheme ? `href="${this._escapeHtml(url)}"` : `href="${this._escapeHtml(url)}" target="_blank" rel="noopener noreferrer"`;
+        const playSvg = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" style="flex-shrink:0;"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+        const extSvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:0.8;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
         const btnHtml = (res && res.mode === 'api')
-          ? `<div class="haven-ai-action-chip" style="margin-top:8px;border-color:rgba(29,185,84,0.45);color:#4ade80;">▶ Tocando no Spotify${res.deviceName ? ` (${this._escapeHtml(res.deviceName)})` : ''}: <strong>${this._escapeHtml(title)}</strong></div>`
-          : `<div style="margin-top:8px;"><a ${linkAttrs} class="haven-ai-action-chip" style="display:inline-flex;align-items:center;gap:8px;padding:10px 15px;background:rgba(29,185,84,0.22);border:1px solid rgba(29,185,84,0.6);color:#4ade80;text-decoration:none;font-weight:700;border-radius:12px;">▶ Abrir "${this._escapeHtml(title)}" no Spotify ↗</a></div>`;
+          ? `<div class="kh-sp-chip is-playing">${playSvg}<span>Tocando no Spotify${res.deviceName ? ` (${this._escapeHtml(res.deviceName)})` : ''}: <strong>${this._escapeHtml(title)}</strong></span></div>`
+          : `<div style="margin-top:10px;"><a ${linkAttrs} class="kh-sp-chip is-action">${playSvg}<span>Abrir "${this._escapeHtml(title)}" no Spotify</span>${extSvg}</a></div>`;
         finish(`${this._escapeHtml(msg)}${btnHtml}`, 'local');
       }).catch(() => finish('Não consegui falar com o Spotify agora.', 'local'));
       return;
@@ -3226,119 +3241,133 @@ const Haven = {
     const modal = document.createElement('div');
     modal.id = 'haven-ai-modal';
     modal.className = 'modal-overlay';
+    const extIco = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
+    const eyeSvg = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
     modal.innerHTML = `
-      <div class="modal" style="max-width: 520px;">
-        <div class="modal-header">
-          <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-            <span>✨</span> Configurar IA do Haven
-          </h3>
-          <button class="modal-close" onclick="Haven.closeAISettings()">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="modal kh-studio-modal" style="max-width: 520px;">
+        <div class="modal-header kh-studio-header">
+          <div class="kh-modal-title-wrap">
+            <span class="kh-modal-icon-badge">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>
+            </span>
+            <div>
+              <h3 class="modal-title">Inteligência do Haven</h3>
+              <div class="kh-studio-sub">Provedores conectados e roteamento automático</div>
+            </div>
+          </div>
+          <button class="modal-close" onclick="Haven.closeAISettings()" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
           </button>
         </div>
 
-        <div class="modal-body">
-          <div class="haven-ai-info-box">
-            <strong>Modo Híbrido + Troca Automática:</strong> Você pode salvar chaves de vários provedores (Groq, OpenRouter, Gemini) — trocando o provedor abaixo, cada chave fica guardada e o Haven troca sozinho se algum atingir limite.
-            <div style="margin-top: 6px; font-size: 0.75rem; color: var(--text-secondary);">
-              Conectados agora: ${['groq', 'openrouter', 'gemini'].map(p => {
-                const ok = !!(cfg.apiKeys && cfg.apiKeys[p] && cfg.apiKeys[p].trim().length > 10);
-                const lbl = HavenAI.getProviderMeta(p).label;
-                return `<span style="margin-right: 8px;">${ok ? '✅' : '⚪'} ${this._escapeHtml(lbl)}</span>`;
-              }).join('')}
+        <div class="modal-body kh-studio-body">
+          <!-- Barra de status clicável dos provedores -->
+          <div class="kh-provider-pills">
+            ${['groq', 'openrouter', 'gemini'].map(p => {
+              const ok = !!(cfg.apiKeys && cfg.apiKeys[p] && cfg.apiKeys[p].trim().length > 10);
+              const active = p === provider;
+              const lbl = p === 'openrouter' ? 'Meta Muse' : (p === 'gemini' ? 'Gemini' : 'Groq');
+              return `
+                <button type="button" class="kh-prov-pill ${ok ? 'is-ok' : ''} ${active ? 'is-selected' : ''}" onclick="const sel = document.getElementById('haven-ai-provider'); if (sel) { sel.value='${p}'; Haven.onAIProviderChange('${p}'); } document.querySelectorAll('.kh-prov-pill').forEach(el => el.classList.remove('is-selected')); this.classList.add('is-selected');">
+                  <span class="kh-prov-dot ${ok ? 'on' : ''}"></span>
+                  <span>${lbl}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Grupo de Chaves / Comportamento -->
+          <div class="kh-studio-card">
+            <div class="kh-studio-row">
+              <div>
+                <div class="kh-studio-row-title">IA Ativa</div>
+                <div class="kh-studio-row-desc">Uso hoje: <strong>${usage.count}/${cfg.dailyLimit || 50}</strong> mensagens</div>
+              </div>
+              <label class="haven-switch">
+                <input type="checkbox" id="haven-ai-enabled" ${cfg.enabled ? 'checked' : ''}>
+                <span class="haven-switch-slider"></span>
+              </label>
             </div>
-            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.72rem;">
-              <span style="color: var(--text-muted);">Links rápidos:</span>
-              <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" style="color: var(--accent-hover); font-weight: 600;">Groq ↗</a>
-              <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" style="color: var(--accent-hover); font-weight: 600;">OpenRouter ↗</a>
-              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color: var(--accent-hover); font-weight: 600;">Gemini ↗</a>
-              <a href="https://app.tavily.com/home" target="_blank" rel="noopener noreferrer" style="color: var(--accent-hover); font-weight: 600;">Tavily ↗</a>
+            <div class="kh-studio-divider"></div>
+            <div class="kh-studio-row">
+              <div style="padding-right: 10px;">
+                <div class="kh-studio-row-title">Modo Dupla IA <span class="kh-studio-badge">Groq + Muse</span></div>
+                <div class="kh-studio-row-desc">Meta Muse conversa com naturalidade; Groq cuida da voz, ações e backup.</div>
+              </div>
+              <label class="haven-switch">
+                <input type="checkbox" id="haven-ai-dual" ${cfg.dualAI !== false ? 'checked' : ''}>
+                <span class="haven-switch-slider"></span>
+              </label>
             </div>
           </div>
 
-          <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--bg-surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md);">
-            <div>
-              <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Usar IA quando eu não entender</div>
-              <div style="font-size: 0.75rem; color: var(--text-muted);">Uso de hoje: <strong>${usage.count}/${cfg.dailyLimit || 50}</strong> mensagens</div>
+          <!-- Configuração do Provedor Selecionado -->
+          <div class="kh-studio-card kh-studio-stack">
+            <div class="kh-studio-section-head">
+              <span>Provedor & Credencial</span>
+              <a id="haven-ai-key-link" href="${meta.keyUrl}" target="_blank" rel="noopener noreferrer" class="kh-studio-link">
+                <span>Obter chave grátis</span>${extIco}
+              </a>
             </div>
-            <label class="haven-switch">
-              <input type="checkbox" id="haven-ai-enabled" ${cfg.enabled ? 'checked' : ''}>
-              <span class="haven-switch-slider"></span>
-            </label>
-          </div>
 
-          <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: rgba(168,85,247,0.08); border: 1px solid rgba(168,85,247,0.28); border-radius: var(--radius-md);">
-            <div style="padding-right: 10px;">
-              <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-primary);">Modo Dupla IA (Groq + Meta Muse)</div>
-              <div style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.35;">Meta Muse responde suas conversas com mais naturalidade; Groq cuida da voz (Whisper), ações do app e backup automático.</div>
-            </div>
-            <label class="haven-switch">
-              <input type="checkbox" id="haven-ai-dual" ${cfg.dualAI !== false ? 'checked' : ''}>
-              <span class="haven-switch-slider"></span>
-            </label>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Provedor de IA</label>
-            <select class="form-select" id="haven-ai-provider" onchange="Haven.onAIProviderChange(this.value)">
-              <option value="groq" ${provider === 'groq' ? 'selected' : ''}>Groq — Grátis, sem cartão e ultra rápido (Recomendado)</option>
-              <option value="openrouter" ${provider === 'openrouter' ? 'selected' : ''}>OpenRouter — Meta Muse (Ember / Spark / Wonder) e :free</option>
-              <option value="gemini" ${provider === 'gemini' ? 'selected' : ''}>Google Gemini</option>
-            </select>
-            <div id="haven-ai-provider-hint" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">
-              ${this._escapeHtml(meta.hint)}
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
-              <span id="haven-ai-key-label">${this._escapeHtml(meta.keyLabel)}</span>
-              <a id="haven-ai-key-link" href="${meta.keyUrl}" target="_blank" rel="noopener" style="font-size: 0.75rem; color: var(--accent);">Criar chave grátis ↗</a>
-            </label>
-            <div style="display: flex; gap: 6px;">
-              <input type="password" class="form-input" id="haven-ai-key" value="${this._escapeHtml(cfg.apiKey)}" placeholder="${this._escapeHtml(meta.placeholder)}" autocomplete="off">
-              <button type="button" class="btn btn-secondary sm" onclick="Haven.toggleAIKeyVisibility()" id="haven-key-eye" title="Mostrar/Ocultar">👁️</button>
-            </div>
-            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">
-              Criptografada (AES-256-GCM) na sua conta Supabase e nunca vai para o arquivo JSON de backup.
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 120px; gap: var(--space-3);">
-            <div class="form-group">
-              <label class="form-label">Modelo</label>
-              <select class="form-select" id="haven-ai-model">
-                ${models.map(m => `<option value="${this._escapeHtml(m)}" ${m === selectedModel ? 'selected' : ''}>${this._escapeHtml(m)}</option>`).join('')}
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Provedor</label>
+              <select class="form-select" id="haven-ai-provider" onchange="Haven.onAIProviderChange(this.value)">
+                <option value="groq" ${provider === 'groq' ? 'selected' : ''}>Groq — Rápido, Whisper e grátis sem cartão</option>
+                <option value="openrouter" ${provider === 'openrouter' ? 'selected' : ''}>OpenRouter — Meta Muse (Ember / Spark / Wonder)</option>
+                <option value="gemini" ${provider === 'gemini' ? 'selected' : ''}>Google Gemini</option>
               </select>
+              <div id="haven-ai-provider-hint" class="kh-studio-hint">${this._escapeHtml(meta.hint)}</div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label">Limite/Dia</label>
-              <input type="number" class="form-input" id="haven-ai-limit" value="${cfg.dailyLimit || 50}" min="1" max="1000">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" id="haven-ai-key-label">${this._escapeHtml(meta.keyLabel)}</label>
+              <div class="kh-key-input-row">
+                <input type="password" class="form-input" id="haven-ai-key" value="${this._escapeHtml(cfg.apiKey)}" placeholder="${this._escapeHtml(meta.placeholder)}" autocomplete="off">
+                <button type="button" class="kh-icon-square-btn" onclick="Haven.toggleAIKeyVisibility()" id="haven-key-eye" title="Mostrar/Ocultar chave" aria-label="Mostrar ou ocultar chave">${eyeSvg}</button>
+              </div>
+              <div class="kh-studio-hint kh-shield-hint">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span>Criptografada em AES-256-GCM na sua conta Supabase.</span>
+              </div>
+            </div>
+
+            <div class="kh-studio-grid-2">
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Modelo</label>
+                <select class="form-select" id="haven-ai-model">
+                  ${models.map(m => `<option value="${this._escapeHtml(m)}" ${m === selectedModel ? 'selected' : ''}>${this._escapeHtml(m)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Limite / Dia</label>
+                <input type="number" class="form-input" id="haven-ai-limit" value="${cfg.dailyLimit || 50}" min="1" max="1000">
+              </div>
             </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
-              <span>Pesquisa Web Pro (Tavily · 1.000/mês grátis)</span>
-              <a href="https://app.tavily.com/home" target="_blank" rel="noopener" style="font-size: 0.75rem; color: var(--accent);">Criar chave grátis ↗</a>
-            </label>
+          <!-- Pesquisa Web Pro (Tavily) -->
+          <div class="kh-studio-card kh-studio-stack">
+            <div class="kh-studio-section-head">
+              <span>Pesquisa Web em Tempo Real (Tavily)</span>
+              <a href="https://app.tavily.com/home" target="_blank" rel="noopener noreferrer" class="kh-studio-link">
+                <span>1.000/mês grátis</span>${extIco}
+              </a>
+            </div>
             <input type="password" class="form-input" id="haven-ai-tavily-key" value="${this._escapeHtml(cfg.tavilyKey || '')}" placeholder="Opcional: cole sua chave tvly-..." autocomplete="off">
-            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;">
-              🌐 Faz o Haven pesquisar pessoas, notícias e qualquer assunto na web igual ao ChatGPT.
-            </div>
           </div>
 
-          <div id="haven-ai-test-result" style="display: none; margin-top: 4px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 0.82rem;"></div>
+          <div id="haven-ai-test-result" style="display: none; padding: 10px 12px; border-radius: 12px; font-size: 0.8rem; font-weight: 500;"></div>
         </div>
 
-        <div class="modal-footer" style="justify-content: space-between;">
-          <button type="button" class="btn btn-secondary sm" onclick="Haven.testAIConnection()" id="haven-ai-test-btn">
-            🔌 Testar Conexão
+        <div class="modal-footer kh-studio-footer">
+          <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="Haven.testAIConnection()" id="haven-ai-test-btn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+            <span>Testar Conexão</span>
           </button>
-          <div style="display: flex; gap: var(--space-2);">
+          <div style="display: flex; gap: 8px;">
             <button type="button" class="btn btn-secondary sm" onclick="Haven.closeAISettings()">Cancelar</button>
             <button type="button" class="btn btn-primary sm" onclick="Haven.saveAISettings()">Salvar</button>
           </div>
@@ -3555,89 +3584,108 @@ const Haven = {
 
     const voiceLabel = (v) => {
       const n = v.name || '';
-      const isNatural = /natural|online|google/i.test(n);
       const clean = n.replace(/Microsoft\s+/i, '').replace(/\s*-\s*Portuguese.*$/i, '');
-      return `${isNatural ? '✨ ' : ''}${clean} (${v.lang})`;
+      return `${clean} (${v.lang})`;
     };
+
+    const stripLeadingEmoji = (s) => String(s || '').replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F\u200D]+\s*/gu, '').trim();
+    const extIco = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
+    const curVoiceProv = cfg.provider || 'auto';
 
     const modal = document.createElement('div');
     modal.id = 'haven-voice-modal';
     modal.className = 'modal-overlay';
     modal.innerHTML = `
-      <div class="modal" style="max-width: 500px;">
-        <div class="modal-header">
-          <h3 class="modal-title" style="display: flex; align-items: center; gap: 8px;">
-            <span>🎙️</span> Voz do Haven
-          </h3>
-          <button class="modal-close" onclick="Haven.closeVoiceSettings()">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="modal kh-studio-modal" style="max-width: 520px;">
+        <div class="modal-header kh-studio-header">
+          <div class="kh-modal-title-wrap">
+            <span class="kh-modal-icon-badge">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            </span>
+            <div>
+              <h3 class="modal-title">Estúdio de Voz do Haven</h3>
+              <div class="kh-studio-sub">Motor neural, timbre e cadência de fala</div>
+            </div>
+          </div>
+          <button class="modal-close" onclick="Haven.closeVoiceSettings()" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
           </button>
         </div>
 
-        <div class="modal-body">
-          <div class="haven-ai-info-box">
-            <strong>🌟 ElevenLabs (10k/mês grátis):</strong> Voz humana ultra-realista em português, sem depender da cota de áudio do Gemini.
+        <div class="modal-body kh-studio-body">
+          <!-- Seletor Segmentado de Motor de Voz -->
+          <div class="kh-seg-wrap">
+            <input type="hidden" id="haven-voice-provider" value="${this._escapeHtml(curVoiceProv)}">
+            ${[
+              { id: 'auto', label: 'Automático' },
+              { id: 'elevenlabs', label: 'ElevenLabs' },
+              { id: 'gemini', label: 'Gemini' },
+              { id: 'browser', label: 'Aparelho' }
+            ].map(opt => `
+              <button type="button" class="kh-seg-btn ${curVoiceProv === opt.id ? 'active' : ''}" onclick="document.getElementById('haven-voice-provider').value='${opt.id}'; this.parentElement.querySelectorAll('.kh-seg-btn').forEach(b=>b.classList.remove('active')); this.classList.add('active');">
+                ${opt.label}
+              </button>
+            `).join('')}
           </div>
 
-          <div class="form-group">
-            <label class="form-label">Motor de Voz</label>
-            <select class="form-select" id="haven-voice-provider">
-              <option value="auto" ${cfg.provider === 'auto' ? 'selected' : ''}>Automático (ElevenLabs → Gemini → Aparelho)</option>
-              <option value="elevenlabs" ${cfg.provider === 'elevenlabs' ? 'selected' : ''}>🌟 ElevenLabs (Ultra-realista)</option>
-              <option value="gemini" ${cfg.provider === 'gemini' ? 'selected' : ''}>✨ Gemini Neural</option>
-              <option value="browser" ${cfg.provider === 'browser' ? 'selected' : ''}>🌐 Aparelho (Offline)</option>
-            </select>
-            ${!hasGeminiKey && !cfg.elevenLabsKey ? `
-              <div style="font-size: 0.75rem; color: #fbbf24; margin-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                <span>Nenhuma chave neural configurada ainda.</span>
-                <button type="button" class="btn btn-secondary sm" onclick="Haven.closeVoiceSettings(); Haven.openAISettings();" style="padding: 3px 8px; font-size: 0.72rem;">Configurar ⚙️ IA</button>
-              </div>
-            ` : ''}
-          </div>
+          <!-- ElevenLabs Card -->
+          <div class="kh-studio-card kh-studio-stack">
+            <div class="kh-studio-section-head">
+              <span>ElevenLabs (Voz Neural)</span>
+              <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener noreferrer" class="kh-studio-link">
+                <span>Criar chave</span>${extIco}
+              </a>
+            </div>
+            <input type="password" class="form-input" id="haven-voice-eleven-key" value="${this._escapeHtml(cfg.elevenLabsKey || '')}" placeholder="Cole sua chave sk_... da ElevenLabs" autocomplete="off">
 
-          <div class="form-group" style="padding: 10px 12px; background: var(--bg-surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md);">
-            <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
-              <span>Chave ElevenLabs (grátis)</span>
-              <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener" style="font-size: 0.74rem; color: var(--accent);">Criar chave ↗</a>
-            </label>
-            <input type="password" class="form-input" id="haven-voice-eleven-key" value="${this._escapeHtml(cfg.elevenLabsKey || '')}" placeholder="Cole sua chave sk_... da ElevenLabs" autocomplete="off" style="margin-bottom: 8px;">
-            <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
-              <span>Voz ElevenLabs (PT-BR)</span>
-              <button type="button" class="btn btn-secondary sm" onclick="Haven.loadElevenLabsVoices()" id="haven-eleven-refresh-btn" style="padding: 2px 8px; font-size: 0.7rem;">🔄 Minhas Vozes</button>
-            </label>
+            <div class="kh-studio-section-head" style="margin-top:2px;">
+              <span>Voz Selecionada</span>
+              <button type="button" class="kh-mini-action-btn" onclick="Haven.loadElevenLabsVoices()" id="haven-eleven-refresh-btn">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                <span>Minhas Vozes</span>
+              </button>
+            </div>
             <select class="form-select" id="haven-voice-eleven-id">
               ${elevenVoices.map(ev => `
-                <option value="${this._escapeHtml(ev.id)}" ${(cfg.elevenLabsVoiceId || 'pNInz6obpgDQGcFmaJgB') === ev.id ? 'selected' : ''}>${this._escapeHtml(ev.label)}</option>
+                <option value="${this._escapeHtml(ev.id)}" ${(cfg.elevenLabsVoiceId || 'pNInz6obpgDQGcFmaJgB') === ev.id ? 'selected' : ''}>${this._escapeHtml(stripLeadingEmoji(ev.label))}</option>
               `).join('')}
             </select>
-            <div id="haven-eleven-credits" style="font-size: 0.74rem; color: var(--text-muted); margin-top: 6px;">
-              ${(() => {
-                const lc = localStorage.getItem('haven_eleven_last_cost');
-                return lc ? `Última fala: ~${lc} crédito(s) (1 letra ≈ 0,5 crédito).` : 'Modelo rápido PT-BR: ~0,5 crédito por letra.';
-              })()}
-            </div>
-            <div style="font-size: 0.71rem; color: var(--text-muted); margin-top: 4px; line-height: 1.35;">
-              🇧🇷 Quer vozes 100% brasileiras? Adicione na <a href="https://elevenlabs.io/app/voice-library?language=pt" target="_blank" rel="noopener" style="color: var(--accent);">Biblioteca PT-BR da ElevenLabs ↗</a> e toque em <strong>🔄 Minhas Vozes</strong>.
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div id="haven-eleven-credits" class="kh-studio-hint">
+                ${(() => {
+                  const lc = localStorage.getItem('haven_eleven_last_cost');
+                  return lc ? `Última fala: ~${lc} crédito(s)` : 'Modelo PT-BR rápido (~0,5 crédito/letra)';
+                })()}
+              </div>
+              <a href="https://elevenlabs.io/app/voice-library?language=pt" target="_blank" rel="noopener noreferrer" class="kh-studio-link">
+                <span>Biblioteca PT-BR</span>${extIco}
+              </a>
             </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
-              <span>Voz Neural (Gemini — Backup automático)</span>
-              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="font-size: 0.74rem; color: var(--accent);">Criar chave grátis ↗</a>
-            </label>
-            <select class="form-select" id="haven-voice-gemini" style="margin-bottom: 8px;">
+          <!-- Gemini Neural Backup (Grátis) -->
+          <div class="kh-studio-card kh-studio-stack">
+            <div class="kh-studio-section-head">
+              <span>Gemini Neural <span class="kh-studio-badge">Grátis · Backup</span></span>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="kh-studio-link">
+                <span>Criar chave grátis</span>${extIco}
+              </a>
+            </div>
+            <select class="form-select" id="haven-voice-gemini">
               ${geminiVoices.map(gv => `
-                <option value="${gv.id}" ${(cfg.geminiVoice || 'Kore') === gv.id ? 'selected' : ''}>${gv.label}</option>
+                <option value="${gv.id}" ${(cfg.geminiVoice || 'Kore') === gv.id ? 'selected' : ''}>${this._escapeHtml(stripLeadingEmoji(gv.label))}</option>
               `).join('')}
             </select>
-            <input type="password" class="form-input" id="haven-voice-gemini-key" value="${this._escapeHtml(cfg.geminiVoiceKey || '')}" placeholder="${Store.haven.getAIConfig().apiKeys?.gemini ? 'Já conectada via ⚙️ Configurar IA (opcional sobrescrever)' : 'Opcional: cole chave Gemini AIza... para backup automático'}" autocomplete="off">
+            <input type="password" class="form-input" id="haven-voice-gemini-key" value="${this._escapeHtml(cfg.geminiVoiceKey || '')}" placeholder="${Store.haven.getAIConfig().apiKeys?.gemini ? 'Conectada via Inteligência do Haven' : 'Cole sua chave Gemini AIza... (grátis)'}" autocomplete="off">
           </div>
 
-          <div class="form-group">
-            <label class="form-label">Voz Alternativa do Navegador (Fallback)</label>
+          <!-- Aparelho & Calibração -->
+          <div class="kh-studio-card kh-studio-stack">
+            <div class="kh-studio-section-head">
+              <span>Voz do Aparelho & Cadência</span>
+            </div>
             <select class="form-select" id="haven-voice-name">
               <option value="" ${!cfg.voiceName ? 'selected' : ''}>
                 Automática${bestAuto ? ` (${bestAuto.name.replace(/Microsoft\s+/i, '').split(' - ')[0]})` : ''}
@@ -3648,48 +3696,46 @@ const Haven = {
                 </option>
               `).join('')}
             </select>
-            <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px; line-height: 1.4;">
-              💡 <strong>Voz natural no iPhone:</strong> baixe <em>Luciana (Aprimorada)</em> ou <em>Felipe (Aprimorado)</em> em <em>Ajustes → Acessibilidade → Conteúdo Falado → Vozes → Português (Brasil)</em>. Para voz neural de estúdio em qualquer aparelho, use uma chave grátis da <strong>ElevenLabs</strong> acima.
+
+            <div class="kh-studio-grid-2" style="gap:14px;">
+              <div>
+                <div class="kh-slider-head">
+                  <span>Velocidade</span>
+                  <strong id="haven-voice-rate-val">${(cfg.rate || 1.05).toFixed(2)}x</strong>
+                </div>
+                <input type="range" id="haven-voice-rate" class="kh-range" min="0.80" max="1.40" step="0.05" value="${cfg.rate || 1.05}"
+                       oninput="document.getElementById('haven-voice-rate-val').textContent = Number(this.value).toFixed(2) + 'x'">
+              </div>
+              <div>
+                <div class="kh-slider-head">
+                  <span>Tom</span>
+                  <strong id="haven-voice-pitch-val">${(cfg.pitch || 1.02).toFixed(2)}</strong>
+                </div>
+                <input type="range" id="haven-voice-pitch" class="kh-range" min="0.80" max="1.25" step="0.02" value="${cfg.pitch || 1.02}"
+                       oninput="document.getElementById('haven-voice-pitch-val').textContent = Number(this.value).toFixed(2)">
+              </div>
             </div>
-          </div>
 
-          <div class="form-group">
-            <label class="form-label" style="display: flex; justify-content: space-between;">
-              <span>Velocidade (Fluidez)</span>
-              <strong id="haven-voice-rate-val">${(cfg.rate || 1.05).toFixed(2)}x</strong>
-            </label>
-            <input type="range" id="haven-voice-rate" min="0.80" max="1.40" step="0.05" value="${cfg.rate || 1.05}"
-                   oninput="document.getElementById('haven-voice-rate-val').textContent = Number(this.value).toFixed(2) + 'x'"
-                   style="width: 100%; accent-color: var(--accent);">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" style="display: flex; justify-content: space-between;">
-              <span>Tom da Voz (Navegador)</span>
-              <strong id="haven-voice-pitch-val">${(cfg.pitch || 1.02).toFixed(2)}</strong>
-            </label>
-            <input type="range" id="haven-voice-pitch" min="0.80" max="1.25" step="0.02" value="${cfg.pitch || 1.02}"
-                   oninput="document.getElementById('haven-voice-pitch-val').textContent = Number(this.value).toFixed(2)"
-                   style="width: 100%; accent-color: var(--accent);">
-          </div>
-
-          <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--bg-surface-alt); border: 1px solid var(--border); border-radius: var(--radius-md);">
-            <div>
-              <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Falar automaticamente</div>
-              <div style="font-size: 0.75rem; color: var(--text-muted);">Ler a resposta em voz alta quando você usar o microfone</div>
+            <div class="kh-studio-divider"></div>
+            <div class="kh-studio-row">
+              <div>
+                <div class="kh-studio-row-title">Falar automaticamente</div>
+                <div class="kh-studio-row-desc">Ler respostas em voz alta quando usar o microfone</div>
+              </div>
+              <label class="haven-switch">
+                <input type="checkbox" id="haven-voice-autospeak" ${cfg.autoSpeak !== false ? 'checked' : ''}>
+                <span class="haven-switch-slider"></span>
+              </label>
             </div>
-            <label class="haven-switch">
-              <input type="checkbox" id="haven-voice-autospeak" ${cfg.autoSpeak !== false ? 'checked' : ''}>
-              <span class="haven-switch-slider"></span>
-            </label>
           </div>
         </div>
 
-        <div class="modal-footer" style="justify-content: space-between;">
-          <button type="button" class="btn btn-secondary sm" onclick="Haven.testVoiceSettings()">
-            🔊 Testar Voz
+        <div class="modal-footer kh-studio-footer">
+          <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="Haven.testVoiceSettings()">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            <span>Testar Voz</span>
           </button>
-          <div style="display: flex; gap: var(--space-2);">
+          <div style="display: flex; gap: 8px;">
             <button type="button" class="btn btn-secondary sm" onclick="Haven.closeVoiceSettings()">Cancelar</button>
             <button type="button" class="btn btn-primary sm" onclick="Haven.saveVoiceSettings()">Salvar</button>
           </div>
@@ -3796,7 +3842,11 @@ const Haven = {
     if (!input) return;
     const isPass = input.type === 'password';
     input.type = isPass ? 'text' : 'password';
-    if (eye) eye.textContent = isPass ? '🙈' : '👁️';
+    if (eye) {
+      eye.innerHTML = isPass
+        ? `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`
+        : `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    }
   },
 
   onAIProviderChange(provider) {

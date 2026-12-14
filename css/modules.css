@@ -6331,3 +6331,324 @@
   align-items: center;
   gap: 8px;
 }
+
+/* ============================================
+   HAVEN STUDIO — Linear / Raycast / Perplexity Redesign (v6.60)
+   ============================================ */
+.kh-studio-modal {
+  background: #0d0d13 !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 20px !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(139, 92, 246, 0.12) !important;
+  overflow: hidden;
+}
+.kh-studio-header {
+  padding: 16px 20px 14px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.08) 0%, rgba(13, 13, 19, 0) 100%);
+}
+.kh-studio-sub {
+  font-size: 0.73rem;
+  color: #8b8d98;
+  margin-top: 2px;
+  letter-spacing: -0.005em;
+}
+.kh-studio-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px !important;
+}
+.kh-studio-footer {
+  justify-content: space-between !important;
+  padding: 12px 18px 16px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.07) !important;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+/* Provider Status Pills (clickable switcher) */
+.kh-provider-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.kh-prov-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: #14141d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #a1a1aa;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+.kh-prov-pill:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f4f4f5;
+}
+.kh-prov-pill:active { transform: scale(0.97); }
+.kh-prov-pill.is-selected {
+  background: rgba(139, 92, 246, 0.14);
+  border-color: rgba(139, 92, 246, 0.55);
+  color: #f4f4f5;
+}
+.kh-prov-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3f3f46;
+  flex-shrink: 0;
+}
+.kh-prov-dot.on {
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+}
+
+/* Segmented Control (Voice Motor) */
+.kh-seg-wrap {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #14141d;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.kh-seg-btn {
+  padding: 8px 6px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #8b8d98;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.kh-seg-btn.active {
+  background: rgba(139, 92, 246, 0.22);
+  color: #f4f4f5;
+  box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.45);
+}
+
+/* Layered Surface Cards */
+.kh-studio-card {
+  background: #13131c;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 14px;
+  padding: 13px 14px;
+}
+.kh-studio-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kh-studio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kh-studio-row-title {
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: #f4f4f5;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.kh-studio-row-desc {
+  font-size: 0.73rem;
+  color: #8b8d98;
+  margin-top: 2px;
+  line-height: 1.38;
+}
+.kh-studio-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.065);
+  margin: 10px 0;
+}
+.kh-studio-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #d4d4d8;
+  letter-spacing: 0.01em;
+}
+.kh-studio-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.18);
+  color: #c4b5fd;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+}
+.kh-studio-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #a78bfa;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.kh-studio-link:hover { color: #c4b5fd; }
+.kh-studio-hint {
+  font-size: 0.71rem;
+  color: #71717a;
+  margin-top: 4px;
+  line-height: 1.38;
+}
+.kh-shield-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #8b8d98;
+}
+.kh-key-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.kh-icon-square-btn {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #1b1b26;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #a1a1aa;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.kh-icon-square-btn:hover { color: #f4f4f5; border-color: rgba(255, 255, 255, 0.2); }
+.kh-studio-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 100px;
+  gap: 10px;
+}
+.kh-mini-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e4e4e7;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kh-mini-action-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.kh-btn-with-ico {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+}
+.kh-slider-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: #a1a1aa;
+  margin-bottom: 6px;
+}
+.kh-slider-head strong { color: #f4f4f5; font-variant-numeric: tabular-nums; }
+.kh-range {
+  width: 100%;
+  accent-color: #8b5cf6;
+  cursor: pointer;
+}
+
+/* Spotify Action Chip (SVG-only, crisp emerald glass) */
+.kh-sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 13px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-decoration: none;
+  line-height: 1.3;
+  transition: transform 0.12s ease, background 0.16s ease, border-color 0.16s ease;
+}
+.kh-sp-chip.is-playing {
+  background: rgba(29, 185, 84, 0.11);
+  border: 1px solid rgba(29, 185, 84, 0.35);
+  color: #4ade80;
+}
+.kh-sp-chip.is-action {
+  background: rgba(29, 185, 84, 0.18);
+  border: 1px solid rgba(29, 185, 84, 0.55);
+  color: #4ade80;
+}
+.kh-sp-chip.is-action:active { transform: scale(0.98); }
+
+/* Haven Screen Chat & Quick-Actions Polish */
+.haven-chat-stream {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 100%);
+  padding-top: 18px !important;
+}
+.haven-bubble-bot {
+  background: #13131c !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 16px 16px 16px 6px !important;
+}
+.haven-bubble-user {
+  border-radius: 16px 16px 6px 16px !important;
+}
+.haven-speak-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #a1a1aa;
+}
+.haven-speak-btn:hover { color: #f4f4f5; background: rgba(255, 255, 255, 0.06); }
+.haven-quick-actions {
+  padding: 2px 12px 6px !important;
+  gap: 6px !important;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 14px, #000 calc(100% - 14px), transparent 100%);
+}
+.haven-quick-chip {
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+  white-space: nowrap;
+}
+.haven-quick-chip:hover {
+  background: rgba(139, 92, 246, 0.16) !important;
+  border-color: rgba(139, 92, 246, 0.4) !important;
+  color: #ffffff !important;
+}
+@media (max-width: 768px) {
+  .haven-chat-stream {
+    max-height: min(34vh, 300px) !important;
+  }
+  .kh-studio-grid-2 {
+    grid-template-columns: 1fr 88px;
+  }
+}
