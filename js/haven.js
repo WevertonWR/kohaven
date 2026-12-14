@@ -136,14 +136,11 @@ const Haven = {
 
         <!-- Área Principal: Haven Centralizado + Chat à Direita (Desktop) -->
         <div class="haven-workspace">
-          <!-- Palco Central do Agente (A própria esfera é o controle de voz) -->
+          <!-- Palco Central do Agente (Vídeo nativo acelerado por hardware — 0% CPU JS) -->
           <div class="haven-voice-stage" id="haven-voice-stage" data-state="idle">
             <div class="haven-agent-visual">
-              <canvas id="haven-orb-canvas" class="haven-orb-canvas" onclick="Haven.toggleVoice()" title="Toque na esfera para falar"></canvas>
-
-              <!-- Onda Azul de Voz (Ativa quando o agente está falando) -->
-              <div class="haven-wave-wrap" id="haven-wave-wrap" onclick="Haven.stopSpeaking()" title="Toque para silenciar">
-                <canvas id="haven-wave-canvas" class="haven-wave-canvas"></canvas>
+              <div class="haven-orb-shell" id="haven-orb-shell" onclick="Haven.toggleVoice()" title="Toque na esfera para falar" role="button" tabindex="0" aria-label="Falar com o Haven">
+                <video id="haven-orb-video" class="haven-orb-video" src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
               </div>
             </div>
 
@@ -6065,42 +6062,27 @@ const HavenOrb = {
   ],
 
   init(orbCanvasId, waveCanvasId) {
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = null;
+    }
     this._orbCanvasId = orbCanvasId;
     this._waveCanvasId = waveCanvasId;
-    if (this._sparks.length === 0) {
-      for (let i = 0; i < 24; i++) {
-        this._sparks.push({
-          x: Math.random(),
-          y: 0.35 + Math.random() * 0.3,
-          vy: (Math.random() - 0.5) * 0.004,
-          vx: (Math.random() - 0.5) * 0.002,
-          r: 1 + Math.random() * 1.8,
-          a: 0.3 + Math.random() * 0.7
-        });
-      }
+    const vid = document.getElementById('haven-orb-video');
+    if (vid) {
+      vid.muted = true;
+      vid.defaultMuted = true;
+      vid.playsInline = true;
+      vid.play().catch(() => {});
     }
-    this._initOrbVideo();
     this.setState(this._state);
-    this._startLoop();
   },
 
   _orbVideo: null,
 
   _initOrbVideo() {
-    if (!this._orbVideo) {
-      const vid = document.createElement('video');
-      vid.src = 'assets/haven-orb.mp4';
-      vid.muted = true;
-      vid.defaultMuted = true;
-      vid.loop = true;
-      vid.playsInline = true;
-      vid.setAttribute('playsinline', '');
-      vid.setAttribute('webkit-playsinline', '');
-      vid.autoplay = true;
-      vid.preload = 'auto';
-      this._orbVideo = vid;
-    }
-    this._orbVideo.play().catch(() => {});
+    const vid = document.getElementById('haven-orb-video');
+    if (vid && vid.paused) vid.play().catch(() => {});
   },
 
   setState(state) {
@@ -6115,48 +6097,24 @@ const HavenOrb = {
         idle: '',
         listening: 'Ouvindo você... fale agora',
         thinking: 'Pensando...',
-        speaking: 'Falando... toque na onda para silenciar'
+        speaking: 'Falando... toque na esfera para silenciar'
       };
       textEl.textContent = labels[this._state] ?? '';
     }
-    this._startLoop();
+    const vid = document.getElementById('haven-orb-video');
+    if (vid) {
+      const targetRate = this._state === 'speaking' ? 1.75 : this._state === 'thinking' ? 1.45 : this._state === 'listening' ? 1.3 : 0.85;
+      try { vid.playbackRate = targetRate; } catch (e) {}
+      if (vid.paused && !document.hidden) vid.play().catch(() => {});
+    }
   },
 
   _startLoop() {
-    if (this._raf) cancelAnimationFrame(this._raf);
-    let lastDraw = 0;
-    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    const loop = (ts) => {
-      const orbCanvas = this._orbCanvasId ? document.getElementById(this._orbCanvasId) : null;
-      const waveCanvas = this._waveCanvasId ? document.getElementById(this._waveCanvasId) : null;
-      if (!orbCanvas && !waveCanvas) {
-        if (this._orbVideo) this._orbVideo.pause();
-        this._raf = null;
-        return;
-      }
-
-      const overlayOpen = document.getElementById('haven-memory-screen') || document.getElementById('haven-vault-screen');
-      if (document.hidden || overlayOpen) {
-        if (this._orbVideo && !this._orbVideo.paused) this._orbVideo.pause();
-        this._raf = requestAnimationFrame(loop);
-        return;
-      }
-
-      if (this._orbVideo && this._orbVideo.paused) {
-        this._orbVideo.play().catch(() => {});
-      }
-
-      // Limita FPS para evitar aquecimento/bateria no celular (16fps parado, 30fps falando/ouvindo)
-      const active = this._state === 'speaking' || this._state === 'listening' || this._state === 'thinking';
-      const minInterval = isMobile ? (active ? 33 : 62) : (active ? 16 : 33);
-      if (!lastDraw || ts - lastDraw >= minInterval) {
-        lastDraw = ts;
-        if (orbCanvas) this._drawOrb(orbCanvas);
-      }
-
-      this._raf = requestAnimationFrame(loop);
-    };
-    this._raf = requestAnimationFrame(loop);
+    // Desativado: o vídeo nativo acelerado por hardware substituiu o loop 2D Canvas que travava o iOS
+    if (this._raf) {
+      cancelAnimationFrame(this._raf);
+      this._raf = null;
+    }
   },
 
   _glassReady: true,

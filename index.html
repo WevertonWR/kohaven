@@ -355,112 +355,150 @@
 
   </div>
 
-  <!-- Profile Settings Modal -->
+  <!-- Profile & Awards Modal (v6.61 Redesign) -->
   <div class="modal-overlay" id="profile-modal">
-    <div class="modal" style="max-width: 500px;">
-      <div class="modal-header">
-        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-          <h3 class="modal-title">Perfil e Configurações</h3>
-          <span id="korhaven-version-badge" style="font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-hover); border: 1px solid var(--border-accent); letter-spacing: 0.03em;">v6.60</span>
-        </div>
-        <button class="modal-close" onclick="App.closeProfile()">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-      <div class="modal-body">
-        <div style="display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-6);">
-          <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: bold; overflow: hidden; border: 2px solid var(--accent); flex-shrink: 0; position: relative;">
-            <span id="profile-modal-initial">K</span>
-            <img id="profile-modal-img" src="" style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; display: none;">
+    <div class="modal kh-studio-modal kh-profile-modal" style="max-width: 560px;">
+      <!-- Hero Identity Header -->
+      <div class="kh-prof-hero">
+        <div class="kh-prof-hero-top">
+          <div class="kh-prof-identity">
+            <div class="kh-prof-avatar-wrap">
+              <div class="kh-prof-avatar">
+                <span id="profile-modal-initial">K</span>
+                <img id="profile-modal-img" src="" alt="Avatar" style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; display: none;">
+              </div>
+              <label class="kh-prof-avatar-cam" title="Alterar foto">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                <input type="file" id="profile-avatar-input" accept="image/*" style="display: none;" onchange="App.handleAvatarUpload(event)">
+              </label>
+              <span class="kh-prof-lvl-pill" id="kh-prof-lvl-pill">LVL 1</span>
+            </div>
+            <div class="kh-prof-meta">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 class="kh-prof-name" id="kh-prof-display-name">Usuário</h3>
+                <span id="korhaven-version-badge" class="kh-studio-badge">v6.61</span>
+              </div>
+              <div class="kh-prof-sub" id="kh-prof-display-sub">Membro Korhaven</div>
+              <button type="button" class="kh-prof-remove-photo" id="profile-avatar-remove" onclick="App.removeAvatar()" style="display: none;">Remover foto</button>
+            </div>
           </div>
-          <div style="display: flex; flex-direction: column; gap: var(--space-2);">
-            <label class="btn btn-secondary" style="cursor: pointer; padding: var(--space-2) var(--space-4); font-size: var(--font-sm);">
-              Alterar Foto
-              <input type="file" id="profile-avatar-input" accept="image/*" style="display: none;" onchange="App.handleAvatarUpload(event)">
-            </label>
-            <button class="btn btn-secondary" style="padding: var(--space-2) var(--space-4); font-size: var(--font-sm); display: none; color: var(--danger); border-color: rgba(248, 113, 113, 0.2);" id="profile-avatar-remove" onclick="App.removeAvatar()">Remover Foto</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Nome do Usuário</label>
-          <input type="text" class="form-input" id="profile-name-input" placeholder="Seu nome">
-        </div>
-        
-        <div class="form-group">
-          <label class="form-label">Email de Acesso</label>
-          <input type="email" class="form-input" id="profile-email-input" placeholder="seu@email.com">
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Nova Senha</label>
-          <input type="password" class="form-input" id="profile-pass-input" placeholder="Deixe em branco para não alterar">
-        </div>
-
-        <!-- PWA & Mobile Notifications Section -->
-        <div style="margin-top: var(--space-6); border-top: 1px solid var(--border); padding-top: var(--space-4);">
-          <h4 style="font-size: var(--font-base); font-weight: var(--fw-semibold); margin-bottom: var(--space-2); color: var(--text-primary); display: flex; align-items: center; gap: var(--space-2);">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-              <line x1="12" y1="18" x2="12.01" y2="18"></line>
+          <button class="modal-close" onclick="App.closeProfile()" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
-            Aplicativo & Notificações
-          </h4>
-          <p style="font-size: var(--font-sm); color: var(--text-muted); margin-bottom: var(--space-3);">
-            Instale o Korhaven como app no seu celular e receba lembretes de hábitos e metas na barra de notificações.
-          </p>
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); font-size: var(--font-xs);">
-            <span>Status:</span>
-            <span id="pwa-notif-status" style="font-weight: 600;">Verificando...</span>
+          </button>
+        </div>
+
+        <!-- XP Bar -->
+        <div class="kh-prof-xp-wrap">
+          <div class="kh-prof-xp-head">
+            <span id="kh-prof-rank-label">Patente: Iniciante</span>
+            <strong id="kh-prof-xp-label">0 / 250 XP</strong>
           </div>
-          <div style="display: flex; flex-direction: column; gap: var(--space-2);">
-            <button class="btn btn-secondary" id="pwa-notif-btn" onclick="PWA.requestAndTestNotification()" style="justify-content: center; gap: var(--space-2);">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-              </svg>
-              Ativar & Testar Notificação
-            </button>
-            <button class="btn btn-secondary" onclick="PWA.openPushSettings()" style="justify-content: center; gap: var(--space-2);">
-              ⚡ Push em 2º Plano (App Fechado)
-            </button>
-            <button class="btn btn-secondary" onclick="PWA.promptInstall()" style="justify-content: center; gap: var(--space-2);">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              Como Instalar no Celular
-            </button>
-            <button class="btn btn-secondary" onclick="KorhavenLogs.openModal('app')" style="justify-content: center; gap: var(--space-2);">
-              📋 Banco de Logs do Sistema
-            </button>
+          <div class="kh-prof-xp-track">
+            <div class="kh-prof-xp-fill" id="kh-prof-xp-fill" style="width: 0%;"></div>
           </div>
         </div>
 
-        <div style="margin-top: var(--space-8); border-top: 1px solid var(--border); padding-top: var(--space-4);">
-          <h4 style="font-size: var(--font-base); font-weight: var(--fw-semibold); margin-bottom: var(--space-4); color: var(--text-secondary);">Gerenciamento de Dados</h4>
-          <p style="font-size: var(--font-sm); color: var(--text-muted); margin-bottom: var(--space-4);">Você pode exportar seus dados para fazer um backup seguro e importá-los quando precisar.</p>
-          
-          <div style="display: flex; gap: var(--space-3); margin-bottom: var(--space-4);">
-            <button class="btn btn-secondary" onclick="App.exportData()" style="flex: 1; justify-content: center;">Exportar (Backup)</button>
-            <input type="file" id="import-file" style="display: none;" accept=".json" onchange="App.importData(event)">
-            <button class="btn btn-secondary" onclick="document.getElementById('import-file').click()" style="flex: 1; justify-content: center;">Importar</button>
+        <!-- Segmented Profile Tabs -->
+        <div class="kh-seg-wrap kh-prof-tabs" style="grid-template-columns: repeat(3, 1fr); margin-top: 12px;">
+          <button type="button" class="kh-seg-btn active" data-prof-tab="overview" onclick="App.switchProfileTab('overview')">Perfil & Prêmios</button>
+          <button type="button" class="kh-seg-btn" data-prof-tab="account" onclick="App.switchProfileTab('account')">Conta</button>
+          <button type="button" class="kh-seg-btn" data-prof-tab="app" onclick="App.switchProfileTab('app')">App & Push</button>
+        </div>
+      </div>
+
+      <div class="modal-body kh-studio-body">
+        <!-- TAB 1: PERFIL & PRÊMIOS -->
+        <div class="kh-prof-pane active" id="kh-prof-pane-overview">
+          <!-- 4 Real KPI Tiles -->
+          <div class="kh-prof-kpi-grid" id="kh-prof-kpi-grid"></div>
+
+          <!-- Painel de Prêmios (Galeria de Troféus) -->
+          <div class="kh-studio-card kh-studio-stack" style="margin-top: 12px;">
+            <div class="kh-studio-section-head">
+              <div style="display:flex;align-items:center;gap:7px;">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                <span>Painel de Prêmios</span>
+              </div>
+              <span class="kh-studio-badge" id="kh-prof-awards-count">0/6</span>
+            </div>
+            <div class="kh-studio-hint" style="margin-top: -4px;">Complete marcas reais no Korhaven para desbloquear troféus e recompensas.</div>
+            <div class="kh-awards-grid" id="kh-prof-awards-grid"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: CONTA & DADOS -->
+        <div class="kh-prof-pane" id="kh-prof-pane-account">
+          <div class="kh-studio-card kh-studio-stack">
+            <div class="kh-studio-section-head"><span>Dados da Conta</span></div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Nome do Usuário</label>
+              <input type="text" class="form-input" id="profile-name-input" placeholder="Seu nome">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Email de Acesso</label>
+              <input type="email" class="form-input" id="profile-email-input" placeholder="seu@email.com">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Nova Senha</label>
+              <input type="password" class="form-input" id="profile-pass-input" placeholder="Deixe em branco para não alterar">
+            </div>
           </div>
 
-          <div style="margin-top: var(--space-6); padding: var(--space-4); border: 1px solid rgba(248, 113, 113, 0.2); background: rgba(248, 113, 113, 0.05); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: var(--space-2);">
-            <h5 style="color: var(--danger); font-size: var(--font-sm); margin-bottom: var(--space-1);">Conta e Zona de Perigo</h5>
-            <button class="btn btn-secondary" onclick="App.handleLogout()" style="width: 100%; justify-content: center;">🚪 Sair da Conta (Trocar Usuário)</button>
-            <button class="btn" onclick="App.wipeData()" style="width: 100%; justify-content: center; background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger);">Apagar Todos os Dados</button>
+          <div class="kh-studio-card kh-studio-stack" style="margin-top: 12px;">
+            <div class="kh-studio-section-head"><span>Backup & Dados</span></div>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="btn btn-secondary sm" onclick="App.exportData()" style="flex: 1; justify-content: center;">Exportar Backup</button>
+              <input type="file" id="import-file" style="display: none;" accept=".json" onchange="App.importData(event)">
+              <button type="button" class="btn btn-secondary sm" onclick="document.getElementById('import-file').click()" style="flex: 1; justify-content: center;">Importar JSON</button>
+            </div>
+          </div>
+
+          <div class="kh-studio-card kh-studio-stack" style="margin-top: 12px; border-color: rgba(248, 113, 113, 0.22); background: rgba(248, 113, 113, 0.04);">
+            <div class="kh-studio-section-head" style="color: #f87171;"><span>Sessão & Zona de Perigo</span></div>
+            <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="App.handleLogout()" style="width: 100%; justify-content: center;">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span>Sair da Conta (Trocar Usuário)</span>
+            </button>
+            <button type="button" class="btn sm" onclick="App.wipeData()" style="width: 100%; justify-content: center; background: rgba(239,68,68,0.14); color: #f87171; border: 1px solid rgba(239,68,68,0.35);">Apagar Todos os Dados</button>
+          </div>
+        </div>
+
+        <!-- TAB 3: APP & PUSH -->
+        <div class="kh-prof-pane" id="kh-prof-pane-app">
+          <div class="kh-studio-card kh-studio-stack">
+            <div class="kh-studio-section-head">
+              <span>Notificações & Push</span>
+              <span id="pwa-notif-status" style="font-size: 0.72rem; font-weight: 700;">Verificando...</span>
+            </div>
+            <div class="kh-studio-hint" style="margin-top:-4px;">Receba lembretes de hábitos e metas mesmo com o app fechado.</div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" id="pwa-notif-btn" onclick="PWA.requestAndTestNotification()" style="justify-content: center;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <span>Ativar & Testar Notificação</span>
+              </button>
+              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="PWA.openPushSettings()" style="justify-content: center;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>Push em 2º Plano (App Fechado)</span>
+              </button>
+              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="PWA.promptInstall()" style="justify-content: center;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Como Instalar no Celular</span>
+              </button>
+              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="KorhavenLogs.openModal('app')" style="justify-content: center;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                <span>Logs do Sistema</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="App.closeProfile()">Cancelar</button>
-        <button class="btn btn-primary" onclick="App.saveProfile()">Salvar Perfil</button>
+
+      <div class="modal-footer kh-studio-footer" style="justify-content: flex-end !important; gap: 8px;">
+        <button type="button" class="btn btn-secondary sm" onclick="App.closeProfile()">Fechar</button>
+        <button type="button" class="btn btn-primary sm" onclick="App.saveProfile()">Salvar Perfil</button>
       </div>
     </div>
   </div>

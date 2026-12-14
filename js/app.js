@@ -869,19 +869,151 @@ const App = {
   openProfile() {
     const modal = document.getElementById('profile-modal');
     if (!modal) return;
-    document.getElementById('profile-name-input').value = Store.settings.get().userName || 'Usuário';
+    const userName = Store.settings.get().userName || 'Usuário';
+    const userEmail = Store._get('auth_email') || '';
+    document.getElementById('profile-name-input').value = userName;
     
     const emailInput = document.getElementById('profile-email-input');
-    if (emailInput) {
-      emailInput.value = Store._get('auth_email') || '';
-    }
+    if (emailInput) emailInput.value = userEmail;
     const passInput = document.getElementById('profile-pass-input');
-    if (passInput) {
-      passInput.value = '';
-    }
+    if (passInput) passInput.value = '';
     
-    this.updateProfileUI(); // Ensure it reflects current state
+    this.updateProfileUI();
+    this._renderProfileShowcase(userName, userEmail);
+    this.switchProfileTab('overview');
+    if (typeof PWA !== 'undefined' && typeof PWA.updateNotificationUI === 'function') {
+      PWA.updateNotificationUI();
+    }
     modal.classList.add('active');
+  },
+
+  switchProfileTab(tabName) {
+    const modal = document.getElementById('profile-modal');
+    if (!modal) return;
+    modal.querySelectorAll('[data-prof-tab]').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-prof-tab') === tabName);
+    });
+    modal.querySelectorAll('.kh-prof-pane').forEach(pane => {
+      pane.classList.toggle('active', pane.id === `kh-prof-pane-${tabName}`);
+    });
+  },
+
+  _renderProfileShowcase(userName, userEmail) {
+    const habits = (Store.habits && Store.habits.getAll) ? Store.habits.getAll() : [];
+    const sessions = (Store.timer && Store.timer.getSessions) ? Store.timer.getSessions() : [];
+    const goals = (Store.goals && Store.goals.getAll) ? Store.goals.getAll() : [];
+    const achievements = (Store.achievements && Store.achievements.getAll) ? Store.achievements.getAll() : [];
+
+    let totalCheckins = 0;
+    let bestStreak = 0;
+    habits.forEach(h => {
+      const checks = h.checks ? Object.values(h.checks).filter(Boolean).length : 0;
+      totalCheckins += checks;
+      const st = Store.habits.getStreak ? Store.habits.getStreak(h.id) : 0;
+      if (st > bestStreak) bestStreak = st;
+    });
+
+    const totalFocusMs = sessions.reduce((acc, s) => acc + (Number(s.duration) || 0), 0);
+    const totalFocusHours = Math.round((totalFocusMs / 3600000) * 10) / 10;
+    const completedGoals = goals.filter(g => g.completed || Number(g.progress) >= 100).length;
+    const totalMilestones = completedGoals + achievements.length;
+
+    // XP Real baseado em progresso no Korhaven
+    const xp = (totalCheckins * 20) + Math.round(totalFocusHours * 35) + (totalMilestones * 80) + (bestStreak * 15);
+    const level = Math.max(1, Math.floor(xp / 250) + 1);
+    const xpInLevel = xp % 250;
+    const xpPct = Math.min(100, Math.round((xpInLevel / 250) * 100));
+    const ranks = ['Iniciante', 'Constante', 'Disciplinado', 'Estrategista', 'Mestre', 'Lendário'];
+    const rankLabel = ranks[Math.min(ranks.length - 1, Math.floor((level - 1) / 2))];
+
+    const nameEl = document.getElementById('kh-prof-display-name');
+    const subEl = document.getElementById('kh-prof-display-sub');
+    const lvlEl = document.getElementById('kh-prof-lvl-pill');
+    const rankEl = document.getElementById('kh-prof-rank-label');
+    const xpEl = document.getElementById('kh-prof-xp-label');
+    const fillEl = document.getElementById('kh-prof-xp-fill');
+
+    if (nameEl) nameEl.textContent = userName || 'Usuário';
+    if (subEl) subEl.textContent = userEmail ? `${userEmail} · ${rankLabel}` : `Membro Korhaven · ${rankLabel}`;
+    if (lvlEl) lvlEl.textContent = `LVL ${level}`;
+    if (rankEl) rankEl.textContent = `Patente: ${rankLabel}`;
+    if (xpEl) xpEl.textContent = `${xpInLevel} / 250 XP`;
+    if (fillEl) fillEl.style.width = `${xpPct}%`;
+
+    const kpiEl = document.getElementById('kh-prof-kpi-grid');
+    if (kpiEl) {
+      kpiEl.innerHTML = `
+        <div class="kh-prof-kpi">
+          <span class="kh-prof-kpi-label">Melhor Streak</span>
+          <strong class="kh-prof-kpi-val" style="color:#fbbf24;">${bestStreak}d</strong>
+        </div>
+        <div class="kh-prof-kpi">
+          <span class="kh-prof-kpi-label">Hábitos Feitos</span>
+          <strong class="kh-prof-kpi-val" style="color:#4ade80;">${totalCheckins}</strong>
+        </div>
+        <div class="kh-prof-kpi">
+          <span class="kh-prof-kpi-label">Horas de Foco</span>
+          <strong class="kh-prof-kpi-val" style="color:#60a5fa;">${totalFocusHours}h</strong>
+        </div>
+        <div class="kh-prof-kpi">
+          <span class="kh-prof-kpi-label">Conquistas</span>
+          <strong class="kh-prof-kpi-val" style="color:#c084fc;">${totalMilestones}</strong>
+        </div>
+      `;
+    }
+
+    const awards = [
+      {
+        id: 'first_step', title: 'Primeiro Passo', tier: 'Bronze', color: '#f59e0b',
+        cur: totalCheckins, target: 1, desc: 'Concluir o 1º hábito',
+        svg: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
+      },
+      {
+        id: 'streak_7', title: 'Chama Acesa', tier: 'Prata', color: '#38bdf8',
+        cur: bestStreak, target: 7, desc: '7 dias seguidos em um hábito',
+        svg: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`
+      },
+      {
+        id: 'focus_10h', title: 'Foco de Aço', tier: 'Ouro', color: '#fbbf24',
+        cur: totalFocusHours, target: 10, desc: 'Acumular 10h no cronômetro',
+        svg: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`
+      },
+      {
+        id: 'habits_30', title: 'Mente Blindada', tier: 'Platina', color: '#a855f7',
+        cur: totalCheckins, target: 30, desc: '30 check-ins de hábitos',
+        svg: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`
+      },
+      {
+        id: 'goals_3', title: 'Arquiteto', tier: 'Diamante', color: '#22d3ee',
+        cur: totalMilestones, target: 3, desc: '3 metas ou conquistas',
+        svg: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+      },
+      {
+        id: 'legend', title: 'Lenda Korhaven', tier: 'Lendário', color: '#f43f5e',
+        cur: bestStreak, target: 30, desc: '30 dias seguidos de streak',
+        svg: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`
+      }
+    ];
+
+    const unlockedCount = awards.filter(a => a.cur >= a.target).length;
+    const countEl = document.getElementById('kh-prof-awards-count');
+    if (countEl) countEl.textContent = `${unlockedCount}/${awards.length}`;
+
+    const gridEl = document.getElementById('kh-prof-awards-grid');
+    if (gridEl) {
+      gridEl.innerHTML = awards.map(a => {
+        const unlocked = a.cur >= a.target;
+        const pct = Math.min(100, Math.round((a.cur / a.target) * 100));
+        return `
+          <div class="kh-award-card ${unlocked ? 'is-unlocked' : 'is-locked'}" style="--award-accent:${a.color};" onclick="Utils.toast('${a.title} (${a.tier}): ${a.cur}/${a.target} — ${a.desc}', '${unlocked ? 'success' : 'info'}')">
+            <div class="kh-award-ico">${a.svg}</div>
+            <div class="kh-award-title">${a.title}</div>
+            <div class="kh-award-tier">${unlocked ? a.tier : `${pct}%`}</div>
+            <div class="kh-award-bar"><div class="kh-award-bar-fill" style="width:${pct}%;"></div></div>
+          </div>
+        `;
+      }).join('');
+    }
   },
 
   closeProfile() {
