@@ -237,6 +237,9 @@ const Haven = {
         `;
       } else {
         const isAI = msg.source === 'ai';
+        const srcLabel = msg.aiLabel
+          ? this._escapeHtml(msg.aiLabel)
+          : (isAI ? 'IA' : 'Local');
         return `
           <div class="haven-chat-row haven-row-bot">
             <div class="haven-bot-avatar">
@@ -245,7 +248,7 @@ const Haven = {
             <div class="haven-chat-bubble haven-bubble-bot">
               ${msg.content}
               <div class="haven-msg-meta">
-                <span class="haven-src-badge ${isAI ? 'ai' : 'local'}">${isAI ? '✨ IA' : '⚡ Local'}</span>
+                <span class="haven-src-badge ${isAI ? 'ai' : 'local'}">${srcLabel}</span>
                 <button class="haven-speak-btn" onclick="Haven.speak(${idx})" title="Ouvir resposta">🔊</button>
               </div>
             </div>
@@ -279,8 +282,8 @@ const Haven = {
     this._scrollChatToBottom();
   },
 
-  _addBotMessage(html, source = 'local') {
-    const msg = { role: 'bot', content: html, source, timestamp: new Date().toISOString() };
+  _addBotMessage(html, source = 'local', aiLabel = '') {
+    const msg = { role: 'bot', content: html, source, aiLabel: aiLabel || '', timestamp: new Date().toISOString() };
     this._chatHistory.push(msg);
     Store.haven.saveChatHistory(this._chatHistory);
     this._renderChatArea();
@@ -365,9 +368,9 @@ const Haven = {
     this._autoLearnFromMessage(text, lower, intent);
     this.syncBrainDatabase();
 
-    const finish = (html, source) => {
+    const finish = (html, source, aiLabel = '') => {
       this._removeTypingIndicator();
-      this._addBotMessage(html, source);
+      this._addBotMessage(html, source, aiLabel);
       this._isProcessing = false;
       this._refreshAIStatus();
       const voiceCfg = Store.haven.getVoiceConfig();
@@ -432,8 +435,8 @@ const Haven = {
         finish(this._generateResponse(text) + this._aiNotice('Limite diário da IA atingido — respondi no modo local. Você pode ajustar o limite em ⚙️ Configurar IA.'), 'local');
         return;
       }
-      HavenAI.ask(text, lower)
-        .then(html => finish(html, 'ai'))
+      HavenAI.ask(text, lower, null, fromVoice)
+        .then(html => finish(html, 'ai', HavenAI._lastBadgeLabel || 'IA'))
         .catch(err => {
           console.warn('[Haven IA]', err);
           this._lastFailedPrompt = text;
@@ -3266,6 +3269,17 @@ const Haven = {
             </label>
           </div>
 
+          <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: rgba(168,85,247,0.08); border: 1px solid rgba(168,85,247,0.28); border-radius: var(--radius-md);">
+            <div style="padding-right: 10px;">
+              <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-primary);">Modo Dupla IA (Groq + Meta Muse)</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.35;">Groq responde voz e comandos rápidos (~0,3s); Meta Muse assume análises, planos e conversas profundas automaticamente.</div>
+            </div>
+            <label class="haven-switch">
+              <input type="checkbox" id="haven-ai-dual" ${cfg.dualAI !== false ? 'checked' : ''}>
+              <span class="haven-switch-slider"></span>
+            </label>
+          </div>
+
           <div class="form-group">
             <label class="form-label">Provedor de IA</label>
             <select class="form-select" id="haven-ai-provider" onchange="Haven.onAIProviderChange(this.value)">
@@ -3859,6 +3873,7 @@ const Haven = {
     const provider = document.getElementById('haven-ai-provider')?.value || 'groq';
     const meta = HavenAI.getProviderMeta(provider);
     const enabled = !!document.getElementById('haven-ai-enabled')?.checked;
+    const dualAI = document.getElementById('haven-ai-dual') ? !!document.getElementById('haven-ai-dual').checked : true;
     const apiKey = (document.getElementById('haven-ai-key')?.value || '').trim();
     const tavilyKey = (document.getElementById('haven-ai-tavily-key')?.value || '').trim();
     const model = document.getElementById('haven-ai-model')?.value || meta.defaultModels[0];
@@ -3870,10 +3885,16 @@ const Haven = {
       return;
     }
 
-    Store.haven.saveAIConfig({ provider, enabled, apiKey, tavilyKey, model, dailyLimit });
+    Store.haven.saveAIConfig({ provider, enabled, dualAI, apiKey, tavilyKey, model, dailyLimit });
     this._refreshAIStatus();
     this.closeAISettings();
-    Utils.toast(enabled ? `✨ IA do Haven ativada (${meta.label})!` : 'Configurações salvas (modo local).', 'success');
+    const dualActive = HavenAI.isDualAIActive();
+    Utils.toast(
+      enabled
+        ? (dualActive ? 'Dupla IA ativa (Groq + Meta Muse)!' : `IA do Haven ativada (${meta.label})!`)
+        : 'Configurações salvas (modo local).',
+      'success'
+    );
   },
 
   // ============================================
@@ -4092,12 +4113,45 @@ const HavenAI = {
     }
   },
 
+  _lastBadgeLabel: '',
+
+  isDualAIActive(cfgOverride = null) {
+    const cfg = cfgOverride || Store.haven.getAIConfig();
+    if (cfg.dualAI === false) return false;
+    const keys = cfg.apiKeys || {};
+    const hasGroq = String(keys.groq || (cfg.provider === 'groq' ? cfg.apiKey : '') || '').trim().length > 10;
+    const hasOpenRouter = String(keys.openrouter || (cfg.provider === 'openrouter' ? cfg.apiKey : '') || '').trim().length > 10;
+    return hasGroq && hasOpenRouter;
+  },
+
+  selectDualRoute(userText, userLower, fromVoice = false) {
+    const text = String(userText || '').trim();
+    const low = String(userLower || text.toLowerCase());
+
+    // 1) Ações diretas do app (criar/concluir hábito, registrar gasto, lembrete, cronômetro, navegar) → Groq (ultrarrápido + tool calling estável)
+    const isAppAction = /\b(cria|crie|criar|adiciona|adicione|marca|marque|conclui|concluir|fiz o habito|ja fiz|já fiz|gastei|recebi|paguei|emprestei|registra|registre|lembrete|me lembre|me lembra|alarme|cronometro|cronômetro|abre a aba|abrir aba|vai pra|ir para|exclui|excluir|apaga|apagar|edita|editar)\b/i.test(low);
+    // 2) Análises profundas, estratégia, planejamento, conselhos, comparações ou textos longos → Meta Muse
+    const isDeepReasoning = /\b(analis|planej|estrateg|estratég|conselh|opiniao|opinião|compar|explic|por que|porque|como melhorar|diagnostic|diagnóstic|revisao|revisão|evolucao|evolução|investiment|resumo completo|me ajude a pensar|qual melhor|ideias|rotina completa|negocio|negócio|codigo|código|escreva|redija|discurso|filosof|psicolog|espiritual|mental|carreira|futuro|decisao|decisão|dilema|pros e contras|prós e contras)\b/i.test(low);
+
+    if (isAppAction && !isDeepReasoning) {
+      return { order: ['groq', 'openrouter', 'gemini'], mode: 'fast', statusText: 'Groq executando...' };
+    }
+    if (isDeepReasoning || (!fromVoice && text.length >= 110) || (fromVoice && text.length >= 150)) {
+      return { order: ['openrouter', 'groq', 'gemini'], mode: 'deep', statusText: 'Meta Muse analisando...' };
+    }
+    // Conversa curta / voz rápida → Groq responde em ~0,3s
+    return { order: ['groq', 'openrouter', 'gemini'], mode: 'fast', statusText: 'Groq respondendo...' };
+  },
+
   statusLabel() {
-    if (!this.isReady()) return '⚡ Só Local';
+    if (!this.isReady()) return 'Local';
     const cfg = Store.haven.getAIConfig();
     const usage = Store.haven.getAIUsage();
+    if (this.isDualAIActive(cfg)) {
+      return `Groq + Muse: ${usage.count}/${cfg.dailyLimit || 50}`;
+    }
     const meta = this.getProviderMeta(cfg.provider);
-    return `✨ ${meta.label}: ${usage.count}/${cfg.dailyLimit || 50}`;
+    return `${meta.label}: ${usage.count}/${cfg.dailyLimit || 50}`;
   },
 
   _openAIHeaders(apiKey, meta) {
@@ -4343,18 +4397,30 @@ const HavenAI = {
     }
   },
 
-  async ask(userText, userLower, audioPart = null) {
+  async ask(userText, userLower, audioPart = null, fromVoice = false) {
     const cfg = Store.haven.getAIConfig();
     const keys = cfg.apiKeys || {};
     const primary = this.getProviderMeta(cfg.provider).id;
-    const candidates = [primary, ...['groq', 'openrouter', 'gemini'].filter(p => p !== primary)]
-      .filter((p) => {
-        const k = p === primary ? (cfg.apiKey || keys[p] || '') : (keys[p] || '');
-        return String(k).trim().length > 10;
-      });
+    const dualActive = !audioPart && this.isDualAIActive(cfg);
+
+    let orderedProviders = [primary, ...['groq', 'openrouter', 'gemini'].filter(p => p !== primary)];
+    let routeMode = '';
+    if (dualActive) {
+      const route = this.selectDualRoute(userText, userLower, fromVoice);
+      orderedProviders = route.order;
+      routeMode = route.mode;
+      const stateText = document.getElementById('haven-orb-state-text');
+      if (stateText && route.statusText) stateText.textContent = route.statusText;
+    }
+
+    const candidates = orderedProviders.filter((p) => {
+      const k = p === primary ? (cfg.apiKey || keys[p] || '') : (keys[p] || '');
+      return String(k).trim().length > 10;
+    });
 
     if (candidates.length === 0) {
       const meta = this.getProviderMeta(primary);
+      this._lastBadgeLabel = meta.label;
       return meta.type === 'openai'
         ? this._askOpenAI(cfg, meta, userText, userLower)
         : this._askGemini(cfg, userText, userLower, audioPart);
@@ -4364,21 +4430,29 @@ const HavenAI = {
     for (const pid of candidates) {
       const meta = this.getProviderMeta(pid);
       const pKey = (pid === primary ? (cfg.apiKey || keys[pid] || '') : (keys[pid] || '')).trim();
+      const savedModel = (cfg.modelsByProvider && cfg.modelsByProvider[pid])
+        ? cfg.modelsByProvider[pid]
+        : (pid === primary ? cfg.model : meta.defaultModels[0]);
       const pCfg = {
         ...cfg,
         provider: pid,
         apiKey: pKey,
-        model: pid === primary ? cfg.model : meta.defaultModels[0]
+        model: savedModel || meta.defaultModels[0]
       };
       try {
-        if (meta.type === 'openai') {
-          return await this._askOpenAI(pCfg, meta, userText, userLower);
-        }
-        return await this._askGemini(pCfg, userText, userLower, audioPart);
+        const result = meta.type === 'openai'
+          ? await this._askOpenAI(pCfg, meta, userText, userLower)
+          : await this._askGemini(pCfg, userText, userLower, audioPart);
+        const providerTag = pid === 'openrouter'
+          ? (/muse/i.test(pCfg.model || '') ? 'Meta Muse' : 'OpenRouter')
+          : meta.label;
+        const modeTag = dualActive ? (pid === 'groq' ? ' · Rápido' : (routeMode === 'deep' ? ' · Profundo' : ' · Backup')) : '';
+        this._lastBadgeLabel = `${providerTag}${modeTag}`;
+        return result;
       } catch (err) {
         lastErr = err;
         const msg = String(err?.message || '').toLowerCase();
-        const shouldFailover = !err?.status || [401, 402, 403, 404, 429, 500, 502, 503].includes(err.status) || /quota|credit|limit|rate|capacity/.test(msg);
+        const shouldFailover = !err?.status || [401, 402, 403, 404, 429, 500, 502, 503].includes(err.status) || /quota|credit|limit|rate|capacity|timeout|abort/.test(msg);
         if (!shouldFailover) throw err;
         console.warn(`[HavenAI Failover] ${meta.label} falhou (${err.status || err.message}), tentando próximo provedor...`);
       }

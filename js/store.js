@@ -1089,12 +1089,17 @@ const Store = {
       if (typeof cfg.apiKey === 'string') {
         nextKeys[nextProvider] = cfg.apiKey.trim();
       }
+      const nextModelsByProvider = { ...(prev.modelsByProvider || {}), ...(cfg.modelsByProvider || {}) };
+      if (cfg.model && typeof cfg.model === 'string') {
+        nextModelsByProvider[nextProvider] = cfg.model;
+      }
       const activeKey = String(nextKeys[nextProvider] || '').trim();
       Store._set('haven_ai_config', {
         ...prev,
         ...cfg,
         provider: nextProvider,
         apiKeys: nextKeys,
+        modelsByProvider: nextModelsByProvider,
         apiKey: activeKey
       });
       if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && typeof Cloud.pushNow === 'function') {
