@@ -995,12 +995,15 @@ const App = {
       }
     ];
 
-    const unlockedCount = awards.filter(a => a.cur >= a.target).length;
     const countEl = document.getElementById('kh-prof-awards-count');
-    if (countEl) countEl.textContent = `${unlockedCount}/${awards.length}`;
-
     const gridEl = document.getElementById('kh-prof-awards-grid');
-    if (gridEl) {
+    if (typeof TimerAwards !== 'undefined' && gridEl) {
+      const preview = TimerAwards.renderProfilePreview();
+      if (countEl) countEl.textContent = `${preview.unlockedCount}/${preview.totalCount} Cronômetro`;
+      gridEl.innerHTML = preview.html;
+    } else if (gridEl) {
+      const unlockedCount = awards.filter(a => a.cur >= a.target).length;
+      if (countEl) countEl.textContent = `${unlockedCount}/${awards.length}`;
       gridEl.innerHTML = awards.map(a => {
         const unlocked = a.cur >= a.target;
         const pct = Math.min(100, Math.round((a.cur / a.target) * 100));

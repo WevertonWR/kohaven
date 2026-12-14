@@ -200,6 +200,9 @@ const Timer = {
           </div>
         </div>
 
+        <!-- Galeria de Medalhas do Cronômetro (100h -> 1000h) -->
+        <div id="kh-timer-awards-mount">${typeof TimerAwards !== 'undefined' ? TimerAwards.renderGallerySection() : ''}</div>
+
         <div class="grid-2" style="margin-bottom: var(--space-8);">
           <!-- Weekly Chart -->
           <div class="card card-degrade-escuro">
@@ -780,5 +783,305 @@ const Timer = {
         }
       }]
     });
+  }
+};
+
+/* ============================================
+   KORHAVEN — TIMER AWARDS & MEDALS (100h -> 1000h)
+   10 Medalhas Metálicas Exclusivas com Motivo por Categoria
+   ============================================ */
+const TimerAwards = {
+  _selectedCat: '__all__',
+
+  TIERS: [
+    { hours: 100,  name: 'Bronze Forjado',    tier: 'Tier I',    accent: '#e09145', c1: '#ffd4a8', c2: '#cd7f32', c3: '#7c4314', shape: 'octagon' },
+    { hours: 200,  name: 'Aço Escovado',      tier: 'Tier II',   accent: '#cbd5e1', c1: '#ffffff', c2: '#94a3b8', c3: '#475569', shape: 'shield' },
+    { hours: 300,  name: 'Safira Elétrica',   tier: 'Tier III',  accent: '#38bdf8', c1: '#e0f2fe', c2: '#38bdf8', c3: '#1d4ed8', shape: 'hex' },
+    { hours: 400,  name: 'Esmeralda Real',    tier: 'Tier IV',   accent: '#34d399', c1: '#d1fae5', c2: '#10b981', c3: '#065f46', shape: 'diamond' },
+    { hours: 500,  name: 'Ouro Soberano',     tier: 'Tier V',    accent: '#fbbf24', c1: '#fef9c3', c2: '#eab308', c3: '#854d0e', shape: 'laurel' },
+    { hours: 600,  name: 'Ametista Imperial', tier: 'Tier VI',   accent: '#c084fc', c1: '#f3e8ff', c2: '#a855f7', c3: '#581c87', shape: 'crest' },
+    { hours: 700,  name: 'Rubi Carmesim',     tier: 'Tier VII',  accent: '#fb7185', c1: '#ffe4e6', c2: '#f43f5e', c3: '#881337', shape: 'winged' },
+    { hours: 800,  name: 'Platina Orbital',   tier: 'Tier VIII', accent: '#7dd3fc', c1: '#ffffff', c2: '#7dd3fc', c3: '#334155', shape: 'orbital' },
+    { hours: 900,  name: 'Obsidiana Solar',   tier: 'Tier IX',   accent: '#f59e0b', c1: '#fef08a', c2: '#f59e0b', c3: '#27272a', shape: 'star8' },
+    { hours: 1000, name: 'Coroa Eterna',      tier: 'Apex X',    accent: '#fde047', c1: '#fde047', c2: '#c084fc', c3: '#06b6d4', shape: 'apex' }
+  ],
+
+  _esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  },
+
+  getBreakdown() {
+    const sessions = (Store.timer && Store.timer.getSessions) ? Store.timer.getSessions() : [];
+    const byCat = {};
+    let totalMs = 0;
+    sessions.forEach(s => {
+      const dur = Number(s.duration) || 0;
+      if (dur <= 0) return;
+      totalMs += dur;
+      const cat = String(s.category || 'Geral').trim() || 'Geral';
+      byCat[cat] = (byCat[cat] || 0) + dur;
+    });
+    const categories = Object.entries(byCat)
+      .map(([name, ms]) => ({ name, ms, hours: Math.round((ms / 3600000) * 10) / 10 }))
+      .sort((a, b) => b.ms - a.ms);
+    return {
+      totalMs,
+      totalHours: Math.round((totalMs / 3600000) * 10) / 10,
+      categories
+    };
+  },
+
+  getMedalSvg(tierObj, unlocked = true, size = 76, uidPrefix = 'm') {
+    const gId = `${uidPrefix}_g_${tierObj.hours}`;
+    const cId = `${uidPrefix}_c_${tierObj.hours}`;
+    const rim = unlocked ? `url(#${gId})` : '#323442';
+    const strokeHi = unlocked ? tierObj.c1 : '#4b4e63';
+    const coreStroke = unlocked ? tierObj.accent : '#3f4254';
+    const numColor = unlocked ? '#ffffff' : '#71717a';
+
+    const shapes = {
+      octagon: {
+        outer: `<polygon points="32,8 68,8 92,32 92,68 68,92 32,92 8,68 8,32" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
+        inner: `<polygon points="35,15 65,15 85,35 85,65 65,85 35,85 15,65 15,35" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.45" stroke-width="1.2"/>`,
+        motif: `<circle cx="50" cy="40" r="10" fill="none" stroke="${rim}" stroke-width="2.6"/><polyline points="50,34 50,40 55,43" fill="none" stroke="${rim}" stroke-width="2.4" stroke-linecap="round"/>`
+      },
+      shield: {
+        outer: `<path d="M50 7 L87 20 V50 C87 72 68 86 50 94 C32 86 13 72 13 50 V20 Z" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
+        inner: `<path d="M50 14 L80 25 V50 C80 68 64 80 50 86 C36 80 20 68 20 50 V25 Z" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.45" stroke-width="1.2"/>`,
+        motif: `<polyline points="35,44 50,31 65,44" fill="none" stroke="${rim}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><polyline points="35,54 50,41 65,54" fill="none" stroke="${rim}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+      },
+      hex: {
+        outer: `<polygon points="50,6 88,28 88,72 50,94 12,72 12,28" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
+        inner: `<polygon points="50,14 81,32 81,68 50,86 19,68 19,32" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.5" stroke-width="1.2"/>`,
+        motif: `<polygon points="50,25 63,40 50,55 37,40" fill="none" stroke="${rim}" stroke-width="2.5"/><polygon points="50,32 56,40 50,48 44,40" fill="${rim}"/>`
+      },
+      diamond: {
+        outer: `<polygon points="50,5 94,50 50,95 6,50" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
+        inner: `<polygon points="50,14 85,50 50,86 15,50" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.5" stroke-width="1.2"/>`,
+        motif: `<path d="M50 24 L54 36 L66 40 L54 44 L50 56 L46 44 L34 40 L46 36 Z" fill="${rim}"/>`
+      },
+      laurel: {
+        outer: `<circle cx="50" cy="50" r="43" fill="${rim}" stroke="${strokeHi}" stroke-width="2"/>`,
+        inner: `<circle cx="50" cy="50" r="35" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.55" stroke-width="1.3"/><path d="M23 64 C16 50 19 34 30 25" fill="none" stroke="${rim}" stroke-width="2.4" stroke-linecap="round"/><path d="M77 64 C84 50 81 34 70 25" fill="none" stroke="${rim}" stroke-width="2.4" stroke-linecap="round"/>`,
+        motif: `<polygon points="50,24 54.5,35 66,35.5 57,43 60,54 50,47.5 40,54 43,43 34,35.5 45.5,35" fill="${rim}"/>`
+      },
+      crest: {
+        outer: `<path d="M50 5 L86 16 L90 54 L50 95 L10 54 L14 16 Z" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
+        inner: `<path d="M50 13 L79 22 L82 52 L50 86 L18 52 L21 22 Z" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.55" stroke-width="1.2"/>`,
+        motif: `<polygon points="50,24 64,37 58,53 42,53 36,37" fill="none" stroke="${rim}" stroke-width="2.4"/><line x1="50" y1="24" x2="50" y2="53" stroke="${rim}" stroke-width="1.6"/>`
+      },
+      winged: {
+        outer: `<path d="M10 34 L28 24 L50 8 L72 24 L90 34 L82 64 L50 94 L18 64 Z" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
+        inner: `<path d="M18 37 L32 29 L50 16 L68 29 L82 37 L75 61 L50 85 L25 61 Z" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.55" stroke-width="1.2"/>`,
+        motif: `<path d="M50 24 C57 33 61 38 61 45 C61 52 56 56 50 56 C44 56 39 52 39 45 C39 40 42 36 45 33 C45 38 48 40 50 38 C52 35 50 29 50 24 Z" fill="${rim}"/>`
+      },
+      orbital: {
+        outer: `<circle cx="50" cy="50" r="42" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
+        inner: `<circle cx="50" cy="50" r="34" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.55" stroke-width="1.2"/>`,
+        motif: `<ellipse cx="50" cy="40" rx="22" ry="8" transform="rotate(-22 50 40)" fill="none" stroke="${rim}" stroke-width="2.2"/><circle cx="50" cy="40" r="8" fill="${rim}"/>`
+      },
+      star8: {
+        outer: `<polygon points="50,4 61,24 83,17 76,39 96,50 76,61 83,83 61,76 50,96 39,76 17,83 24,61 4,50 24,39 17,17 39,24" fill="${rim}" stroke="${strokeHi}" stroke-width="1.5"/>`,
+        inner: `<circle cx="50" cy="50" r="30" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.7" stroke-width="1.6"/>`,
+        motif: `<circle cx="50" cy="40" r="9" fill="none" stroke="${rim}" stroke-width="2.6"/><circle cx="50" cy="40" r="3.5" fill="${rim}"/>`
+      },
+      apex: {
+        outer: `<path d="M50 4 L66 16 L90 14 L84 40 L96 58 L74 74 L50 96 L26 74 L4 58 L16 40 L10 14 L34 16 Z" fill="${rim}" stroke="${strokeHi}" stroke-width="1.8"/>`,
+        inner: `<polygon points="50,14 78,28 82,56 50,86 18,56 22,28" fill="url(#${cId})" stroke="${coreStroke}" stroke-opacity="0.75" stroke-width="1.5"/>`,
+        motif: `<path d="M32 48 L36 31 L45 40 L50 27 L55 40 L64 31 L68 48 Z" fill="${rim}"/><rect x="33" y="50" width="34" height="3.5" rx="1.7" fill="${rim}"/>`
+      }
+    };
+
+    const s = shapes[tierObj.shape] || shapes.hex;
+    return `
+      <svg viewBox="0 0 100 100" width="${size}" height="${size}" class="kh-medal-svg ${unlocked ? 'is-unlocked' : 'is-locked'}" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gId}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="${tierObj.c1}"/>
+            <stop offset="45%" stop-color="${tierObj.c2}"/>
+            <stop offset="75%" stop-color="${tierObj.c1}"/>
+            <stop offset="100%" stop-color="${tierObj.c3}"/>
+          </linearGradient>
+          <radialGradient id="${cId}" cx="50%" cy="32%" r="72%">
+            <stop offset="0%" stop-color="${unlocked ? '#252636' : '#181922'}"/>
+            <stop offset="100%" stop-color="#0b0b11"/>
+          </radialGradient>
+        </defs>
+        ${s.outer}
+        ${s.inner}
+        ${s.motif}
+        <text x="50" y="74" text-anchor="middle" fill="${numColor}" font-family="Inter, system-ui, sans-serif" font-size="13" font-weight="800" letter-spacing="0.4">${tierObj.hours}H</text>
+      </svg>
+    `;
+  },
+
+  selectCategory(catKey) {
+    this._selectedCat = catKey || '__all__';
+    const mount = document.getElementById('kh-timer-awards-mount');
+    if (mount) mount.innerHTML = this.renderGallerySection();
+  },
+
+  renderGallerySection() {
+    const bd = this.getBreakdown();
+    const sel = this._selectedCat || '__all__';
+    const activeCatObj = sel === '__all__' ? null : bd.categories.find(c => c.name === sel);
+    const currentHours = activeCatObj ? activeCatObj.hours : bd.totalHours;
+    const reasonPrefix = activeCatObj ? activeCatObj.name : (bd.categories[0] ? bd.categories[0].name : 'Foco Geral');
+
+    const unlockedCount = this.TIERS.filter(t => currentHours >= t.hours).length;
+    const nextTier = this.TIERS.find(t => currentHours < t.hours) || this.TIERS[this.TIERS.length - 1];
+    const nextPct = Math.min(100, Math.round((currentHours / nextTier.hours) * 100));
+
+    // Conta medalhas conquistadas por cada categoria para mostrar badge no filtro
+    const catPills = [
+      { key: '__all__', label: `Geral (${bd.totalHours}h)` },
+      ...bd.categories.slice(0, 8).map(c => ({ key: c.name, label: `${c.name} (${c.hours}h)` }))
+    ];
+
+    return `
+      <section class="kh-medals-section">
+        <div class="kh-medals-head">
+          <div>
+            <div class="kh-medals-kicker">CONDECORAÇÕES DO CRONÔMETRO</div>
+            <h2 class="kh-medals-title">Galeria de Medalhas · 100h a 1000h</h2>
+          </div>
+          <div class="kh-medals-summary">
+            <span class="kh-studio-badge">${unlockedCount}/10 Desbloqueadas</span>
+            <span class="kh-medals-next">Próxima: <strong>${nextTier.hours}h</strong> (${nextPct}%)</span>
+          </div>
+        </div>
+
+        <!-- Filtro por Motivo / Categoria -->
+        <div class="kh-medals-filters">
+          ${catPills.map(p => `
+            <button type="button" class="kh-medal-filter-btn ${sel === p.key ? 'active' : ''}" onclick="TimerAwards.selectCategory('${this._esc(p.key).replace(/'/g, "\\'")}')">
+              ${this._esc(p.label)}
+            </button>
+          `).join('')}
+        </div>
+
+        <!-- Grid das 10 Medalhas Exclusivas -->
+        <div class="kh-medals-grid">
+          ${this.TIERS.map(t => {
+            const unlocked = currentHours >= t.hours;
+            const pct = Math.min(100, Math.round((currentHours / t.hours) * 100));
+            const reasonText = activeCatObj
+              ? `${t.hours}h de ${activeCatObj.name}`
+              : (unlocked ? `Principal: ${reasonPrefix}` : `${currentHours}h / ${t.hours}h`);
+            return `
+              <button type="button" class="kh-medal-card ${unlocked ? 'is-unlocked' : 'is-locked'}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '${this._esc(sel).replace(/'/g, "\\'")}')">
+                <div class="kh-medal-tier-row">
+                  <span>${t.tier}</span>
+                  <span>${unlocked ? 'Conquistada' : `${pct}%`}</span>
+                </div>
+                <div class="kh-medal-emblem-wrap">
+                  ${this.getMedalSvg(t, unlocked, 76, 'gal')}
+                </div>
+                <div class="kh-medal-name">${t.name}</div>
+                <div class="kh-medal-reason">${this._esc(reasonText)}</div>
+                <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${pct}%;"></div></div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </section>
+    `;
+  },
+
+  renderProfilePreview() {
+    const bd = this.getBreakdown();
+    const unlocked = this.TIERS.filter(t => bd.totalHours >= t.hours);
+    const nextTiers = this.TIERS.filter(t => bd.totalHours < t.hours);
+    // Mostra até 6 medalhas no perfil: as mais altas já conquistadas + as próximas metas
+    const featured = [
+      ...unlocked.slice(-3).reverse(),
+      ...nextTiers.slice(0, Math.max(3, 6 - unlocked.slice(-3).length))
+    ].slice(0, 6);
+
+    const topCat = bd.categories[0] ? bd.categories[0].name : 'Foco';
+    return {
+      unlockedCount: unlocked.length,
+      totalCount: this.TIERS.length,
+      html: featured.map(t => {
+        const isUnlocked = bd.totalHours >= t.hours;
+        const pct = Math.min(100, Math.round((bd.totalHours / t.hours) * 100));
+        return `
+          <button type="button" class="kh-medal-card is-compact ${isUnlocked ? 'is-unlocked' : 'is-locked'}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '__all__')">
+            <div class="kh-medal-emblem-wrap">
+              ${this.getMedalSvg(t, isUnlocked, 58, 'prof')}
+            </div>
+            <div class="kh-medal-name">${t.name}</div>
+            <div class="kh-medal-reason">${isUnlocked ? `${t.hours}h · ${this._esc(topCat)}` : `${bd.totalHours}h / ${t.hours}h`}</div>
+            <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${pct}%;"></div></div>
+          </button>
+        `;
+      }).join('')
+    };
+  },
+
+  openDetail(hours, catKey = '__all__') {
+    const existing = document.getElementById('kh-medal-detail-modal');
+    if (existing) existing.remove();
+
+    const tier = this.TIERS.find(t => t.hours === Number(hours)) || this.TIERS[0];
+    const bd = this.getBreakdown();
+    const activeCatObj = (catKey && catKey !== '__all__') ? bd.categories.find(c => c.name === catKey) : null;
+    const curHours = activeCatObj ? activeCatObj.hours : bd.totalHours;
+    const unlocked = curHours >= tier.hours;
+    const pct = Math.min(100, Math.round((curHours / tier.hours) * 100));
+    const remaining = Math.max(0, Math.round((tier.hours - curHours) * 10) / 10);
+    const scopeLabel = activeCatObj ? `Motivo: ${tier.hours}h de ${activeCatObj.name}` : `Acumulado Geral (${tier.hours}h de foco)`;
+
+    const modal = document.createElement('div');
+    modal.id = 'kh-medal-detail-modal';
+    modal.className = 'modal-overlay';
+    modal.style.zIndex = '1150';
+    modal.innerHTML = `
+      <div class="modal kh-studio-modal" style="max-width: 440px;">
+        <div class="modal-header kh-studio-header">
+          <div>
+            <div class="kh-medals-kicker">${tier.tier} · ${tier.hours} HORAS</div>
+            <h3 class="modal-title">${tier.name}</h3>
+          </div>
+          <button class="modal-close" onclick="document.getElementById('kh-medal-detail-modal')?.remove()" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="modal-body kh-studio-body" style="align-items:center;text-align:center;">
+          <div class="kh-medal-hero-ring" style="--medal-accent:${tier.accent};">
+            ${this.getMedalSvg(tier, unlocked, 132, 'det')}
+          </div>
+          <div style="font-size:0.84rem;font-weight:700;color:${unlocked ? tier.accent : '#a1a1aa'};">
+            ${unlocked ? 'Medalha Desbloqueada' : `Faltam ${remaining}h para desbloquear (${pct}%)`}
+          </div>
+          <div style="font-size:0.76rem;color:#94a3b8;margin-top:-6px;">${this._esc(scopeLabel)}</div>
+
+          <div class="kh-studio-card kh-studio-stack" style="width:100%;text-align:left;margin-top:6px;">
+            <div class="kh-studio-section-head">
+              <span>Origem das Horas (Motivo)</span>
+              <span style="color:#a1a1aa;font-variant-numeric:tabular-nums;">${bd.totalHours}h total</span>
+            </div>
+            ${bd.categories.length > 0 ? bd.categories.slice(0, 6).map(c => {
+              const catPct = Math.min(100, Math.round((c.hours / tier.hours) * 100));
+              const catUnlocked = c.hours >= tier.hours;
+              return `
+                <div style="display:flex;flex-direction:column;gap:4px;">
+                  <div style="display:flex;justify-content:space-between;font-size:0.75rem;">
+                    <span style="color:#e4e4e7;font-weight:600;">${this._esc(c.name)} ${catUnlocked ? `<span class="kh-studio-badge" style="margin-left:4px;">${tier.hours}h ok</span>` : ''}</span>
+                    <span style="color:#94a3b8;font-variant-numeric:tabular-nums;">${c.hours}h / ${tier.hours}h</span>
+                  </div>
+                  <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${catPct}%;background:${catUnlocked ? tier.accent : '#8b5cf6'};"></div></div>
+                </div>
+              `;
+            }).join('') : `<div class="kh-studio-hint">Registre sessões no cronômetro selecionando uma categoria (Estudo, Trabalho, etc.) para ver o detalhamento aqui.</div>`}
+          </div>
+        </div>
+        <div class="modal-footer kh-studio-footer" style="justify-content:flex-end !important;">
+          <button type="button" class="btn btn-primary sm" onclick="document.getElementById('kh-medal-detail-modal')?.remove()">Fechar</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    setTimeout(() => modal.classList.add('active'), 20);
   }
 };

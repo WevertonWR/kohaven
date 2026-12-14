@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="description" content="KORHAVEN — Dashboard pessoal de produtividade, finanças, hábitos, metas e evolução pessoal. Organize sua vida em um só lugar.">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="description"
+    content="KORHAVEN — Dashboard pessoal de produtividade, finanças, hábitos, metas e evolução pessoal. Organize sua vida em um só lugar.">
   <meta name="theme-color" content="#030108">
 
   <!-- PWA Manifest & iOS Meta Tags -->
@@ -17,7 +20,9 @@
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700;800&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700;800&family=Orbitron:wght@600;700;800&display=swap"
+    rel="stylesheet">
 
   <!-- Chart.js -->
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -31,10 +36,11 @@
   <!-- Favicon (inline SVG) -->
   <link rel="icon" type="image/png" href="assets/icon-192.png">
 </head>
+
 <body>
   <!-- Global Background Particles -->
   <canvas id="bg-particles" class="bg-particles"></canvas>
-  
+
   <!-- Global SVG Defs for Premium Icons -->
   <svg width="0" height="0" style="position:absolute; visibility:hidden;">
     <defs>
@@ -57,9 +63,11 @@
   <div id="splash-screen" class="splash-screen">
     <canvas id="splash-particles" class="splash-particles"></canvas>
     <div class="splash-animation-wrapper" id="splash-wrapper">
-      <div class="logo-wrapper splash-logo-animated" style="position: relative; z-index: 2; height: 140px; width: 140px;">
+      <div class="logo-wrapper splash-logo-animated"
+        style="position: relative; z-index: 2; height: 140px; width: 140px;">
         <div class="logo-gradient" style="position: absolute; inset: 0;"></div>
-        <img src="assets/logo.png" alt="Logo" class="logo-img" style="position: relative; height: 100%; width: 100%; object-fit: contain; z-index: 1;">
+        <img src="assets/logo.png" alt="Logo" class="logo-img"
+          style="position: relative; height: 100%; width: 100%; object-fit: contain; z-index: 1;">
       </div>
       <div class="splash-text-mask">
         <div class="splash-text-group">
@@ -76,7 +84,7 @@
       <img src="assets/logo.png" alt="Korhaven" class="auth-logo">
       <h2 class="auth-title" id="auth-title">Bem-vindo</h2>
       <p class="auth-subtitle" id="auth-subtitle">Faça login para continuar</p>
-      
+
       <!-- Register Form -->
       <div id="auth-register-form" style="display: none;">
         <div class="auth-form-group">
@@ -91,23 +99,34 @@
           <label class="form-label">Crie uma Senha (mín. 6 caracteres)</label>
           <input type="password" id="auth-reg-pass" class="auth-input" placeholder="Senha">
         </div>
-        <button class="btn btn-primary" id="auth-reg-submit" style="width: 100%; justify-content: center; padding: var(--space-4);" onclick="App.handleRegister()">Criar Conta e Entrar</button>
-        <button type="button" class="btn btn-ghost" style="margin-top: var(--space-3); font-size: 0.85rem; color: var(--text-muted); width: 100%; justify-content: center;" onclick="App.showFullLoginForm()">
+        <button class="btn btn-primary" id="auth-reg-submit"
+          style="width: 100%; justify-content: center; padding: var(--space-4);" onclick="App.handleRegister()">Criar
+          Conta e Entrar</button>
+        <button type="button" class="btn btn-ghost"
+          style="margin-top: var(--space-3); font-size: 0.85rem; color: var(--text-muted); width: 100%; justify-content: center;"
+          onclick="App.showFullLoginForm()">
           Já tenho conta — Entrar
         </button>
       </div>
 
       <!-- Quick 1-Tap Login (Saved account on device) -->
       <div id="auth-quick-login" style="display: none;">
-        <div style="display: flex; flex-direction: column; align-items: center; gap: var(--space-3); margin-bottom: var(--space-6);">
-          <div style="width: 76px; height: 76px; border-radius: 50%; background: var(--accent-soft); border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; box-shadow: 0 0 20px var(--accent-glow);">
+        <div
+          style="display: flex; flex-direction: column; align-items: center; gap: var(--space-3); margin-bottom: var(--space-6);">
+          <div
+            style="width: 76px; height: 76px; border-radius: 50%; background: var(--accent-soft); border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; box-shadow: 0 0 20px var(--accent-glow);">
             <span id="auth-quick-initial" style="font-size: 30px; font-weight: 800; color: var(--accent);">K</span>
-            <img id="auth-quick-avatar" src="" style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; display: none;">
+            <img id="auth-quick-avatar" src=""
+              style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; display: none;">
           </div>
           <div style="text-align: center;">
-            <div id="auth-quick-name" style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">Usuário</div>
-            <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; justify-content: center; gap: 6px;">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--success)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <div id="auth-quick-name"
+              style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">Usuário
+            </div>
+            <div
+              style="font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; justify-content: center; gap: 6px;">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="var(--success)" stroke-width="2.5"
+                stroke-linecap="round" stroke-linejoin="round">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                 <polyline points="22 4 12 14.01 9 11.01"></polyline>
               </svg>
@@ -116,14 +135,19 @@
           </div>
         </div>
 
-        <button class="btn btn-primary" id="auth-quick-btn" style="width: 100%; justify-content: center; padding: var(--space-4); font-size: 1rem; font-weight: 700; gap: var(--space-2);" onclick="App.handleQuickLogin()">
+        <button class="btn btn-primary" id="auth-quick-btn"
+          style="width: 100%; justify-content: center; padding: var(--space-4); font-size: 1rem; font-weight: 700; gap: var(--space-2);"
+          onclick="App.handleQuickLogin()">
           <span id="auth-quick-btn-label">Entrar no Korhaven</span>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
             <polyline points="9 18 15 12 9 6"></polyline>
           </svg>
         </button>
 
-        <button type="button" class="btn btn-ghost" style="margin-top: var(--space-4); font-size: 0.85rem; color: var(--text-muted); width: 100%; justify-content: center;" onclick="App.showFullLoginForm()">
+        <button type="button" class="btn btn-ghost"
+          style="margin-top: var(--space-4); font-size: 0.85rem; color: var(--text-muted); width: 100%; justify-content: center;"
+          onclick="App.showFullLoginForm()">
           Entrar com senha ou outra conta
         </button>
       </div>
@@ -138,16 +162,25 @@
           <label class="form-label">Senha de Acesso</label>
           <input type="password" id="auth-login-pass" class="auth-input" placeholder="Senha">
         </div>
-        <div style="display: flex; justify-content: flex-end; margin-top: calc(-1 * var(--space-2)); margin-bottom: var(--space-4);">
-          <button type="button" class="btn btn-ghost" style="padding: 2px 4px; font-size: 0.8rem; color: var(--accent-hover);" onclick="App.showForgotPasswordForm()">
+        <div
+          style="display: flex; justify-content: flex-end; margin-top: calc(-1 * var(--space-2)); margin-bottom: var(--space-4);">
+          <button type="button" class="btn btn-ghost"
+            style="padding: 2px 4px; font-size: 0.8rem; color: var(--accent-hover);"
+            onclick="App.showForgotPasswordForm()">
             Esqueci minha senha
           </button>
         </div>
-        <button class="btn btn-primary" id="auth-login-submit" style="width: 100%; justify-content: center; padding: var(--space-4);" onclick="App.handleLogin()">Entrar</button>
-        <button type="button" class="btn btn-ghost" style="margin-top: var(--space-3); font-size: 0.85rem; color: var(--text-muted); width: 100%; justify-content: center;" onclick="App.showRegisterForm()">
+        <button class="btn btn-primary" id="auth-login-submit"
+          style="width: 100%; justify-content: center; padding: var(--space-4);"
+          onclick="App.handleLogin()">Entrar</button>
+        <button type="button" class="btn btn-ghost"
+          style="margin-top: var(--space-3); font-size: 0.85rem; color: var(--text-muted); width: 100%; justify-content: center;"
+          onclick="App.showRegisterForm()">
           Não tem conta? Criar conta grátis
         </button>
-        <button type="button" id="auth-back-to-quick" class="btn btn-ghost" style="margin-top: var(--space-2); font-size: 0.85rem; color: var(--text-muted); width: 100%; justify-content: center; display: none;" onclick="App.showQuickLoginForm()">
+        <button type="button" id="auth-back-to-quick" class="btn btn-ghost"
+          style="margin-top: var(--space-2); font-size: 0.85rem; color: var(--text-muted); width: 100%; justify-content: center; display: none;"
+          onclick="App.showQuickLoginForm()">
           Voltar para login rápido
         </button>
       </div>
@@ -158,8 +191,12 @@
           <label class="form-label">Email da Conta</label>
           <input type="email" id="auth-forgot-email" class="auth-input" placeholder="seu@email.com">
         </div>
-        <button class="btn btn-primary" id="auth-forgot-submit" style="width: 100%; justify-content: center; padding: var(--space-4);" onclick="App.handleForgotPassword()">Enviar link de recuperação</button>
-        <button type="button" class="btn btn-ghost" style="margin-top: var(--space-3); font-size: 0.85rem; color: var(--text-muted); width: 100%; justify-content: center;" onclick="App.showFullLoginForm()">
+        <button class="btn btn-primary" id="auth-forgot-submit"
+          style="width: 100%; justify-content: center; padding: var(--space-4);"
+          onclick="App.handleForgotPassword()">Enviar link de recuperação</button>
+        <button type="button" class="btn btn-ghost"
+          style="margin-top: var(--space-3); font-size: 0.85rem; color: var(--text-muted); width: 100%; justify-content: center;"
+          onclick="App.showFullLoginForm()">
           Voltar para o login
         </button>
       </div>
@@ -174,16 +211,25 @@
           <label class="form-label">Confirmar Nova Senha</label>
           <input type="password" id="auth-reset-pass-confirm" class="auth-input" placeholder="Repita a nova senha">
         </div>
-        <button class="btn btn-primary" id="auth-reset-submit" style="width: 100%; justify-content: center; padding: var(--space-4);" onclick="App.handleResetPassword()">Salvar nova senha e entrar</button>
+        <button class="btn btn-primary" id="auth-reset-submit"
+          style="width: 100%; justify-content: center; padding: var(--space-4);"
+          onclick="App.handleResetPassword()">Salvar nova senha e entrar</button>
       </div>
 
-      <div style="margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--space-3); text-align: center;">
-        <button type="button" id="auth-google-btn" class="btn btn-secondary" style="width: 100%; justify-content: center; gap: 10px; font-size: 0.9rem; font-weight: 600;" onclick="App.handleGoogleLogin()">
+      <div
+        style="margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--space-3); text-align: center;">
+        <button type="button" id="auth-google-btn" class="btn btn-secondary"
+          style="width: 100%; justify-content: center; gap: 10px; font-size: 0.9rem; font-weight: 600;"
+          onclick="App.handleGoogleLogin()">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/>
-            <path fill="#34A853" d="M3.5 7.4l3.2 2.3C7.6 7.9 9.6 6.6 12 6.6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4c-3.7 0-6.9 2.1-8.5 5z"/>
-            <path fill="#FBBC05" d="M12 21.6c2.6 0 4.8-.9 6.4-2.4l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.6 3.2 4.9 5.5 8.8 5.5z"/>
-            <path fill="#4285F4" d="M21.2 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.3-1 2.4-2.1 3.1l3 2.5c1.8-1.7 2.8-4.2 2.8-7.9z"/>
+            <path fill="#EA4335"
+              d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z" />
+            <path fill="#34A853"
+              d="M3.5 7.4l3.2 2.3C7.6 7.9 9.6 6.6 12 6.6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4c-3.7 0-6.9 2.1-8.5 5z" />
+            <path fill="#FBBC05"
+              d="M12 21.6c2.6 0 4.8-.9 6.4-2.4l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.6 3.2 4.9 5.5 8.8 5.5z" />
+            <path fill="#4285F4"
+              d="M21.2 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.3-1 2.4-2.1 3.1l3 2.5c1.8-1.7 2.8-4.2 2.8-7.9z" />
           </svg>
           Continuar com Google
         </button>
@@ -197,14 +243,21 @@
     <aside class="sidebar" id="sidebar">
       <!-- Logo -->
       <div class="sidebar-header">
-        <div class="sidebar-logo" style="display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0;">
-          <div class="logo-wrapper" style="position: relative; height: 44px; width: 44px; transform: scale(1.2); flex-shrink: 0;">
+        <div class="sidebar-logo"
+          style="display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0;">
+          <div class="logo-wrapper"
+            style="position: relative; height: 44px; width: 44px; transform: scale(1.2); flex-shrink: 0;">
             <div class="logo-gradient" style="position: absolute; inset: 0;"></div>
-            <img src="assets/logo.png" alt="Logo" class="logo-img" style="position: relative; height: 100%; width: 100%; object-fit: contain; z-index: 1;">
+            <img src="assets/logo.png" alt="Logo" class="logo-img"
+              style="position: relative; height: 100%; width: 100%; object-fit: contain; z-index: 1;">
           </div>
           <div style="line-height: 1.2;">
-            <div class="sidebar-logo-text" style="font-size: 1.1rem; font-weight: 800; letter-spacing: 1px; color: var(--text-primary);">KORHAVEN</div>
-            <div class="sidebar-logo-sub" style="font-size: 0.65rem; color: var(--accent); text-transform: uppercase; letter-spacing: 2px; margin-top: 2px;">Dashboard</div>
+            <div class="sidebar-logo-text"
+              style="font-size: 1.1rem; font-weight: 800; letter-spacing: 1px; color: var(--text-primary);">KORHAVEN
+            </div>
+            <div class="sidebar-logo-sub"
+              style="font-size: 0.65rem; color: var(--accent); text-transform: uppercase; letter-spacing: 2px; margin-top: 2px;">
+              Dashboard</div>
           </div>
         </div>
       </div>
@@ -212,7 +265,8 @@
       <!-- Search (below Logo, Stellar style) -->
       <div class="sidebar-search">
         <div class="sidebar-search-wrapper">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
@@ -227,15 +281,20 @@
 
       <!-- Footer / User -->
       <div class="sidebar-footer" style="flex-direction: column; gap: var(--space-3);">
-        <button id="pwa-install-btn" class="btn btn-primary" style="display: none; width: 100%; justify-content: center; gap: var(--space-2); background: linear-gradient(135deg, var(--accent), #8b5cf6);" onclick="PWA.promptInstall()">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="pwa-install-btn" class="btn btn-primary"
+          style="display: none; width: 100%; justify-content: center; gap: var(--space-2); background: linear-gradient(135deg, var(--accent), #8b5cf6);"
+          onclick="PWA.promptInstall()">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
             <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
             <line x1="12" y1="18" x2="12.01" y2="18"></line>
           </svg>
           Instalar App
         </button>
-        <button id="theme-toggle" class="btn btn-secondary" style="width: 100%; justify-content: center; gap: var(--space-2);">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="theme-toggle" class="btn btn-secondary"
+          style="width: 100%; justify-content: center; gap: var(--space-2);">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="5"></circle>
             <line x1="12" y1="1" x2="12" y2="3"></line>
             <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -248,13 +307,17 @@
           </svg>
           Alternar Tema
         </button>
-        <div class="sidebar-user" onclick="App.openProfile()" style="cursor: pointer; transition: background 0.2s; border-radius: 8px;">
-          <div class="sidebar-user-avatar" id="sidebar-user-avatar" style="overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center;">
+        <div class="sidebar-user" onclick="App.openProfile()"
+          style="cursor: pointer; transition: background 0.2s; border-radius: 8px;">
+          <div class="sidebar-user-avatar" id="sidebar-user-avatar"
+            style="overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center;">
             <span id="sidebar-avatar-initial">K</span>
-            <img id="sidebar-avatar-img" src="" style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; display: none;">
+            <img id="sidebar-avatar-img" src=""
+              style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; display: none;">
           </div>
           <div class="sidebar-user-info" style="display: flex; flex-direction: column; text-align: left;">
-            <div class="sidebar-user-name" id="sidebar-user-name" style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Korhaven</div>
+            <div class="sidebar-user-name" id="sidebar-user-name"
+              style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Korhaven</div>
             <div class="sidebar-user-status" style="font-size: 0.75rem; color: var(--text-muted);">Visitar perfil</div>
           </div>
         </div>
@@ -262,8 +325,10 @@
 
       <!-- Mobile Controls (Visible only on Mobile <= 768px) -->
       <div class="mobile-header-controls">
-        <button id="mobile-theme-btn" class="mobile-icon-btn" onclick="document.getElementById('theme-toggle').click()" aria-label="Alternar Tema" title="Alternar Tema">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="mobile-theme-btn" class="mobile-icon-btn" onclick="document.getElementById('theme-toggle').click()"
+          aria-label="Alternar Tema" title="Alternar Tema">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="5"></circle>
             <line x1="12" y1="1" x2="12" y2="3"></line>
             <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -276,7 +341,8 @@
           </svg>
         </button>
 
-        <button class="mobile-menu-btn" id="mobile-menu-btn" onclick="App.toggleMobileMenu()" aria-label="Abrir Menu de Categorias">
+        <button class="mobile-menu-btn" id="mobile-menu-btn" onclick="App.toggleMobileMenu()"
+          aria-label="Abrir Menu de Categorias">
           <span class="hamburger-bar"></span>
           <span class="hamburger-bar"></span>
           <span class="hamburger-bar"></span>
@@ -291,15 +357,19 @@
         <div style="display: flex; align-items: center; gap: var(--space-3);">
           <div class="logo-wrapper" style="height: 38px; width: 38px; position: relative; flex-shrink: 0;">
             <div class="logo-gradient" style="position: absolute; inset: 0;"></div>
-            <img src="assets/logo.png" alt="Logo" class="logo-img" style="height: 100%; width: 100%; object-fit: contain;">
+            <img src="assets/logo.png" alt="Logo" class="logo-img"
+              style="height: 100%; width: 100%; object-fit: contain;">
           </div>
           <div>
-            <div style="font-weight: 800; font-size: 1.05rem; color: var(--text-primary); letter-spacing: 1px;">KORHAVEN</div>
-            <div style="font-size: 0.65rem; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase;">Categorias</div>
+            <div style="font-weight: 800; font-size: 1.05rem; color: var(--text-primary); letter-spacing: 1px;">KORHAVEN
+            </div>
+            <div style="font-size: 0.65rem; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase;">
+              Categorias</div>
           </div>
         </div>
         <button class="mobile-drawer-close" onclick="App.closeMobileMenu()" aria-label="Fechar Menu">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -308,11 +378,13 @@
 
       <div class="mobile-drawer-search">
         <div class="sidebar-search-wrapper" style="width: 100%;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input type="text" class="sidebar-search-input" style="width: 100%;" placeholder="Filtrar categorias..." id="mobile-sidebar-search" oninput="App.filterMobileCategories(this.value)">
+          <input type="text" class="sidebar-search-input" style="width: 100%;" placeholder="Filtrar categorias..."
+            id="mobile-sidebar-search" oninput="App.filterMobileCategories(this.value)">
         </div>
       </div>
 
@@ -327,19 +399,26 @@
         <div class="mobile-drawer-user" onclick="App.closeMobileMenu(); App.openProfile();">
           <div class="sidebar-user-avatar" id="mobile-avatar-avatar" style="width: 38px; height: 38px; flex-shrink: 0;">
             <span id="mobile-avatar-initial">K</span>
-            <img id="mobile-avatar-img" src="" style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; display: none;">
+            <img id="mobile-avatar-img" src=""
+              style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; display: none;">
           </div>
           <div class="sidebar-user-info" style="flex: 1;">
-            <div class="sidebar-user-name" id="mobile-user-name" style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">Korhaven</div>
-            <div class="sidebar-user-status" style="font-size: 0.75rem; color: var(--text-muted);">Configurações e Perfil</div>
+            <div class="sidebar-user-name" id="mobile-user-name"
+              style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">Korhaven</div>
+            <div class="sidebar-user-status" style="font-size: 0.75rem; color: var(--text-muted);">Configurações e
+              Perfil</div>
           </div>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);">
             <polyline points="9 18 15 12 9 6"></polyline>
           </svg>
         </div>
-        
-        <button class="btn btn-primary" id="mobile-install-btn" style="width: 100%; justify-content: center; gap: var(--space-2); margin-top: var(--space-3); background: linear-gradient(135deg, var(--accent), #8b5cf6);" onclick="App.closeMobileMenu(); PWA.promptInstall();">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+
+        <button class="btn btn-primary" id="mobile-install-btn"
+          style="width: 100%; justify-content: center; gap: var(--space-2); margin-top: var(--space-3); background: linear-gradient(135deg, var(--accent), #8b5cf6);"
+          onclick="App.closeMobileMenu(); PWA.promptInstall();">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
             <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
             <line x1="12" y1="18" x2="12.01" y2="18"></line>
           </svg>
@@ -365,25 +444,34 @@
             <div class="kh-prof-avatar-wrap">
               <div class="kh-prof-avatar">
                 <span id="profile-modal-initial">K</span>
-                <img id="profile-modal-img" src="" alt="Avatar" style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; display: none;">
+                <img id="profile-modal-img" src="" alt="Avatar"
+                  style="width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; display: none;">
               </div>
               <label class="kh-prof-avatar-cam" title="Alterar foto">
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
-                <input type="file" id="profile-avatar-input" accept="image/*" style="display: none;" onchange="App.handleAvatarUpload(event)">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path
+                    d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+                <input type="file" id="profile-avatar-input" accept="image/*" style="display: none;"
+                  onchange="App.handleAvatarUpload(event)">
               </label>
               <span class="kh-prof-lvl-pill" id="kh-prof-lvl-pill">LVL 1</span>
             </div>
             <div class="kh-prof-meta">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <h3 class="kh-prof-name" id="kh-prof-display-name">Usuário</h3>
-                <span id="korhaven-version-badge" class="kh-studio-badge">v6.66</span>
+                <span id="korhaven-version-badge" class="kh-studio-badge">v6.67</span>
               </div>
               <div class="kh-prof-sub" id="kh-prof-display-sub">Membro Korhaven</div>
-              <button type="button" class="kh-prof-remove-photo" id="profile-avatar-remove" onclick="App.removeAvatar()" style="display: none;">Remover foto</button>
+              <button type="button" class="kh-prof-remove-photo" id="profile-avatar-remove" onclick="App.removeAvatar()"
+                style="display: none;">Remover foto</button>
             </div>
           </div>
           <button class="modal-close" onclick="App.closeProfile()" aria-label="Fechar">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
@@ -403,9 +491,12 @@
 
         <!-- Segmented Profile Tabs -->
         <div class="kh-seg-wrap kh-prof-tabs" style="grid-template-columns: repeat(3, 1fr); margin-top: 12px;">
-          <button type="button" class="kh-seg-btn active" data-prof-tab="overview" onclick="App.switchProfileTab('overview')">Perfil & Prêmios</button>
-          <button type="button" class="kh-seg-btn" data-prof-tab="account" onclick="App.switchProfileTab('account')">Conta</button>
-          <button type="button" class="kh-seg-btn" data-prof-tab="app" onclick="App.switchProfileTab('app')">App & Push</button>
+          <button type="button" class="kh-seg-btn active" data-prof-tab="overview"
+            onclick="App.switchProfileTab('overview')">Perfil & Prêmios</button>
+          <button type="button" class="kh-seg-btn" data-prof-tab="account"
+            onclick="App.switchProfileTab('account')">Conta</button>
+          <button type="button" class="kh-seg-btn" data-prof-tab="app" onclick="App.switchProfileTab('app')">App &
+            Push</button>
         </div>
       </div>
 
@@ -419,12 +510,21 @@
           <div class="kh-studio-card kh-studio-stack" style="margin-top: 12px;">
             <div class="kh-studio-section-head">
               <div style="display:flex;align-items:center;gap:7px;">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#f59e0b" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                  <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                  <path d="M4 22h16" />
+                  <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                  <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                  <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                </svg>
                 <span>Painel de Prêmios</span>
               </div>
               <span class="kh-studio-badge" id="kh-prof-awards-count">0/6</span>
             </div>
-            <div class="kh-studio-hint" style="margin-top: -4px;">Complete marcas reais no Korhaven para desbloquear troféus e recompensas.</div>
+            <div class="kh-studio-hint" style="margin-top: -4px;">Complete marcas reais no Korhaven para desbloquear
+              troféus e recompensas.</div>
             <div class="kh-awards-grid" id="kh-prof-awards-grid"></div>
           </div>
         </div>
@@ -443,26 +543,40 @@
             </div>
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label">Nova Senha</label>
-              <input type="password" class="form-input" id="profile-pass-input" placeholder="Deixe em branco para não alterar">
+              <input type="password" class="form-input" id="profile-pass-input"
+                placeholder="Deixe em branco para não alterar">
             </div>
           </div>
 
           <div class="kh-studio-card kh-studio-stack" style="margin-top: 12px;">
             <div class="kh-studio-section-head"><span>Backup & Dados</span></div>
             <div style="display: flex; gap: 8px;">
-              <button type="button" class="btn btn-secondary sm" onclick="App.exportData()" style="flex: 1; justify-content: center;">Exportar Backup</button>
-              <input type="file" id="import-file" style="display: none;" accept=".json" onchange="App.importData(event)">
-              <button type="button" class="btn btn-secondary sm" onclick="document.getElementById('import-file').click()" style="flex: 1; justify-content: center;">Importar JSON</button>
+              <button type="button" class="btn btn-secondary sm" onclick="App.exportData()"
+                style="flex: 1; justify-content: center;">Exportar Backup</button>
+              <input type="file" id="import-file" style="display: none;" accept=".json"
+                onchange="App.importData(event)">
+              <button type="button" class="btn btn-secondary sm"
+                onclick="document.getElementById('import-file').click()"
+                style="flex: 1; justify-content: center;">Importar JSON</button>
             </div>
           </div>
 
-          <div class="kh-studio-card kh-studio-stack" style="margin-top: 12px; border-color: rgba(248, 113, 113, 0.22); background: rgba(248, 113, 113, 0.04);">
+          <div class="kh-studio-card kh-studio-stack"
+            style="margin-top: 12px; border-color: rgba(248, 113, 113, 0.22); background: rgba(248, 113, 113, 0.04);">
             <div class="kh-studio-section-head" style="color: #f87171;"><span>Sessão & Zona de Perigo</span></div>
-            <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="App.handleLogout()" style="width: 100%; justify-content: center;">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="App.handleLogout()"
+              style="width: 100%; justify-content: center;">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
               <span>Sair da Conta (Trocar Usuário)</span>
             </button>
-            <button type="button" class="btn sm" onclick="App.wipeData()" style="width: 100%; justify-content: center; background: rgba(239,68,68,0.14); color: #f87171; border: 1px solid rgba(239,68,68,0.35);">Apagar Todos os Dados</button>
+            <button type="button" class="btn sm" onclick="App.wipeData()"
+              style="width: 100%; justify-content: center; background: rgba(239,68,68,0.14); color: #f87171; border: 1px solid rgba(239,68,68,0.35);">Apagar
+              Todos os Dados</button>
           </div>
         </div>
 
@@ -473,22 +587,45 @@
               <span>Notificações & Push</span>
               <span id="pwa-notif-status" style="font-size: 0.72rem; font-weight: 700;">Verificando...</span>
             </div>
-            <div class="kh-studio-hint" style="margin-top:-4px;">Receba lembretes de hábitos e metas mesmo com o app fechado.</div>
+            <div class="kh-studio-hint" style="margin-top:-4px;">Receba lembretes de hábitos e metas mesmo com o app
+              fechado.</div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
-              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" id="pwa-notif-btn" onclick="PWA.requestAndTestNotification()" style="justify-content: center;">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" id="pwa-notif-btn"
+                onclick="PWA.requestAndTestNotification()" style="justify-content: center;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
                 <span>Ativar & Testar Notificação</span>
               </button>
-              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="PWA.openPushSettings()" style="justify-content: center;">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="PWA.openPushSettings()"
+                style="justify-content: center;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                </svg>
                 <span>Push em 2º Plano (App Fechado)</span>
               </button>
-              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="PWA.promptInstall()" style="justify-content: center;">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="PWA.promptInstall()"
+                style="justify-content: center;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
                 <span>Como Instalar no Celular</span>
               </button>
-              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="KorhavenLogs.openModal('app')" style="justify-content: center;">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <button type="button" class="btn btn-secondary sm kh-btn-with-ico" onclick="KorhavenLogs.openModal('app')"
+                style="justify-content: center;">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="16" y1="13" x2="8" y2="13" />
+                  <line x1="16" y1="17" x2="8" y2="17" />
+                </svg>
                 <span>Logs do Sistema</span>
               </button>
             </div>
@@ -508,10 +645,12 @@
     <div class="modal" style="max-width: 400px; text-align: center; padding-top: var(--space-8);">
       <div style="font-size: 3rem; margin-bottom: var(--space-4); color: var(--danger);">⚠️</div>
       <h3 class="modal-title" style="margin-bottom: var(--space-4); font-size: var(--font-lg);">Atenção</h3>
-      <p id="global-confirm-msg" style="color: var(--text-secondary); margin-bottom: var(--space-8); line-height: 1.5;"></p>
+      <p id="global-confirm-msg" style="color: var(--text-secondary); margin-bottom: var(--space-8); line-height: 1.5;">
+      </p>
       <div class="modal-footer" style="justify-content: center; border-top: none;">
         <button class="btn btn-secondary" onclick="Utils.closeConfirm()">Cancelar</button>
-        <button class="btn btn-primary" id="global-confirm-btn" style="background: var(--danger); border-color: var(--danger); color: white; box-shadow: 0 0 10px rgba(248, 113, 113, 0.4);">Confirmar</button>
+        <button class="btn btn-primary" id="global-confirm-btn"
+          style="background: var(--danger); border-color: var(--danger); color: white; box-shadow: 0 0 10px rgba(248, 113, 113, 0.4);">Confirmar</button>
       </div>
     </div>
   </div>
@@ -522,7 +661,11 @@
       <div class="modal-header">
         <h3 class="modal-title" id="global-prompt-title">Prompt</h3>
         <button class="modal-close" onclick="Utils.closePrompt()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+            stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
       </div>
       <div class="modal-body">
@@ -560,4 +703,5 @@
   <script src="js/pwa.js"></script>
   <script src="js/app.js"></script>
 </body>
+
 </html>
