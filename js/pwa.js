@@ -433,9 +433,7 @@ const PWA = {
       ? (time && !baseTitle.includes(time) ? `${time} · ${baseTitle}` : baseTitle)
       : `${prefix}`;
     const baseBody = String(rawBody || `Hora de concluir ${cleanName}.`).trim();
-    const codeTag = code ? ` [${code}]` : '';
-    const body = baseBody.includes(`[${code}]`) ? baseBody : `${baseBody}${codeTag}`;
-    return { title: title.slice(0, 80), body: body.slice(0, 180) };
+    return { title: title.slice(0, 80), body: baseBody.slice(0, 180) };
   },
 
   async dismissHabitNotifications(habit) {

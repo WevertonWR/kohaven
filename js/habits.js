@@ -641,7 +641,6 @@ const Habits = {
                   <div class="kh-hc-tags">
                     <span class="kh-hc-cat">${catLabels[cat] || cat}</span>
                     ${remTime ? `<span class="kh-hc-time">${remTime}</span>` : ''}
-                    ${h.code ? `<span class="kh-hc-time" style="font-family:'Orbitron',monospace;letter-spacing:0.06em;opacity:0.8;" title="Código único do hábito">${h.code}</span>` : ''}
                   </div>
                 </div>
                 <span class="kh-hc-status ${doneToday ? 'done' : 'pending'}">

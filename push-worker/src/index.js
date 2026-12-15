@@ -800,8 +800,7 @@ export default {
             const picked = variants ? variants[slot % variants.length] : { title: rem.title, body: rem.body };
             let titleTxt = picked.title || rem.title || `${rem.time} · ${rem.habitName || 'Hábito'}`;
             if (rem.time && !titleTxt.includes(rem.time)) titleTxt = `${rem.time} · ${titleTxt}`;
-            let bodyTxt = picked.body || rem.body || '';
-            if (rem.code && !bodyTxt.includes(`[${rem.code}]`)) bodyTxt = `${bodyTxt} [${rem.code}]`;
+            const bodyTxt = picked.body || rem.body || '';
 
             const status = await sendWebPush(
               row.subscription,
