@@ -1,13 +1,13 @@
-name = "korhaven-push"
+name = "korhaven-pus"
 main = "src/index.js"
-compatibility_date = "2025-01-01"
+compatibility_date = "2026-11-15"
 
 [triggers]
 crons = ["* * * * *"]
 
 [[kv_namespaces]]
 binding = "KORHAVEN_PUSH_KV"
-id = "BMGpfv2NsCiyqIf3aiodh_R920DmtI72C7tX9vOcIbRaXp9TgHvfcWL0mrqYY4U0QNIAiU_ez6MuX98NJIyPA0A"
+id = "49e13d05036c4969bf3ea6865f566533"
 
-[vars]
-VAPID_SUBJECT = "mailto:admin@korhaven.app"
+[ai]
+binding = "AI"

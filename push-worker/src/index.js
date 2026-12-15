@@ -297,7 +297,11 @@ async function appendServerLog(env, level, category, message, detail = null) {
 }
 
 const EDGE_TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const EDGE_GEC_VERSIONS = ['1-143.0.3650.75', '1-130.0.2849.68'];
+const EDGE_ENDPOINTS = [
+  { host: 'api.msedgeservices.com/tts/cognitiveservices/websocket/v1', gecVer: '1-143.0.3650.75' },
+  { host: 'api.msedgeservices.com/tts/cognitiveservices/websocket/v1', gecVer: '1-130.0.2849.68' },
+  { host: 'speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1', gecVer: '1-143.0.3650.75' }
+];
 
 async function generateSecMsGec() {
   const WINDOWS_EPOCH = 11644473600;
@@ -331,16 +335,18 @@ async function synthesizeEdgeTTS(text, voice = 'pt-BR-AntonioNeural', ratePct = 
   let ws = null;
   let lastStatus = 0;
   const gec = await generateSecMsGec();
+  const muid = crypto.randomUUID().replace(/-/g, '').toUpperCase();
 
-  for (const gecVer of EDGE_GEC_VERSIONS) {
+  for (const ep of EDGE_ENDPOINTS) {
     const connId = crypto.randomUUID().replace(/-/g, '');
-    const edgeVer = gecVer.split('-')[1] || '130.0.2849.68';
-    const wsUrl = `https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${EDGE_TRUSTED_CLIENT_TOKEN}&ConnectionId=${connId}&Sec-MS-GEC=${gec}&Sec-MS-GEC-Version=${encodeURIComponent(gecVer)}`;
+    const edgeVer = ep.gecVer.split('-')[1] || '143.0.3650.75';
+    const wsUrl = `https://${ep.host}?Ocp-Apim-Subscription-Key=${EDGE_TRUSTED_CLIENT_TOKEN}&TrustedClientToken=${EDGE_TRUSTED_CLIENT_TOKEN}&ConnectionId=${connId}&Sec-MS-GEC=${gec}&Sec-MS-GEC-Version=${encodeURIComponent(ep.gecVer)}`;
     const resp = await fetch(wsUrl, {
       headers: {
         'Upgrade': 'websocket',
         'Pragma': 'no-cache',
         'Cache-Control': 'no-cache',
+        'Cookie': `muid=${muid};`,
         'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
         'User-Agent': `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${edgeVer} Safari/537.36 Edg/${edgeVer}`
       }
@@ -356,8 +362,9 @@ async function synthesizeEdgeTTS(text, voice = 'pt-BR-AntonioNeural', ratePct = 
   ws.accept();
 
   const reqId = crypto.randomUUID().replace(/-/g, '');
-  const ts = new Date().toUTCString();
+  const ts = new Date().toISOString();
   const chunks = [];
+  const dbg = [];
   const audioMarker = new TextEncoder().encode('Path:audio\r\n');
 
   const findMarker = (bytes, marker) => {
@@ -374,22 +381,31 @@ async function synthesizeEdgeTTS(text, voice = 'pt-BR-AntonioNeural', ratePct = 
     const timer = setTimeout(() => {
       try { ws.close(); } catch (e) {}
       if (chunks.length > 0) resolve(concatBytes(...chunks));
-      else reject(new Error('Edge TTS timeout'));
+      else reject(new Error(`Edge TTS timeout (${dbg.join('|')})`));
     }, 12000);
 
-    ws.addEventListener('message', (evt) => {
+    ws.addEventListener('message', async (evt) => {
       try {
         if (typeof evt.data === 'string') {
           if (evt.data.includes('Path:turn.end')) {
-            clearTimeout(timer);
-            try { ws.close(); } catch (e) {}
-            if (chunks.length > 0) resolve(concatBytes(...chunks));
-            else reject(new Error('Edge TTS sem áudio'));
+            // Aguarda 1 microtask caso o último chunk Blob ainda esteja convertendo
+            setTimeout(() => {
+              clearTimeout(timer);
+              try { ws.close(); } catch (e) {}
+              if (chunks.length > 0) resolve(concatBytes(...chunks));
+              else reject(new Error('Edge TTS sem áudio'));
+            }, 30);
           }
         } else {
-          const bytes = new Uint8Array(evt.data);
-          // Frame binário do Edge: 2 bytes headerLen + header UTF-8 + payload MP3
-          if (bytes.length > 2) {
+          let bytes = null;
+          if (evt.data instanceof ArrayBuffer) {
+            bytes = new Uint8Array(evt.data);
+          } else if (ArrayBuffer.isView(evt.data)) {
+            bytes = new Uint8Array(evt.data.buffer, evt.data.byteOffset, evt.data.byteLength);
+          } else if (evt.data && typeof evt.data.arrayBuffer === 'function') {
+            bytes = new Uint8Array(await evt.data.arrayBuffer());
+          }
+          if (bytes && bytes.length > 2) {
             const headerLen = (bytes[0] << 8) | bytes[1];
             const payloadStart = 2 + headerLen;
             if (payloadStart < bytes.length) {
@@ -422,7 +438,7 @@ async function synthesizeEdgeTTS(text, voice = 'pt-BR-AntonioNeural', ratePct = 
         context: {
           synthesis: {
             audio: {
-              metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' },
+              metadataoptions: { sentenceBoundaryEnabled: false, wordBoundaryEnabled: false },
               outputFormat: 'audio-24khz-48kbitrate-mono-mp3'
             }
           }
@@ -430,9 +446,9 @@ async function synthesizeEdgeTTS(text, voice = 'pt-BR-AntonioNeural', ratePct = 
       });
 
     const ssml =
-      `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='pt-BR'>` +
-      `<voice name='${safeVoice}'>` +
-      `<prosody pitch='${pitchStr}' rate='${rateStr}' volume='+0%'>${escapeSsmlXml(cleanText)}</prosody>` +
+      `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR">` +
+      `<voice name="${safeVoice}">` +
+      `<prosody pitch="${pitchStr}" rate="${rateStr}">${escapeSsmlXml(cleanText)}</prosody>` +
       `</voice></speak>`;
 
     const ssmlMsg =
@@ -473,11 +489,38 @@ export default {
             status: 200,
             headers: {
               'Content-Type': 'audio/mpeg',
+              'X-TTS-Engine': 'edge-neural',
               'Cache-Control': 'no-store',
               ...getCorsHeaders(request)
             }
           });
         } catch (ttsErr) {
+          // Fallback oficial 100% grátis: Cloudflare Workers AI (MeloTTS)
+          if (env.AI && typeof env.AI.run === 'function') {
+            try {
+              const aiRes = await env.AI.run('@cf/myshell-ai/melotts', {
+                prompt: text.slice(0, 700),
+                lang: 'pt'
+              });
+              const b64 = aiRes && typeof aiRes.audio === 'string' ? aiRes.audio : '';
+              if (b64) {
+                const bin = atob(b64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                return new Response(bytes, {
+                  status: 200,
+                  headers: {
+                    'Content-Type': 'audio/mpeg',
+                    'X-TTS-Engine': 'cf-melotts',
+                    'Cache-Control': 'no-store',
+                    ...getCorsHeaders(request)
+                  }
+                });
+              }
+            } catch (aiErr) {
+              return jsonResponse({ ok: false, error: `Edge: ${ttsErr?.message}; CF AI: ${aiErr?.message}` }, 502, request);
+            }
+          }
           return jsonResponse({ ok: false, error: String(ttsErr?.message || ttsErr) }, 502, request);
         }
       }
@@ -618,7 +661,7 @@ export default {
             timezone_offset: tz,
             updated_at: nowIso
           })
-        }).catch(() => {});
+        }).catch(() => { });
 
         await appendServerLog(env, 'success', 'push', `Sync Supabase OK (${reminders.length} lembretes)`, { deviceId: body.deviceId || 'all-devices' });
         return jsonResponse({ ok: true, count: reminders.length }, 200, request);
@@ -841,6 +884,6 @@ export default {
           devices: debugDevices
         }), { headers: { 'Cache-Control': 'max-age=3600', 'Content-Type': 'application/json' } })
       );
-    } catch (e) {}
+    } catch (e) { }
   }
 };
