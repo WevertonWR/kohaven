@@ -484,7 +484,16 @@ export default {
         const rate = Number.isFinite(Number(body?.rate)) ? Number(body.rate) : 0;
         const pitch = Number.isFinite(Number(body?.pitch)) ? Number(body.pitch) : 0;
         try {
-          const mp3 = await synthesizeEdgeTTS(text, voice, rate, pitch);
+          let mp3;
+          try {
+            mp3 = await synthesizeEdgeTTS(text, voice, rate, pitch);
+          } catch (firstErr) {
+            if (voice !== 'pt-BR-AntonioNeural') {
+              mp3 = await synthesizeEdgeTTS(text, 'pt-BR-AntonioNeural', rate, pitch);
+            } else {
+              throw firstErr;
+            }
+          }
           return new Response(mp3, {
             status: 200,
             headers: {
@@ -495,32 +504,6 @@ export default {
             }
           });
         } catch (ttsErr) {
-          // Fallback oficial 100% grátis: Cloudflare Workers AI (MeloTTS)
-          if (env.AI && typeof env.AI.run === 'function') {
-            try {
-              const aiRes = await env.AI.run('@cf/myshell-ai/melotts', {
-                prompt: text.slice(0, 700),
-                lang: 'pt'
-              });
-              const b64 = aiRes && typeof aiRes.audio === 'string' ? aiRes.audio : '';
-              if (b64) {
-                const bin = atob(b64);
-                const bytes = new Uint8Array(bin.length);
-                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-                return new Response(bytes, {
-                  status: 200,
-                  headers: {
-                    'Content-Type': 'audio/mpeg',
-                    'X-TTS-Engine': 'cf-melotts',
-                    'Cache-Control': 'no-store',
-                    ...getCorsHeaders(request)
-                  }
-                });
-              }
-            } catch (aiErr) {
-              return jsonResponse({ ok: false, error: `Edge: ${ttsErr?.message}; CF AI: ${aiErr?.message}` }, 502, request);
-            }
-          }
           return jsonResponse({ ok: false, error: String(ttsErr?.message || ttsErr) }, 502, request);
         }
       }

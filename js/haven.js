@@ -3812,16 +3812,13 @@ const Haven = {
               <label class="form-label">Voz Neural PT-BR</label>
               <select class="form-select" id="haven-voice-edge-voice">
                 ${[
-                  { id: 'pt-BR-AntonioNeural', label: 'Antonio — Masculina natural e grave (Recomendada)' },
-                  { id: 'pt-BR-FabioNeural', label: 'Fabio — Masculina jovem e fluida' },
-                  { id: 'pt-BR-DonatoNeural', label: 'Donato — Masculina firme e executiva' },
-                  { id: 'pt-BR-HumbertoNeural', label: 'Humberto — Masculina calma e serena' },
-                  { id: 'pt-BR-ValerioNeural', label: 'Valerio — Masculina expressiva' },
-                  { id: 'pt-BR-FranciscaNeural', label: 'Francisca — Feminina super natural' },
-                  { id: 'pt-BR-ThalitaMultilingualNeural', label: 'Thalita — Feminina moderna conversacional' },
-                  { id: 'pt-BR-BrendaNeural', label: 'Brenda — Feminina suave e clara' },
-                  { id: 'pt-BR-GiovannaNeural', label: 'Giovanna — Feminina leve' },
-                  { id: 'pt-BR-LeticiaNeural', label: 'Leticia — Feminina acolhedora' }
+                  { id: 'pt-BR-AntonioNeural', label: 'Antonio (PT-BR) — Masculina natural e grave (Recomendada)' },
+                  { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew (Multilíngue PT-BR) — Masculina calorosa e fluida' },
+                  { id: 'en-US-BrianMultilingualNeural', label: 'Brian (Multilíngue PT-BR) — Masculina firme e executiva' },
+                  { id: 'pt-BR-FranciscaNeural', label: 'Francisca (PT-BR) — Feminina super natural' },
+                  { id: 'pt-BR-ThalitaMultilingualNeural', label: 'Thalita (PT-BR) — Feminina moderna conversacional' },
+                  { id: 'en-US-AvaMultilingualNeural', label: 'Ava (Multilíngue PT-BR) — Feminina expressiva' },
+                  { id: 'en-US-EmmaMultilingualNeural', label: 'Emma (Multilíngue PT-BR) — Feminina suave e clara' }
                 ].map(ev => `<option value="${ev.id}" ${(cfg.edgeVoice || 'pt-BR-AntonioNeural') === ev.id ? 'selected' : ''}>${ev.label}</option>`).join('')}
               </select>
             </div>
