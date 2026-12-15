@@ -24,6 +24,19 @@ const Store = {
 
   _set(key, value) {
     try {
+      if (typeof Cloud !== 'undefined' && !Cloud._isApplyingCloud && Array.isArray(value) && Cloud.MERGEABLE_ARRAY_KEYS && Cloud.MERGEABLE_ARRAY_KEYS.includes(key)) {
+        const prev = this._memCache.has(key) ? this._memCache.get(key) : (() => {
+          try { const r = localStorage.getItem(`korhaven_${key}`); return r ? JSON.parse(r) : null; } catch (e) { return null; }
+        })();
+        if (Array.isArray(prev) && prev.length > 0) {
+          const nextIds = new Set(value.map(x => (x && typeof x === 'object' && x.id) ? String(x.id) : null).filter(Boolean));
+          prev.forEach(oldItem => {
+            if (oldItem && typeof oldItem === 'object' && oldItem.id && !nextIds.has(String(oldItem.id))) {
+              Cloud.recordDeletion(key, String(oldItem.id));
+            }
+          });
+        }
+      }
       this._memCache.set(key, value);
       localStorage.setItem(`korhaven_${key}`, JSON.stringify(value));
       if (typeof Cloud !== 'undefined' && Cloud.hasSession() && !Cloud._isApplyingCloud && Cloud.isSyncedKey(key)) {
@@ -319,6 +332,9 @@ const Store = {
         if (target && typeof PWA.dismissHabitNotifications === 'function') PWA.dismissHabitNotifications(target);
         if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
         if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+      }
+      if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession()) {
+        Cloud.pushNow({ skipPreCheck: false }).catch(() => {});
       }
     },
 

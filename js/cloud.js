@@ -19,7 +19,8 @@ const Cloud = {
     'notes', 'notes_categories', 'haven_memories', 'haven_chat',
     'haven_chats', 'haven_active_chat_id', 'haven_voice_config',
     'haven_ai_config', 'haven_permissions', 'spotify_cfg', 'spotify_token',
-    'workout_plans', 'workout_sessions', 'runs', 'strava_cfg', 'strava_token', 'workout_awards_seen'
+    'workout_plans', 'workout_sessions', 'runs', 'strava_cfg', 'strava_token', 'workout_awards_seen',
+    'cloud_tombstones'
   ],
 
   MERGEABLE_ARRAY_KEYS: [
@@ -82,15 +83,37 @@ const Cloud = {
     } catch (e) {}
   },
 
-  _mergeArrayById(cloudArr, localArr) {
-    if (!Array.isArray(cloudArr)) return Array.isArray(localArr) ? localArr : [];
-    if (!Array.isArray(localArr) || localArr.length === 0) return cloudArr;
+  getTombstones() {
+    if (typeof Store === 'undefined' || !Store._get) return {};
+    const raw = Store._get('cloud_tombstones');
+    return (raw && typeof raw === 'object') ? raw : {};
+  },
+
+  recordDeletion(key, id) {
+    if (!key || !id || typeof Store === 'undefined' || !Store._set) return;
+    const all = { ...this.getTombstones() };
+    const bucket = { ...(all[key] || {}) };
+    bucket[String(id)] = Date.now();
+    // Mantém apenas últimos 30 dias para não crescer indefinidamente
+    const cutoff = Date.now() - 30 * 86400000;
+    Object.keys(bucket).forEach(k => { if (bucket[k] < cutoff) delete bucket[k]; });
+    all[key] = bucket;
+    Store._set('cloud_tombstones', all);
+  },
+
+  _mergeArrayById(cloudArr, localArr, keyTombstones = {}) {
+    const tombs = keyTombstones || {};
+    const keep = (item) => !(item && typeof item === 'object' && item.id && tombs[String(item.id)]);
+    const cleanCloud = Array.isArray(cloudArr) ? cloudArr.filter(keep) : [];
+    const cleanLocal = Array.isArray(localArr) ? localArr.filter(keep) : [];
+    if (!Array.isArray(cloudArr)) return cleanLocal;
+    if (!Array.isArray(localArr) || localArr.length === 0) return cleanCloud;
     const byId = new Map();
-    cloudArr.forEach(item => {
+    cleanCloud.forEach(item => {
       if (item && typeof item === 'object' && item.id) byId.set(String(item.id), item);
     });
     const extras = [];
-    localArr.forEach(item => {
+    cleanLocal.forEach(item => {
       if (item && typeof item === 'object' && item.id) {
         // Local dirty tem prioridade para o mesmo ID e preserva itens novos ainda não enviados
         byId.set(String(item.id), item);
@@ -499,8 +522,21 @@ const Cloud = {
 
     this._isApplyingCloud = true;
     try {
+      // 1) Mescla tombstones (exclusões explícitas) entre nuvem e aparelho antes de aplicar listas
+      const localTombs = this.getTombstones();
+      const cloudTombs = (payload.cloud_tombstones && typeof payload.cloud_tombstones === 'object') ? payload.cloud_tombstones : {};
+      const mergedTombs = { ...localTombs };
+      Object.keys(cloudTombs).forEach(k => {
+        mergedTombs[k] = { ...(mergedTombs[k] || {}), ...(cloudTombs[k] || {}) };
+      });
+      if (Object.keys(mergedTombs).length > 0) {
+        Store._set('cloud_tombstones', mergedTombs);
+      }
+
       Object.keys(payload).forEach(key => {
+        if (key === 'cloud_tombstones') return;
         if (this.isSyncedKey(key)) {
+          const keyTombs = mergedTombs[key] || {};
           if (key === 'haven_voice_config' && payload[key] && typeof payload[key] === 'object') {
             const localVoice = Store._get('haven_voice_config') || {};
             Store._set(key, {
@@ -541,11 +577,14 @@ const Cloud = {
               clientId: payload[key].clientId || localCfg.clientId || ''
             });
           } else if (preserveDirty && dirtyKeys.has(key) && this.MERGEABLE_ARRAY_KEYS.includes(key) && Array.isArray(payload[key])) {
-            // Mescla sem perda: preserva itens novos locais (ex: transação recém-salva antes de atualizar) + itens da nuvem
+            // Mescla sem perda e sem ressuscitar itens excluídos (respeita tombstones!)
             const localArr = Store._get(key);
-            Store._set(key, this._mergeArrayById(payload[key], localArr));
+            Store._set(key, this._mergeArrayById(payload[key], localArr, keyTombs));
           } else if (preserveDirty && dirtyKeys.has(key) && dirtyAt > cloudUpdatedAt) {
             // Mantém alteração local mais recente que a nuvem
+          } else if (this.MERGEABLE_ARRAY_KEYS.includes(key) && Array.isArray(payload[key])) {
+            const filtered = payload[key].filter(item => !(item && typeof item === 'object' && item.id && keyTombs[String(item.id)]));
+            Store._set(key, filtered);
           } else {
             Store._set(key, payload[key]);
           }
