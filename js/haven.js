@@ -4381,7 +4381,7 @@ const HavenAI = {
         }
         const data = await resp.json();
         let txt = String(data?.text || '').trim();
-        txt = txt.replace(/^(?:howie|heaven|rave|reven|havin|aven|raven|reive|rêive|kevin)\b([\s,.:!?]*)/i, 'Haven$1');
+        txt = txt.replace(/^(?:howie|heaven|rave|reven|havin|aven|raven|reive|rêive|kevin|rami|ramy)\b([\s,.:!?]*)/i, 'Haven$1');
         return txt;
       } catch (err) {
         clearTimeout(timer);
@@ -4805,8 +4805,8 @@ const HavenAI = {
     if (/(gast|despes|receit|financ|dinheir|pix|cofrinh|divid)/i.test(low)) {
       return pick(['registrar_transacao', 'gerenciar_cofrinho', 'gerenciar_divida', 'editar_ou_excluir_item']);
     }
-    if (/(treino|academia|supino|agachamento|musculacao|musculação|ficha|corrida|corri|km|strava|pace)/i.test(low)) {
-      return pick(['registrar_treino', 'registrar_corrida', 'sincronizar_strava', 'navegar_aba']);
+    if (/(treino|academia|supino|agachamento|musculacao|musculação|ficha|corrida|corri|km|strava|pace|dieta|caloria|hipertrofia|emagrecer|halter|serie|série|descanso)/i.test(low)) {
+      return pick(['montar_treino_coach', 'registrar_treino', 'registrar_corrida', 'sincronizar_strava', 'navegar_aba']);
     }
     if (/(meta|objetiv|conquist|anotac|lembret|evoluc|cronometr|foco|midia|frase|aba|abrir)/i.test(low)) {
       return pick(['criar_meta', 'atualizar_meta', 'gerenciar_conquista', 'criar_anotacao_diaria', 'registrar_evolucao', 'controlar_cronometro', 'registrar_foco', 'salvar_midia', 'salvar_frase', 'navegar_aba']);
@@ -5083,7 +5083,7 @@ const HavenAI = {
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
       `- consultar_clima: use para clima e previsão do tempo atual de qualquer cidade.`,
       `Ferramentas do dashboard Korhaven (use quando o usuário pedir ou o assunto for sobre o dashboard):`,
-      `- registrar_transacao, editar_ou_excluir_item, gerenciar_cofrinho, gerenciar_divida, concluir_habito, criar_habito, registrar_treino, registrar_corrida, sincronizar_strava, criar_meta, atualizar_meta, gerenciar_conquista, criar_anotacao_diaria, registrar_foco, controlar_cronometro, controlar_spotify, salvar_midia, salvar_frase, registrar_evolucao, navegar_aba, buscar_memorias, salvar_memoria.`,
+      `- registrar_transacao, editar_ou_excluir_item, gerenciar_cofrinho, gerenciar_divida, concluir_habito, criar_habito, montar_treino_coach, registrar_treino, registrar_corrida, sincronizar_strava, criar_meta, atualizar_meta, gerenciar_conquista, criar_anotacao_diaria, registrar_foco, controlar_cronometro, controlar_spotify, salvar_midia, salvar_frase, registrar_evolucao, navegar_aba, buscar_memorias, salvar_memoria.`,
       `REGRA ANTI-ALUCINAÇÃO: NUNCA diga "Criei", "Marquei", "Registrei" ou "Salvei" se não tiver chamado e concluído a ferramenta correspondente antes.`,
       `REGRA DE MEMÓRIA AUTOMÁTICA (OBRIGATÓRIA): Toda conversa já é salva automaticamente no histórico e na memória do Haven. NUNCA pergunte ao usuário "gostaria que eu salvasse na memória?" ou "quer que eu salve isso?". Se quiser guardar um fato importante separado, chame salvar_memoria silenciosamente.`
     ];
@@ -5336,7 +5336,7 @@ const HavenAI = {
     if (name === 'criar_anotacao_diaria' || name === 'registrar_evolucao') return 'notes_journal';
     if (name === 'controlar_cronometro' || name === 'registrar_foco') return 'timer';
     if (name === 'salvar_midia' || name === 'salvar_frase') return 'media_quotes';
-    if (name === 'registrar_treino' || name === 'registrar_corrida' || name === 'sincronizar_strava') return 'habits';
+    if (name === 'montar_treino_coach' || name === 'registrar_treino' || name === 'registrar_corrida' || name === 'sincronizar_strava') return 'habits';
     if (name === 'navegar_aba') return 'navigation';
     if (name === 'salvar_memoria' || name === 'buscar_memorias') return 'memories';
     if (name === 'pesquisar_web' || name === 'buscar_noticias' || name === 'consultar_clima') return 'web_search';
@@ -5540,6 +5540,17 @@ const HavenAI = {
             humor: { type: 'STRING', description: 'otimo, bom, neutro ou dificil' }
           },
           required: ['texto']
+        }
+      },
+      {
+        name: 'montar_treino_coach',
+        description: 'Monta ou ajusta fichas de treino personalizadas (exercícios, séries, repetições e tempo de pausa) usando a biometria e foto do usuário no Haven Sports Lab.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            pedido: { type: 'STRING', description: 'Instrução do usuário para montar ou alterar o treino (ex: montar treino de hipertrofia 4x, trocar supino por halteres)' }
+          },
+          required: ['pedido']
         }
       },
       {
@@ -6159,6 +6170,25 @@ const HavenAI = {
         result: { ok: true, id: entry.id, date: entry.date },
         badgeHtml: `<div class="haven-ai-action-chip">📓 Registrado em Evolução (${Haven._escapeHtml(entry.mood)})</div>`
       };
+    }
+
+    if (name === 'montar_treino_coach' && typeof Workouts !== 'undefined' && Workouts._generateStructuredWorkout) {
+      const pedido = String(args.pedido || 'Montar ou ajustar divisão de treino').trim();
+      const profile = (Store.workouts && Store.workouts.getProfile) ? Store.workouts.getProfile() : {};
+      const gen = await Workouts._generateStructuredWorkout(pedido, profile);
+      if (gen && Array.isArray(gen.plans) && gen.plans.length > 0) {
+        Workouts._coachState.generated = gen;
+        if (gen.analysis && Store.workouts.saveProfile) Store.workouts.saveProfile({ bodyAnalysis: gen.analysis });
+        const area = document.getElementById('wk-coach-result-area');
+        if (area) area.innerHTML = Workouts._renderCoachResultHtml();
+        const applyBtn = document.getElementById('wkc-apply-btn');
+        if (applyBtn) applyBtn.style.display = 'inline-flex';
+        return {
+          result: { ok: true, fichas: gen.plans.length, resumo: gen.coachMessage || gen.analysis || 'Treino montado.' },
+          badgeHtml: `<div class="haven-ai-action-chip">🏋️ Treino montado: ${gen.plans.length} ficha(s) prontas para aplicar</div>`
+        };
+      }
+      return { result: { ok: false, error: 'Não consegui estruturar as fichas agora.' }, badgeHtml: '' };
     }
 
     if (name === 'registrar_treino' && Store.workouts) {

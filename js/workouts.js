@@ -1890,13 +1890,13 @@ const Workouts = {
           <div class="card card-degrade-azul kh-coach-live-card">
             <div class="kh-coach-orb-head">
               <div class="kh-coach-orb-wrap">
-                <div class="kh-coach-orb ${this._coachState.isLoading ? 'is-thinking' : ''} ${this._coachState.isRecording ? 'is-listening' : ''}" id="wkc-orb">
-                  ${Utils.icons.haven}
+                <div class="haven-orb-shell kh-coach-real-orb ${this._coachState.isLoading ? 'thinking' : ''} ${this._coachState.isRecording ? 'listening' : ''}" id="wkc-orb" onclick="Workouts._toggleCoachMic()" title="Toque na esfera para falar com o Haven" role="button" tabindex="0">
+                  <video class="haven-orb-video" src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
                 </div>
                 <div>
-                  <div style="font-weight:800;color:#fff;font-size:1rem;">Haven Personal Trainer</div>
+                  <div style="font-weight:800;color:#fff;font-size:1.02rem;">Haven AI · Personal & Dieta</div>
                   <div class="kh-coach-status-txt" id="wkc-status-txt">
-                    ${this._coachState.isRecording ? 'Ouvindo você...' : (this._coachState.isLoading ? 'Analisando e montando fichas...' : 'Pronto para conversar por voz ou texto')}
+                    ${this._coachState.isRecording ? 'Ouvindo você... toque na esfera para enviar' : (this._coachState.isLoading ? 'Pensando...' : 'Toque na esfera ou digite — conversa normal + skill de treino & dieta')}
                   </div>
                 </div>
               </div>
@@ -2058,7 +2058,7 @@ const Workouts = {
     return profile;
   },
 
-  async _callCoachAI(userInstruction, profile) {
+  async _generateStructuredWorkout(userInstruction, profile) {
     const cfg = (typeof Store !== 'undefined' && Store.haven && Store.haven.getAIConfig) ? Store.haven.getAIConfig() : {};
     const keys = cfg.apiKeys || {};
     const groqKey = String(keys.groq || (cfg.provider === 'groq' ? cfg.apiKey : '') || '').trim();
@@ -2070,28 +2070,26 @@ const Workouts = {
     }
 
     const photo = this._coachState.photoDataUrl;
-    const prevPlanJson = this._coachState.generated ? JSON.stringify(this._coachState.generated.plans) : '';
+    const prevPlanJson = this._coachState.generated?.plans ? JSON.stringify(this._coachState.generated.plans) : '';
     const sysPrompt = `Você é o Haven, Personal Trainer & Especialista em Fisiologia do Korhaven.
 Dados do usuário:
 - Altura: ${profile.heightCm || 'não informado'} cm | Peso: ${profile.weightKg || 'não informado'} kg
-- Objetivo: ${profile.goal} | Músculo foco: ${profile.focusMuscle}
+- Objetivo: ${profile.goal || 'Hipertrofia'} | Músculo foco: ${profile.focusMuscle || 'Corpo Todo'}
 - Meta de calorias/gasto: ${profile.caloriesTarget || 'não informado'} kcal
 - Testosterona/Perfil hormonal: ${profile.testosterone || 'não informado'}
-- Frequência: ${profile.daysPerWeek}x na semana
+- Frequência: ${profile.daysPerWeek || 4}x na semana
 - Preferências/observações: ${profile.notes || 'nenhuma'}
 ${prevPlanJson ? `\nPlano atual para ajustar: ${prevPlanJson}` : ''}
 
 Regras:
-1. CORREÇÃO INTELIGENTE DE VOZ/TEXTO (OBRIGATÓRIO): A mensagem do usuário pode vir de ditado por voz com palavras trocadas, gírias ou erros de digitação (ex: "alter" = halter, "subino" = supino, "cérias" = séries, "testo esterona" = testosterona, "raven/harv" = Haven, "pausa" = descanso, "quilo" = kg). Corrija mentalmente tudo pelo contexto de forma silenciosa — NUNCA repita o erro nem peça para repetir. Responda sempre limpo, direto e natural.
-2. Se houver foto corporal anexada, faça uma avaliação visual técnica respeitosa de composição corporal, postura e grupos musculares prioritários no campo "analysis". (Em testosterona, dê orientação educativa de treino/recuperação sem prescrição médica).
-3. Monte exatamente ${profile.daysPerWeek} fichas de treino distribuídas nos dias da semana (days usa 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sáb, 0=Dom).
-4. Para CADA exercício, defina obrigatoriamente "sets" (número), "reps" (ex: "8-12"), "restSec" (tempo de pausa em segundos, ex: 60, 90, 120) e "weight" (carga inicial sugerida em kg, 0 se livre).
-5. Responda APENAS um JSON válido (sem markdown, sem crases):
+1. Se houver foto corporal anexada, faça uma avaliação visual técnica respeitosa no campo "analysis".
+2. Monte exatamente ${profile.daysPerWeek || 4} fichas de treino distribuídas nos dias da semana (days usa 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sáb, 0=Dom).
+3. Para CADA exercício, defina "sets" (número), "reps" (ex: "8-12"), "restSec" (tempo de pausa em segundos, ex: 60, 90, 120) e "weight" (0 se livre).
+4. Responda EXCLUSIVAMENTE um JSON válido (sem markdown, sem crases):
 {
-  "understoodText": "versão corrigida e limpa do que o usuário pediu (opcional, curto)",
-  "analysis": "análise corporal/biométrica e estratégia do treino em 2-3 frases diretas",
+  "analysis": "análise corporal/biométrica e estratégia do treino em 2 frases diretas",
   "estimatedKcalPerSession": 420,
-  "coachMessage": "resposta falada curta, natural e direta em português do Brasil (máximo 2 frases)",
+  "coachMessage": "resumo curto e natural em português do Brasil (máximo 2 frases)",
   "plans": [
     {
       "split": "TREINO A",
@@ -2104,29 +2102,20 @@ Regras:
   ]
 }`;
 
-    const parseFlexible = (raw) => {
-      const cleaned = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```json|```/gi, '').trim();
-      if (!cleaned) return null;
-      const m = cleaned.match(/\{[\s\S]*\}/);
-      if (m) {
-        try {
-          const obj = JSON.parse(m[0]);
-          if (obj && typeof obj === 'object') return obj;
-        } catch (e) {}
-      }
-      // Se a IA respondeu em texto conversacional limpo sem JSON, preserva como coachMessage!
-      return {
-        coachMessage: cleaned.slice(0, 600),
-        plans: this._coachState.generated?.plans || null
-      };
+    const parseJsonOnly = (raw) => {
+      try {
+        const cleaned = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```json|```/gi, '').trim();
+        const m = cleaned.match(/\{[\s\S]*\}/);
+        if (!m) return null;
+        const obj = JSON.parse(m[0]);
+        return (obj && Array.isArray(obj.plans) && obj.plans.length > 0) ? obj : null;
+      } catch (e) { return null; }
     };
 
-    const errors = [];
     const userContentOpenAI = photo
       ? [{ type: 'text', text: userInstruction }, { type: 'image_url', image_url: { url: photo } }]
       : userInstruction;
 
-    // 1) Groq (Vision se tiver foto, senão Llama 3.3 70B)
     if (groqKey.length > 10) {
       const gModels = photo
         ? ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']
@@ -2138,23 +2127,20 @@ Regras:
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
             body: JSON.stringify({
               model: gm,
-              temperature: 0.45,
-              max_tokens: 2200,
+              temperature: 0.4,
+              max_tokens: 3400,
               messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
             })
           });
           if (res.ok) {
             const d = await res.json();
-            const parsed = parseFlexible(d?.choices?.[0]?.message?.content);
-            if (parsed && (parsed.coachMessage || (Array.isArray(parsed.plans) && parsed.plans.length))) return parsed;
-          } else {
-            errors.push(`Groq HTTP ${res.status}`);
+            const parsed = parseJsonOnly(d?.choices?.[0]?.message?.content);
+            if (parsed) return parsed;
           }
-        } catch (e) { errors.push('Groq rede'); }
+        } catch (e) {}
       }
     }
 
-    // 2) Gemini 2.5 Flash
     if (geminiKey.length > 10) {
       try {
         const parts = [{ text: `${sysPrompt}\n\nPedido: ${userInstruction}` }];
@@ -2162,20 +2148,17 @@ Regras:
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.45, maxOutputTokens: 2400 } })
+          body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.4, maxOutputTokens: 3400, responseMimeType: 'application/json' } })
         });
         if (res.ok) {
           const d = await res.json();
           const txt = (d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n');
-          const parsed = parseFlexible(txt);
-          if (parsed && (parsed.coachMessage || (Array.isArray(parsed.plans) && parsed.plans.length))) return parsed;
-        } else {
-          errors.push(`Gemini HTTP ${res.status}`);
+          const parsed = parseJsonOnly(txt);
+          if (parsed) return parsed;
         }
-      } catch (e) { errors.push('Gemini rede'); }
+      } catch (e) {}
     }
 
-    // 3) OpenRouter (Meta Muse + Gemma 4 + Llama 3.3 :free)
     if (orKey.length > 10) {
       const orModels = photo
         ? ['google/gemma-4-31b-it:free', 'meta/muse-ember-1.1:free']
@@ -2184,8 +2167,8 @@ Regras:
         try {
           const body = {
             model: om,
-            temperature: 0.45,
-            max_tokens: 2200,
+            temperature: 0.4,
+            max_tokens: 3400,
             messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
           };
           if (/muse/i.test(om)) body.reasoning = { effort: 'low' };
@@ -2196,16 +2179,14 @@ Regras:
           });
           if (res.ok) {
             const d = await res.json();
-            const parsed = parseFlexible(d?.choices?.[0]?.message?.content);
-            if (parsed && (parsed.coachMessage || (Array.isArray(parsed.plans) && parsed.plans.length))) return parsed;
-          } else {
-            errors.push(`OpenRouter HTTP ${res.status}`);
+            const parsed = parseJsonOnly(d?.choices?.[0]?.message?.content);
+            if (parsed) return parsed;
           }
-        } catch (e) { errors.push('OpenRouter rede'); }
+        } catch (e) {}
       }
     }
 
-    throw new Error(`Haven não respondeu agora (${errors.join(' · ') || 'sem chave'}).`);
+    throw new Error('Não consegui estruturar as fichas agora. Tente novamente.');
   },
 
   async _generateCoachPlan() {
@@ -2221,7 +2202,7 @@ Regras:
     }
 
     try {
-      const res = await this._callCoachAI('Analise minha foto (se enviada), meus dados biométricos e monte minha divisão completa de treino com séries, repetições e tempo de pausa.', profile);
+      const res = await this._generateStructuredWorkout('Analise minha foto (se enviada), meus dados biométricos e monte minha divisão completa de treino com séries, repetições e tempo de pausa.', profile);
       this._coachState.generated = res;
       if (res.analysis) Store.workouts.saveProfile({ bodyAnalysis: res.analysis });
       if (res.coachMessage) {
@@ -2244,7 +2225,7 @@ Regras:
 
   _cleanCoachSpeech(text) {
     return String(text || '')
-      .replace(/\b(raven|harv|heaven|havin|rave|reven)\b/gi, 'Haven')
+      .replace(/\b(raven|harv|heaven|havin|rave|reven|rami|ramy)\b/gi, 'Haven')
       .replace(/\b(alter|alteres|altér)\b/gi, 'halter')
       .replace(/\b(subino|supinu)\b/gi, 'supino')
       .replace(/\b(cérias|cerias)\b/gi, 'séries')
@@ -2283,8 +2264,12 @@ Regras:
     this._coachState.isRecording = recording;
     const btn = document.getElementById('wkc-mic-btn');
     if (btn) btn.classList.toggle('is-recording', recording);
+    const orb = document.getElementById('wkc-orb');
+    if (orb) orb.classList.toggle('listening', recording);
+    const st = document.getElementById('wkc-status-txt');
+    if (st) st.textContent = recording ? 'Ouvindo você... toque na esfera para enviar' : 'Toque na esfera ou digite — conversa normal + skill de treino & dieta';
     const inp = document.getElementById('wkc-chat-input');
-    if (inp) inp.placeholder = recording ? 'Ouvindo você... toque no microfone para enviar' : 'Fale ou digite (ex: troca supino por halteres)...';
+    if (inp) inp.placeholder = recording ? 'Ouvindo você... toque no microfone para enviar' : 'Fale ou digite aqui (ex: monta meu treino ou troca supino por halter)...';
   },
 
   async _toggleCoachMic() {
@@ -2368,35 +2353,41 @@ Regras:
     const txt = this._cleanCoachSpeech(rawTxt);
     if (!txt) return;
     inp.value = '';
-    const profile = this._readCoachFormIntoProfile();
-    const msgIdx = this._coachState.chat.length;
+    this._readCoachFormIntoProfile();
     this._coachState.chat.push({ role: 'user', text: txt });
     this._coachState.isLoading = true;
     const area = document.getElementById('wk-coach-result-area');
     if (area) area.innerHTML = this._renderCoachResultHtml();
+    const stEl = document.getElementById('wkc-status-txt');
+    if (stEl) stEl.textContent = 'Pensando...';
+    const orbEl = document.getElementById('wkc-orb');
+    if (orbEl) orbEl.classList.add('thinking');
 
     try {
-      const res = await this._callCoachAI(txt, profile);
-      if (res.understoodText && this._coachState.chat[msgIdx]) {
-        this._coachState.chat[msgIdx].text = res.understoodText;
+      // Usa o HavenAI REAL para conversar naturalmente (e chamar montar_treino_coach só quando você pedir treino!)
+      if (typeof HavenAI === 'undefined' || !HavenAI.ask) {
+        throw new Error('HavenAI não está carregado.');
       }
-      if (Array.isArray(res.plans) && res.plans.length > 0) {
-        this._coachState.generated = res;
-      } else if (!this._coachState.generated && res.analysis) {
-        this._coachState.generated = res;
+      const replyHtml = await HavenAI.ask(txt, txt.toLowerCase(), null, true);
+      const tmp = document.createElement('div');
+      tmp.innerHTML = replyHtml || '';
+      tmp.querySelectorAll('.haven-ai-actions-box, button').forEach(el => el.remove());
+      const cleanReply = tmp.textContent.replace(/\s+/g, ' ').trim();
+      if (cleanReply) {
+        this._coachState.chat.push({ role: 'ai', text: cleanReply });
+        this._speakCoach(cleanReply);
       }
-      if (res.coachMessage) {
-        this._coachState.chat.push({ role: 'ai', text: res.coachMessage });
-        this._speakCoach(res.coachMessage);
-      }
-      const applyBtn = document.getElementById('wkc-apply-btn');
-      if (applyBtn) applyBtn.style.display = this._coachState.generated?.plans?.length ? 'inline-flex' : 'none';
     } catch (err) {
-      this._coachState.chat.push({ role: 'ai', text: err?.message || 'Não consegui ajustar agora.' });
+      this._coachState.chat.push({ role: 'ai', text: err?.message || 'Não consegui responder agora.' });
     } finally {
       this._coachState.isLoading = false;
+      if (orbEl) orbEl.classList.remove('thinking');
+      if (stEl) stEl.textContent = 'Toque na esfera ou digite — conversa normal + skill de treino & dieta';
       const areaAfter = document.getElementById('wk-coach-result-area');
-      if (areaAfter) areaAfter.innerHTML = this._renderCoachResultHtml();
+      if (areaAfter) {
+        areaAfter.innerHTML = this._renderCoachResultHtml();
+        areaAfter.scrollTop = areaAfter.scrollHeight;
+      }
     }
   },
 

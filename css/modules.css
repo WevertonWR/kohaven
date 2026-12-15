@@ -9789,6 +9789,14 @@
 .kh-coach-orb {
   width: 42px;
   height: 42px;
+}
+.kh-coach-real-orb {
+  width: 54px !important;
+  height: 54px !important;
+  min-width: 54px !important;
+  cursor: pointer;
+  flex-shrink: 0;
+}
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #c084fc, #6d28d9 65%, #1e1b4b);
   box-shadow: 0 0 20px rgba(168, 85, 247, 0.48);
