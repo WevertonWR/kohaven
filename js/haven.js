@@ -5085,18 +5085,21 @@ const HavenAI = {
       `REGRA DE MEMÓRIA AUTOMÁTICA (OBRIGATÓRIA): Toda conversa já é salva automaticamente no histórico e na memória do Haven. NUNCA pergunte ao usuário "gostaria que eu salvasse na memória?" ou "quer que eu salve isso?". Se quiser guardar um fato importante separado, chame salvar_memoria silenciosamente.`
     ];
 
-    // Hábitos
+    // 1) Hábitos (com código H-XXXX, horário, status hoje e streak)
     const habits = Store.habits ? Store.habits.getAll() : [];
     if (habits.length > 0) {
+      const doneCount = habits.filter(h => h.checks && h.checks[todayIso]).length;
       const hList = habits.map(h => {
         const done = !!(h.checks && h.checks[todayIso]);
         const streak = Store.habits.getStreak(h.id) || 0;
-        return `${h.name} (${done ? 'feito hoje' : 'pendente'}, ${streak}d seguidos)`;
+        const codeTag = h.code ? `[${h.code}] ` : '';
+        const timeTag = h.reminderTime ? ` às ${h.reminderTime}` : '';
+        return `${codeTag}${h.name}${timeTag} (${done ? 'feito hoje' : 'pendente'}, ${streak}d)`;
       });
-      lines.push(`HÁBITOS HOJE: ${hList.join('; ')}`);
+      lines.push(`HÁBITOS HOJE (${doneCount}/${habits.length} concluídos): ${hList.join('; ')}`);
     }
 
-    // Finanças do mês
+    // 2) Finanças (saldos, resumo do mês e últimas transações com loja, horário e cartão)
     const txs = Store.finances ? Store.finances.getTransactions() : [];
     if (txs.length > 0) {
       const monthTx = txs.filter(t => {
@@ -5114,16 +5117,32 @@ const HavenAI = {
       const totalExp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + (t.amount || 0), 0);
       const totalBalance = totalInc - totalExp;
       const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${c}: R$${v.toFixed(0)}`);
-      lines.push(`FINANÇAS: Saldo acumulado na conta R$${totalBalance.toFixed(2)} | Este mês: Receitas R$${inc.toFixed(2)}, Despesas R$${exp.toFixed(2)}, Saldo do mês R$${(inc - exp).toFixed(2)}${topCats.length ? ` (Maiores gastos: ${topCats.join(', ')})` : ''}`);
+      lines.push(`FINANÇAS: Saldo acumulado R$${totalBalance.toFixed(2)} | Este mês: Receitas R$${inc.toFixed(2)}, Despesas R$${exp.toFixed(2)}, Saldo do mês R$${(inc - exp).toFixed(2)}${topCats.length ? ` (Maiores gastos: ${topCats.join(', ')})` : ''}`);
+
+      const recentTx = [...txs]
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+        .slice(0, 6)
+        .map(t => {
+          const sign = t.type === 'income' ? '+' : '-';
+          const parts = [
+            `${t.date || ''}${t.time ? ' ' + t.time : ''}`,
+            `${sign}R$${Number(t.amount || 0).toFixed(2)}`,
+            t.description || t.category || 'Item',
+            t.store ? `@${t.store}` : '',
+            t.accountName ? `[${t.accountName}]` : ''
+          ].filter(Boolean);
+          return parts.join(' ');
+        });
+      if (recentTx.length) lines.push(`ÚLTIMAS TRANSAÇÕES: ${recentTx.join(' | ')}`);
     }
 
-    // Contas e Cartões Bancários
+    // 3) Contas e Cartões Bancários
     const bankAccounts = (Store.finances && Store.finances.getAccounts) ? Store.finances.getAccounts() : [];
     if (bankAccounts.length > 0) {
-      lines.push(`CONTAS/CARTÕES CADASTRADOS (use o parâmetro conta_cartao ao registrar transações!): ${bankAccounts.map(a => `${a.name} [${a.type || 'conta'}]: R$${Number(a.balance || 0).toFixed(2)}`).join(' | ')}`);
+      lines.push(`CONTAS/CARTÕES CADASTRADOS (use conta_cartao ao registrar transações!): ${bankAccounts.map(a => `${a.name} [${a.type || 'conta'}]: R$${Number(a.balance || 0).toFixed(2)}`).join(' | ')}`);
     }
 
-    // Investimentos & Empréstimos
+    // 4) Investimentos, Empréstimos, Cofrinhos & Dívidas
     const investments = (Store.finances && Store.finances.getInvestments) ? Store.finances.getInvestments() : [];
     if (investments.length > 0) {
       const totalInv = investments.reduce((s, i) => s + (Number(i.current) || 0), 0);
@@ -5133,8 +5152,6 @@ const HavenAI = {
     if (loans.length > 0) {
       lines.push(`EMPRÉSTIMOS: ${loans.map(l => `${l.person || 'Pessoa'} (R$${Number(l.amount || 0).toFixed(0)}, juros ${Number(l.interestRate || 0)}%, ${l.status === 'paid' ? 'quitado' : 'em aberto'}${l.dueDate ? ', vence ' + l.dueDate : ''})`).join('; ')}`);
     }
-
-    // Cofrinhos & Dívidas
     const savingGoals = Store.finances && Store.finances.getSavingGoals ? Store.finances.getSavingGoals() : [];
     if (savingGoals.length > 0) {
       lines.push(`COFRINHOS: ${savingGoals.map(g => `${g.title || g.name} (R$${Number(g.currentAmount || g.current || 0).toFixed(0)}/${Number(g.targetAmount || g.target || 0).toFixed(0)})`).join('; ')}`);
@@ -5144,23 +5161,80 @@ const HavenAI = {
       lines.push(`DÍVIDAS: ${debts.map(d => `${d.title || d.name} (${d.paid ? 'quitada' : `R$${Number(d.paidAmount || 0).toFixed(0)}/${Number(d.totalAmount || d.amount || 0).toFixed(0)}`})`).join('; ')}`);
     }
 
-    // Conquistas
+    // 5) Conquistas (com dias ativos, recorde, economia e medalhas 180d -> 5 anos)
     const achievements = Store.achievements ? Store.achievements.getAll() : [];
     if (achievements.length > 0) {
-      lines.push(`CONQUISTAS: ${achievements.slice(0, 8).map(a => a.title || a.name).join('; ')}`);
+      const achSummary = achievements.slice(0, 8).map(a => {
+        const days = (typeof Utils !== 'undefined' && Utils.daysBetween) ? Utils.daysBetween(a.startDate) : 0;
+        const saved = (Number(a.dailyCost || 0) * days);
+        const rec = Math.max(days, Number(a.record || 0));
+        const unlocked = Math.min(10, Math.floor(days / 180));
+        return `${a.title || a.name}: ${days}d limpo (recorde ${rec}d, ${unlocked}/10 medalhas${saved > 0 ? `, economia R$${saved.toFixed(0)}` : ''})`;
+      });
+      lines.push(`CONQUISTAS & MEDALHAS (180d a 5 anos): ${achSummary.join('; ')}`);
     }
 
-    // Metas
+    // 6) Cronômetro & Medalhas 100h -> 1000h
+    const timerSessions = (Store.timer && Store.timer.getSessions) ? Store.timer.getSessions() : [];
+    if (timerSessions.length > 0) {
+      const totalSec = timerSessions.reduce((s, x) => s + (Number(x.duration) || 0), 0);
+      const todaySec = timerSessions.filter(x => String(x.date || '').slice(0, 10) === todayIso).reduce((s, x) => s + (Number(x.duration) || 0), 0);
+      const totalHrs = totalSec / 3600;
+      const byTCat = {};
+      timerSessions.forEach(x => {
+        const c = x.category || 'Geral';
+        byTCat[c] = (byTCat[c] || 0) + (Number(x.duration) || 0) / 3600;
+      });
+      const topTCats = Object.entries(byTCat).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, h]) => `${c}: ${h.toFixed(1)}h`);
+      const unlockedTimerMedals = Math.min(10, Math.floor(totalHrs / 100));
+      lines.push(`CRONÔMETRO & MEDALHAS (100h a 1000h): Total ${totalHrs.toFixed(1)}h (${unlockedTimerMedals}/10 medalhas) | Hoje ${(todaySec / 3600).toFixed(1)}h | Categorias: ${topTCats.join(', ')}`);
+    }
+
+    // 7) Metas
     const goals = Store.goals ? Store.goals.getAll() : [];
     if (goals.length > 0) {
-      lines.push(`METAS: ${goals.map(g => `${g.title || g.name} (${g.progress || 0}%)`).join('; ')}`);
+      lines.push(`METAS: ${goals.map(g => `${g.title || g.name} (${g.progress || 0}%${g.deadline ? ', prazo ' + g.deadline : ''})`).join('; ')}`);
     }
 
-    // Anotações ativas (compacto para economizar tokens)
+    // 8) Evolução (Livros & Diário)
+    const books = (Store.evolution && Store.evolution.getBooks) ? Store.evolution.getBooks() : [];
+    const journal = (Store.evolution && Store.evolution.getJournal) ? Store.evolution.getJournal() : [];
+    if (books.length > 0 || journal.length > 0) {
+      const reading = books.filter(b => b.status === 'reading' || (b.currentPage > 0 && b.currentPage < (b.totalPages || 9999)));
+      const finished = books.filter(b => b.status === 'completed' || (b.totalPages > 0 && b.currentPage >= b.totalPages));
+      const evoParts = [];
+      if (books.length > 0) {
+        const readingStr = reading.slice(0, 3).map(b => `"${b.title}" (${b.currentPage || 0}/${b.totalPages || '?'} págs)`).join(', ');
+        evoParts.push(`Livros: ${finished.length} concluídos${readingStr ? `, lendo agora: ${readingStr}` : ''}`);
+      }
+      if (journal.length > 0) {
+        const lastJ = journal[journal.length - 1];
+        evoParts.push(`Diário: ${journal.length} registros (último em ${String(lastJ.date || '').slice(0, 10)}${lastJ.mood ? ', humor: ' + lastJ.mood : ''})`);
+      }
+      lines.push(`EVOLUÇÃO: ${evoParts.join(' | ')}`);
+    }
+
+    // 9) Mídias & Frases
+    const mediaList = (Store.media && Store.media.getAll) ? Store.media.getAll() : [];
+    if (mediaList.length > 0) {
+      const recentM = mediaList.slice(0, 5).map(m => `${m.title} [${m.type || 'mídia'}, ${m.status || 'salvo'}]`);
+      lines.push(`MÍDIAS (${mediaList.length} salvas): ${recentM.join('; ')}`);
+    }
+    const pinnedQuote = (Store.quotes && Store.quotes.getPinned) ? Store.quotes.getPinned() : null;
+    if (pinnedQuote && pinnedQuote.text) {
+      lines.push(`FRASE FIXADA: "${String(pinnedQuote.text).slice(0, 120)}"${pinnedQuote.author ? ' — ' + pinnedQuote.author : ''}`);
+    }
+
+    // 10) Anotações e Lembretes ativos
     const notes = Store.notes ? Store.notes.getAll().filter(n => !n.expired) : [];
     if (notes.length > 0) {
       const nList = notes.slice(0, 6).map(n => `[${n.type}] ${n.title || 'Sem título'}${n.deadlineDate ? ' (' + n.deadlineDate + ')' : ''}`);
       lines.push(`ANOTAÇÕES ATIVAS: ${nList.join('; ')}`);
+    }
+
+    // 11) Spotify
+    if (typeof SpotifyBridge !== 'undefined' && SpotifyBridge.isConnected && SpotifyBridge.isConnected()) {
+      lines.push(`SPOTIFY: Conectado (use controlar_spotify quando pedir música, playlist, pausar ou pular faixa).`);
     }
 
     // Conversas recentes (outros chats salvos para memória cruzada no Cérebro)
@@ -5318,6 +5392,8 @@ const HavenAI = {
             descricao: { type: 'STRING', description: 'Descrição curta (ex: Mercado, Uber, Salário)' },
             categoria: { type: 'STRING', description: 'Categoria (ex: Alimentação, Transporte, Lazer, Moradia, Saúde, Trabalho, Outros)' },
             conta_cartao: { type: 'STRING', description: 'Nome do banco, conta ou cartão de onde saiu ou entrou o dinheiro (ex: Nubank, Inter, C6, XP, Mercado Pago, Dinheiro). Sempre preencher quando o usuário mencionar.' },
+            loja: { type: 'STRING', description: 'Nome da loja, estabelecimento, restaurante ou pagador/recebedor (ex: Assaí, iFood, Posto Shell).' },
+            hora: { type: 'STRING', description: 'Horário HH:MM da compra/transação (opcional, padrão hora atual).' },
             data: { type: 'STRING', description: 'Data YYYY-MM-DD (opcional, padrão hoje)' }
           },
           required: ['tipo', 'valor', 'descricao']
@@ -5860,13 +5936,17 @@ const HavenAI = {
         ? (Store.finances.findAccountByQuery(accQuery) || Store.finances.findAccountByQuery(rawDesc))
         : null;
 
+      const nowT = new Date();
+      const defaultTime = `${String(nowT.getHours()).padStart(2, '0')}:${String(nowT.getMinutes()).padStart(2, '0')}`;
       const payload = {
         type: tipo,
         amount: valor,
         name: rawDesc,
         description: rawDesc,
+        store: String(args.loja || '').trim(),
         category: String(args.categoria || 'Outros').trim(),
         date: args.data || Utils.today(),
+        time: String(args.hora || defaultTime).trim().slice(0, 5),
         accountId: matchedAcc ? matchedAcc.id : '',
         accountName: matchedAcc ? matchedAcc.name : accQuery
       };
