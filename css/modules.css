@@ -9883,3 +9883,298 @@
   background: rgba(7, 7, 13, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
+
+/* ============================================================
+   TREINO & PERFORMANCE — HERO ATLÉTICO & HUD ATIVO (v7.07)
+   ============================================================ */
+.kh-wk-hero-grid {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 16px;
+  margin-bottom: var(--space-5);
+}
+@media (max-width: 980px) {
+  .kh-wk-hero-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.kh-wk-mission-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 92% 12%, rgba(6, 182, 212, 0.16), transparent 46%),
+    radial-gradient(circle at 8% 95%, rgba(168, 85, 247, 0.16), transparent 50%),
+    #10121a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.kh-wk-mission-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.kh-wk-day-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #e2e8f0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.kh-wk-meta-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #38bdf8;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  font-variant-numeric: tabular-nums;
+}
+.kh-wk-mission-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kh-wk-split-tag {
+  align-self: flex-start;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--wk-accent, #38bdf8);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wk-accent, #38bdf8) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wk-accent, #38bdf8) 38%, transparent);
+}
+.kh-wk-mission-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.8rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  line-height: 1.15;
+}
+.kh-wk-mission-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #cbd5e1;
+  max-width: 58ch;
+  line-height: 1.5;
+}
+.kh-wk-mission-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.kh-wk-ex-tag {
+  font-size: 0.74rem;
+  color: #e2e8f0;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kh-wk-ex-tag b {
+  color: #38bdf8;
+  font-weight: 700;
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.kh-wk-mission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding-top: 4px;
+}
+.kh-wk-start-hero-btn {
+  padding: 11px 20px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 24px -8px rgba(139, 92, 246, 0.65);
+}
+
+/* Painel de Performance & Ritmo */
+.kh-wk-stats-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: #10121a;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.kh-wk-stats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kh-wk-stats-panel .kh-wk-days-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.kh-wk-stats-panel .kh-wk-day-pill {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.kh-wk-stats-panel .kh-wk-day-pill:hover {
+  transform: translateY(-1px);
+  border-color: rgba(168, 85, 247, 0.45);
+}
+.kh-wk-stats-panel .kh-wk-day-pill.active {
+  background: rgba(168, 85, 247, 0.16);
+  border-color: rgba(168, 85, 247, 0.7);
+}
+.kh-wk-stats-panel .kh-wk-day-pill.is-today {
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55);
+}
+.kh-wk-day-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.kh-wk-day-pill.is-done .kh-wk-day-dot {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.8);
+}
+.kh-wk-stats-panel .kh-wk-day-name {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.kh-wk-stats-panel .kh-wk-day-tag {
+  font-size: 0.62rem;
+  color: #94a3b8;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kh-wk-kpi-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.kh-wk-kpi-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.kh-wk-kpi-lbl {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #94a3b8;
+}
+.kh-wk-kpi-num {
+  font-size: 1.28rem;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.kh-wk-kpi-sub {
+  font-size: 0.66rem;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Assinatura cromática nos cards de fichas */
+.kh-wk-plan-card {
+  border-color: color-mix(in srgb, var(--wk-accent, #a855f7) 20%, rgba(255, 255, 255, 0.08));
+}
+.kh-wk-plan-card:hover {
+  border-color: color-mix(in srgb, var(--wk-accent, #a855f7) 60%, transparent);
+}
+.kh-wk-plan-card .kh-wk-plan-badge {
+  color: var(--wk-accent, #c084fc);
+  background: color-mix(in srgb, var(--wk-accent, #a855f7) 14%, transparent);
+  border-color: color-mix(in srgb, var(--wk-accent, #a855f7) 35%, transparent);
+}
+
+/* HUD Modo Treino Ativo */
+.kh-wk-hud {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(15, 18, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.kh-wk-hud-main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.kh-wk-hud-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+.kh-wk-hud-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #94a3b8;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.kh-wk-hud-stats strong {
+  color: #f8fafc;
+}
+.kh-wk-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.kh-wk-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #06b6d4, #10b981);
+  transition: width 0.28s ease;
+}
+.kh-wk-rest-badge.counting {
+  background: rgba(6, 182, 212, 0.18);
+  color: #67e8f9;
+  border-color: rgba(6, 182, 212, 0.55);
+}
+.kh-wk-active-ex.all-done {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.04);
+}

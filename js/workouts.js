@@ -556,6 +556,21 @@ const Workouts = {
     const monthCount = sessions.filter(s => String(s.date || '').startsWith(monthPrefix)).length;
     const totalVolumeKg = sessions.reduce((sum, s) => sum + (Number(s.volume) || 0), 0);
 
+    // Dias treinados na semana atual (Dom..Sáb)
+    const startOfWeek = new Date(now);
+    startOfWeek.setHours(0, 0, 0, 0);
+    startOfWeek.setDate(now.getDate() - now.getDay());
+    const trainedDowsThisWeek = new Set();
+    let weekSessionsCount = 0;
+    sessions.forEach(s => {
+      if (!s.date) return;
+      const d = new Date(`${s.date}T12:00:00`);
+      if (!isNaN(d.getTime()) && d >= startOfWeek) {
+        trainedDowsThisWeek.add(d.getDay());
+        weekSessionsCount++;
+      }
+    });
+
     if (!this._selectedPrExercise && prList.length > 0) {
       this._selectedPrExercise = prList[0].name;
     }
@@ -563,77 +578,110 @@ const Workouts = {
     const plansForDay = (dow) => plans.filter(p => Array.isArray(p.days) && p.days.includes(dow));
     const selectedDayObj = this.WEEK_DAYS.find(d => d.id === this._selectedDay) || this.WEEK_DAYS[0];
     const selectedPlans = plansForDay(this._selectedDay);
+    const primaryPlan = selectedPlans[0] || null;
+    const estMinutes = (p) => {
+      const exs = p?.exercises || [];
+      const totalSets = exs.reduce((a, e) => a + (parseInt(e.sets, 10) || 3), 0);
+      return Math.max(20, Math.round(totalSets * 2.6));
+    };
+    const splitAccent = (split = '') => {
+      const s = String(split).toUpperCase();
+      if (s.includes('A')) return '#06b6d4';
+      if (s.includes('B')) return '#a855f7';
+      if (s.includes('C')) return '#10b981';
+      if (s.includes('D')) return '#f59e0b';
+      return '#6366f1';
+    };
 
     return `
-      <!-- Telemetria alinhada -->
-      <div class="kh-telemetry-bar stagger">
-        <div class="kh-telemetry-cell">
-          <div class="kh-telemetry-label"><span>Treinos no Mês</span>${Utils.icon('dumbbell')}</div>
-          <div class="kh-telemetry-val">${monthCount}</div>
-          <div class="kh-telemetry-sub">Sessões neste mês</div>
-        </div>
-        <div class="kh-telemetry-cell">
-          <div class="kh-telemetry-label"><span>Total de Treinos</span>${Utils.icon('flame')}</div>
-          <div class="kh-telemetry-val" style="color:#c084fc;">${sessions.length}</div>
-          <div class="kh-telemetry-sub">Histórico acumulado</div>
-        </div>
-        <div class="kh-telemetry-cell">
-          <div class="kh-telemetry-label"><span>Volume Levantado</span>${Utils.icon('trendUp')}</div>
-          <div class="kh-telemetry-val" style="color:#34d399;">${(totalVolumeKg / 1000).toFixed(1)} t</div>
-          <div class="kh-telemetry-sub">${totalVolumeKg.toLocaleString('pt-BR')} kg totais</div>
-        </div>
-        <div class="kh-telemetry-cell">
-          <div class="kh-telemetry-label"><span>Recordes (PRs)</span>${Utils.icon('trophy')}</div>
-          <div class="kh-telemetry-val" style="color:#fbbf24;">${prList.length}</div>
-          <div class="kh-telemetry-sub">Exercícios rastreados</div>
-        </div>
-      </div>
-
-      <!-- Agenda Semanal (Dias da Semana + Treino do Dia) -->
-      <div class="card card-degrade-escuro kh-wk-week-card" style="margin-bottom: var(--space-5);">
-        <div class="kh-wk-week-head">
-          <div>
-            <div class="kh-medals-kicker">AGENDA DA SEMANA</div>
-            <h3 class="card-title" style="margin-top:2px;">Divisão por Dias & Treino de ${selectedDayObj.id === todayDow ? 'Hoje' : selectedDayObj.full}</h3>
+      <!-- HERO MISSÃO DO DIA + CONSISTÊNCIA SEMANAL -->
+      <div class="kh-wk-hero-grid stagger">
+        <div class="kh-wk-mission-card ${primaryPlan ? 'has-plan' : 'is-rest'}">
+          <div class="kh-wk-mission-top">
+            <span class="kh-wk-day-badge">${selectedDayObj.id === todayDow ? 'HOJE · ' : ''}${selectedDayObj.full.toUpperCase()}</span>
+            ${primaryPlan ? `<span class="kh-wk-meta-pill">${(primaryPlan.exercises || []).length} exercícios · ~${estMinutes(primaryPlan)} min</span>` : `<span class="kh-wk-meta-pill">Recuperação Ativa</span>`}
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-secondary" onclick="Workouts.openExerciseModelsModal()">Modelos de Exercícios</button>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="Workouts.startFreeWorkout()">Treino Livre</button>
-          </div>
-        </div>
 
-        <div class="kh-wk-days-strip">
-          ${this.WEEK_DAYS.map(d => {
-            const isToday = d.id === todayDow;
-            const isSel = d.id === this._selectedDay;
-            const dayPlans = plansForDay(d.id);
-            return `
-              <button type="button" class="kh-wk-day-pill ${isSel ? 'active' : ''} ${isToday ? 'is-today' : ''}" onclick="Workouts.selectDay(${d.id})">
-                <span class="kh-wk-day-name">${d.short}${isToday ? ' · Hoje' : ''}</span>
-                <span class="kh-wk-day-tag">${dayPlans.length > 0 ? this._esc(dayPlans[0].split || dayPlans[0].name) : 'Descanso'}</span>
-              </button>
-            `;
-          }).join('')}
-        </div>
-
-        ${selectedPlans.length > 0 ? `
-          <div class="kh-wk-today-hero">
-            ${selectedPlans.map(p => `
-              <div class="kh-wk-today-box">
-                <div>
-                  <span class="kh-wk-plan-badge">${this._esc(p.split || 'FICHA DO DIA')}</span>
-                  <h4 style="margin:4px 0 2px;font-size:1.05rem;color:#fff;">${this._esc(p.name)}</h4>
-                  <p style="font-size:0.78rem;color:var(--text-muted);margin:0;">${(p.exercises || []).length} exercícios · ${(p.exercises || []).slice(0, 3).map(e => this._esc(e.name)).join(', ')}${(p.exercises || []).length > 3 ? '...' : ''}</p>
-                </div>
-                <button type="button" class="btn btn-primary" onclick="Workouts.startPlan('${p.id}')">Iniciar ${this._esc(p.split || 'Treino')}</button>
+          ${primaryPlan ? `
+            <div class="kh-wk-mission-body">
+              <div class="kh-wk-split-tag" style="--wk-accent:${splitAccent(primaryPlan.split)};">${this._esc(primaryPlan.split || 'TREINO')}</div>
+              <h2 class="kh-wk-mission-title">${this._esc(primaryPlan.name)}</h2>
+              <div class="kh-wk-mission-chips">
+                ${(primaryPlan.exercises || []).slice(0, 5).map(e => `
+                  <span class="kh-wk-ex-tag">${this._esc(e.name)} <b>${e.sets}×${this._esc(e.reps)}</b></span>
+                `).join('')}
+                ${(primaryPlan.exercises || []).length > 5 ? `<span class="kh-wk-ex-tag">+${primaryPlan.exercises.length - 5} mais</span>` : ''}
               </div>
-            `).join('')}
+            </div>
+            <div class="kh-wk-mission-actions">
+              <button type="button" class="btn btn-primary kh-wk-start-hero-btn" onclick="Workouts.startPlan('${primaryPlan.id}')">
+                ${Utils.icons.play || Utils.icons.dumbbell} Iniciar ${this._esc(primaryPlan.split || 'Treino')} Agora
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="Workouts.startFreeWorkout()">Treino Livre</button>
+              <button type="button" class="btn btn-secondary" onclick="Workouts.setSubTab('coach')">${Utils.icon('haven')} Ajustar com Haven</button>
+            </div>
+          ` : `
+            <div class="kh-wk-mission-body">
+              <h2 class="kh-wk-mission-title">${plans.length ? `Descanso programado em ${selectedDayObj.full}` : 'Monte seu primeiro protocolo de treino'}</h2>
+              <p class="kh-wk-mission-desc">${plans.length ? 'Use o dia para recuperar músculos, fazer uma corrida leve ou puxar um treino livre.' : 'Gere sua divisão completa com o Haven Sports Coach por voz ou escolha um modelo A/B/C pronto.'}</p>
+            </div>
+            <div class="kh-wk-mission-actions">
+              ${plans.length ? `
+                <button type="button" class="btn btn-primary kh-wk-start-hero-btn" onclick="Workouts.startFreeWorkout()">${Utils.icons.dumbbell} Iniciar Treino Livre</button>
+                <button type="button" class="btn btn-secondary" onclick="Workouts.setSubTab('coach')">${Utils.icon('haven')} Pedir Treino ao Haven</button>
+              ` : `
+                <button type="button" class="btn btn-primary kh-wk-start-hero-btn" onclick="Workouts.setSubTab('coach')">${Utils.icon('haven')} Montar com Haven IA</button>
+                <button type="button" class="btn btn-secondary" onclick="Workouts.seedStarterPlans()">Carregar Modelo A/B/C</button>
+                <button type="button" class="btn btn-secondary" onclick="Workouts.openPlanModal()">+ Criar Manual</button>
+              `}
+            </div>
+          `}
+        </div>
+
+        <!-- PAINEL DE CONSISTÊNCIA & PERFORMANCE -->
+        <div class="kh-wk-stats-panel">
+          <div class="kh-wk-stats-head">
+            <div>
+              <h3 class="card-title">Performance & Ritmo</h3>
+              <p style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">${weekSessionsCount} treino(s) concluído(s) esta semana</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="Workouts.openExerciseModelsModal()">Catálogo</button>
           </div>
-        ` : `
-          <div class="kh-wk-rest-banner">
-            <span>Sem ficha agendada para <strong>${selectedDayObj.full}</strong> — edite uma ficha e marque o dia da semana, ou faça um treino livre.</span>
+
+          <div class="kh-wk-days-strip">
+            ${this.WEEK_DAYS.map(d => {
+              const isToday = d.id === todayDow;
+              const isSel = d.id === this._selectedDay;
+              const isDone = trainedDowsThisWeek.has(d.id);
+              const dayPlans = plansForDay(d.id);
+              return `
+                <button type="button" class="kh-wk-day-pill ${isSel ? 'active' : ''} ${isToday ? 'is-today' : ''} ${isDone ? 'is-done' : ''}" onclick="Workouts.selectDay(${d.id})">
+                  <span class="kh-wk-day-dot"></span>
+                  <span class="kh-wk-day-name">${d.short}</span>
+                  <span class="kh-wk-day-tag">${dayPlans.length > 0 ? this._esc(dayPlans[0].split || 'Treino') : 'Off'}</span>
+                </button>
+              `;
+            }).join('')}
           </div>
-        `}
+
+          <div class="kh-wk-kpi-trio">
+            <div class="kh-wk-kpi-box">
+              <span class="kh-wk-kpi-lbl">Neste Mês</span>
+              <strong class="kh-wk-kpi-num">${monthCount}</strong>
+              <span class="kh-wk-kpi-sub">${sessions.length} no total</span>
+            </div>
+            <div class="kh-wk-kpi-box">
+              <span class="kh-wk-kpi-lbl">Volume</span>
+              <strong class="kh-wk-kpi-num" style="color:#34d399;">${(totalVolumeKg / 1000).toFixed(1)}t</strong>
+              <span class="kh-wk-kpi-sub">${totalVolumeKg.toLocaleString('pt-BR')} kg</span>
+            </div>
+            <div class="kh-wk-kpi-box">
+              <span class="kh-wk-kpi-lbl">Recordes</span>
+              <strong class="kh-wk-kpi-num" style="color:#fbbf24;">${prList.length}</strong>
+              <span class="kh-wk-kpi-sub">PRs batidos</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="grid-2-1" style="margin-bottom: var(--space-6);">
@@ -642,7 +690,7 @@ const Workouts = {
           <div class="card-header">
             <div>
               <h3 class="card-title">Suas Fichas de Treino</h3>
-              <p style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Clique em iniciar para marcar séries, carga e descanso</p>
+              <p style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Divisões ativas com séries, cargas e descanso automático</p>
             </div>
             <button type="button" class="btn btn-sm btn-primary" onclick="Workouts.openPlanModal()">+ Ficha</button>
           </div>
@@ -650,8 +698,10 @@ const Workouts = {
             <div class="kh-wk-plans-grid">
               ${plans.map(p => {
                 const dayLabels = (p.days || []).map(id => this.WEEK_DAYS.find(d => d.id === id)?.short).filter(Boolean);
+                const accent = splitAccent(p.split);
+                const totalSets = (p.exercises || []).reduce((a, e) => a + (parseInt(e.sets, 10) || 3), 0);
                 return `
-                  <div class="kh-wk-plan-card">
+                  <div class="kh-wk-plan-card" style="--wk-accent:${accent};">
                     <div class="kh-wk-plan-top">
                       <div>
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
@@ -659,6 +709,7 @@ const Workouts = {
                           ${dayLabels.length ? `<span class="kh-wk-days-chip">${dayLabels.join(' · ')}</span>` : ''}
                         </div>
                         <h4 class="kh-wk-plan-name">${this._esc(p.name)}</h4>
+                        <div style="font-size:0.72rem;color:#94a3b8;margin-top:2px;">${(p.exercises || []).length} exercícios · ${totalSets} séries · ~${estMinutes(p)} min</div>
                       </div>
                       <div class="kh-bank-actions">
                         <button type="button" class="kh-bank-btn" onclick="Workouts.openPlanModal('${p.id}')" title="Editar">${Utils.icons.edit}</button>
@@ -674,7 +725,7 @@ const Workouts = {
                       `).join('')}
                       ${(p.exercises || []).length > 4 ? `<div class="kh-wk-more">+${p.exercises.length - 4} exercício(s)</div>` : ''}
                     </div>
-                    <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:auto;" onclick="Workouts.startPlan('${p.id}')">
+                    <button type="button" class="btn btn-primary kh-wk-card-go" style="width:100%;justify-content:center;margin-top:auto;" onclick="Workouts.startPlan('${p.id}')">
                       Iniciar Treino
                     </button>
                   </div>
@@ -687,7 +738,7 @@ const Workouts = {
               <div style="font-weight:700;color:var(--text-primary);font-size:0.95rem;">Nenhuma ficha criada ainda</div>
               <div style="font-size:0.8rem;color:var(--text-muted);max-width:360px;">Monte sua divisão por dias da semana usando o catálogo de exercícios ou carregue o modelo A/B/C pronto.</div>
               <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
-                <button type="button" class="btn kh-coach-cta-btn btn-sm" onclick="Workouts.openHavenCoachModal()">${Utils.icon('haven')} Montar com Haven IA</button>
+                <button type="button" class="btn kh-coach-cta-btn btn-sm" onclick="Workouts.setSubTab('coach')">${Utils.icon('haven')} Montar com Haven IA</button>
                 <button type="button" class="btn btn-primary btn-sm" onclick="Workouts.openPlanModal()">+ Criar Manual</button>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="Workouts.seedStarterPlans()">Modelo A/B/C</button>
               </div>
@@ -838,31 +889,51 @@ const Workouts = {
     const elapsedSec = Math.floor((Date.now() - s.startedAt) / 1000);
     const doneSets = s.exercises.reduce((acc, ex) => acc + ex.sets.filter(st => st.done).length, 0);
     const totalSets = s.exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
+    const pct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
+    const liveVol = s.exercises.reduce((acc, ex) => acc + ex.sets.reduce((a, st) => a + (st.done ? (Number(st.weight) || 0) * (Number(st.reps) || 0) : 0), 0), 0);
+    const prs = Store.workouts.getPRs();
 
     return `
       <div class="card card-degrade-escuro kh-wk-active-shell">
-        <div class="kh-wk-active-bar">
-          <div>
-            <div class="kh-medals-kicker">TREINO EM ANDAMENTO</div>
-            <h2 class="card-title" style="font-size:1.2rem;">${this._esc(s.name)}</h2>
-            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
-              Tempo: <strong id="wk-elapsed-clock" style="color:#fff;">${this._fmtDuration(elapsedSec)}</strong> · ${doneSets}/${totalSets} séries concluídas
+        <div class="kh-wk-hud">
+          <div class="kh-wk-hud-main">
+            <div>
+              <h2 class="kh-wk-hud-title">${this._esc(s.name)}</h2>
+              <div class="kh-wk-hud-stats">
+                <span>Tempo: <strong id="wk-elapsed-clock">${this._fmtDuration(elapsedSec)}</strong></span>
+                <span>·</span>
+                <span>Séries: <strong>${doneSets}/${totalSets} (${pct}%)</strong></span>
+                <span>·</span>
+                <span>Volume: <strong style="color:#34d399;">${liveVol.toLocaleString('pt-BR')} kg</strong></span>
+              </div>
+            </div>
+            <div class="kh-wk-rest-controls">
+              <span id="wk-rest-badge" class="kh-wk-rest-badge ${this._restRemaining > 0 ? 'counting' : ''}">${this._restRemaining > 0 ? `Descanso: ${this._restRemaining}s` : 'Pronto'}</span>
+              <button type="button" class="kh-chip" onclick="Workouts.startRestTimer(60)">60s</button>
+              <button type="button" class="kh-chip" onclick="Workouts.startRestTimer(90)">90s</button>
+              <button type="button" class="kh-chip" onclick="Workouts.adjustRestTimer(15)">+15s</button>
+              ${this._restRemaining > 0 ? `<button type="button" class="kh-chip" onclick="Workouts.skipRestTimer()">Pular</button>` : ''}
             </div>
           </div>
-          <div class="kh-wk-rest-controls">
-            <span style="font-size:0.72rem;color:var(--text-muted);">Descanso:</span>
-            <span id="wk-rest-badge" class="kh-wk-rest-badge">${this._restRemaining > 0 ? `${this._restRemaining}s` : 'Pronto'}</span>
-            <button type="button" class="kh-chip" onclick="Workouts.startRestTimer(60)">60s</button>
-            <button type="button" class="kh-chip" onclick="Workouts.startRestTimer(90)">90s</button>
-            <button type="button" class="kh-chip" onclick="Workouts.startRestTimer(120)">2m</button>
+          <div class="kh-wk-progress-track">
+            <div class="kh-wk-progress-fill" style="width:${pct}%;"></div>
           </div>
         </div>
 
         <div class="kh-wk-active-list">
-          ${s.exercises.map((ex, exIdx) => `
-            <div class="kh-wk-active-ex">
+          ${s.exercises.map((ex, exIdx) => {
+            const prVal = prs?.[ex.name]?.weight;
+            const exDone = ex.sets.filter(st => st.done).length;
+            return `
+            <div class="kh-wk-active-ex ${exDone === ex.sets.length && ex.sets.length > 0 ? 'all-done' : ''}">
               <div class="kh-wk-active-ex-head">
-                <input type="text" class="form-input kh-wk-ex-title-inp" value="${this._esc(ex.name)}" placeholder="Nome do exercício" onchange="Workouts.updateActiveExName(${exIdx}, this.value)">
+                <div style="flex:1;min-width:160px;">
+                  <input type="text" class="form-input kh-wk-ex-title-inp" value="${this._esc(ex.name)}" placeholder="Nome do exercício" onchange="Workouts.updateActiveExName(${exIdx}, this.value)">
+                  <div style="font-size:0.72rem;color:#94a3b8;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;">
+                    <span>${exDone}/${ex.sets.length} séries</span>
+                    ${prVal ? `<span style="color:#fbbf24;font-weight:700;">PR: ${prVal} kg</span>` : ''}
+                  </div>
+                </div>
                 <button type="button" class="btn btn-sm btn-secondary" style="white-space:nowrap;" onclick="Workouts.startRestTimer(${ex.restSec || 60})">Pausa ${ex.restSec || 60}s</button>
                 <button type="button" class="btn btn-sm btn-secondary" style="white-space:nowrap;" onclick="Workouts.addActiveSet(${exIdx})">+ Série</button>
               </div>
@@ -880,7 +951,8 @@ const Workouts = {
                 `).join('')}
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
 
         <div class="kh-wk-active-footer">
@@ -938,10 +1010,13 @@ const Workouts = {
 
   startRestTimer(seconds) {
     clearInterval(this._restTimer);
-    this._restRemaining = seconds;
+    this._restRemaining = Math.max(0, parseInt(seconds, 10) || 60);
     const upd = () => {
       const b = document.getElementById('wk-rest-badge');
-      if (b) b.textContent = this._restRemaining > 0 ? `${this._restRemaining}s` : 'Pronto!';
+      if (b) {
+        b.textContent = this._restRemaining > 0 ? `Descanso: ${this._restRemaining}s` : 'Pronto!';
+        b.classList.toggle('counting', this._restRemaining > 0);
+      }
     };
     upd();
     this._restTimer = setInterval(() => {
@@ -963,6 +1038,29 @@ const Workouts = {
     }, 1000);
   },
 
+  adjustRestTimer(deltaSec) {
+    if (this._restRemaining <= 0 && deltaSec > 0) {
+      this.startRestTimer(deltaSec);
+      return;
+    }
+    this._restRemaining = Math.max(0, this._restRemaining + deltaSec);
+    if (this._restRemaining === 0) this.skipRestTimer();
+    else {
+      const b = document.getElementById('wk-rest-badge');
+      if (b) b.textContent = `Descanso: ${this._restRemaining}s`;
+    }
+  },
+
+  skipRestTimer() {
+    clearInterval(this._restTimer);
+    this._restRemaining = 0;
+    const b = document.getElementById('wk-rest-badge');
+    if (b) {
+      b.textContent = 'Pronto';
+      b.classList.remove('counting');
+    }
+  },
+
   updateActiveExName(exIdx, val) {
     if (this._activeSession?.exercises[exIdx]) this._activeSession.exercises[exIdx].name = val;
   },
@@ -971,9 +1069,13 @@ const Workouts = {
     if (st) st[field] = field === 'weight' ? (parseFloat(val) || 0) : (parseInt(val, 10) || 0);
   },
   toggleActiveSet(exIdx, stIdx) {
-    const st = this._activeSession?.exercises[exIdx]?.sets[stIdx];
+    const ex = this._activeSession?.exercises[exIdx];
+    const st = ex?.sets[stIdx];
     if (!st) return;
     st.done = !st.done;
+    if (st.done) {
+      this.startRestTimer(ex.restSec || 60);
+    }
     App.renderCurrentPage();
   },
   addActiveSet(exIdx) {
@@ -2454,6 +2556,7 @@ Regras:
     const plans = Store.workouts.getPlans();
     const sessions = Store.workouts.getSessions().slice(0, 5);
     const prs = Store.workouts.getPRs();
+    const prList = Object.values(prs || {}).sort((a, b) => (b.weight || 0) - (a.weight || 0));
     const runs = (typeof Store.runs !== 'undefined' && Store.runs.getAll) ? Store.runs.getAll().slice(0, 5) : [];
     const draftPlans = this._coachState.generated?.plans || [];
 
@@ -2478,8 +2581,8 @@ ${memories.length ? memories.map(m => `- ${m.fact}`).join('\n') : '- Nenhuma mem
 TREINOS E HISTÓRICO RECENTE:
 - Fichas salvas: ${plans.length ? plans.map(p => `${p.split}: ${p.name} (${(p.exercises || []).length} ex.)`).join(' | ') : 'nenhuma'}
 - Rascunho atual do Coach: ${draftPlans.length ? draftPlans.map(p => `${p.split}: ${p.name}`).join(' | ') : 'nenhum'}
-- Últimas sessões de academia: ${sessions.length ? sessions.map(s => `${s.date}: ${s.planName || 'Treino'} (${s.totalVolumeKg || 0} kg)`).join(' | ') : 'nenhuma'}
-- Recordes (PRs): ${prs.length ? prs.slice(0, 6).map(p => `${p.exercise}: ${p.weight}kg`).join(', ') : 'nenhum'}
+- Últimas sessões de academia: ${sessions.length ? sessions.map(s => `${s.date}: ${s.name || 'Treino'} (${s.volume || 0} kg)`).join(' | ') : 'nenhuma'}
+- Recordes (PRs): ${prList.length ? prList.slice(0, 6).map(p => `${p.name}: ${p.weight}kg`).join(', ') : 'nenhum'}
 - Últimas corridas: ${runs.length ? runs.map(r => `${r.date}: ${Number(r.distanceKm || 0).toFixed(1)}km`).join(' | ') : 'nenhuma'}
 
 REGRAS DE RESPOSTA E AÇÕES:
