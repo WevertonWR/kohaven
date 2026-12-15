@@ -503,28 +503,30 @@ const Workouts = {
   render() {
     const isGym = this.currentSubTab === 'gym';
     const isRun = this.currentSubTab === 'run';
+    const isCoach = this.currentSubTab === 'coach';
     const isMedals = this.currentSubTab === 'medals';
 
     return `
       <div class="page-header kh-medals-page-header" style="margin-bottom: var(--space-5);">
         <div>
           <h1 class="page-title">Treino & Performance</h1>
-          <p class="page-subtitle">Agenda semanal de academia, modelos de exercícios e corrida GPS estilo Strava</p>
+          <p class="page-subtitle">Agenda semanal de academia, personal Haven IA por voz e corrida GPS estilo Strava</p>
         </div>
         <div class="kh-medals-header-actions">
-          <div class="kh-seg-wrap" style="grid-template-columns:repeat(3, auto);padding:3px;">
+          <div class="kh-seg-wrap" style="grid-template-columns:repeat(4, auto);padding:3px;">
             <button type="button" class="kh-seg-btn ${isGym ? 'active' : ''}" onclick="Workouts.setSubTab('gym')">Academia</button>
             <button type="button" class="kh-seg-btn ${isRun ? 'active' : ''}" onclick="Workouts.setSubTab('run')">Corrida & Strava</button>
+            <button type="button" class="kh-seg-btn ${isCoach ? 'active' : ''}" onclick="Workouts.setSubTab('coach')">Haven Coach IA</button>
             <button type="button" class="kh-seg-btn ${isMedals ? 'active' : ''}" onclick="Workouts.setSubTab('medals')">Medalhas (12)</button>
           </div>
-          ${isGym ? `<button type="button" class="btn kh-coach-cta-btn" onclick="Workouts.openHavenCoachModal()">${Utils.icon('haven')} Montar com Haven IA</button>` : ''}
+          ${isGym ? `<button type="button" class="btn kh-coach-cta-btn" onclick="Workouts.setSubTab('coach')">${Utils.icon('haven')} Montar com Haven IA</button>` : ''}
           ${isGym ? `<button type="button" class="btn btn-secondary" onclick="Workouts.openExerciseModelsModal()">Modelos</button>` : ''}
           ${isGym ? `<button type="button" class="btn btn-primary" onclick="Workouts.openPlanModal()">+ Nova Ficha</button>` : ''}
           ${isRun ? `<button type="button" class="btn btn-primary" onclick="Workouts.openRunModal()">+ Registrar Corrida</button>` : ''}
         </div>
       </div>
 
-      ${isGym ? this._renderGym() : (isRun ? this._renderRun() : this._renderMedals())}
+      ${isGym ? this._renderGym() : (isRun ? this._renderRun() : (isCoach ? this._renderCoachPage() : this._renderMedals()))}
     `;
   },
 
@@ -1767,129 +1769,176 @@ const Workouts = {
   },
 
   openHavenCoachModal() {
-    document.getElementById('wk-haven-coach-modal')?.remove();
+    this.setSubTab('coach');
+  },
+
+  _renderCoachPage() {
     const prof = Store.workouts.getProfile();
-    this._coachState.goal = prof.goal || 'Ganhar Massa (Hipertrofia)';
-    this._coachState.focusMuscle = prof.focusMuscle || 'Corpo Todo';
-    this._coachState.daysPerWeek = parseInt(prof.daysPerWeek, 10) || 4;
+    this._coachState.goal = prof.goal || this._coachState.goal || 'Ganhar Massa (Hipertrofia)';
+    this._coachState.focusMuscle = prof.focusMuscle || this._coachState.focusMuscle || 'Corpo Todo';
+    this._coachState.daysPerWeek = parseInt(prof.daysPerWeek, 10) || this._coachState.daysPerWeek || 4;
+
+    const hM = (parseFloat(prof.heightCm) || 0) / 100;
+    const wKg = parseFloat(prof.weightKg) || 0;
+    const imc = (hM > 0.5 && wKg > 15) ? (wKg / (hM * hM)).toFixed(1) : '—';
 
     const goals = [
-      'Ganhar Massa (Hipertrofia)',
-      'Emagrecer / Definição',
-      'Foco em Músculo Específico',
-      'Força & Performance',
-      'Recomposição Corporal'
+      { id: 'Ganhar Massa (Hipertrofia)', tag: 'Hipertrofia', desc: 'Volume e sobrecarga progressiva', c: '#a855f7' },
+      { id: 'Emagrecer / Definição', tag: 'Definição', desc: 'Alto gasto calórico e densidade', c: '#34d399' },
+      { id: 'Foco em Músculo Específico', tag: 'Músculo Alvo', desc: 'Prioridade total no grupo escolhido', c: '#38bdf8' },
+      { id: 'Força & Performance', tag: 'Força Bruta', desc: 'Cargas máximas e pausas longas', c: '#fbbf24' },
+      { id: 'Recomposição Corporal', tag: 'Recomposição', desc: 'Ganho de massa + perda de gordura', c: '#f472b6' }
     ];
     const muscles = ['Corpo Todo', 'Peito', 'Costas', 'Pernas', 'Ombros', 'Braços', 'Abdômen'];
+    const quickPrompts = [
+      'Monta meu treino completo agora',
+      'Foca mais em peito e ombro',
+      'Quero treinos curtos de 45 min',
+      'Aumenta o descanso nos compostos'
+    ];
 
-    const modal = document.createElement('div');
-    modal.id = 'wk-haven-coach-modal';
-    modal.className = 'modal-overlay active';
-    modal.innerHTML = `
-      <div class="modal kh-coach-modal" style="max-width:860px;">
-        <div class="modal-header kh-studio-header">
-          <div>
-            <div class="kh-medals-kicker">HAVEN SPORTS LAB · IA VISION & VOZ</div>
-            <h3 class="modal-title" style="margin:2px 0 0;">Montar Treino com o Haven</h3>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <button type="button" id="wkc-voice-toggle" class="kh-chip ${this._coachState.voiceEnabled ? 'active' : ''}" onclick="Workouts._toggleCoachVoice()" title="Ativar/desativar resposta falada">
-              ${this._coachState.voiceEnabled ? 'Voz: ON' : 'Voz: OFF'}
-            </button>
-            <button class="modal-close" onclick="Workouts._closeHavenCoachModal()">${Utils.icons.x}</button>
-          </div>
-        </div>
-        <div class="modal-body kh-coach-body">
-          <div class="kh-coach-grid">
-            <!-- Coluna Esquerda: Foto + Biometria + Preferências -->
-            <div class="kh-coach-left">
-              <input type="file" id="wk-coach-photo-inp" accept="image/*" style="display:none;" onchange="Workouts._onCoachPhotoPick(this)">
-              <div class="kh-receipt-scanner kh-coach-photo-box" id="wk-coach-photo-box" onclick="document.getElementById('wk-coach-photo-inp')?.click()">
-                <div class="kh-rs-preview" id="wk-coach-photo-prev">
-                  ${this._coachState.photoDataUrl
-                    ? `<img src="${this._coachState.photoDataUrl}" alt="Foto corporal">`
-                    : `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`}
-                </div>
-                <div class="kh-rs-info">
-                  <div class="kh-rs-title">${this._coachState.photoDataUrl ? 'Foto corporal anexada' : 'Enviar Foto Corporal (IA Vision)'}</div>
-                  <div class="kh-rs-sub">O Haven analisa proporções, postura e pontos a evoluir</div>
-                </div>
-                <button type="button" class="kh-rs-btn" onclick="event.stopPropagation(); document.getElementById('wk-coach-photo-inp')?.click()">${this._coachState.photoDataUrl ? 'Trocar' : 'Foto'}</button>
+    return `
+      <div class="kh-coach-page-grid">
+        <!-- COLUNA ESQUERDA: Scanner Corporal + Objetivos + Biometria -->
+        <div class="kh-coach-studio-col">
+          <div class="card card-degrade-escuro kh-coach-card">
+            <div class="kh-coach-card-head">
+              <div>
+                <div class="kh-medals-kicker">VISÃO CORPORAL & BIOMETRIA</div>
+                <h3 class="card-title" style="margin-top:2px;">Seu Perfil Físico</h3>
               </div>
+              <div class="kh-coach-imc-pill">IMC <strong id="wkc-imc-val">${imc}</strong></div>
+            </div>
 
-              <div class="form-group" style="margin-top:12px;">
-                <label class="form-label">Objetivo Principal</label>
-                <div class="kh-chip-row" id="wk-coach-goal-chips">
-                  ${goals.map(g => `<button type="button" class="kh-chip ${this._coachState.goal === g ? 'active' : ''}" onclick="Workouts._setCoachChip('goal', '${this._esc(g)}', this)">${this._esc(g)}</button>`).join('')}
-                </div>
+            <!-- Scanner Corporal com cantos de mira -->
+            <input type="file" id="wk-coach-photo-inp" accept="image/*" style="display:none;" onchange="Workouts._onCoachPhotoPick(this)">
+            <div class="kh-coach-scanner-box" id="wk-coach-photo-box" onclick="document.getElementById('wk-coach-photo-inp')?.click()">
+              <div class="kh-coach-reticle tl"></div><div class="kh-coach-reticle tr"></div>
+              <div class="kh-coach-reticle bl"></div><div class="kh-coach-reticle br"></div>
+              <div class="kh-coach-scanner-prev" id="wk-coach-photo-prev">
+                ${this._coachState.photoDataUrl
+                  ? `<img src="${this._coachState.photoDataUrl}" alt="Foto corporal">`
+                  : `<div class="kh-coach-scanner-empty">
+                      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                      <span>Toque para enviar foto corporal (opcional)</span>
+                      <small>O Haven analisa postura, simetria e pontos fortes</small>
+                    </div>`}
               </div>
+              ${this._coachState.photoDataUrl ? `<button type="button" class="kh-rs-clear kh-coach-photo-del" onclick="event.stopPropagation(); Workouts._clearCoachPhoto()" title="Remover foto">${Utils.icons.x}</button>` : ''}
+            </div>
 
+            <!-- Cards de Objetivo -->
+            <div class="form-group" style="margin-top:14px;">
+              <label class="form-label">Objetivo do Treino</label>
+              <div class="kh-coach-goal-grid" id="wk-coach-goal-chips">
+                ${goals.map(g => `
+                  <button type="button" class="kh-coach-goal-card ${this._coachState.goal === g.id ? 'active' : ''}" style="--gc:${g.c};" onclick="Workouts._setCoachChip('goal', '${this._esc(g.id)}', this)">
+                    <strong>${g.tag}</strong>
+                    <span>${g.desc}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Músculo / Ênfase</label>
+              <div class="kh-chip-row" id="wk-coach-muscle-chips">
+                ${muscles.map(m => `<button type="button" class="kh-chip ${this._coachState.focusMuscle === m ? 'active' : ''}" onclick="Workouts._setCoachChip('focusMuscle', '${this._esc(m)}', this)">${this._esc(m)}</button>`).join('')}
+              </div>
+            </div>
+
+            <div class="kh-coach-bio-grid">
               <div class="form-group">
-                <label class="form-label">Músculo / Ênfase</label>
-                <div class="kh-chip-row" id="wk-coach-muscle-chips">
-                  ${muscles.map(m => `<button type="button" class="kh-chip ${this._coachState.focusMuscle === m ? 'active' : ''}" onclick="Workouts._setCoachChip('focusMuscle', '${this._esc(m)}', this)">${this._esc(m)}</button>`).join('')}
-                </div>
+                <label class="form-label">Altura (cm)</label>
+                <input type="number" id="wkc-height" class="form-input" placeholder="178" value="${this._esc(prof.heightCm || '')}" oninput="Workouts._updateCoachImc()">
               </div>
-
-              <div class="kh-coach-bio-grid">
-                <div class="form-group">
-                  <label class="form-label">Altura (cm)</label>
-                  <input type="number" id="wkc-height" class="form-input" placeholder="Ex: 178" value="${this._esc(prof.heightCm || '')}">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Peso (kg)</label>
-                  <input type="number" id="wkc-weight" class="form-input" step="0.1" placeholder="Ex: 78.5" value="${this._esc(prof.weightKg || '')}">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Calorias / Gasto (kcal)</label>
-                  <input type="number" id="wkc-kcal" class="form-input" placeholder="Ex: 2400" value="${this._esc(prof.caloriesTarget || '')}">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Testosterona (opcional)</label>
-                  <input type="text" id="wkc-testo" class="form-input" placeholder="Ex: 600 ng/dL" value="${this._esc(prof.testosterone || '')}">
-                </div>
+              <div class="form-group">
+                <label class="form-label">Peso (kg)</label>
+                <input type="number" id="wkc-weight" class="form-input" step="0.1" placeholder="78.5" value="${this._esc(prof.weightKg || '')}" oninput="Workouts._updateCoachImc()">
               </div>
-
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label">Dias na Semana</label>
-                  <select id="wkc-days" class="form-select">
-                    ${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${Number(this._coachState.daysPerWeek) === n ? 'selected' : ''}>${n}x na semana</option>`).join('')}
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Preferências / Lesões</label>
-                  <input type="text" id="wkc-notes" class="form-input" placeholder="Ex: foco em halteres, sem agachamento..." value="${this._esc(prof.notes || '')}">
-                </div>
+              <div class="form-group">
+                <label class="form-label">Calorias / Gasto (kcal)</label>
+                <input type="number" id="wkc-kcal" class="form-input" placeholder="2400" value="${this._esc(prof.caloriesTarget || '')}">
               </div>
-
-              <button type="button" id="wkc-generate-btn" class="btn btn-primary" style="width:100%;justify-content:center;" onclick="Workouts._generateCoachPlan()">
-                ${Utils.icon('haven')} Analisar & Montar Treino com Haven
-              </button>
-            </div>
-
-            <!-- Coluna Direita: Análise do Haven + Preview das Fichas + Conversa -->
-            <div class="kh-coach-right">
-              <div id="wk-coach-result-area" class="kh-coach-result-area">
-                ${this._renderCoachResultHtml()}
-              </div>
-              <div class="kh-coach-chat-bar">
-                <button type="button" id="wkc-mic-btn" class="kh-coach-mic-btn ${this._coachState.isRecording ? 'is-recording' : ''}" onclick="Workouts._toggleCoachMic()" title="Falar com o Haven">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-                </button>
-                <input type="text" id="wkc-chat-input" class="form-input" placeholder="Fale ou digite (ex: troca supino por halteres)..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._sendCoachChat();}">
-                <button type="button" class="btn btn-primary btn-sm" onclick="Workouts._sendCoachChat()">Enviar</button>
+              <div class="form-group">
+                <label class="form-label">Testosterona (opcional)</label>
+                <input type="text" id="wkc-testo" class="form-input" placeholder="Ex: 600 ng/dL" value="${this._esc(prof.testosterone || '')}">
               </div>
             </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Dias na Semana</label>
+                <select id="wkc-days" class="form-select">
+                  ${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${Number(this._coachState.daysPerWeek) === n ? 'selected' : ''}>${n}x na semana</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Preferências / Lesões</label>
+                <input type="text" id="wkc-notes" class="form-input" placeholder="Ex: prefiro halteres..." value="${this._esc(prof.notes || '')}">
+              </div>
+            </div>
+
+            <button type="button" id="wkc-generate-btn" class="btn btn-primary kh-coach-gen-btn" onclick="Workouts._generateCoachPlan()">
+              ${Utils.icon('haven')} Analisar & Montar Treino Completo
+            </button>
           </div>
         </div>
-        <div class="modal-footer">
-          <button class="btn btn-secondary" onclick="Workouts._closeHavenCoachModal()">Fechar</button>
-          <button type="button" id="wkc-apply-btn" class="btn btn-primary" style="${this._coachState.generated ? '' : 'display:none;'}" onclick="Workouts._applyCoachPlan()">Aplicar Treino nas Minhas Fichas</button>
+
+        <!-- COLUNA DIREITA: Haven AI Live Voice & Arquiteto de Treinos -->
+        <div class="kh-coach-ai-col">
+          <div class="card card-degrade-azul kh-coach-live-card">
+            <div class="kh-coach-orb-head">
+              <div class="kh-coach-orb-wrap">
+                <div class="kh-coach-orb ${this._coachState.isLoading ? 'is-thinking' : ''} ${this._coachState.isRecording ? 'is-listening' : ''}" id="wkc-orb">
+                  ${Utils.icons.haven}
+                </div>
+                <div>
+                  <div style="font-weight:800;color:#fff;font-size:1rem;">Haven Personal Trainer</div>
+                  <div class="kh-coach-status-txt" id="wkc-status-txt">
+                    ${this._coachState.isRecording ? 'Ouvindo você...' : (this._coachState.isLoading ? 'Analisando e montando fichas...' : 'Pronto para conversar por voz ou texto')}
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button type="button" id="wkc-voice-toggle" class="kh-chip ${this._coachState.voiceEnabled ? 'active' : ''}" onclick="Workouts._toggleCoachVoice()">
+                  ${this._coachState.voiceEnabled ? 'Voz: ON' : 'Voz: OFF'}
+                </button>
+                <button type="button" id="wkc-apply-btn" class="btn btn-primary btn-sm" style="${this._coachState.generated?.plans?.length ? '' : 'display:none;'}" onclick="Workouts._applyCoachPlan()">Aplicar Treino</button>
+              </div>
+            </div>
+
+            <div class="kh-coach-quick-chips">
+              ${quickPrompts.map(q => `<button type="button" class="kh-chip" onclick="document.getElementById('wkc-chat-input').value='${this._esc(q)}'; Workouts._sendCoachChat();">${this._esc(q)}</button>`).join('')}
+            </div>
+
+            <div id="wk-coach-result-area" class="kh-coach-result-area is-page">
+              ${this._renderCoachResultHtml()}
+            </div>
+
+            <div class="kh-coach-chat-bar">
+              <button type="button" id="wkc-mic-btn" class="kh-coach-mic-btn ${this._coachState.isRecording ? 'is-recording' : ''}" onclick="Workouts._toggleCoachMic()" title="Falar com o Haven">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              </button>
+              <input type="text" id="wkc-chat-input" class="form-input" placeholder="Fale ou digite aqui (ex: monta meu treino ou troca supino por halter)..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._sendCoachChat();}">
+              <button type="button" class="btn btn-primary btn-sm" onclick="Workouts._sendCoachChat()">Enviar</button>
+            </div>
+          </div>
         </div>
       </div>
     `;
-    document.body.appendChild(modal);
+  },
+
+  _clearCoachPhoto() {
+    this._coachState.photoDataUrl = '';
+    App.renderCurrentPage();
+  },
+
+  _updateCoachImc() {
+    const h = (parseFloat(document.getElementById('wkc-height')?.value) || 0) / 100;
+    const w = parseFloat(document.getElementById('wkc-weight')?.value) || 0;
+    const el = document.getElementById('wkc-imc-val');
+    if (el) el.textContent = (h > 0.5 && w > 15) ? (w / (h * h)).toFixed(1) : '—';
   },
 
   _setCoachChip(field, val, btn) {
@@ -1944,11 +1993,19 @@ const Workouts = {
     }
     if (!st.generated) {
       return `
-        <div class="kh-coach-placeholder">
-          <div class="kh-squircle violet">${Utils.icons.haven}</div>
-          <h4 style="margin:6px 0 4px;color:#fff;font-size:0.98rem;">Seu Personal Trainer com IA</h4>
-          <p style="font-size:0.79rem;color:#94a3b8;max-width:34ch;margin:0 auto;">Envie uma foto (opcional), preencha seu peso, altura, objetivo e clique em <strong>Analisar & Montar Treino</strong> — ou converse comigo aqui embaixo!</p>
-        </div>
+        ${st.chat.length > 0 ? `
+          <div class="kh-coach-chat-log">
+            ${st.chat.slice(-8).map(m => `
+              <div class="kh-coach-msg ${m.role === 'user' ? 'is-user' : 'is-ai'}">${this._esc(m.text)}</div>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="kh-coach-placeholder">
+            <div class="kh-squircle violet">${Utils.icons.haven}</div>
+            <h4 style="margin:6px 0 4px;color:#fff;font-size:1.02rem;">Converse por Voz ou Monte seu Treino</h4>
+            <p style="font-size:0.8rem;color:#94a3b8;max-width:38ch;margin:0 auto;">Toque no microfone abaixo, escolha um atalho acima ou preencha sua biometria ao lado para gerar fichas sob medida.</p>
+          </div>
+        `}
       `;
     }
     const g = st.generated;
@@ -2047,14 +2104,24 @@ Regras:
   ]
 }`;
 
-    const parseJson = (raw) => {
-      try {
-        const cleaned = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```json|```/gi, '').trim();
-        const m = cleaned.match(/\{[\s\S]*\}/);
-        return m ? JSON.parse(m[0]) : null;
-      } catch (e) { return null; }
+    const parseFlexible = (raw) => {
+      const cleaned = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```json|```/gi, '').trim();
+      if (!cleaned) return null;
+      const m = cleaned.match(/\{[\s\S]*\}/);
+      if (m) {
+        try {
+          const obj = JSON.parse(m[0]);
+          if (obj && typeof obj === 'object') return obj;
+        } catch (e) {}
+      }
+      // Se a IA respondeu em texto conversacional limpo sem JSON, preserva como coachMessage!
+      return {
+        coachMessage: cleaned.slice(0, 600),
+        plans: this._coachState.generated?.plans || null
+      };
     };
 
+    const errors = [];
     const userContentOpenAI = photo
       ? [{ type: 'text', text: userInstruction }, { type: 'image_url', image_url: { url: photo } }]
       : userInstruction;
@@ -2071,17 +2138,19 @@ Regras:
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
             body: JSON.stringify({
               model: gm,
-              temperature: 0.4,
-              max_tokens: 2000,
+              temperature: 0.45,
+              max_tokens: 2200,
               messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
             })
           });
           if (res.ok) {
             const d = await res.json();
-            const parsed = parseJson(d?.choices?.[0]?.message?.content);
-            if (parsed && Array.isArray(parsed.plans)) return parsed;
+            const parsed = parseFlexible(d?.choices?.[0]?.message?.content);
+            if (parsed && (parsed.coachMessage || (Array.isArray(parsed.plans) && parsed.plans.length))) return parsed;
+          } else {
+            errors.push(`Groq HTTP ${res.status}`);
           }
-        } catch (e) {}
+        } catch (e) { errors.push('Groq rede'); }
       }
     }
 
@@ -2093,44 +2162,50 @@ Regras:
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.4, maxOutputTokens: 2400, responseMimeType: 'application/json' } })
+          body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.45, maxOutputTokens: 2400 } })
         });
         if (res.ok) {
           const d = await res.json();
           const txt = (d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n');
-          const parsed = parseJson(txt);
-          if (parsed && Array.isArray(parsed.plans)) return parsed;
+          const parsed = parseFlexible(txt);
+          if (parsed && (parsed.coachMessage || (Array.isArray(parsed.plans) && parsed.plans.length))) return parsed;
+        } else {
+          errors.push(`Gemini HTTP ${res.status}`);
         }
-      } catch (e) {}
+      } catch (e) { errors.push('Gemini rede'); }
     }
 
-    // 3) OpenRouter (Gemma 4 / Meta Muse)
+    // 3) OpenRouter (Meta Muse + Gemma 4 + Llama 3.3 :free)
     if (orKey.length > 10) {
       const orModels = photo
         ? ['google/gemma-4-31b-it:free', 'meta/muse-ember-1.1:free']
-        : ['meta/muse-ember-1.1:free', 'google/gemma-4-31b-it:free'];
+        : ['meta/muse-ember-1.1:free', 'google/gemma-4-31b-it:free', 'meta-llama/llama-3.3-70b-instruct:free'];
       for (const om of orModels) {
         try {
+          const body = {
+            model: om,
+            temperature: 0.45,
+            max_tokens: 2200,
+            messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
+          };
+          if (/muse/i.test(om)) body.reasoning = { effort: 'low' };
           const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${orKey}`, 'HTTP-Referer': location.origin || 'https://korhaven.app', 'X-Title': 'Korhaven Dashboard' },
-            body: JSON.stringify({
-              model: om,
-              temperature: 0.4,
-              max_tokens: 2200,
-              messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
-            })
+            body: JSON.stringify(body)
           });
           if (res.ok) {
             const d = await res.json();
-            const parsed = parseJson(d?.choices?.[0]?.message?.content);
-            if (parsed && Array.isArray(parsed.plans)) return parsed;
+            const parsed = parseFlexible(d?.choices?.[0]?.message?.content);
+            if (parsed && (parsed.coachMessage || (Array.isArray(parsed.plans) && parsed.plans.length))) return parsed;
+          } else {
+            errors.push(`OpenRouter HTTP ${res.status}`);
           }
-        } catch (e) {}
+        } catch (e) { errors.push('OpenRouter rede'); }
       }
     }
 
-    throw new Error('Não foi possível gerar o treino agora. Verifique sua chave de IA no Haven.');
+    throw new Error(`Haven não respondeu agora (${errors.join(' · ') || 'sem chave'}).`);
   },
 
   async _generateCoachPlan() {
@@ -2305,13 +2380,17 @@ Regras:
       if (res.understoodText && this._coachState.chat[msgIdx]) {
         this._coachState.chat[msgIdx].text = res.understoodText;
       }
-      this._coachState.generated = res;
+      if (Array.isArray(res.plans) && res.plans.length > 0) {
+        this._coachState.generated = res;
+      } else if (!this._coachState.generated && res.analysis) {
+        this._coachState.generated = res;
+      }
       if (res.coachMessage) {
         this._coachState.chat.push({ role: 'ai', text: res.coachMessage });
         this._speakCoach(res.coachMessage);
       }
       const applyBtn = document.getElementById('wkc-apply-btn');
-      if (applyBtn) applyBtn.style.display = 'inline-flex';
+      if (applyBtn) applyBtn.style.display = this._coachState.generated?.plans?.length ? 'inline-flex' : 'none';
     } catch (err) {
       this._coachState.chat.push({ role: 'ai', text: err?.message || 'Não consegui ajustar agora.' });
     } finally {
@@ -2334,7 +2413,7 @@ Regras:
     });
     document.getElementById('wk-haven-coach-modal')?.remove();
     Utils.toast(`${plans.length} ficha(s) do Haven aplicadas ao seu Treino!`, 'success');
-    App.renderCurrentPage();
+    this.setSubTab('gym');
   }
 };
 
