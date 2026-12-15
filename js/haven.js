@@ -4771,8 +4771,20 @@ const HavenAI = {
       .replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '')
       .replace(/<function=[a-zA-Z0-9_]+>[\s\S]*?<\/function>/gi, '')
       .replace(/<think>[\s\S]*?<\/think>/gi, '')
+      .replace(/<think>[\s\S]*$/gi, '')
       .trim();
     return { calls, cleaned };
+  },
+
+  _extractMessageText(msg) {
+    if (!msg) return '';
+    if (typeof msg.content === 'string') return msg.content;
+    if (Array.isArray(msg.content)) {
+      return msg.content
+        .map(p => (typeof p === 'string' ? p : (p?.text || p?.content || '')))
+        .join('\n');
+    }
+    return '';
   },
 
   _selectOpenAITools(userLower, includeMemories) {
@@ -4820,23 +4832,25 @@ const HavenAI = {
       { role: 'user', content: userText || 'Responda em português ao usuário.' }
     ];
 
-    const tools = meta.id === 'groq'
-      ? this._selectOpenAITools(userLower, includeMemories)
-      : (!includeMemories
-          ? this._toOpenAITools().filter(t => !['buscar_memorias', 'salvar_memoria'].includes(t.function.name))
-          : this._toOpenAITools());
+    const tools = this._selectOpenAITools(userLower, includeMemories);
     Store.haven.incrementAIUsage();
 
     const wantsDetail = /\b(detalh|explica melhor|aprofund|passo a passo|completo|tudo sobre|me explica tudo)\b/i.test(userLower || '');
-    const maxTok = wantsDetail ? 650 : 240;
+    // Modelos de raciocínio no OpenRouter (Meta Muse) consomem max_tokens no pensamento interno; dar folga evita resposta vazia
+    const maxTok = meta.id === 'openrouter'
+      ? (wantsDetail ? 2200 : 1200)
+      : (wantsDetail ? 900 : 420);
     const firstPayload = { messages, tools, tool_choice: 'auto', temperature: 0.7, max_tokens: maxTok };
     if (meta.id === 'groq') firstPayload.parallel_tool_calls = false;
+    if (meta.id === 'openrouter' && /muse/i.test(model)) {
+      firstPayload.reasoning = { effort: wantsDetail ? 'medium' : 'low' };
+    }
 
     let first;
     try {
       first = await this._callOpenAIAutoModel(firstPayload, apiKey, model, meta);
     } catch (err) {
-      if (err && err.status === 400 && /tool|function|schema|call/i.test(err.message || '')) {
+      if (err && err.status === 400 && /tool|function|schema|call|reasoning/i.test(err.message || '')) {
         first = await this._callOpenAIAutoModel({ messages, temperature: 0.7, max_tokens: maxTok }, apiKey, model, meta);
       } else {
         throw err;
@@ -4845,9 +4859,26 @@ const HavenAI = {
     let data = first.data;
     model = first.model;
 
+    // Se o modelo devolveu content vazio e sem tool_calls (comum em modelos free com tools), tenta uma vez sem tools
+    const firstMsgCheck = data?.choices?.[0]?.message || {};
+    const firstHasTools = Array.isArray(firstMsgCheck.tool_calls) && firstMsgCheck.tool_calls.length > 0;
+    const firstHasText = this._extractInlineToolCalls(this._extractMessageText(firstMsgCheck)).cleaned.length > 0;
+    if (!firstHasTools && !firstHasText) {
+      try {
+        const retryNoTools = await this._callOpenAIAutoModel(
+          { messages, temperature: 0.7, max_tokens: Math.max(maxTok, 1400) },
+          apiKey,
+          model,
+          meta
+        );
+        data = retryNoTools.data;
+        model = retryNoTools.model;
+      } catch (e) {}
+    }
+
     const assistantMsg = data?.choices?.[0]?.message || {};
     const toolCalls = Array.isArray(assistantMsg.tool_calls) ? assistantMsg.tool_calls : [];
-    const inlineParsed = toolCalls.length === 0 ? this._extractInlineToolCalls(assistantMsg.content) : { calls: [], cleaned: '' };
+    const inlineParsed = toolCalls.length === 0 ? this._extractInlineToolCalls(this._extractMessageText(assistantMsg)) : { calls: [], cleaned: '' };
     const actionBadges = [];
 
     if (toolCalls.length > 0) {
@@ -4901,7 +4932,7 @@ const HavenAI = {
       model = nextRes.model;
     }
 
-    const rawReply = String(data?.choices?.[0]?.message?.content || '');
+    const rawReply = this._extractMessageText(data?.choices?.[0]?.message);
     let parsedFinal = this._extractInlineToolCalls(rawReply);
 
     // Se a IA ainda emitiu outra chamada de ferramenta na 2ª rodada, executa mais uma vez
@@ -4916,13 +4947,19 @@ const HavenAI = {
         ...messages,
         { role: 'user', content: `Responda diretamente ao usuário em português natural usando estes resultados (PROIBIDO usar tags XML ou <tool_call>):\n${extraSummaries.join('\n')}` }
       ];
-      data = await this._callOpenAI({ messages: finalMsgs, temperature: 0.7 }, apiKey, model, meta);
-      parsedFinal = this._extractInlineToolCalls(String(data?.choices?.[0]?.message?.content || ''));
+      data = await this._callOpenAI({ messages: finalMsgs, temperature: 0.7, max_tokens: Math.max(maxTok, 1200) }, apiKey, model, meta);
+      parsedFinal = this._extractInlineToolCalls(this._extractMessageText(data?.choices?.[0]?.message));
     }
 
     let textReply = parsedFinal.cleaned;
     if (!textReply && actionBadges.length > 0) {
       textReply = 'Aqui estão as informações encontradas:';
+    }
+    // Se mesmo assim veio vazio, lança erro 502 para o failover automático da Dupla IA acionar o Groq/Gemini na hora!
+    if (!textReply && actionBadges.length === 0) {
+      const emptyErr = new Error('A IA retornou resposta vazia.');
+      emptyErr.status = 502;
+      throw emptyErr;
     }
     // Rede de segurança anti-alucinação: se a IA afirmou que criou hábito sem chamar ferramenta, cria de verdade
     if (actionBadges.length === 0 && /(criei|adicionei|marquei|registrei|agendei)\s+(o|um)?\s*h[áa]bito/i.test(textReply || '') && Store.habits) {
