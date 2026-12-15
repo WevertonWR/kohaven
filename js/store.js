@@ -1297,6 +1297,163 @@ const Store = {
   // ============================================
   // SETTINGS
   // ============================================
+  // ============================================
+  // TREINO (Academia + Corrida/Strava)
+  // ============================================
+  workouts: {
+    getPlans() {
+      return Store._get('workout_plans') || [];
+    },
+
+    savePlan(plan) {
+      const all = this.getPlans();
+      plan.exercises = (plan.exercises || []).map(ex => ({
+        id: ex.id || Store._generateId(),
+        name: String(ex.name || '').trim(),
+        sets: Math.max(1, parseInt(ex.sets, 10) || 3),
+        reps: String(ex.reps || '10').trim(),
+        weight: parseFloat(ex.weight) || 0
+      })).filter(ex => ex.name);
+      if (plan.id) {
+        const idx = all.findIndex(p => p.id === plan.id);
+        if (idx !== -1) all[idx] = { ...all[idx], ...plan, updatedAt: new Date().toISOString() };
+      } else {
+        plan.id = Store._generateId();
+        plan.createdAt = new Date().toISOString();
+        all.push(plan);
+      }
+      Store._set('workout_plans', all);
+      return plan;
+    },
+
+    deletePlan(id) {
+      Store._set('workout_plans', this.getPlans().filter(p => p.id !== id));
+    },
+
+    getSessions() {
+      return Store._get('workout_sessions') || [];
+    },
+
+    saveSession(session) {
+      const all = this.getSessions();
+      const exercises = (session.exercises || []).map(ex => ({
+        name: String(ex.name || '').trim(),
+        sets: (ex.sets || []).map(s => ({
+          reps: parseInt(s.reps, 10) || 0,
+          weight: parseFloat(s.weight) || 0,
+          done: s.done !== false
+        }))
+      })).filter(ex => ex.name);
+      const volume = exercises.reduce((sum, ex) => sum + ex.sets.filter(s => s.done).reduce((s2, st) => s2 + st.reps * st.weight, 0), 0);
+      const doc = {
+        ...session,
+        exercises,
+        volume: Math.round(volume),
+        durationMin: Math.max(0, parseInt(session.durationMin, 10) || 0)
+      };
+      if (doc.id) {
+        const idx = all.findIndex(s => s.id === doc.id);
+        if (idx !== -1) all[idx] = { ...all[idx], ...doc };
+      } else {
+        doc.id = Store._generateId();
+        doc.createdAt = new Date().toISOString();
+        all.push(doc);
+      }
+      Store._set('workout_sessions', all);
+      // Atualiza a carga de referência da ficha com a última carga usada
+      if (doc.planId) {
+        const plans = this.getPlans();
+        const p = plans.find(x => x.id === doc.planId);
+        if (p) {
+          exercises.forEach(ex => {
+            const ref = p.exercises.find(e => e.name.toLowerCase() === ex.name.toLowerCase());
+            const top = ex.sets.filter(s => s.done).reduce((m, s) => Math.max(m, s.weight), 0);
+            if (ref && top > 0) ref.weight = top;
+          });
+          Store._set('workout_plans', plans);
+        }
+      }
+      return doc;
+    },
+
+    deleteSession(id) {
+      Store._set('workout_sessions', this.getSessions().filter(s => s.id !== id));
+    },
+
+    // Recordes pessoais por exercício (maior carga com pelo menos 1 repetição)
+    getPRs() {
+      const prs = {};
+      this.getSessions().forEach(s => {
+        (s.exercises || []).forEach(ex => {
+          const key = ex.name.trim().toLowerCase();
+          (ex.sets || []).filter(st => st.done !== false && st.reps > 0).forEach(st => {
+            if (!prs[key] || st.weight > prs[key].weight) {
+              prs[key] = { name: ex.name, weight: st.weight, reps: st.reps, date: s.date };
+            }
+          });
+        });
+      });
+      return prs;
+    },
+
+    getExerciseHistory(name) {
+      const key = String(name || '').trim().toLowerCase();
+      return this.getSessions()
+        .filter(s => (s.exercises || []).some(ex => ex.name.trim().toLowerCase() === key))
+        .map(s => {
+          const ex = s.exercises.find(e => e.name.trim().toLowerCase() === key);
+          const top = (ex.sets || []).filter(st => st.done !== false).reduce((m, st) => Math.max(m, st.weight), 0);
+          return { date: s.date, weight: top };
+        })
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    }
+  },
+
+  runs: {
+    getAll() {
+      return Store._get('runs') || [];
+    },
+
+    save(run) {
+      const all = this.getAll();
+      const distanceKm = Math.max(0, parseFloat(run.distanceKm) || 0);
+      const durationSec = Math.max(0, parseInt(run.durationSec, 10) || 0);
+      const doc = {
+        ...run,
+        distanceKm: Math.round(distanceKm * 100) / 100,
+        durationSec,
+        paceSecPerKm: distanceKm > 0 ? Math.round(durationSec / distanceKm) : 0,
+        type: run.type || 'Run',
+        source: run.source || 'manual'
+      };
+      if (doc.stravaId) {
+        const dupIdx = all.findIndex(r => r.stravaId && String(r.stravaId) === String(doc.stravaId));
+        if (dupIdx !== -1) {
+          all[dupIdx] = { ...all[dupIdx], ...doc, id: all[dupIdx].id };
+          Store._set('runs', all);
+          return all[dupIdx];
+        }
+      }
+      if (doc.id) {
+        const idx = all.findIndex(r => r.id === doc.id);
+        if (idx !== -1) all[idx] = { ...all[idx], ...doc };
+      } else {
+        doc.id = Store._generateId();
+        doc.createdAt = new Date().toISOString();
+        all.push(doc);
+      }
+      Store._set('runs', all);
+      return doc;
+    },
+
+    delete(id) {
+      Store._set('runs', this.getAll().filter(r => r.id !== id));
+    }
+  },
+
+  // ============================================
+  // SETTINGS
+  // ============================================
   settings: {
     get() {
       return Store._get('settings') || {

@@ -10,6 +10,7 @@ const App = {
     achievements: { module: 'Achievements', icon: 'trophy',    label: 'Conquistas' },
     timer:        { module: 'Timer',        icon: 'timer',     label: 'Cronômetro' },
     habits:       { module: 'Habits',       icon: 'habits',    label: 'Hábitos' },
+    workouts:     { module: 'Workouts',     icon: 'dumbbell',  label: 'Treino' },
     finances:     { module: 'Finances',     icon: 'finances',  label: 'Finanças' },
     goals:        { module: 'Goals',        icon: 'goals',     label: 'Metas' },
     evolution:    { module: 'Evolution',    icon: 'evolution',  label: 'Evolução' },
@@ -249,7 +250,7 @@ const App = {
     const sidebarNav = document.getElementById('sidebar-nav');
     if (!sidebarNav) return;
 
-    const mainRoutes = ['dashboard', 'achievements', 'timer', 'habits'];
+    const mainRoutes = ['dashboard', 'achievements', 'timer', 'habits', 'workouts'];
     const moduleRoutes = ['finances', 'goals', 'evolution', 'media', 'quotes', 'notes', 'haven'];
 
     sidebarNav.innerHTML = `
@@ -280,7 +281,7 @@ const App = {
     const container = document.getElementById('mobile-categories-list');
     if (!container) return;
 
-    const allKeys = ['dashboard', 'achievements', 'timer', 'habits', 'finances', 'goals', 'evolution', 'media', 'quotes', 'notes', 'haven'];
+    const allKeys = ['dashboard', 'achievements', 'timer', 'habits', 'workouts', 'finances', 'goals', 'evolution', 'media', 'quotes', 'notes', 'haven'];
 
     container.innerHTML = allKeys.map(key => {
       const route = this.routes[key];
@@ -313,6 +314,7 @@ const App = {
       achievements: 'Conquistas & Níveis',
       timer: 'Pomodoro & Foco',
       habits: 'Hábitos & Rotina',
+      workouts: 'Academia, Corrida & Strava',
       finances: 'Controle Financeiro',
       goals: 'Metas & Objetivos',
       evolution: 'Gráficos & Progresso',
@@ -459,6 +461,7 @@ const App = {
       case 'Achievements': module = typeof Achievements !== 'undefined' ? Achievements : null; break;
       case 'Timer': module = typeof Timer !== 'undefined' ? Timer : null; break;
       case 'Habits': module = typeof Habits !== 'undefined' ? Habits : null; break;
+      case 'Workouts': module = typeof Workouts !== 'undefined' ? Workouts : null; break;
       case 'Finances': module = typeof Finances !== 'undefined' ? Finances : null; break;
       case 'Goals': module = typeof Goals !== 'undefined' ? Goals : null; break;
       case 'Evolution': module = typeof Evolution !== 'undefined' ? Evolution : null; break;

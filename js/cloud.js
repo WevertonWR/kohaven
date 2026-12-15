@@ -18,14 +18,16 @@ const Cloud = {
     'journal', 'books', 'settings', 'media', 'media_categories',
     'notes', 'notes_categories', 'haven_memories', 'haven_chat',
     'haven_chats', 'haven_active_chat_id', 'haven_voice_config',
-    'haven_ai_config', 'haven_permissions', 'spotify_cfg', 'spotify_token'
+    'haven_ai_config', 'haven_permissions', 'spotify_cfg', 'spotify_token',
+    'workout_plans', 'workout_sessions', 'runs', 'strava_cfg', 'strava_token', 'workout_awards_seen'
   ],
 
   MERGEABLE_ARRAY_KEYS: [
     'transactions', 'habits', 'goals', 'achievements', 'timer_sessions',
     'loans', 'loan_borrowers', 'bank_accounts', 'investments',
     'saving_goals', 'debts', 'journal', 'books', 'media', 'notes',
-    'quotes', 'haven_memories', 'haven_chats'
+    'quotes', 'haven_memories', 'haven_chats',
+    'workout_plans', 'workout_sessions', 'runs'
   ],
 
   DIRTY_AT_KEY: 'korhaven_cloud_dirty_at',
@@ -525,6 +527,11 @@ const Cloud = {
             } else if (localTok && localTok.access_token) {
               Store._set(key, localTok);
             }
+          } else if ((key === 'strava_cfg' || key === 'strava_token') && payload[key] && typeof payload[key] === 'object') {
+            const localObj = Store._get(key) || {};
+            const merged = { ...localObj, ...payload[key] };
+            Object.keys(localObj).forEach(k => { if (!merged[k] && localObj[k]) merged[k] = localObj[k]; });
+            Store._set(key, merged);
           } else if (key === 'spotify_cfg' && payload[key] && typeof payload[key] === 'object') {
             const localCfg = Store._get('spotify_cfg') || {};
             Store._set(key, {

@@ -508,6 +508,35 @@ export default {
         }
       }
 
+      // Proxy OAuth2 do Strava (troca code ou refresh_token sem CORS e sem expor fluxo no cliente)
+      if (request.method === 'POST' && (url.pathname === '/strava/token' || url.pathname === '/strava/refresh')) {
+        const rl = await checkRateLimit(request, 'strava', 30, 60);
+        if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit Strava excedido.' }, 429, request);
+        const body = await request.json().catch(() => null);
+        if (!body || !body.client_id || !body.client_secret) {
+          return jsonResponse({ ok: false, error: 'client_id e client_secret são obrigatórios.' }, 400, request);
+        }
+        const form = new URLSearchParams({
+          client_id: String(body.client_id).trim(),
+          client_secret: String(body.client_secret).trim(),
+          grant_type: url.pathname === '/strava/refresh' ? 'refresh_token' : 'authorization_code'
+        });
+        if (url.pathname === '/strava/refresh') {
+          if (!body.refresh_token) return jsonResponse({ ok: false, error: 'refresh_token obrigatório.' }, 400, request);
+          form.set('refresh_token', String(body.refresh_token).trim());
+        } else {
+          if (!body.code) return jsonResponse({ ok: false, error: 'code obrigatório.' }, 400, request);
+          form.set('code', String(body.code).trim());
+        }
+        const sResp = await fetch('https://www.strava.com/oauth/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: form
+        });
+        const sData = await sResp.json().catch(() => ({}));
+        return jsonResponse(sData, sResp.status, request);
+      }
+
       // Chave pública VAPID é pública por padrão do protocolo Web Push
       if (request.method === 'GET' && url.pathname === '/vapid-public-key') {
         const rl = await checkRateLimit(request, 'vapid', 30, 60);

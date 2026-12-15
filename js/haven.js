@@ -4805,6 +4805,9 @@ const HavenAI = {
     if (/(gast|despes|receit|financ|dinheir|pix|cofrinh|divid)/i.test(low)) {
       return pick(['registrar_transacao', 'gerenciar_cofrinho', 'gerenciar_divida', 'editar_ou_excluir_item']);
     }
+    if (/(treino|academia|supino|agachamento|musculacao|musculação|ficha|corrida|corri|km|strava|pace)/i.test(low)) {
+      return pick(['registrar_treino', 'registrar_corrida', 'sincronizar_strava', 'navegar_aba']);
+    }
     if (/(meta|objetiv|conquist|anotac|lembret|evoluc|cronometr|foco|midia|frase|aba|abrir)/i.test(low)) {
       return pick(['criar_meta', 'atualizar_meta', 'gerenciar_conquista', 'criar_anotacao_diaria', 'registrar_evolucao', 'controlar_cronometro', 'registrar_foco', 'salvar_midia', 'salvar_frase', 'navegar_aba']);
     }
@@ -5080,7 +5083,7 @@ const HavenAI = {
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
       `- consultar_clima: use para clima e previsão do tempo atual de qualquer cidade.`,
       `Ferramentas do dashboard Korhaven (use quando o usuário pedir ou o assunto for sobre o dashboard):`,
-      `- registrar_transacao, editar_ou_excluir_item, gerenciar_cofrinho, gerenciar_divida, concluir_habito, criar_habito, criar_meta, atualizar_meta, gerenciar_conquista, criar_anotacao_diaria, registrar_foco, controlar_cronometro, controlar_spotify, salvar_midia, salvar_frase, registrar_evolucao, navegar_aba, buscar_memorias, salvar_memoria.`,
+      `- registrar_transacao, editar_ou_excluir_item, gerenciar_cofrinho, gerenciar_divida, concluir_habito, criar_habito, registrar_treino, registrar_corrida, sincronizar_strava, criar_meta, atualizar_meta, gerenciar_conquista, criar_anotacao_diaria, registrar_foco, controlar_cronometro, controlar_spotify, salvar_midia, salvar_frase, registrar_evolucao, navegar_aba, buscar_memorias, salvar_memoria.`,
       `REGRA ANTI-ALUCINAÇÃO: NUNCA diga "Criei", "Marquei", "Registrei" ou "Salvei" se não tiver chamado e concluído a ferramenta correspondente antes.`,
       `REGRA DE MEMÓRIA AUTOMÁTICA (OBRIGATÓRIA): Toda conversa já é salva automaticamente no histórico e na memória do Haven. NUNCA pergunte ao usuário "gostaria que eu salvasse na memória?" ou "quer que eu salve isso?". Se quiser guardar um fato importante separado, chame salvar_memoria silenciosamente.`
     ];
@@ -5232,7 +5235,18 @@ const HavenAI = {
       lines.push(`ANOTAÇÕES ATIVAS: ${nList.join('; ')}`);
     }
 
-    // 11) Spotify
+    // 11) Treino & Corrida (Academia + Strava)
+    const wkPlans = Store.workouts ? Store.workouts.getPlans() : [];
+    const wkSessions = Store.workouts ? Store.workouts.getSessions() : [];
+    const wkRuns = Store.runs ? Store.runs.getAll() : [];
+    if (wkPlans.length > 0 || wkSessions.length > 0 || wkRuns.length > 0) {
+      const totalKm = wkRuns.reduce((s, r) => s + (Number(r.distanceKm) || 0), 0);
+      const prs = Store.workouts ? Object.values(Store.workouts.getPRs()).slice(0, 4).map(p => `${p.name}: ${p.weight}kg`) : [];
+      const lastRun = wkRuns.length ? [...wkRuns].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] : null;
+      lines.push(`TREINO & CORRIDA: Academia ${wkSessions.length} treinos (${wkPlans.length} fichas${prs.length ? ', PRs: ' + prs.join(', ') : ''}) | Corrida ${wkRuns.length} registros, ${totalKm.toFixed(1)} km totais${lastRun ? ` (última: ${lastRun.distanceKm}km em ${lastRun.date})` : ''}${typeof StravaBridge !== 'undefined' && StravaBridge.isConnected() ? ' | Strava conectado' : ''}.`);
+    }
+
+    // 12) Spotify
     if (typeof SpotifyBridge !== 'undefined' && SpotifyBridge.isConnected && SpotifyBridge.isConnected()) {
       lines.push(`SPOTIFY: Conectado (use controlar_spotify quando pedir música, playlist, pausar ou pular faixa).`);
     }
@@ -5313,6 +5327,7 @@ const HavenAI = {
     if (name === 'criar_anotacao_diaria' || name === 'registrar_evolucao') return 'notes_journal';
     if (name === 'controlar_cronometro' || name === 'registrar_foco') return 'timer';
     if (name === 'salvar_midia' || name === 'salvar_frase') return 'media_quotes';
+    if (name === 'registrar_treino' || name === 'registrar_corrida' || name === 'sincronizar_strava') return 'habits';
     if (name === 'navegar_aba') return 'navigation';
     if (name === 'salvar_memoria' || name === 'buscar_memorias') return 'memories';
     if (name === 'pesquisar_web' || name === 'buscar_noticias' || name === 'consultar_clima') return 'web_search';
@@ -5519,12 +5534,46 @@ const HavenAI = {
         }
       },
       {
+        name: 'registrar_treino',
+        description: 'Registra um treino de academia concluído na aba Treino do Korhaven.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            nome: { type: 'STRING', description: 'Nome do treino ou ficha (ex: Treino A - Peito, Costas e Bíceps, Perna)' },
+            duracao_min: { type: 'NUMBER', description: 'Duração aproximada em minutos (opcional, padrão 50)' },
+            exercicios: { type: 'STRING', description: 'Resumo opcional dos exercícios e cargas (ex: Supino 4x10 30kg)' }
+          },
+          required: ['nome']
+        }
+      },
+      {
+        name: 'registrar_corrida',
+        description: 'Registra uma corrida concluída na aba Treino (Corrida & Strava).',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            nome: { type: 'STRING', description: 'Nome ou percurso da corrida (ex: Corrida no parque)' },
+            distancia_km: { type: 'NUMBER', description: 'Distância em quilômetros (ex: 5.5)' },
+            duracao_min: { type: 'NUMBER', description: 'Duração em minutos (ex: 32)' }
+          },
+          required: ['distancia_km', 'duracao_min']
+        }
+      },
+      {
+        name: 'sincronizar_strava',
+        description: 'Sincroniza automaticamente as últimas corridas da conta Strava conectada.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {}
+        }
+      },
+      {
         name: 'navegar_aba',
         description: 'Abre uma aba/página específica do dashboard Korhaven.',
         parameters: {
           type: 'OBJECT',
           properties: {
-            aba: { type: 'STRING', description: 'Uma de: dashboard, achievements, timer, habits, finances, goals, journal, media, quotes, notes, haven' }
+            aba: { type: 'STRING', description: 'Uma de: dashboard, achievements, timer, habits, workouts, finances, goals, journal, media, quotes, notes, haven' }
           },
           required: ['aba']
         }
@@ -6103,8 +6152,49 @@ const HavenAI = {
       };
     }
 
+    if (name === 'registrar_treino' && Store.workouts) {
+      const nome = String(args.nome || 'Treino de Academia').trim();
+      const dur = Math.max(10, parseInt(args.duracao_min, 10) || 50);
+      const exList = args.exercicios
+        ? String(args.exercicios).split(',').map(x => ({ name: x.trim(), sets: [{ reps: 10, weight: 0, done: true }] })).filter(e => e.name)
+        : [];
+      const s = Store.workouts.saveSession({ name, date: Utils.today(), durationMin: dur, exercises: exList });
+      if (typeof WorkoutAwards !== 'undefined') WorkoutAwards.checkAndCelebrate('gym');
+      return {
+        result: { ok: true, id: s.id, name: s.name, durationMin: dur },
+        badgeHtml: `<div class="haven-ai-action-chip">🏋️ Treino registrado: <strong>${Haven._escapeHtml(s.name)}</strong> (${dur} min)</div>`
+      };
+    }
+
+    if (name === 'registrar_corrida' && Store.runs) {
+      const dist = Math.max(0.1, parseFloat(args.distancia_km) || 0);
+      const mins = Math.max(1, parseFloat(args.duracao_min) || 30);
+      const run = Store.runs.save({
+        name: String(args.nome || 'Corrida').trim(),
+        distanceKm: dist,
+        durationSec: Math.round(mins * 60),
+        date: Utils.today(),
+        source: 'manual'
+      });
+      if (typeof WorkoutAwards !== 'undefined') WorkoutAwards.checkAndCelebrate('run');
+      return {
+        result: { ok: true, id: run.id, distanceKm: run.distanceKm, durationMin: mins },
+        badgeHtml: `<div class="haven-ai-action-chip">🏃 Corrida registrada: <strong>${run.distanceKm} km</strong> em ${mins} min</div>`
+      };
+    }
+
+    if (name === 'sincronizar_strava' && typeof StravaBridge !== 'undefined') {
+      const syncRes = await StravaBridge.syncActivities({ silent: true });
+      return {
+        result: syncRes,
+        badgeHtml: syncRes.ok
+          ? `<div class="haven-ai-action-chip">🟠 Strava sincronizado (${syncRes.imported} corridas)</div>`
+          : `<div class="haven-ai-action-chip">⚠️ Conecte o Strava na aba Treino primeiro</div>`
+      };
+    }
+
     if (name === 'navegar_aba' && typeof App !== 'undefined' && App.navigateTo) {
-      const validPages = ['dashboard', 'achievements', 'timer', 'habits', 'finances', 'goals', 'journal', 'media', 'quotes', 'notes', 'haven'];
+      const validPages = ['dashboard', 'achievements', 'timer', 'habits', 'workouts', 'finances', 'goals', 'journal', 'media', 'quotes', 'notes', 'haven'];
       const aba = String(args.aba || '').toLowerCase().trim();
       if (!validPages.includes(aba)) {
         return { result: { ok: false, error: `Aba "${args.aba}" inválida.` }, badgeHtml: '' };

@@ -88,6 +88,13 @@ const Dashboard = {
     const featuredBooks = (readingBooks.length > 0 ? readingBooks : books).slice(0, 3);
     const mediaList = Store.media ? Store.media.getAll() : [];
 
+    // 8. Treino & Corrida (Academia + Strava)
+    const wkSessions = Store.workouts ? Store.workouts.getSessions() : [];
+    const wkRuns = Store.runs ? Store.runs.getAll() : [];
+    const wkTotalKm = wkRuns.reduce((s, r) => s + (Number(r.distanceKm) || 0), 0);
+    const wkLastRun = wkRuns.length ? [...wkRuns].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] : null;
+    const wkLastGym = wkSessions.length ? wkSessions[wkSessions.length - 1] : null;
+
     // 8. Transações Recentes
     const recentTx = [...allTx].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 4);
 
@@ -193,6 +200,20 @@ const Dashboard = {
             </div>
             <div class="kh-bento-radar-wrap">
               <canvas id="dashboard-radar-chart"></canvas>
+            </div>
+            <div class="kh-cmd-divider" style="margin-top:10px;">
+              <span>Treino (${wkSessions.length}) · Corrida (${wkTotalKm.toFixed(1)} km)</span>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('workouts')">Treino →</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+              <div class="kh-cmd-book-row ${wkLastGym ? 'st-done' : 'st-unread'}" onclick="App.navigate('workouts')">
+                <span class="kh-st-dot"></span>
+                <span class="kh-cmd-book-t">${wkLastGym ? wkLastGym.name : 'Academia livre'}</span>
+              </div>
+              <div class="kh-cmd-book-row ${wkLastRun ? 'st-reading' : 'st-unread'}" onclick="App.navigate('workouts'); setTimeout(() => Workouts.setSubTab('run'), 60)">
+                <span class="kh-st-dot"></span>
+                <span class="kh-cmd-book-t">${wkLastRun ? `${Number(wkLastRun.distanceKm).toFixed(1)} km` : 'Strava / Corrida'}</span>
+              </div>
             </div>
           </div>
         </section>
@@ -345,6 +366,20 @@ const Dashboard = {
                 </div>
               ` : '')}
             </div>
+            <div class="kh-cmd-divider" style="margin-top:10px;">
+              <span>Treino (${wkSessions.length}) · Corrida (${wkTotalKm.toFixed(1)} km)</span>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('workouts')">Treino →</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+              <div class="kh-cmd-book-row ${wkLastGym ? 'st-done' : 'st-unread'}" onclick="App.navigate('workouts')">
+                <span class="kh-st-dot"></span>
+                <span class="kh-cmd-book-t">${wkLastGym ? wkLastGym.name : 'Academia livre'}</span>
+              </div>
+              <div class="kh-cmd-book-row ${wkLastRun ? 'st-reading' : 'st-unread'}" onclick="App.navigate('workouts'); setTimeout(() => Workouts.setSubTab('run'), 60)">
+                <span class="kh-st-dot"></span>
+                <span class="kh-cmd-book-t">${wkLastRun ? `${Number(wkLastRun.distanceKm).toFixed(1)} km` : 'Strava / Corrida'}</span>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -466,6 +501,20 @@ const Dashboard = {
                 }).join('')}
               </div>
             ` : `<p style="font-size:0.78rem;color:var(--text-muted);margin-top:6px;">Nenhum livro cadastrado ainda.</p>`}
+            <div class="kh-cmd-divider" style="margin-top:10px;">
+              <span>Treino (${wkSessions.length}) · Corrida (${wkTotalKm.toFixed(1)} km)</span>
+              <button type="button" class="kh-bento-link" onclick="App.navigate('workouts')">Treino →</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+              <div class="kh-cmd-book-row ${wkLastGym ? 'st-done' : 'st-unread'}" onclick="App.navigate('workouts')">
+                <span class="kh-st-dot"></span>
+                <span class="kh-cmd-book-t">${wkLastGym ? wkLastGym.name : 'Academia livre'}</span>
+              </div>
+              <div class="kh-cmd-book-row ${wkLastRun ? 'st-reading' : 'st-unread'}" onclick="App.navigate('workouts'); setTimeout(() => Workouts.setSubTab('run'), 60)">
+                <span class="kh-st-dot"></span>
+                <span class="kh-cmd-book-t">${wkLastRun ? `${Number(wkLastRun.distanceKm).toFixed(1)} km` : 'Strava / Corrida'}</span>
+              </div>
+            </div>
           </div>
         </section>
       </div>

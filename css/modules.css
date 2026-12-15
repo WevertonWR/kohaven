@@ -9017,3 +9017,290 @@
     max-width: 100%;
   }
 }
+
+/* ============================================================
+   TREINO & CORRIDA / STRAVA (v6.95)
+   ============================================================ */
+.kh-wk-plans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+.kh-wk-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+.kh-wk-plan-card:hover {
+  border-color: rgba(168, 85, 247, 0.42);
+  transform: translateY(-2px);
+}
+.kh-wk-plan-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.kh-wk-plan-badge {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #c084fc;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  margin-bottom: 5px;
+}
+.kh-wk-plan-name {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+.kh-wk-ex-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.kh-wk-ex-mini {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.77rem;
+  color: #cbd5e1;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+}
+.kh-wk-ex-mini strong {
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kh-wk-more {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.kh-wk-pr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kh-wk-pr-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.kh-wk-pr-row:hover,
+.kh-wk-pr-row.active {
+  border-color: rgba(168, 85, 247, 0.55);
+  background: rgba(168, 85, 247, 0.12);
+}
+.kh-wk-pr-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+.kh-wk-pr-meta {
+  font-size: 0.71rem;
+  color: #94a3b8;
+}
+.kh-wk-pr-val {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kh-wk-pr-val span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+/* Modo Treino Ativo */
+.kh-wk-active-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.kh-wk-active-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kh-wk-rest-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kh-wk-rest-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  font-variant-numeric: tabular-nums;
+}
+.kh-wk-active-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.kh-wk-active-ex {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kh-wk-active-ex-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.kh-wk-ex-title-inp {
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.kh-wk-sets-table {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kh-wk-sets-head,
+.kh-wk-set-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr 48px;
+  align-items: center;
+  gap: 8px;
+}
+.kh-wk-sets-head {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  padding: 0 4px;
+}
+.kh-wk-set-row {
+  padding: 5px 4px;
+  border-radius: 10px;
+  transition: background 0.15s ease;
+}
+.kh-wk-set-row.is-done {
+  background: rgba(16, 185, 129, 0.1);
+}
+.kh-wk-set-num {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-align: center;
+}
+.kh-wk-num-inp {
+  padding: 7px 9px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.kh-wk-check-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin: 0 auto;
+  transition: all 0.15s ease;
+}
+.kh-wk-check-btn.active {
+  background: #10b981;
+  border-color: #34d399;
+  color: #06281e;
+}
+.kh-wk-active-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.kh-wkp-ex-row {
+  display: grid;
+  grid-template-columns: 1fr 58px 66px 68px 34px;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 560px) {
+  .kh-wkp-ex-row {
+    grid-template-columns: 1fr 50px 56px 56px 30px;
+    gap: 4px;
+  }
+}
+
+/* Strava Card */
+.kh-strava-card {
+  background:
+    radial-gradient(110% 90% at 0% 0%, rgba(252, 82, 0, 0.18) 0%, transparent 58%),
+    linear-gradient(145deg, rgba(22, 18, 28, 0.94), rgba(13, 13, 21, 0.96));
+  border: 1px solid rgba(252, 82, 0, 0.34);
+}
+.kh-strava-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.kh-strava-logo-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: #fc5200;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 20px rgba(252, 82, 0, 0.32);
+}
+.kh-run-strava-ic {
+  background: rgba(252, 82, 0, 0.16);
+  color: #fb923c;
+  border: 1px solid rgba(252, 82, 0, 0.34);
+}
+.kh-workout-medal-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.kh-workout-medal-svg.is-locked-soft {
+  filter: saturate(0.85) brightness(0.85);
+}
