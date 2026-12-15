@@ -1059,30 +1059,42 @@ const Haven = {
   _handleFinanceAction(text, lower) {
     if (!Store.finances) return 'Módulo de Finanças indisponível.';
     const numMatch = text.match(/(\d+(?:[.,]\d{1,2})?)/);
-    if (!numMatch) return 'Não encontrei o valor. Tente algo como: <em>"gastei 250 no mercado"</em>.';
+    if (!numMatch) return 'Não encontrei o valor. Tente algo como: <em>"gastei 250 no mercado no Nubank"</em>.';
     const amount = parseFloat(numMatch[1].replace(',', '.'));
     if (!amount || amount <= 0) return 'Valor inválido para lançamento.';
 
     const isIncome = /(receita|ganhei|recebi|salario|entrada)/.test(lower);
     const type = isIncome ? 'income' : 'expense';
-    const desc = text
-      .replace(/\b(ol[aá]|oi|haven|raven|eu|preciso|que|voc[eê]|voce|marque|salva|salvar|salve|coloca|coloque|lanca|lan[cç]a|lance|registra|registre|adiciona|adicione|gastei|paguei|comprei|recebi|ganhei|uma|um|de|no|na|meu|saldo|despesa|receita|por|favor)\b/gi, ' ')
-      .replace(/R\$/gi, ' ')
-      .replace(numMatch[0], ' ')
-      .replace(/\s+/g, ' ')
-      .trim() || (isIncome ? 'Receita' : 'Despesa');
+    const matchedAcc = Store.finances.findAccountByQuery ? Store.finances.findAccountByQuery(text) : null;
 
-    Store.finances.saveTransaction({
+    let desc = text
+      .replace(/\b(ol[aá]|oi|haven|raven|eu|preciso|que|voc[eê]|voce|marque|salva|salvar|salve|coloca|coloque|lanca|lan[cç]a|lance|registra|registre|adiciona|adicione|gastei|paguei|comprei|recebi|ganhei|uma|um|de|do|da|no|na|pelo|pela|meu|minha|saldo|despesa|receita|cartao|cart[aã]o|conta|banco|reais|real|por|favor)\b/gi, ' ')
+      .replace(/R\$/gi, ' ')
+      .replace(numMatch[0], ' ');
+    if (matchedAcc && matchedAcc.name) {
+      const escapedAcc = matchedAcc.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      desc = desc.replace(new RegExp(`\\b${escapedAcc}\\b`, 'gi'), ' ');
+    }
+    desc = desc.replace(/\s+/g, ' ').trim() || (isIncome ? 'Receita' : 'Despesa');
+
+    const saved = Store.finances.saveTransaction({
       type,
       amount,
+      name: desc.slice(0, 60),
       description: desc.slice(0, 60),
       category: 'Outros',
-      date: Utils.today()
+      date: Utils.today(),
+      accountId: matchedAcc ? matchedAcc.id : ''
     });
 
+    const updatedAcc = saved.accountId ? Store.finances.getAccounts().find(a => a.id === saved.accountId) : null;
+    const accMsg = updatedAcc
+      ? ` · Conta: <strong>${this._escapeHtml(updatedAcc.name)}</strong> (saldo: ${Utils.formatCurrency(updatedAcc.balance)})`
+      : '';
+
     return isIncome
-      ? `💰 Receita de <strong>R$ ${amount.toFixed(2)}</strong> (${this._escapeHtml(desc)}) adicionada ao seu saldo!`
-      : `💸 Despesa de <strong>R$ ${amount.toFixed(2)}</strong> (${this._escapeHtml(desc)}) lançada em Finanças!`;
+      ? `Receita de <strong>R$ ${amount.toFixed(2)}</strong> (${this._escapeHtml(desc)}) adicionada${accMsg}!`
+      : `Despesa de <strong>R$ ${amount.toFixed(2)}</strong> (${this._escapeHtml(desc)}) lançada${accMsg}!`;
   },
 
   _handleWordShare(text) {
@@ -4978,6 +4990,12 @@ const HavenAI = {
       lines.push(`FINANÇAS: Saldo acumulado na conta R$${totalBalance.toFixed(2)} | Este mês: Receitas R$${inc.toFixed(2)}, Despesas R$${exp.toFixed(2)}, Saldo do mês R$${(inc - exp).toFixed(2)}${topCats.length ? ` (Maiores gastos: ${topCats.join(', ')})` : ''}`);
     }
 
+    // Contas e Cartões Bancários
+    const bankAccounts = (Store.finances && Store.finances.getAccounts) ? Store.finances.getAccounts() : [];
+    if (bankAccounts.length > 0) {
+      lines.push(`CONTAS/CARTÕES CADASTRADOS (use o parâmetro conta_cartao ao registrar transações!): ${bankAccounts.map(a => `${a.name} [${a.type || 'conta'}]: R$${Number(a.balance || 0).toFixed(2)}`).join(' | ')}`);
+    }
+
     // Investimentos & Empréstimos
     const investments = (Store.finances && Store.finances.getInvestments) ? Store.finances.getInvestments() : [];
     if (investments.length > 0) {
@@ -5172,6 +5190,7 @@ const HavenAI = {
             valor: { type: 'NUMBER', description: 'Valor numérico em reais (ex: 250)' },
             descricao: { type: 'STRING', description: 'Descrição curta (ex: Mercado, Uber, Salário)' },
             categoria: { type: 'STRING', description: 'Categoria (ex: Alimentação, Transporte, Lazer, Moradia, Saúde, Trabalho, Outros)' },
+            conta_cartao: { type: 'STRING', description: 'Nome do banco, conta ou cartão de onde saiu ou entrou o dinheiro (ex: Nubank, Inter, C6, XP, Mercado Pago, Dinheiro). Sempre preencher quando o usuário mencionar.' },
             data: { type: 'STRING', description: 'Data YYYY-MM-DD (opcional, padrão hoje)' }
           },
           required: ['tipo', 'valor', 'descricao']
@@ -5708,12 +5727,21 @@ const HavenAI = {
       const valor = Math.abs(parseFloat(args.valor) || 0);
       if (!valor) return { result: { ok: false, error: 'Valor inválido' }, badgeHtml: '' };
 
+      const rawDesc = String(args.descricao || (tipo === 'income' ? 'Receita (Haven)' : 'Despesa (Haven)')).trim();
+      const accQuery = String(args.conta_cartao || '').trim();
+      const matchedAcc = Store.finances.findAccountByQuery
+        ? (Store.finances.findAccountByQuery(accQuery) || Store.finances.findAccountByQuery(rawDesc))
+        : null;
+
       const payload = {
         type: tipo,
         amount: valor,
-        description: String(args.descricao || (tipo === 'income' ? 'Receita (Haven)' : 'Despesa (Haven)')).trim(),
+        name: rawDesc,
+        description: rawDesc,
         category: String(args.categoria || 'Outros').trim(),
-        date: args.data || Utils.today()
+        date: args.data || Utils.today(),
+        accountId: matchedAcc ? matchedAcc.id : '',
+        accountName: matchedAcc ? matchedAcc.name : accQuery
       };
 
       // Modo Sentinel: valores acima do limite configurado pedem confirmação antes de gravar
@@ -5723,14 +5751,15 @@ const HavenAI = {
         const actionId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         Haven._sentinelQueue[actionId] = { type: 'transaction', payload };
         const sign = tipo === 'income' ? '+' : '-';
+        const accHint = payload.accountName ? ` · ${Haven._escapeHtml(payload.accountName)}` : '';
         return {
-          result: { ok: true, pendingConfirmation: true, amount: valor, description: payload.description },
+          result: { ok: true, pendingConfirmation: true, amount: valor, description: payload.description, account: payload.accountName || null },
           badgeHtml: `
             <div class="haven-ai-action-chip" style="display:flex; flex-direction:column; gap:8px; align-items:flex-start;">
-              <span>🛡️ <strong>Sentinel:</strong> Confirmar ${tipo === 'income' ? 'receita' : 'despesa'} alta de <strong>${sign}R$ ${valor.toFixed(2)}</strong> (${Haven._escapeHtml(payload.description)})?</span>
+              <span><strong>Sentinel:</strong> Confirmar ${tipo === 'income' ? 'receita' : 'despesa'} alta de <strong>${sign}R$ ${valor.toFixed(2)}</strong> (${Haven._escapeHtml(payload.description)}${accHint})?</span>
               <div style="display:flex; gap:6px;">
-                <button class="haven-inline-btn" onclick="Haven.confirmSentinelAction('${actionId}')">✅ Confirmar</button>
-                <button class="haven-inline-btn secondary" onclick="Haven.cancelSentinelAction('${actionId}')">✖ Cancelar</button>
+                <button class="haven-inline-btn" onclick="Haven.confirmSentinelAction('${actionId}')">Confirmar</button>
+                <button class="haven-inline-btn secondary" onclick="Haven.cancelSentinelAction('${actionId}')">Cancelar</button>
               </div>
             </div>
           `
@@ -5738,11 +5767,21 @@ const HavenAI = {
       }
 
       const tx = Store.finances.saveTransaction(payload);
+      const updatedAcc = tx.accountId ? Store.finances.getAccounts().find(a => a.id === tx.accountId) : null;
+      const accInfo = updatedAcc ? ` · ${Haven._escapeHtml(updatedAcc.name)} (Saldo: R$ ${Number(updatedAcc.balance || 0).toFixed(2)})` : '';
 
       const sign = tipo === 'income' ? '+' : '-';
       return {
-        result: { ok: true, id: tx.id, type: tipo, amount: valor, description: tx.description },
-        badgeHtml: `<div class="haven-ai-action-chip">${tipo === 'income' ? '💰' : '💸'} ${tipo === 'income' ? 'Receita' : 'Despesa'} registrada em Finanças: ${sign}R$ ${valor.toFixed(2)} (${Haven._escapeHtml(tx.description)})</div>`
+        result: {
+          ok: true,
+          id: tx.id,
+          type: tipo,
+          amount: valor,
+          description: tx.description,
+          account: updatedAcc ? updatedAcc.name : null,
+          accountBalance: updatedAcc ? updatedAcc.balance : null
+        },
+        badgeHtml: `<div class="haven-ai-action-chip">${tipo === 'income' ? 'Receita' : 'Despesa'} registrada: <strong>${sign}R$ ${valor.toFixed(2)}</strong> (${Haven._escapeHtml(tx.description)})${accInfo}</div>`
       };
     }
 

@@ -432,6 +432,7 @@ const Finances = {
           <div class="modal-body">
             <input type="hidden" id="tx-type" value="expense">
             <input type="hidden" id="tx-category" value="${categories[0] || 'Moradia'}">
+            <input type="hidden" id="tx-account-id" value="">
             <div class="form-group">
               <div class="kh-seg-switch">
                 <button type="button" class="kh-seg-btn active-expense" id="tx-btn-expense" onclick="Finances.setTxType('expense')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
@@ -455,6 +456,15 @@ const Finances = {
                     <button type="button" class="kh-chip" onclick="Finances.addQuickAmount(${v})">+R$ ${v}</button>
                   `).join('')}
                 </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <label class="form-label" style="margin:0;">Conta / Cartão</label>
+                <button type="button" class="kh-tx-add-card-link" onclick="Finances.closeTxModal(); Finances.openAccountModal();">+ Novo cartão</button>
+              </div>
+              <div class="kh-mini-card-rail" id="tx-account-picker">
+                ${this._renderTxAccountPicker()}
               </div>
             </div>
             <div class="form-row">
@@ -726,8 +736,74 @@ const Finances = {
     `;
   },
 
+  _txAccountFilter: '__all__',
+
+  setTxAccountFilter(accId) {
+    this._txAccountFilter = accId || '__all__';
+    App.renderCurrentPage();
+  },
+
+  _renderTxAccountPicker(selectedId = '') {
+    const accounts = Store.finances.getAccounts ? Store.finances.getAccounts() : [];
+    const typeMap = { conta: 'Conta', credito: 'Crédito', investimento: 'Invest.' };
+    const noneActive = !selectedId;
+    const cardsHtml = accounts.map(acc => {
+      const active = selectedId === acc.id;
+      const color = acc.color || '#8b5cf6';
+      const bal = parseFloat(acc.balance) || 0;
+      const tLabel = typeMap[acc.type] || 'Conta';
+      return `
+        <button type="button" class="kh-mini-card-pick ${active ? 'active' : ''}" data-acc-id="${acc.id}" style="--card-c:${color};" onclick="Finances.setTxAccount('${acc.id}')">
+          <div class="kh-mcp-top">
+            <span class="kh-mcp-chip" aria-hidden="true"></span>
+            <span class="kh-mcp-type">${tLabel}</span>
+            <span class="kh-mcp-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </div>
+          <div class="kh-mcp-name">${acc.name}</div>
+          <div class="kh-mcp-bal">${Utils.formatCurrency(bal)}</div>
+        </button>
+      `;
+    }).join('');
+
+    return `
+      ${cardsHtml}
+      <button type="button" class="kh-mini-card-pick is-cash ${noneActive ? 'active' : ''}" data-acc-id="" style="--card-c:#64748b;" onclick="Finances.setTxAccount('')">
+        <div class="kh-mcp-top">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>
+          <span class="kh-mcp-type">Livre</span>
+          <span class="kh-mcp-check" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </div>
+        <div class="kh-mcp-name">Dinheiro / Geral</div>
+        <div class="kh-mcp-bal">Sem vínculo</div>
+      </button>
+    `;
+  },
+
+  setTxAccount(accId) {
+    const inp = document.getElementById('tx-account-id');
+    if (inp) inp.value = accId || '';
+    document.querySelectorAll('#tx-account-picker .kh-mini-card-pick').forEach(el => {
+      el.classList.toggle('active', (el.dataset.accId || '') === (accId || ''));
+    });
+  },
+
   _renderTransactions(transactions, categories) {
-    const sorted = [...transactions].sort((a, b) => b.date.localeCompare(a.date));
+    const accounts = Store.finances.getAccounts ? Store.finances.getAccounts() : [];
+    const selAcc = this._txAccountFilter || '__all__';
+    const filtered = selAcc === '__all__'
+      ? transactions
+      : (selAcc === '__none__'
+        ? transactions.filter(t => !t.accountId)
+        : transactions.filter(t => t.accountId === selAcc));
+    const sorted = [...filtered].sort((a, b) => b.date.localeCompare(a.date));
+
+    const accIn = filtered.filter(t => t.type === 'income').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+    const accOut = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + (parseFloat(t.amount) || 0), 0);
+
     return `
       <div class="kh-hero-panel" style="margin-bottom: var(--space-6);">
         <div class="card-header" style="padding: 0 0 var(--space-4) 0; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: var(--space-4);">
@@ -743,12 +819,33 @@ const Finances = {
       </div>
 
       <div class="card">
-        <div class="card-header">
-          <h3 class="card-title">Histórico Completo</h3>
+        <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+          <div>
+            <h3 class="card-title">Histórico Completo</h3>
+            <div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">
+              Entradas: <strong style="color:#34d399;">+${Utils.formatCurrency(accIn)}</strong> · Saídas: <strong style="color:#fb7185;">−${Utils.formatCurrency(accOut)}</strong>
+            </div>
+          </div>
+          <span class="badge badge-accent">${sorted.length} lançamentos</span>
         </div>
+        ${accounts.length > 0 ? `
+          <div class="kh-tx-acc-filters">
+            <button type="button" class="kh-tx-acc-filter-btn ${selAcc === '__all__' ? 'active' : ''}" onclick="Finances.setTxAccountFilter('__all__')">Todas (${transactions.length})</button>
+            ${accounts.map(a => {
+              const cnt = transactions.filter(t => t.accountId === a.id).length;
+              return `
+                <button type="button" class="kh-tx-acc-filter-btn ${selAcc === a.id ? 'active' : ''}" style="--acc-c:${a.color || '#8b5cf6'};" onclick="Finances.setTxAccountFilter('${a.id}')">
+                  <span class="kh-tx-acc-dot" style="background:${a.color || '#8b5cf6'};"></span>
+                  <span>${a.name} (${cnt})</span>
+                </button>
+              `;
+            }).join('')}
+            <button type="button" class="kh-tx-acc-filter-btn ${selAcc === '__none__' ? 'active' : ''}" onclick="Finances.setTxAccountFilter('__none__')">Dinheiro / Sem cartão</button>
+          </div>
+        ` : ''}
         <div class="transaction-list">
           ${sorted.length > 0 ? sorted.map(t => this._renderTxItem(t, true)).join('') :
-            '<div class="empty-state"><h3 class="empty-state-title">Nenhuma transação</h3></div>'}
+            '<div class="empty-state"><h3 class="empty-state-title">Nenhuma transação nesta conta</h3></div>'}
         </div>
       </div>
     `;
@@ -1129,8 +1226,13 @@ const Finances = {
 
   _renderTxItem(t, showDelete = false) {
     const ic = this._txCategoryIcon(t.category);
-    const brand = this._txBrandLogo(t.name);
+    const txLabel = t.name || t.description || 'Sem descrição';
+    const brand = this._txBrandLogo(txLabel);
     const isIn = t.type === 'income';
+    const accColor = t.accountColor || '#8b5cf6';
+    const accBadge = t.accountName
+      ? `<span class="kh-tx-acc-pill" style="--acc-c:${accColor};"><span class="kh-tx-acc-dot" style="background:${accColor};"></span>${t.accountName}</span>`
+      : '';
     return `
       <div class="kh-tx-row">
         ${brand ? `
@@ -1143,8 +1245,12 @@ const Finances = {
           </div>
         `}
         <div class="kh-tx-info">
-          <div class="kh-tx-name">${t.name || 'Sem descrição'}</div>
-          <div class="kh-tx-meta"><span class="kh-tx-cat" style="color:${ic.c};">${t.category || 'Outros'}</span> · ${Utils.formatDate(t.date)}</div>
+          <div class="kh-tx-name">${txLabel}</div>
+          <div class="kh-tx-meta">
+            <span class="kh-tx-cat" style="color:${ic.c};">${t.category || 'Outros'}</span>
+            <span>· ${Utils.formatDate(t.date)}</span>
+            ${accBadge}
+          </div>
         </div>
         <div class="kh-tx-amount ${isIn ? 'income' : 'expense'}">
           ${isIn ? '+' : '−'}${Utils.formatCurrency(t.amount)}
@@ -1188,8 +1294,18 @@ const Finances = {
     if (incBtn) incBtn.className = `kh-seg-btn ${val === 'income' ? 'active-income' : ''}`;
   },
 
-  openTxModal() {
+  openTxModal(preselectAccountId = '') {
     this._setDateField('tx-date', Utils.today());
+    const accounts = Store.finances.getAccounts ? Store.finances.getAccounts() : [];
+    const defaultId = preselectAccountId || (accounts.length > 0 ? accounts[0].id : '');
+    const picker = document.getElementById('tx-account-picker');
+    if (picker) picker.innerHTML = this._renderTxAccountPicker(defaultId);
+    const accInp = document.getElementById('tx-account-id');
+    if (accInp) accInp.value = defaultId;
+    const amtEl = document.getElementById('tx-amount');
+    if (amtEl) amtEl.value = '';
+    const nameEl = document.getElementById('tx-name');
+    if (nameEl) nameEl.value = '';
     document.getElementById('tx-modal').classList.add('active');
   },
 
@@ -1202,16 +1318,18 @@ const Finances = {
     const amount = parseFloat(document.getElementById('tx-amount').value);
     if (!name || !amount) { Utils.toast('Preencha todos os campos', 'warning'); return; }
 
-    Store.finances.saveTransaction({
+    const accountId = document.getElementById('tx-account-id')?.value || '';
+    const saved = Store.finances.saveTransaction({
       name,
       amount,
       type: document.getElementById('tx-type').value,
       date: document.getElementById('tx-date').value,
-      category: document.getElementById('tx-category').value
+      category: document.getElementById('tx-category').value,
+      accountId
     });
 
     this.closeTxModal();
-    Utils.toast('Transação registrada! 💸', 'success');
+    Utils.toast(saved.accountName ? `Transação salva em ${saved.accountName}!` : 'Transação registrada!', 'success');
     App.renderCurrentPage();
   },
 

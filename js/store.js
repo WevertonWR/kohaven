@@ -412,22 +412,121 @@ const Store = {
       return Store._get('transactions') || [];
     },
 
+    findAccountByQuery(queryText) {
+      const accounts = this.getAccounts();
+      if (!accounts.length || !queryText) return null;
+      const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      const q = norm(queryText);
+      if (!q) return null;
+
+      // 1) Match exato ou substring pelo nome da conta cadastrada
+      for (const acc of accounts) {
+        const an = norm(acc.name);
+        if (an && (q === an || q.includes(an) || an.includes(q))) return acc;
+      }
+
+      // 2) Match por apelidos comuns de bancos brasileiros
+      const aliases = [
+        ['nubank', ['nu', 'nubank', 'roxinho', 'nuconta']],
+        ['inter', ['inter', 'banco inter', 'laranjinha']],
+        ['c6', ['c6', 'c6 bank', 'c6bank']],
+        ['xp', ['xp', 'xp investimentos']],
+        ['mercado', ['mercado pago', 'mercado livre', 'mercadopago', 'mercadolivre', 'meli', 'mp']],
+        ['itau', ['itau', 'itaú']],
+        ['bradesco', ['bradesco']],
+        ['santander', ['santander']],
+        ['bb', ['banco do brasil', 'bb']],
+        ['caixa', ['caixa', 'caixa economica']],
+        ['picpay', ['picpay']],
+        ['btg', ['btg', 'btg pactual']],
+        ['neon', ['neon']],
+        ['sicredi', ['sicredi']],
+        ['sicoob', ['sicoob']],
+        ['wise', ['wise']],
+        ['nomad', ['nomad']]
+      ];
+      for (const [key, terms] of aliases) {
+        const qHit = terms.some(t => new RegExp(`\\b${t}\\b`, 'i').test(q));
+        if (!qHit) continue;
+        const acc = accounts.find(a => {
+          const an = norm(a.name);
+          return an.includes(key) || terms.some(t => an.includes(t));
+        });
+        if (acc) return acc;
+      }
+      return null;
+    },
+
+    _applyAccountBalanceDelta(accountId, delta) {
+      if (!accountId || !Number.isFinite(delta) || delta === 0) return null;
+      const accounts = this.getAccounts();
+      const idx = accounts.findIndex(a => a.id === accountId);
+      if (idx === -1) return null;
+      const cur = parseFloat(accounts[idx].balance) || 0;
+      accounts[idx] = { ...accounts[idx], balance: Math.round((cur + delta) * 100) / 100 };
+      Store._set('bank_accounts', accounts);
+      return accounts[idx];
+    },
+
     saveTransaction(tx) {
       const all = this.getTransactions();
+      const cleanName = String(tx.name || tx.description || '').trim();
+      tx.name = cleanName;
+      tx.description = cleanName;
+      tx.amount = Math.abs(parseFloat(tx.amount) || 0);
+      tx.type = tx.type === 'income' ? 'income' : 'expense';
+
+      // Resolve conta/cartão automaticamente se vier accountId ou accountName
+      let linkedAcc = null;
+      if (tx.accountId) {
+        linkedAcc = this.getAccounts().find(a => a.id === tx.accountId) || null;
+      } else if (tx.accountName) {
+        linkedAcc = this.findAccountByQuery(tx.accountName);
+      }
+      if (linkedAcc) {
+        tx.accountId = linkedAcc.id;
+        tx.accountName = linkedAcc.name;
+        tx.accountColor = linkedAcc.color || '#8b5cf6';
+        tx.accountType = linkedAcc.type || 'conta';
+      } else {
+        tx.accountId = '';
+        tx.accountName = tx.accountName || '';
+        tx.accountColor = '';
+      }
+
       if (tx.id) {
         const idx = all.findIndex(t => t.id === tx.id);
-        if (idx !== -1) all[idx] = { ...all[idx], ...tx };
+        if (idx !== -1) {
+          const old = all[idx];
+          if (old.accountId) {
+            const oldDelta = old.type === 'income' ? -(parseFloat(old.amount) || 0) : (parseFloat(old.amount) || 0);
+            this._applyAccountBalanceDelta(old.accountId, oldDelta);
+          }
+          all[idx] = { ...old, ...tx };
+        }
       } else {
         tx.id = Store._generateId();
         tx.createdAt = new Date().toISOString();
         all.push(tx);
       }
+
+      if (tx.accountId && tx.amount > 0) {
+        const newDelta = tx.type === 'income' ? tx.amount : -tx.amount;
+        this._applyAccountBalanceDelta(tx.accountId, newDelta);
+      }
+
       Store._set('transactions', all);
       return tx;
     },
 
     deleteTransaction(id) {
-      Store._set('transactions', this.getTransactions().filter(t => t.id !== id));
+      const all = this.getTransactions();
+      const target = all.find(t => t.id === id);
+      if (target && target.accountId && target.amount > 0) {
+        const revertDelta = target.type === 'income' ? -(parseFloat(target.amount) || 0) : (parseFloat(target.amount) || 0);
+        this._applyAccountBalanceDelta(target.accountId, revertDelta);
+      }
+      Store._set('transactions', all.filter(t => t.id !== id));
     },
 
     getLoans() {

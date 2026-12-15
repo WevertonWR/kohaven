@@ -8356,3 +8356,170 @@
 .kh-anim-ach-compass.active .kh-cine-medal-3d { animation: kh-ent-vortex 1.0s cubic-bezier(0.16, 1, 0.3, 1) 0.24s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite; }
 .kh-anim-ach-kintsugi.active .kh-cine-medal-3d { animation: kh-ent-crown 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.28s forwards, kh-cine-medal-float 4.2s ease-in-out 1.3s infinite; }
 .kh-anim-ach-ascension.active .kh-cine-medal-3d { animation: kh-ent-apex 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.26s forwards, kh-cine-medal-float 4.2s ease-in-out 1.45s infinite; }
+
+/* ============================================================
+   APPLE WALLET MINI-CARD PICKER & TRANSACTION ORIGIN PILLS (v6.81)
+   ============================================================ */
+.kh-tx-add-card-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #c084fc;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.kh-tx-add-card-link:hover { opacity: 0.8; }
+
+.kh-mini-card-rail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.kh-mini-card-rail::-webkit-scrollbar { display: none; }
+
+.kh-mini-card-pick {
+  position: relative;
+  flex: 0 0 142px;
+  min-height: 82px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  text-align: left;
+  cursor: pointer;
+  color: #ffffff;
+  background:
+    radial-gradient(120% 95% at 100% 0%, color-mix(in srgb, var(--card-c) 46%, transparent) 0%, transparent 62%),
+    linear-gradient(145deg, color-mix(in srgb, var(--card-c) 24%, #161622) 0%, #0d0d16 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease, box-shadow 0.2s ease;
+}
+.kh-mini-card-pick:hover {
+  border-color: color-mix(in srgb, var(--card-c) 65%, #ffffff);
+  transform: translateY(-2px);
+}
+.kh-mini-card-pick.active {
+  border-color: color-mix(in srgb, var(--card-c) 85%, #ffffff);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--card-c) 55%, transparent), 0 10px 24px color-mix(in srgb, var(--card-c) 26%, rgba(0, 0, 0, 0.65));
+  transform: translateY(-2px) scale(1.02);
+}
+.kh-mini-card-pick.is-cash {
+  background: linear-gradient(145deg, rgba(100, 116, 139, 0.16), #0d0d16);
+}
+.kh-mcp-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.kh-mcp-chip {
+  width: 18px;
+  height: 13px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #fde68a 0%, #d97706 55%, #fef3c7 100%);
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  flex-shrink: 0;
+}
+.kh-mcp-type {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.68);
+}
+.kh-mcp-check {
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--card-c) 85%, #ffffff);
+  color: #09090f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.kh-mini-card-pick.active .kh-mcp-check {
+  opacity: 1;
+  transform: scale(1);
+}
+.kh-mcp-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kh-mcp-bal {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.74);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Transaction Account Origin Pill & Filter Strip */
+.kh-tx-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.kh-tx-acc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: color-mix(in srgb, var(--acc-c) 15%, rgba(255, 255, 255, 0.04));
+  border: 1px solid color-mix(in srgb, var(--acc-c) 38%, transparent);
+}
+.kh-tx-acc-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.kh-tx-acc-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.kh-tx-acc-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #a1a1aa;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.kh-tx-acc-filter-btn:hover {
+  color: #ffffff;
+  border-color: rgba(168, 85, 247, 0.45);
+}
+.kh-tx-acc-filter-btn.active {
+  background: color-mix(in srgb, var(--acc-c, #a855f7) 20%, rgba(18, 18, 28, 0.92));
+  border-color: color-mix(in srgb, var(--acc-c, #a855f7) 60%, transparent);
+  color: #ffffff;
+}
