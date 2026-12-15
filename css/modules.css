@@ -8944,3 +8944,76 @@
     justify-content: center !important;
   }
 }
+
+/* ============================================================
+   FINANCES MOBILE CONTAINMENT (iPhone zero-overflow — v6.92)
+   ============================================================ */
+@media (max-width: 640px) {
+  .kh-finance-hero,
+  .kh-bank-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .kh-bank-card {
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .kh-recent-tx-list,
+  .kh-chart-card,
+  .kh-invest-card,
+  .kh-loan-card {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow: hidden;
+  }
+  .kh-tx-row {
+    max-width: 100%;
+    min-width: 0;
+    padding: 10px 11px;
+    gap: 9px;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .kh-tx-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+  .kh-tx-info {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+  .kh-tx-name {
+    font-size: 0.85rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.28;
+  }
+  .kh-tx-store-pill {
+    margin-left: 4px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kh-tx-meta {
+    font-size: 0.72rem;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .kh-tx-amount {
+    font-size: 0.86rem;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .kh-chart-card-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .kh-chart-pills {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}

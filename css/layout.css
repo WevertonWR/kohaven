@@ -787,7 +787,7 @@ body.mobile-drawer-open {
   }
   .grid-3 { grid-template-columns: repeat(2, 1fr); }
   .grid-2-1,
-  .grid-1-2 { grid-template-columns: 1fr; }
+  .grid-1-2 { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 768px) {
@@ -933,11 +933,20 @@ body.mobile-drawer-open {
   .grid-2,
   .grid-2-1,
   .grid-1-2 {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
     gap: var(--space-4) !important;
+  }
+  .grid-2 > *,
+  .grid-2-1 > *,
+  .grid-1-2 > *,
+  .grid-3 > *,
+  .kh-finance-hero > * {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
   }
 
   .card, .stat-card, .table-container {
