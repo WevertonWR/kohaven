@@ -296,6 +296,157 @@ async function appendServerLog(env, level, category, message, detail = null) {
   } catch (e) { }
 }
 
+const EDGE_TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
+const EDGE_GEC_VERSIONS = ['1-143.0.3650.75', '1-130.0.2849.68'];
+
+async function generateSecMsGec() {
+  const WINDOWS_EPOCH = 11644473600;
+  let ticks = Math.floor(Date.now() / 1000) + WINDOWS_EPOCH;
+  ticks -= ticks % 300;
+  const ticksStr = `${ticks}0000000`; // evita perda de precisão em BigInt/float
+  const data = new TextEncoder().encode(`${ticksStr}${EDGE_TRUSTED_CLIENT_TOKEN}`);
+  const buf = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+function escapeSsmlXml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+async function synthesizeEdgeTTS(text, voice = 'pt-BR-AntonioNeural', ratePct = 0, pitchHz = 0) {
+  const cleanText = String(text || '').trim().slice(0, 900);
+  if (!cleanText) throw new Error('Texto vazio');
+
+  const safeVoice = /^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9]+Neural$/.test(String(voice || ''))
+    ? voice
+    : 'pt-BR-AntonioNeural';
+  const rateStr = `${ratePct >= 0 ? '+' : ''}${Math.round(ratePct)}%`;
+  const pitchStr = `${pitchHz >= 0 ? '+' : ''}${Math.round(pitchHz)}Hz`;
+
+  let ws = null;
+  let lastStatus = 0;
+  const gec = await generateSecMsGec();
+
+  for (const gecVer of EDGE_GEC_VERSIONS) {
+    const connId = crypto.randomUUID().replace(/-/g, '');
+    const edgeVer = gecVer.split('-')[1] || '130.0.2849.68';
+    const wsUrl = `https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${EDGE_TRUSTED_CLIENT_TOKEN}&ConnectionId=${connId}&Sec-MS-GEC=${gec}&Sec-MS-GEC-Version=${encodeURIComponent(gecVer)}`;
+    const resp = await fetch(wsUrl, {
+      headers: {
+        'Upgrade': 'websocket',
+        'Pragma': 'no-cache',
+        'Cache-Control': 'no-cache',
+        'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
+        'User-Agent': `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${edgeVer} Safari/537.36 Edg/${edgeVer}`
+      }
+    });
+    lastStatus = resp.status;
+    if (resp.webSocket) {
+      ws = resp.webSocket;
+      break;
+    }
+  }
+
+  if (!ws) throw new Error(`Edge TTS handshake falhou (HTTP ${lastStatus})`);
+  ws.accept();
+
+  const reqId = crypto.randomUUID().replace(/-/g, '');
+  const ts = new Date().toUTCString();
+  const chunks = [];
+  const audioMarker = new TextEncoder().encode('Path:audio\r\n');
+
+  const findMarker = (bytes, marker) => {
+    outer: for (let i = 0; i <= bytes.length - marker.length; i++) {
+      for (let j = 0; j < marker.length; j++) {
+        if (bytes[i + j] !== marker[j]) continue outer;
+      }
+      return i + marker.length;
+    }
+    return -1;
+  };
+
+  return await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      try { ws.close(); } catch (e) {}
+      if (chunks.length > 0) resolve(concatBytes(...chunks));
+      else reject(new Error('Edge TTS timeout'));
+    }, 12000);
+
+    ws.addEventListener('message', (evt) => {
+      try {
+        if (typeof evt.data === 'string') {
+          if (evt.data.includes('Path:turn.end')) {
+            clearTimeout(timer);
+            try { ws.close(); } catch (e) {}
+            if (chunks.length > 0) resolve(concatBytes(...chunks));
+            else reject(new Error('Edge TTS sem áudio'));
+          }
+        } else {
+          const bytes = new Uint8Array(evt.data);
+          // Frame binário do Edge: 2 bytes headerLen + header UTF-8 + payload MP3
+          if (bytes.length > 2) {
+            const headerLen = (bytes[0] << 8) | bytes[1];
+            const payloadStart = 2 + headerLen;
+            if (payloadStart < bytes.length) {
+              chunks.push(bytes.slice(payloadStart));
+            } else {
+              const idx = findMarker(bytes, audioMarker);
+              if (idx !== -1 && idx < bytes.length) chunks.push(bytes.slice(idx));
+            }
+          }
+        }
+      } catch (e) {}
+    });
+
+    ws.addEventListener('error', () => {
+      clearTimeout(timer);
+      reject(new Error('Edge TTS WebSocket error'));
+    });
+
+    ws.addEventListener('close', () => {
+      clearTimeout(timer);
+      if (chunks.length > 0) resolve(concatBytes(...chunks));
+      else reject(new Error('Edge TTS conexão fechada sem áudio'));
+    });
+
+    const configMsg =
+      `X-Timestamp:${ts}\r\n` +
+      `Content-Type:application/json; charset=utf-8\r\n` +
+      `Path:speech.config\r\n\r\n` +
+      JSON.stringify({
+        context: {
+          synthesis: {
+            audio: {
+              metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' },
+              outputFormat: 'audio-24khz-48kbitrate-mono-mp3'
+            }
+          }
+        }
+      });
+
+    const ssml =
+      `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='pt-BR'>` +
+      `<voice name='${safeVoice}'>` +
+      `<prosody pitch='${pitchStr}' rate='${rateStr}' volume='+0%'>${escapeSsmlXml(cleanText)}</prosody>` +
+      `</voice></speak>`;
+
+    const ssmlMsg =
+      `X-RequestId:${reqId}\r\n` +
+      `Content-Type:application/ssml+xml\r\n` +
+      `X-Timestamp:${ts}\r\n` +
+      `Path:ssml\r\n\r\n` +
+      ssml;
+
+    ws.send(configMsg);
+    ws.send(ssmlMsg);
+  });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -305,6 +456,31 @@ export default {
     try {
       const url = new URL(request.url);
       let authUser = null;
+
+      // Edge Neural TTS gratuito e ilimitado (PT-BR, sem chave API)
+      if (request.method === 'POST' && url.pathname === '/tts') {
+        const rl = await checkRateLimit(request, 'tts', 60, 60);
+        if (rl.limited) return jsonResponse({ ok: false, error: 'Muitas requisições de voz. Aguarde instantes.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+        const body = await request.json().catch(() => null);
+        const text = String(body?.text || '').trim();
+        if (!text) return jsonResponse({ ok: false, error: 'Texto obrigatório.' }, 400, request);
+        const voice = String(body?.voice || 'pt-BR-AntonioNeural');
+        const rate = Number.isFinite(Number(body?.rate)) ? Number(body.rate) : 0;
+        const pitch = Number.isFinite(Number(body?.pitch)) ? Number(body.pitch) : 0;
+        try {
+          const mp3 = await synthesizeEdgeTTS(text, voice, rate, pitch);
+          return new Response(mp3, {
+            status: 200,
+            headers: {
+              'Content-Type': 'audio/mpeg',
+              'Cache-Control': 'no-store',
+              ...getCorsHeaders(request)
+            }
+          });
+        } catch (ttsErr) {
+          return jsonResponse({ ok: false, error: String(ttsErr?.message || ttsErr) }, 502, request);
+        }
+      }
 
       // Chave pública VAPID é pública por padrão do protocolo Web Push
       if (request.method === 'GET' && url.pathname === '/vapid-public-key') {

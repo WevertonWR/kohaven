@@ -1468,18 +1468,43 @@ const Haven = {
     const elevenOnCooldown = parseInt(localStorage.getItem('haven_eleven_cooldown_until') || '0', 10) > Date.now();
     const geminiOnCooldown = parseInt(localStorage.getItem('haven_tts_cooldown_until') || '0', 10) > Date.now();
 
+    const tryEdgeOrBrowser = (reasonMsg = '') => {
+      if (token !== this._speechToken) return;
+      this._speakWithEdgeNeural(plain, cfg, token).catch(() => {
+        if (token !== this._speechToken) return;
+        if (reasonMsg && typeof Utils !== 'undefined') Utils.toast(`${reasonMsg} — usando voz do aparelho.`, 'warning');
+        this._speakWithBrowser(plain, cfg, token);
+      });
+    };
+
     const tryGeminiOrBrowser = (reasonMsg = '') => {
       if (token !== this._speechToken) return;
       if (canUseGeminiVoice && !geminiOnCooldown) {
         if (reasonMsg && typeof Utils !== 'undefined') Utils.toast(`${reasonMsg} — usando Gemini Neural`, 'warning');
         this._speakWithGemini(plain, cfg, token, geminiVoiceKey).catch(() => {
-          if (token === this._speechToken) this._speakWithBrowser(plain, cfg, token);
+          tryEdgeOrBrowser(reasonMsg);
         });
       } else {
-        if (reasonMsg && typeof Utils !== 'undefined') Utils.toast(`${reasonMsg} — usando voz do aparelho.`, 'warning');
-        this._speakWithBrowser(plain, cfg, token);
+        tryEdgeOrBrowser(reasonMsg);
       }
     };
+
+    const useEdgeDirect = cfg.provider === 'edge' || (cfg.provider === 'auto' && !hasOpenAIKey && !hasElevenKey);
+    if (useEdgeDirect) {
+      this._speakWithEdgeNeural(plain, cfg, token).catch((err) => {
+        console.warn('[Haven TTS Edge Neural]', err);
+        if (token !== this._speechToken) return;
+        if (canUseGeminiVoice && !geminiOnCooldown) {
+          this._speakWithGemini(plain, cfg, token, geminiVoiceKey).catch(() => {
+            if (token === this._speechToken) this._speakWithBrowser(plain, cfg, token);
+          });
+        } else {
+          if (typeof Utils !== 'undefined') Utils.toast('Voz Edge Neural indisponível no Worker — usando voz do aparelho.', 'warning');
+          this._speakWithBrowser(plain, cfg, token);
+        }
+      });
+      return;
+    }
 
     const useOpenAI = hasOpenAIKey && !openaiOnCooldown && (cfg.provider === 'openai' || cfg.provider === 'auto');
     const useEleven = !useOpenAI && hasElevenKey && !elevenOnCooldown && (
@@ -1552,6 +1577,46 @@ const Haven = {
     }
 
     this._speakWithBrowser(plain, cfg, token);
+  },
+
+  async _speakWithEdgeNeural(plain, cfg, token) {
+    const workerBase = (typeof PWA !== 'undefined' && PWA.getPushConfig)
+      ? (PWA.getPushConfig().workerUrl || PWA.DEFAULT_WORKER_URL || 'https://korhaven-pus.tutuwr8.workers.dev').replace(/\/+$/, '')
+      : 'https://korhaven-pus.tutuwr8.workers.dev';
+    const voice = String(cfg.edgeVoice || 'pt-BR-AntonioNeural').trim();
+    const ratePct = Math.round(((Number(cfg.rate) || 1.05) - 1) * 100);
+    const pitchHz = Math.round(((Number(cfg.pitch) || 1.0) - 1) * 24);
+
+    if (typeof HavenOrb !== 'undefined') HavenOrb.setState('thinking');
+
+    const controller = new AbortController();
+    const fetchTimer = setTimeout(() => controller.abort(), 14000);
+    let res;
+    try {
+      res = await fetch(`${workerBase}/tts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          text: String(plain || '').slice(0, 900),
+          voice,
+          rate: ratePct,
+          pitch: pitchHz
+        })
+      });
+    } finally {
+      clearTimeout(fetchTimer);
+    }
+
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody?.error || `HTTP ${res.status}`);
+    }
+
+    const blob = await res.blob();
+    if (!blob || blob.size < 200) throw new Error('Áudio Edge vazio');
+    if (token !== this._speechToken) return;
+    await this._playAudioBlob(blob, 1.0, token);
   },
 
   async _speakWithOpenAI(plain, cfg, token) {
@@ -3721,19 +3786,46 @@ const Haven = {
 
         <div class="modal-body kh-studio-body">
           <!-- Seletor Segmentado de Motor de Voz -->
-          <div class="kh-seg-wrap" style="grid-template-columns: repeat(5, 1fr);">
+          <div class="kh-seg-wrap" style="grid-template-columns: repeat(6, 1fr);">
             <input type="hidden" id="haven-voice-provider" value="${this._escapeHtml(curVoiceProv)}">
             ${[
+              { id: 'edge', label: 'Edge' },
               { id: 'auto', label: 'Auto' },
               { id: 'openai', label: 'OpenAI' },
               { id: 'elevenlabs', label: 'Eleven' },
               { id: 'gemini', label: 'Gemini' },
-              { id: 'browser', label: 'Aparelho' }
+              { id: 'browser', label: 'Local' }
             ].map(opt => `
-              <button type="button" class="kh-seg-btn ${curVoiceProv === opt.id ? 'active' : ''}" onclick="document.getElementById('haven-voice-provider').value='${opt.id}'; this.parentElement.querySelectorAll('.kh-seg-btn').forEach(b=>b.classList.remove('active')); this.classList.add('active');">
+              <button type="button" class="kh-seg-btn ${curVoiceProv === opt.id ? 'active' : ''}" style="padding:7px 4px;font-size:0.72rem;" onclick="document.getElementById('haven-voice-provider').value='${opt.id}'; this.parentElement.querySelectorAll('.kh-seg-btn').forEach(b=>b.classList.remove('active')); this.classList.add('active');">
                 ${opt.label}
               </button>
             `).join('')}
+          </div>
+
+          <!-- Edge Neural TTS (100% Grátis e Ilimitado via Cloudflare Worker) -->
+          <div class="kh-studio-card kh-studio-stack" style="border-color: rgba(56, 189, 248, 0.42); background: linear-gradient(145deg, rgba(56, 189, 248, 0.08), rgba(14, 14, 24, 0.94));">
+            <div class="kh-studio-section-head">
+              <span>Edge Neural <span class="kh-studio-badge" style="background:rgba(56,189,248,0.18);color:#7dd3fc;border-color:rgba(56,189,248,0.4);">Grátis · Ilimitado</span></span>
+              <span style="font-size:0.7rem;color:#34d399;font-weight:700;">Sem chave API</span>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Voz Neural PT-BR</label>
+              <select class="form-select" id="haven-voice-edge-voice">
+                ${[
+                  { id: 'pt-BR-AntonioNeural', label: 'Antonio — Masculina natural e grave (Recomendada)' },
+                  { id: 'pt-BR-FabioNeural', label: 'Fabio — Masculina jovem e fluida' },
+                  { id: 'pt-BR-DonatoNeural', label: 'Donato — Masculina firme e executiva' },
+                  { id: 'pt-BR-HumbertoNeural', label: 'Humberto — Masculina calma e serena' },
+                  { id: 'pt-BR-ValerioNeural', label: 'Valerio — Masculina expressiva' },
+                  { id: 'pt-BR-FranciscaNeural', label: 'Francisca — Feminina super natural' },
+                  { id: 'pt-BR-ThalitaMultilingualNeural', label: 'Thalita — Feminina moderna conversacional' },
+                  { id: 'pt-BR-BrendaNeural', label: 'Brenda — Feminina suave e clara' },
+                  { id: 'pt-BR-GiovannaNeural', label: 'Giovanna — Feminina leve' },
+                  { id: 'pt-BR-LeticiaNeural', label: 'Leticia — Feminina acolhedora' }
+                ].map(ev => `<option value="${ev.id}" ${(cfg.edgeVoice || 'pt-BR-AntonioNeural') === ev.id ? 'selected' : ''}>${ev.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="kh-studio-hint">Voz neural humana rodando direto no seu Cloudflare Worker — sem cartão, sem créditos e sem limite.</div>
           </div>
 
           <!-- OpenAI TTS (gpt-4o-mini-tts) -->
@@ -3911,7 +4003,8 @@ const Haven = {
 
   _readVoiceModalValues() {
     return {
-      provider: document.getElementById('haven-voice-provider')?.value || 'auto',
+      provider: document.getElementById('haven-voice-provider')?.value || 'edge',
+      edgeVoice: document.getElementById('haven-voice-edge-voice')?.value || 'pt-BR-AntonioNeural',
       openaiVoiceKey: (document.getElementById('haven-voice-openai-key')?.value || '').trim(),
       openaiVoice: document.getElementById('haven-voice-openai-voice')?.value || 'ash',
       elevenLabsKey: (document.getElementById('haven-voice-eleven-key')?.value || '').trim(),
