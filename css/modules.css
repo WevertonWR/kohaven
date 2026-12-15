@@ -10675,3 +10675,25 @@
   transform: translateY(-1px);
   opacity: 0.95;
 }
+.kh-lab-act-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  font-size: 0.72rem;
+}
+.kh-lab-act-chip button {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0 2px;
+}
+.kh-lab-act-chip button:hover {
+  color: #f87171;
+}

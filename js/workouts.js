@@ -1878,6 +1878,43 @@ const Workouts = {
     this.setSubTab('coach');
   },
 
+  _estimateActivityMet(name = '') {
+    const n = String(name || '').toLowerCase();
+    const table = [
+      [/jiu|bjj|grappling|jud[ôo]|luta livre|wrestling/, 9.5],
+      [/muay|boxe|boxing|kickbox|mma|karat|taekwondo/, 9.0],
+      [/corrida|correr|running|tiro|sprint/, 9.8],
+      [/nata[çc][ãa]o|nadar|swim/, 8.0],
+      [/crossfit|funcional|hiit|burpee/, 8.5],
+      [/calistenia|street workout|barra/, 6.5],
+      [/futebol|futsal|basquete|handebol/, 8.0],
+      [/t[êe]nis|beach tennis|padel|squash/, 7.3],
+      [/ciclismo|bike|bicicleta|spinning/, 7.5],
+      [/remo|erg[ôo]metro/, 7.8],
+      [/pular corda|corda/, 10.0],
+      [/escalada|boulder/, 7.0],
+      [/caminhada|trilha|esteira/, 4.2],
+      [/yoga|pilates|alongamento/, 3.0],
+      [/muscula[çc][ãa]o|academia|treino/, 5.5]
+    ];
+    for (const [rx, met] of table) {
+      if (rx.test(n)) return met;
+    }
+    return 6.5;
+  },
+
+  _getActivitiesList(profile = {}) {
+    if (Array.isArray(profile.activities)) return profile.activities;
+    const list = [];
+    if (parseInt(profile.jjPerWeek, 10) > 0) {
+      list.push({ name: 'Jiu-Jitsu', perWeek: parseInt(profile.jjPerWeek, 10), minutes: 60, met: 9.5 });
+    }
+    if (parseInt(profile.run5kPerWeek, 10) > 0) {
+      list.push({ name: 'Corrida 5 km', perWeek: parseInt(profile.run5kPerWeek, 10), minutes: 35, met: 9.8 });
+    }
+    return list;
+  },
+
   _computeMetabolicStats(profile = {}) {
     const hCm = parseFloat(profile.heightCm) || 0;
     const wKg = parseFloat(profile.weightKg) || 0;
@@ -1885,19 +1922,22 @@ const Workouts = {
     const imc = (hM > 0.5 && wKg > 15) ? (wKg / (hM * hM)).toFixed(1) : '—';
     const bmr = (hM > 0.5 && wKg > 15) ? Math.round(10 * wKg + 6.25 * hCm - 5 * 28 + 5) : 0;
     const gymDays = parseInt(profile.daysPerWeek, 10) || 4;
-    const jjDays = parseInt(profile.jjPerWeek, 10) || 0;
-    const runDays = parseInt(profile.run5kPerWeek, 10) || 0;
+    const gymKcal = wKg > 15 ? Math.round(5.5 * wKg * 1.0) : 420;
 
-    // Gasto fisiológico real por sessão baseado no peso corporal (kcal)
-    const gymKcal = wKg > 15 ? Math.round(5.5 * wKg * 1.0) : 420;      // Musculação 60min (MET 5.5)
-    const jjKcal = wKg > 15 ? Math.round(9.5 * wKg * 1.0) : 700;       // Jiu-Jitsu 60min (MET 9.5)
-    const run5kKcal = wKg > 15 ? Math.round(1.03 * wKg * 5) : 390;     // Corrida 5km (~1.03 kcal/kg/km)
+    const activities = this._getActivitiesList(profile).map(a => {
+      const met = parseFloat(a.met) || this._estimateActivityMet(a.name);
+      const mins = parseInt(a.minutes, 10) || 60;
+      const perWeek = Math.max(1, parseInt(a.perWeek, 10) || 1);
+      const kcalPerSession = wKg > 15 ? Math.round(met * wKg * (mins / 60)) : Math.round(met * 75 * (mins / 60));
+      return { ...a, met, minutes: mins, perWeek, kcalPerSession };
+    });
 
-    const weeklySportKcal = (gymDays * gymKcal) + (jjDays * jjKcal) + (runDays * run5kKcal);
+    const extrasWeekly = activities.reduce((acc, a) => acc + (a.kcalPerSession * a.perWeek), 0);
+    const weeklySportKcal = (gymDays * gymKcal) + extrasWeekly;
     const avgDailySportKcal = Math.round(weeklySportKcal / 7);
     const tdee = bmr > 0 ? Math.round(bmr * 1.25 + avgDailySportKcal) : 0;
 
-    return { imc, bmr, gymKcal, jjKcal, run5kKcal, avgDailySportKcal, tdee, gymDays, jjDays, runDays };
+    return { imc, bmr, gymKcal, activities, avgDailySportKcal, tdee, gymDays };
   },
 
   _renderCoachPage() {
@@ -1910,14 +1950,10 @@ const Workouts = {
     this._coachState.goal = prof.goal || this._coachState.goal || 'Ganhar Massa (Hipertrofia)';
     this._coachState.focusMuscle = prof.focusMuscle || this._coachState.focusMuscle || 'Corpo Todo';
     this._coachState.daysPerWeek = parseInt(prof.daysPerWeek, 10) || this._coachState.daysPerWeek || 4;
-    this._coachState.jjPerWeek = parseInt(prof.jjPerWeek, 10) || 0;
-    this._coachState.run5kPerWeek = parseInt(prof.run5kPerWeek, 10) || 0;
 
     const met = this._computeMetabolicStats({
       ...prof,
-      daysPerWeek: this._coachState.daysPerWeek,
-      jjPerWeek: this._coachState.jjPerWeek,
-      run5kPerWeek: this._coachState.run5kPerWeek
+      daysPerWeek: this._coachState.daysPerWeek
     });
 
     const goals = [
@@ -1930,9 +1966,9 @@ const Workouts = {
     const muscles = ['Corpo Todo', 'Peito', 'Costas', 'Pernas', 'Ombros', 'Braços', 'Abdômen'];
     const quickPrompts = [
       'Monta meu treino de hipertrofia + dieta completa',
-      'Calcula meu gasto com Jiu-Jitsu e corrida de 5 km',
-      'Monta minha dieta com alimentos e quantidades exatas',
-      'Pesquisa na web melhor divisão para hipertrofia'
+      'Eu treino boxe 3x e corro 2x — calcula meu gasto e dieta',
+      'Faço calistenia, qual a melhor divisão e macros?',
+      'Pesquisa na web melhor protocolo de hipertrofia e nutrição'
     ];
 
     return `
@@ -1944,7 +1980,7 @@ const Workouts = {
             <header class="kh-lab-stage-head">
               <div>
                 <h2 class="kh-lab-title">Haven Coach & Nutrição</h2>
-                <p class="kh-lab-sub">Hipertrofia (3–4 min pausa) · Dieta · Jiu-Jitsu & 5 km · Web</p>
+                <p class="kh-lab-sub">Treinos, dietas, nutrição e qualquer modalidade esportiva · Pesquisa Web</p>
               </div>
               <div class="kh-lab-head-actions">
                 <span class="kh-wk-web-badge">Web</span>
@@ -1977,7 +2013,7 @@ const Workouts = {
               <button type="button" id="wkc-mic-btn" class="kh-lab-mic ${this._coachState.isRecording ? 'is-recording' : ''}" onclick="Workouts._onCoachOrbTap()" title="Falar com o Haven">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
               </button>
-              <input type="text" id="wkc-chat-input" class="kh-lab-input" placeholder="Peça seu treino, dieta, cálculo de Jiu-Jitsu ou corrida..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._sendCoachChat();}">
+              <input type="text" id="wkc-chat-input" class="kh-lab-input" placeholder="Fale qualquer esporte, peça dieta, treino ou pesquisa web..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._sendCoachChat();}">
               <button type="button" class="kh-lab-cta-white" onclick="Workouts._sendCoachChat()">Enviar</button>
             </div>
           </section>
@@ -2038,7 +2074,7 @@ const Workouts = {
               </div>
             </div>
 
-            <div class="kh-lab-sports-row">
+            <div class="kh-lab-sports-row" style="grid-template-columns: 110px 1fr;">
               <div class="kh-lab-field">
                 <label>Academia</label>
                 <select id="wkc-days" class="kh-lab-num" onchange="Workouts._updateCoachImc()">
@@ -2046,23 +2082,22 @@ const Workouts = {
                 </select>
               </div>
               <div class="kh-lab-field">
-                <label>Jiu-Jitsu</label>
-                <select id="wkc-jj" class="kh-lab-num" onchange="Workouts._updateCoachImc()">
-                  ${[0, 1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${Number(this._coachState.jjPerWeek) === n ? 'selected' : ''}>${n === 0 ? 'Não faço' : `${n}x/sem`}</option>`).join('')}
-                </select>
-              </div>
-              <div class="kh-lab-field">
-                <label>Corrida 5 km</label>
-                <select id="wkc-run5k" class="kh-lab-num" onchange="Workouts._updateCoachImc()">
-                  ${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<option value="${n}" ${Number(this._coachState.run5kPerWeek) === n ? 'selected' : ''}>${n === 0 ? 'Não faço' : `${n}x/sem`}</option>`).join('')}
-                </select>
+                <label>Adicionar esporte / atividade física</label>
+                <div style="display:flex;gap:6px;">
+                  <input type="text" id="wkc-act-name" class="kh-lab-num" placeholder="Ex: Boxe, Calistenia, Corrida..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._addCoachActivityPrompt();}">
+                  <button type="button" class="kh-lab-pill-btn active" onclick="Workouts._addCoachActivityPrompt()" style="white-space:nowrap;">+ Add</button>
+                </div>
               </div>
             </div>
 
             <div class="kh-lab-expenditure-strip" id="wkc-expenditure-strip">
-              <span>Musculação: <strong id="wkc-gym-kcal">${met.gymKcal}</strong> kcal</span>
-              <span>Jiu-Jitsu (1h): <strong id="wkc-jj-kcal">${met.jjKcal}</strong> kcal</span>
-              <span>Corrida 5km: <strong id="wkc-run-kcal">${met.run5kKcal}</strong> kcal</span>
+              <span>Musculação: <strong id="wkc-gym-kcal">${met.gymKcal}</strong> kcal/sessão</span>
+              ${met.activities.map((a, idx) => `
+                <span class="kh-lab-act-chip">
+                  ${this._esc(a.name)} (${a.perWeek}x · ${a.minutes}m): <strong>${a.kcalPerSession} kcal</strong>
+                  <button type="button" onclick="Workouts._removeCoachActivity(${idx})" title="Remover">×</button>
+                </span>
+              `).join('')}
             </div>
 
             <div class="kh-lab-field">
@@ -2094,21 +2129,45 @@ const Workouts = {
     App.renderCurrentPage();
   },
 
+  _addCoachActivityPrompt() {
+    const inp = document.getElementById('wkc-act-name');
+    const raw = (inp?.value || '').trim();
+    if (!raw) return;
+    inp.value = '';
+    const prof = Store.workouts.getProfile();
+    const list = [...this._getActivitiesList(prof)];
+    const met = this._estimateActivityMet(raw);
+    const existingIdx = list.findIndex(a => a.name.toLowerCase() === raw.toLowerCase());
+    if (existingIdx >= 0) {
+      list[existingIdx].perWeek = (list[existingIdx].perWeek || 1) + 1;
+    } else {
+      list.push({ name: raw, perWeek: 2, minutes: 60, met });
+    }
+    Store.workouts.saveProfile({ activities: list });
+    App.renderCurrentPage();
+  },
+
+  _removeCoachActivity(idx) {
+    const prof = Store.workouts.getProfile();
+    const list = [...this._getActivitiesList(prof)];
+    list.splice(idx, 1);
+    Store.workouts.saveProfile({ activities: list });
+    App.renderCurrentPage();
+  },
+
   _updateCoachImc() {
+    const prof = Store.workouts.getProfile();
     const met = this._computeMetabolicStats({
+      ...prof,
       heightCm: document.getElementById('wkc-height')?.value,
       weightKg: document.getElementById('wkc-weight')?.value,
-      daysPerWeek: document.getElementById('wkc-days')?.value,
-      jjPerWeek: document.getElementById('wkc-jj')?.value,
-      run5kPerWeek: document.getElementById('wkc-run5k')?.value
+      daysPerWeek: document.getElementById('wkc-days')?.value
     });
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     setTxt('wkc-imc-val', met.imc);
     setTxt('wkc-bmr-val', met.bmr ? `${met.bmr}` : '—');
     setTxt('wkc-tdee-val', met.tdee ? `${met.tdee}` : '—');
     setTxt('wkc-gym-kcal', met.gymKcal);
-    setTxt('wkc-jj-kcal', met.jjKcal);
-    setTxt('wkc-run-kcal', met.run5kKcal);
   },
 
   _setCoachChip(field, val, btn) {
@@ -2285,14 +2344,14 @@ const Workouts = {
   },
 
   _readCoachFormIntoProfile() {
+    const cur = Store.workouts.getProfile();
     const profile = {
       heightCm: (document.getElementById('wkc-height')?.value || '').trim(),
       weightKg: (document.getElementById('wkc-weight')?.value || '').trim(),
       caloriesTarget: (document.getElementById('wkc-kcal')?.value || '').trim(),
       testosterone: (document.getElementById('wkc-testo')?.value || '').trim(),
       daysPerWeek: parseInt(document.getElementById('wkc-days')?.value, 10) || 4,
-      jjPerWeek: parseInt(document.getElementById('wkc-jj')?.value, 10) || 0,
-      run5kPerWeek: parseInt(document.getElementById('wkc-run5k')?.value, 10) || 0,
+      activities: this._getActivitiesList(cur),
       notes: (document.getElementById('wkc-notes')?.value || '').trim(),
       goal: this._coachState.goal,
       focusMuscle: this._coachState.focusMuscle
@@ -2470,11 +2529,14 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
     }
 
     const met = this._computeMetabolicStats(profile);
+    const actsDesc = met.activities.length
+      ? met.activities.map(a => `${a.name} ${a.perWeek}x/sem (~${a.kcalPerSession} kcal/sessão)`).join(', ')
+      : 'nenhuma atividade extra informada';
     const sysPrompt = `Você é Nutricionista Esportivo & Fisiologista do Korhaven.
 Dados do atleta:
 - Altura: ${profile.heightCm || 'não informado'} cm | Peso: ${profile.weightKg || 'não informado'} kg | IMC: ${met.imc}
 - TMB estimada: ${met.bmr || 'não calculada'} kcal | Gasto Diário Total (TDEE c/ esportes): ${met.tdee || 'não calculado'} kcal
-- Esportes semanais: Academia ${met.gymDays}x/sem (~${met.gymKcal} kcal/sessão), Jiu-Jitsu ${met.jjDays}x/sem (~${met.jjKcal} kcal/hora), Corrida 5km ${met.runDays}x/sem (~${met.run5kKcal} kcal/corrida)
+- Esportes semanais: Academia ${met.gymDays}x/sem (~${met.gymKcal} kcal/sessão), Extras: ${actsDesc}
 - Objetivo: ${profile.goal || 'Definição / Hipertrofia'} | Preferências/observações: ${profile.notes || 'alimentos acessíveis do dia a dia brasileiro'}
 
 Monte uma dieta REALISTA e prática em português do Brasil com alimentos brasileiros (ovos, frango, carne magra, arroz, feijão, aveia, banana, whey se útil, azeite, salada) e quantidades exatas em gramas/unidades.
@@ -2882,17 +2944,20 @@ Responda EXCLUSIVAMENTE um JSON válido:
     const draftPlans = this._coachState.generated?.plans || [];
     const met = this._computeMetabolicStats(profile);
 
-    const sysPrompt = `Você é o Haven Sports Coach & Nutricionista Esportivo do Korhaven.
+    const actsSummary = met.activities.length
+      ? met.activities.map(a => `${a.name} (${a.perWeek}x/sem, ${a.minutes}min, MET ${a.met} = ~${a.kcalPerSession} kcal/sessão)`).join(' | ')
+      : 'nenhuma atividade extra registrada ainda';
+
+    const sysPrompt = `Você é o Haven Sports Coach & Nutricionista Esportivo do Korhaven — uma inteligência artificial completa, livre e especialista em musculação, hipertrofia, dietas, nutrição, suplementação e QUALQUER atividade física ou esporte (Boxe, Jiu-Jitsu, Muay Thai, Calistenia, Corrida, Natação, Ciclismo, CrossFit, Futebol, Beach Tennis, etc.).
 BLOQUEIO DE DOMÍNIO ESTRITO:
-- Você atua EXCLUSIVAMENTE com treino, musculação, artes marciais (Jiu-Jitsu), corrida, fisiologia, recuperação, sono esportivo e dieta/nutrição.
-- NUNCA fale sobre finanças, dinheiro, saldo bancário, cartões, investimentos, dívidas ou assuntos fora de treino/dieta/corrida. Você NÃO tem acesso a dados financeiros.
-- Se o usuário pedir algo fora desse universo, responda educadamente que este laboratório é exclusivo para treino, dieta e performance esportiva.
+- Você atua EXCLUSIVAMENTE com treino, musculação, qualquer esporte/atividade física, fisiologia, recuperação, sono esportivo e dieta/nutrição.
+- NUNCA fale sobre finanças, dinheiro, saldo bancário, cartões, investimentos, dívidas ou assuntos fora de saúde física/esporte/dieta.
 
 DADOS BIOMÉTRICOS E GASTO CALÓRICO CALCULADO DO ATLETA:
 - Altura: ${profile.heightCm || 'não informado'} cm | Peso: ${profile.weightKg || 'não informado'} kg | IMC: ${met.imc}
-- TMB estimada: ${met.bmr || 'não calculada'} kcal/dia | Gasto Total Diário estimado (TDEE c/ esportes): ${met.tdee || 'não calculado'} kcal/dia
-- Gasto por sessão para o peso atual: Musculação 1h = ~${met.gymKcal} kcal | Jiu-Jitsu 1h (MET 9.5) = ~${met.jjKcal} kcal | Corrida 5 km = ~${met.run5kKcal} kcal
-- Rotina marcada no painel: Academia ${met.gymDays}x/sem · Jiu-Jitsu ${met.jjDays}x/sem · Corrida 5 km ${met.runDays}x/sem
+- TMB estimada: ${met.bmr || 'não calculada'} kcal/dia | Gasto Diário Total (TDEE c/ esportes): ${met.tdee || 'não calculado'} kcal/dia
+- Musculação: ${met.gymDays}x/sem (~${met.gymKcal} kcal/sessão de 60min)
+- Outras atividades na rotina: ${actsSummary}
 - Objetivo: ${profile.goal || 'não informado'} | Músculo foco: ${profile.focusMuscle || 'Corpo Todo'}
 - Meta calórica informada: ${profile.caloriesTarget || 'não informada'} kcal | Testosterona: ${profile.testosterone || 'não informado'}
 - Preferências/Observações: ${profile.notes || 'nenhuma'}
@@ -2909,15 +2974,15 @@ TREINOS E HISTÓRICO RECENTE:
 - Recordes (PRs): ${prList.length ? prList.slice(0, 6).map(p => `${p.name}: ${p.weight}kg`).join(', ') : 'nenhum'}
 - Últimas corridas: ${runs.length ? runs.map(r => `${r.date}: ${Number(r.distanceKm || 0).toFixed(1)}km`).join(' | ') : 'nenhuma'}
 
-REGRAS DE RESPOSTA, HIPERTROFIA, DIETA E AÇÕES:
-1. Responda sempre em português do Brasil, de forma natural, direta e motivadora, considerando TODO o histórico da conversa.
-2. Nunca invente JSON ou blocos técnicos visíveis na fala. Responda em texto limpo para ser lido em voz alta (máximo 3 a 4 frases diretas, exceto quando detalhar alimentos ou responder pesquisa).
-3. CONHECIMENTO DE HIPERTROFIA: tensão mecânica, 6-12 reps, 1-2 RIR, descanso de 3 a 4 minutos (180-240s) nos compostos multiarticulares e 2 a 3 minutos (120-180s) nos isoladores. NUNCA sugira 60s de descanso para hipertrofia.
-4. DIETA & MODALIDADES: quando o atleta citar Jiu-Jitsu, corrida de 5 km ou pedir dieta, calcule o gasto exato usando os valores acima (ex: Jiu-Jitsu ~${met.jjKcal} kcal/h, Corrida 5km ~${met.run5kKcal} kcal) e cite alimentos reais com quantidades.
-5. Se o usuário pedir para montar/gerar/alterar um treino/ficha agora, adicione no FINAL: [GERAR_TREINO: instrução clara do que montar]
-6. Se o usuário pedir para montar/gerar uma dieta/cardápio agora (ou treino + dieta), adicione no FINAL: [GERAR_DIETA: instrução clara da dieta considerando os esportes]
-7. Se revelar fato físico/alimentar duradouro (lesão, alergia, rotina de jiu-jitsu/corrida), adicione no FINAL: [MEMORIA: fato curto]
-8. PESQUISA NA WEB: se pedir para pesquisar na web ou perguntar sobre estudo/suplemento/técnica, adicione no FINAL: [PESQUISAR_WEB: termo objetivo]`;
+REGRAS DE RESPOSTA E AÇÕES:
+1. Responda sempre em português do Brasil com naturalidade, inteligência de IA completa e embasamento científico em fisiologia, nutrição e treinamento (considere TODO o histórico).
+2. Nunca exiba JSON ou tags técnicas na fala. Texto limpo para ser lido em voz alta.
+3. HIPERTROFIA REAL: tensão mecânica, 6-12 reps, 1-2 RIR, descanso de 3 a 4 minutos (180-240s) nos compostos multiarticulares e 2 a 3 minutos (120-180s) nos isoladores.
+4. QUALQUER ATIVIDADE FÍSICA: se o usuário disser que pratica QUALQUER esporte/atividade (ex: boxe, calistenia, futebol, corrida, natação, jiu-jitsu, ciclismo...), calcule o gasto médio para o peso dele (MET × peso_kg × horas; se não tiver certeza do MET ou duração média, emita [PESQUISAR_WEB: ...]) E adicione no FINAL a tag: [REGISTRAR_ATIVIDADE: Nome | xPorSemana | minutosPorSessao | MET_estimado]
+5. Se pedir para montar/gerar/alterar um treino/ficha agora, adicione no FINAL: [GERAR_TREINO: instrução clara do que montar]
+6. Se pedir para montar/gerar uma dieta/cardápio agora (ou treino + dieta), adicione no FINAL: [GERAR_DIETA: instrução clara da dieta considerando todas as atividades]
+7. Se revelar fato físico/alimentar duradouro (lesão, alergia, preferência alimentar), adicione no FINAL: [MEMORIA: fato curto]
+8. PESQUISA NA WEB: sempre que precisar verificar gasto calórico (MET), estudo científico, suplemento, exercício ou protocolo de qualquer esporte, adicione no FINAL: [PESQUISAR_WEB: termo objetivo]`;
 
     const photo = this._coachState.photoDataUrl;
     const mentionsPhoto = /(foto|imagem|corpo|físico|fisico|shape|postura|barriga|braço|peito|olh[ae])/i.test(txt) || (photo && historyBefore.length === 0);
@@ -2937,6 +3002,34 @@ REGRAS DE RESPOSTA, HIPERTROFIA, DIETA E AÇÕES:
         if (m[1]) Store.workouts.addCoachMemory(m[1].trim());
       }
       text = text.replace(/\[MEMORIA:\s*[^\]]+\]/gi, '').trim();
+
+      const actMatches = [...text.matchAll(/\[REGISTRAR_ATIVIDADE:\s*([^\]]+)\]/gi)];
+      if (actMatches.length) {
+        const curProf = Store.workouts.getProfile();
+        const list = [...this._getActivitiesList(curProf)];
+        for (const m of actMatches) {
+          const parts = String(m[1] || '').split('|').map(s => s.trim());
+          const aName = parts[0];
+          if (!aName) continue;
+          const perWeek = Math.max(1, parseInt(parts[1], 10) || 2);
+          const minutes = Math.max(15, parseInt(parts[2], 10) || 60);
+          const metVal = parseFloat(parts[3]) || this._estimateActivityMet(aName);
+          const idx = list.findIndex(x => x.name.toLowerCase() === aName.toLowerCase());
+          if (idx >= 0) list[idx] = { name: aName, perWeek, minutes, met: metVal };
+          else list.push({ name: aName, perWeek, minutes, met: metVal });
+        }
+        Store.workouts.saveProfile({ activities: list });
+        profile.activities = list;
+        const newMet = this._computeMetabolicStats(profile);
+        const tdeeEl = document.getElementById('wkc-tdee-val');
+        if (tdeeEl) tdeeEl.textContent = newMet.tdee ? `${newMet.tdee}` : '—';
+        const stripEl = document.getElementById('wkc-expenditure-strip');
+        if (stripEl) {
+          stripEl.innerHTML = `<span>Musculação: <strong id="wkc-gym-kcal">${newMet.gymKcal}</strong> kcal/sessão</span>` +
+            newMet.activities.map((a, idx) => `<span class="kh-lab-act-chip">${this._esc(a.name)} (${a.perWeek}x · ${a.minutes}m): <strong>${a.kcalPerSession} kcal</strong> <button type="button" onclick="Workouts._removeCoachActivity(${idx})" title="Remover">×</button></span>`).join('');
+        }
+      }
+      text = text.replace(/\[REGISTRAR_ATIVIDADE:\s*[^\]]+\]/gi, '').trim();
 
       const webMatch = text.match(/\[PESQUISAR_WEB:\s*([^\]]+)\]/i);
       text = text.replace(/\[PESQUISAR_WEB:\s*[^\]]+\]/gi, '').trim();
