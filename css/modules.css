@@ -10301,3 +10301,377 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* ============================================================
+   HAVEN SPORTS LAB COCKPIT — REDESIGN TOTAL (x.ai + Nike, v7.09)
+   ============================================================ */
+.kh-lab-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.kh-lab-cockpit {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 18px;
+  align-items: stretch;
+}
+@media (max-width: 1020px) {
+  .kh-lab-cockpit {
+    grid-template-columns: 1fr;
+  }
+}
+.kh-lab-stage,
+.kh-lab-dossier {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 22px;
+  background: #0b0c10;
+  border: 1px solid #212327;
+}
+.kh-lab-stage {
+  background:
+    radial-gradient(circle at 50% 20%, rgba(124, 58, 237, 0.16), transparent 52%),
+    radial-gradient(circle at 85% 10%, rgba(255, 122, 23, 0.08), transparent 42%),
+    #0a0b0f;
+}
+.kh-lab-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.kh-lab-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+.kh-lab-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+.kh-lab-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kh-lab-pill-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #dadbdf;
+  background: transparent;
+  border: 1px solid #2a2d34;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.kh-lab-pill-btn:hover {
+  border-color: #64748b;
+}
+.kh-lab-pill-btn.active {
+  background: rgba(124, 58, 237, 0.2);
+  border-color: #a855f7;
+  color: #ffffff;
+}
+.kh-lab-cta-white {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #0a0a0a;
+  background: #ffffff;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+  white-space: nowrap;
+}
+.kh-lab-cta-white:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+.kh-lab-cta-white:active {
+  transform: scale(0.98);
+}
+
+.kh-lab-orb-arena {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 0 4px;
+}
+.kh-lab-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.kh-lab-prompt-pill {
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: #14161c;
+  border: 1px solid #252830;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.kh-lab-prompt-pill:hover {
+  border-color: #a855f7;
+  color: #ffffff;
+}
+
+.kh-lab-chat-box {
+  flex: 1;
+  min-height: 230px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 14px;
+  border-radius: 16px;
+  background: #111319;
+  border: 1px solid #1f222a;
+}
+.kh-lab-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 999px;
+  background: #14161d;
+  border: 1px solid #262a34;
+}
+.kh-lab-mic {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #1d2029;
+  color: #e2e8f0;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+.kh-lab-mic.is-recording {
+  background: #ef4444;
+  color: #ffffff;
+}
+.kh-lab-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 0.86rem;
+  padding: 6px 8px;
+}
+.kh-lab-input::placeholder {
+  color: #7d8187;
+}
+
+/* Dossiê do Atleta (Direita) */
+.kh-lab-photo-hero {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #13151c;
+  border: 1px solid #232630;
+  aspect-ratio: 16 / 9;
+  cursor: pointer;
+}
+.kh-lab-photo-hero .kh-coach-scanner-prev {
+  width: 100%;
+  height: 100%;
+}
+.kh-lab-photo-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.kh-lab-photo-metrics {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  pointer-events: none;
+}
+.kh-lab-metric-chip {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(10, 11, 15, 0.84);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.kh-lab-metric-chip span {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.kh-lab-metric-chip strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.kh-lab-metric-chip.accent strong {
+  color: #34d399;
+}
+
+.kh-lab-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kh-lab-lbl {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.kh-lab-goal-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kh-lab-goal-pill {
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: #14161c;
+  border: 1px solid #262a34;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.kh-lab-goal-pill:hover {
+  border-color: var(--gc, #a855f7);
+  color: #ffffff;
+}
+.kh-lab-goal-pill.active {
+  color: #ffffff;
+  background: color-mix(in srgb, var(--gc, #a855f7) 22%, #14161c);
+  border-color: var(--gc, #a855f7);
+}
+
+.kh-lab-bio-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.kh-lab-sports-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 540px) {
+  .kh-lab-bio-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kh-lab-sports-row {
+    grid-template-columns: 1fr;
+  }
+}
+.kh-lab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kh-lab-field label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.kh-lab-num {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: #14161c;
+  border: 1px solid #262a34;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.kh-lab-num:focus {
+  border-color: #a855f7;
+}
+
+.kh-lab-expenditure-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  font-size: 0.74rem;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+.kh-lab-expenditure-strip strong {
+  color: #34d399;
+}
+
+.kh-lab-cta-stack {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: auto;
+}
+@media (max-width: 500px) {
+  .kh-lab-cta-stack {
+    grid-template-columns: 1fr;
+  }
+}
+.kh-lab-cta-primary,
+.kh-lab-cta-emerald {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+.kh-lab-cta-primary {
+  background: #ffffff;
+  color: #0a0a0a;
+}
+.kh-lab-cta-emerald {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.42);
+}
+.kh-lab-cta-primary:hover,
+.kh-lab-cta-emerald:hover {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}

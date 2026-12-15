@@ -1861,9 +1861,12 @@ const Workouts = {
     goal: 'Ganhar Massa (Hipertrofia)',
     focusMuscle: 'Corpo Todo',
     daysPerWeek: 4,
+    jjPerWeek: 0,
+    run5kPerWeek: 0,
     chat: [],
     _chatLoaded: false,
     generated: null,
+    diet: null,
     isLoading: false,
     voiceEnabled: true,
     isRecording: false,
@@ -1873,6 +1876,28 @@ const Workouts = {
 
   openHavenCoachModal() {
     this.setSubTab('coach');
+  },
+
+  _computeMetabolicStats(profile = {}) {
+    const hCm = parseFloat(profile.heightCm) || 0;
+    const wKg = parseFloat(profile.weightKg) || 0;
+    const hM = hCm / 100;
+    const imc = (hM > 0.5 && wKg > 15) ? (wKg / (hM * hM)).toFixed(1) : '—';
+    const bmr = (hM > 0.5 && wKg > 15) ? Math.round(10 * wKg + 6.25 * hCm - 5 * 28 + 5) : 0;
+    const gymDays = parseInt(profile.daysPerWeek, 10) || 4;
+    const jjDays = parseInt(profile.jjPerWeek, 10) || 0;
+    const runDays = parseInt(profile.run5kPerWeek, 10) || 0;
+
+    // Gasto fisiológico real por sessão baseado no peso corporal (kcal)
+    const gymKcal = wKg > 15 ? Math.round(5.5 * wKg * 1.0) : 420;      // Musculação 60min (MET 5.5)
+    const jjKcal = wKg > 15 ? Math.round(9.5 * wKg * 1.0) : 700;       // Jiu-Jitsu 60min (MET 9.5)
+    const run5kKcal = wKg > 15 ? Math.round(1.03 * wKg * 5) : 390;     // Corrida 5km (~1.03 kcal/kg/km)
+
+    const weeklySportKcal = (gymDays * gymKcal) + (jjDays * jjKcal) + (runDays * run5kKcal);
+    const avgDailySportKcal = Math.round(weeklySportKcal / 7);
+    const tdee = bmr > 0 ? Math.round(bmr * 1.25 + avgDailySportKcal) : 0;
+
+    return { imc, bmr, gymKcal, jjKcal, run5kKcal, avgDailySportKcal, tdee, gymDays, jjDays, runDays };
   },
 
   _renderCoachPage() {
@@ -1885,168 +1910,181 @@ const Workouts = {
     this._coachState.goal = prof.goal || this._coachState.goal || 'Ganhar Massa (Hipertrofia)';
     this._coachState.focusMuscle = prof.focusMuscle || this._coachState.focusMuscle || 'Corpo Todo';
     this._coachState.daysPerWeek = parseInt(prof.daysPerWeek, 10) || this._coachState.daysPerWeek || 4;
+    this._coachState.jjPerWeek = parseInt(prof.jjPerWeek, 10) || 0;
+    this._coachState.run5kPerWeek = parseInt(prof.run5kPerWeek, 10) || 0;
 
-    const hM = (parseFloat(prof.heightCm) || 0) / 100;
-    const wKg = parseFloat(prof.weightKg) || 0;
-    const imc = (hM > 0.5 && wKg > 15) ? (wKg / (hM * hM)).toFixed(1) : '—';
-    const bmrEst = (hM > 0.5 && wKg > 15) ? Math.round(10 * wKg + 6.25 * (hM * 100) - 5 * 28 + 5) : null;
+    const met = this._computeMetabolicStats({
+      ...prof,
+      daysPerWeek: this._coachState.daysPerWeek,
+      jjPerWeek: this._coachState.jjPerWeek,
+      run5kPerWeek: this._coachState.run5kPerWeek
+    });
 
     const goals = [
-      { id: 'Ganhar Massa (Hipertrofia)', tag: 'Hipertrofia', desc: 'Tensão mecânica · 3–4 min pausa', c: '#a855f7' },
-      { id: 'Emagrecer / Definição', tag: 'Definição', desc: 'Preserva massa + déficit', c: '#34d399' },
-      { id: 'Foco em Músculo Específico', tag: 'Músculo Alvo', desc: 'Prioridade no grupo escolhido', c: '#38bdf8' },
-      { id: 'Força & Performance', tag: 'Força Bruta', desc: 'Cargas máximas · 3–4 min pausa', c: '#fbbf24' },
-      { id: 'Recomposição Corporal', tag: 'Recomposição', desc: 'Hipertrofia + queima gradual', c: '#f472b6' }
+      { id: 'Ganhar Massa (Hipertrofia)', tag: 'Hipertrofia', c: '#a855f7' },
+      { id: 'Emagrecer / Definição', tag: 'Definição', c: '#10b981' },
+      { id: 'Foco em Músculo Específico', tag: 'Músculo Alvo', c: '#38bdf8' },
+      { id: 'Força & Performance', tag: 'Força Bruta', c: '#f59e0b' },
+      { id: 'Recomposição Corporal', tag: 'Recomposição', c: '#f472b6' }
     ];
     const muscles = ['Corpo Todo', 'Peito', 'Costas', 'Pernas', 'Ombros', 'Braços', 'Abdômen'];
     const quickPrompts = [
-      'Monta treino de hipertrofia com 3-4 min de pausa',
-      'Foca mais em peito e ombro',
-      'Pesquisa na web qual melhor divisão para hipertrofia',
-      'Ajusta cargas e volume para preservação muscular'
+      'Monta meu treino de hipertrofia + dieta completa',
+      'Calcula meu gasto com Jiu-Jitsu e corrida de 5 km',
+      'Monta minha dieta com alimentos e quantidades exatas',
+      'Pesquisa na web melhor divisão para hipertrofia'
     ];
 
     return `
-      <div class="kh-coach-page-grid">
-        <!-- COLUNA ESQUERDA: Scanner Corporal + Objetivos + Biometria -->
-        <div class="kh-coach-studio-col">
-          <div class="card card-degrade-escuro kh-coach-card">
-            <div class="kh-coach-card-head">
+      <div class="kh-lab-shell">
+        <!-- COCKPIT SUPERIOR: ESFERA + CONVERSA (ESQ) | DOSSIÊ DO ATLETA + METABOLISMO (DIR) -->
+        <div class="kh-lab-cockpit">
+          <!-- ESQUERDA: PALCO DO HAVEN COACH -->
+          <section class="kh-lab-stage">
+            <header class="kh-lab-stage-head">
               <div>
-                <h3 class="card-title">Perfil Atlético & Biometria</h3>
-                <p style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Base fisiológica para o seu protocolo</p>
+                <h2 class="kh-lab-title">Haven Coach & Nutrição</h2>
+                <p class="kh-lab-sub">Hipertrofia (3–4 min pausa) · Dieta · Jiu-Jitsu & 5 km · Web</p>
               </div>
-              <div style="display:flex;gap:6px;align-items:center;">
-                ${bmrEst ? `<div class="kh-coach-imc-pill">TMB <strong>${bmrEst} kcal</strong></div>` : ''}
-                <div class="kh-coach-imc-pill">IMC <strong id="wkc-imc-val">${imc}</strong></div>
+              <div class="kh-lab-head-actions">
+                <span class="kh-wk-web-badge">Web</span>
+                <button type="button" id="wkc-voice-toggle" class="kh-lab-pill-btn ${this._coachState.voiceEnabled ? 'active' : ''}" onclick="Workouts._toggleCoachVoice()">
+                  ${this._coachState.voiceEnabled ? 'Voz ON' : 'Voz OFF'}
+                </button>
+                <button type="button" class="kh-lab-pill-btn" onclick="Workouts._clearCoachChat()">Limpar</button>
+                <button type="button" id="wkc-apply-btn" class="kh-lab-cta-white" style="${this._coachState.generated?.plans?.length ? '' : 'display:none;'}" onclick="Workouts._applyCoachPlan()">Aplicar Treino</button>
+              </div>
+            </header>
+
+            <div class="kh-lab-orb-arena">
+              <div class="haven-orb-shell kh-coach-hero-orb ${this._coachState.isLoading ? 'thinking' : ''} ${this._coachState.isRecording ? 'listening' : ''}" id="wkc-orb" onclick="Workouts._onCoachOrbTap()" title="Toque para falar, parar ou interromper a voz" role="button" tabindex="0">
+                <video class="haven-orb-video" src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+              </div>
+              <div class="kh-coach-orb-pill" id="wkc-status-txt">
+                ${this._coachState.isRecording ? 'Ouvindo você... toque na esfera para enviar' : (this._coachState.isLoading ? 'Calculando treino, dieta e gasto...' : 'Toque na esfera para falar')}
               </div>
             </div>
 
-            <!-- Scanner Corporal com cantos de mira -->
+            <div class="kh-lab-quick-row">
+              ${quickPrompts.map(q => `<button type="button" class="kh-lab-prompt-pill" onclick="document.getElementById('wkc-chat-input').value='${this._esc(q)}'; Workouts._sendCoachChat();">${this._esc(q)}</button>`).join('')}
+            </div>
+
+            <div id="wk-coach-result-area" class="kh-lab-chat-box">
+              ${this._renderCoachResultHtml()}
+            </div>
+
+            <div class="kh-lab-composer">
+              <button type="button" id="wkc-mic-btn" class="kh-lab-mic ${this._coachState.isRecording ? 'is-recording' : ''}" onclick="Workouts._onCoachOrbTap()" title="Falar com o Haven">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              </button>
+              <input type="text" id="wkc-chat-input" class="kh-lab-input" placeholder="Peça seu treino, dieta, cálculo de Jiu-Jitsu ou corrida..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._sendCoachChat();}">
+              <button type="button" class="kh-lab-cta-white" onclick="Workouts._sendCoachChat()">Enviar</button>
+            </div>
+          </section>
+
+          <!-- DIREITA: DOSSIÊ DO ATLETA & GASTO METABÓLICO -->
+          <aside class="kh-lab-dossier">
             <input type="file" id="wk-coach-photo-inp" accept="image/*" style="display:none;" onchange="Workouts._onCoachPhotoPick(this)">
-            <div class="kh-coach-scanner-box" id="wk-coach-photo-box" onclick="document.getElementById('wk-coach-photo-inp')?.click()">
-              <div class="kh-coach-reticle tl"></div><div class="kh-coach-reticle tr"></div>
-              <div class="kh-coach-reticle bl"></div><div class="kh-coach-reticle br"></div>
+            <div class="kh-lab-photo-hero" id="wk-coach-photo-box" onclick="document.getElementById('wk-coach-photo-inp')?.click()">
               <div class="kh-coach-scanner-prev" id="wk-coach-photo-prev">
                 ${this._coachState.photoDataUrl
                   ? `<img src="${this._coachState.photoDataUrl}" alt="Foto corporal">`
                   : `<div class="kh-coach-scanner-empty">
                       <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                      <span>Toque para enviar foto corporal (opcional)</span>
-                      <small>O Haven analisa postura, simetria e pontos fortes</small>
+                      <span>Toque para enviar foto corporal</span>
+                      <small>Avaliação de composição e postura por visão IA</small>
                     </div>`}
+              </div>
+              <div class="kh-lab-photo-metrics">
+                <div class="kh-lab-metric-chip"><span>IMC</span><strong id="wkc-imc-val">${met.imc}</strong></div>
+                <div class="kh-lab-metric-chip"><span>TMB</span><strong id="wkc-bmr-val">${met.bmr ? `${met.bmr}` : '—'}</strong></div>
+                <div class="kh-lab-metric-chip accent"><span>Gasto/dia</span><strong id="wkc-tdee-val">${met.tdee ? `${met.tdee}` : '—'}</strong></div>
               </div>
               ${this._coachState.photoDataUrl ? `<button type="button" class="kh-rs-clear kh-coach-photo-del" onclick="event.stopPropagation(); Workouts._clearCoachPhoto()" title="Remover foto">${Utils.icons.x}</button>` : ''}
             </div>
 
-            <!-- Cards de Objetivo -->
-            <div class="form-group" style="margin-top:14px;">
-              <label class="form-label">Objetivo do Treino</label>
-              <div class="kh-coach-goal-grid" id="wk-coach-goal-chips">
+            <div class="kh-lab-block">
+              <div class="kh-lab-lbl">Objetivo Principal</div>
+              <div class="kh-lab-goal-pills" id="wk-coach-goal-chips">
                 ${goals.map(g => `
-                  <button type="button" class="kh-coach-goal-card ${this._coachState.goal === g.id ? 'active' : ''}" style="--gc:${g.c};" onclick="Workouts._setCoachChip('goal', '${this._esc(g.id)}', this)">
-                    <strong>${g.tag}</strong>
-                    <span>${g.desc}</span>
-                  </button>
+                  <button type="button" class="kh-lab-goal-pill ${this._coachState.goal === g.id ? 'active' : ''}" style="--gc:${g.c};" onclick="Workouts._setCoachChip('goal', '${this._esc(g.id)}', this)">${g.tag}</button>
                 `).join('')}
               </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label">Músculo / Ênfase</label>
-              <div class="kh-chip-row" id="wk-coach-muscle-chips">
-                ${muscles.map(m => `<button type="button" class="kh-chip ${this._coachState.focusMuscle === m ? 'active' : ''}" onclick="Workouts._setCoachChip('focusMuscle', '${this._esc(m)}', this)">${this._esc(m)}</button>`).join('')}
+            <div class="kh-lab-block">
+              <div class="kh-lab-lbl">Ênfase Muscular</div>
+              <div class="kh-lab-goal-pills" id="wk-coach-muscle-chips">
+                ${muscles.map(m => `<button type="button" class="kh-lab-goal-pill ${this._coachState.focusMuscle === m ? 'active' : ''}" style="--gc:#38bdf8;" onclick="Workouts._setCoachChip('focusMuscle', '${this._esc(m)}', this)">${this._esc(m)}</button>`).join('')}
               </div>
             </div>
 
-            <div class="kh-coach-bio-grid">
-              <div class="form-group">
-                <label class="form-label">Altura (cm)</label>
-                <input type="number" id="wkc-height" class="form-input" placeholder="178" value="${this._esc(prof.heightCm || '')}" oninput="Workouts._updateCoachImc()">
+            <div class="kh-lab-bio-row">
+              <div class="kh-lab-field">
+                <label>Altura (cm)</label>
+                <input type="number" id="wkc-height" class="kh-lab-num" placeholder="190" value="${this._esc(prof.heightCm || '')}" oninput="Workouts._updateCoachImc()">
               </div>
-              <div class="form-group">
-                <label class="form-label">Peso (kg)</label>
-                <input type="number" id="wkc-weight" class="form-input" step="0.1" placeholder="78.5" value="${this._esc(prof.weightKg || '')}" oninput="Workouts._updateCoachImc()">
+              <div class="kh-lab-field">
+                <label>Peso (kg)</label>
+                <input type="number" id="wkc-weight" class="kh-lab-num" step="0.1" placeholder="130" value="${this._esc(prof.weightKg || '')}" oninput="Workouts._updateCoachImc()">
               </div>
-              <div class="form-group">
-                <label class="form-label">Calorias / Gasto (kcal)</label>
-                <input type="number" id="wkc-kcal" class="form-input" placeholder="2400" value="${this._esc(prof.caloriesTarget || '')}">
+              <div class="kh-lab-field">
+                <label>Meta kcal</label>
+                <input type="number" id="wkc-kcal" class="kh-lab-num" placeholder="2400" value="${this._esc(prof.caloriesTarget || '')}">
               </div>
-              <div class="form-group">
-                <label class="form-label">Testosterona (opcional)</label>
-                <input type="text" id="wkc-testo" class="form-input" placeholder="Ex: 600 ng/dL" value="${this._esc(prof.testosterone || '')}">
+              <div class="kh-lab-field">
+                <label>Testo</label>
+                <input type="text" id="wkc-testo" class="kh-lab-num" placeholder="600 ng/dL" value="${this._esc(prof.testosterone || '')}">
               </div>
             </div>
 
-            <div class="form-row">
-              <div class="form-group">
-                <label class="form-label">Dias na Semana</label>
-                <select id="wkc-days" class="form-select">
-                  ${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${Number(this._coachState.daysPerWeek) === n ? 'selected' : ''}>${n}x na semana</option>`).join('')}
+            <div class="kh-lab-sports-row">
+              <div class="kh-lab-field">
+                <label>Academia</label>
+                <select id="wkc-days" class="kh-lab-num" onchange="Workouts._updateCoachImc()">
+                  ${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${Number(this._coachState.daysPerWeek) === n ? 'selected' : ''}>${n}x/sem</option>`).join('')}
                 </select>
               </div>
-              <div class="form-group">
-                <label class="form-label">Preferências / Lesões</label>
-                <input type="text" id="wkc-notes" class="form-input" placeholder="Ex: prefiro halteres..." value="${this._esc(prof.notes || '')}">
+              <div class="kh-lab-field">
+                <label>Jiu-Jitsu</label>
+                <select id="wkc-jj" class="kh-lab-num" onchange="Workouts._updateCoachImc()">
+                  ${[0, 1, 2, 3, 4, 5, 6].map(n => `<option value="${n}" ${Number(this._coachState.jjPerWeek) === n ? 'selected' : ''}>${n === 0 ? 'Não faço' : `${n}x/sem`}</option>`).join('')}
+                </select>
+              </div>
+              <div class="kh-lab-field">
+                <label>Corrida 5 km</label>
+                <select id="wkc-run5k" class="kh-lab-num" onchange="Workouts._updateCoachImc()">
+                  ${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<option value="${n}" ${Number(this._coachState.run5kPerWeek) === n ? 'selected' : ''}>${n === 0 ? 'Não faço' : `${n}x/sem`}</option>`).join('')}
+                </select>
               </div>
             </div>
 
-            <button type="button" id="wkc-generate-btn" class="btn btn-primary kh-coach-gen-btn" onclick="Workouts._generateCoachPlan()">
-              ${Utils.icon('haven')} Analisar & Montar Treino Completo
-            </button>
-          </div>
-        </div>
-
-        <!-- COLUNA DIREITA: Esfera Central do Haven + Chat -->
-        <div class="kh-coach-ai-col">
-          <div class="card card-degrade-azul kh-coach-live-card">
-            <div class="kh-coach-top-bar">
-              <div>
-                <div style="font-weight:800;color:#fff;font-size:1.05rem;">Haven Sports Coach</div>
-                <div style="font-size:0.73rem;color:#94a3b8;margin-top:1px;">Fisiologia, hipertrofia (3–4 min pausa) e pesquisa na web</div>
-              </div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span class="kh-wk-web-badge">Web Ativa</span>
-                <button type="button" id="wkc-voice-toggle" class="kh-chip ${this._coachState.voiceEnabled ? 'active' : ''}" onclick="Workouts._toggleCoachVoice()">
-                  ${this._coachState.voiceEnabled ? 'Voz: ON' : 'Voz: OFF'}
-                </button>
-                <button type="button" class="kh-chip" onclick="Workouts._clearCoachChat()" title="Limpar conversa atual (mantém memória esportiva)">Limpar</button>
-                <button type="button" id="wkc-apply-btn" class="btn btn-primary btn-sm" style="${this._coachState.generated?.plans?.length ? '' : 'display:none;'}" onclick="Workouts._applyCoachPlan()">Aplicar Treino</button>
-              </div>
+            <div class="kh-lab-expenditure-strip" id="wkc-expenditure-strip">
+              <span>Musculação: <strong id="wkc-gym-kcal">${met.gymKcal}</strong> kcal</span>
+              <span>Jiu-Jitsu (1h): <strong id="wkc-jj-kcal">${met.jjKcal}</strong> kcal</span>
+              <span>Corrida 5km: <strong id="wkc-run-kcal">${met.run5kKcal}</strong> kcal</span>
             </div>
 
-            <!-- Palco Central com a Bolinha Real do Haven no Meio -->
-            <div class="kh-coach-orb-center-stage">
-              <div class="haven-orb-shell kh-coach-hero-orb ${this._coachState.isLoading ? 'thinking' : ''} ${this._coachState.isRecording ? 'listening' : ''}" id="wkc-orb" onclick="Workouts._onCoachOrbTap()" title="Toque para falar, parar ou interromper a voz" role="button" tabindex="0">
-                <video class="haven-orb-video" src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
-              </div>
-              <div class="kh-coach-orb-pill" id="wkc-status-txt">
-                ${this._coachState.isRecording ? 'Ouvindo você... toque na esfera para enviar' : (this._coachState.isLoading ? 'Pesquisando e calculando protocolo...' : 'Toque na esfera para falar')}
-              </div>
+            <div class="kh-lab-field">
+              <label>Preferências, alimentos que gosta ou lesões</label>
+              <input type="text" id="wkc-notes" class="kh-lab-num" placeholder="Ex: frango, arroz, ovos, joelho sensível..." value="${this._esc(prof.notes || '')}">
             </div>
 
-            <div class="kh-coach-quick-chips">
-              ${quickPrompts.map(q => `<button type="button" class="kh-chip" onclick="document.getElementById('wkc-chat-input').value='${this._esc(q)}'; Workouts._sendCoachChat();">${this._esc(q)}</button>`).join('')}
-            </div>
-
-            <div id="wk-coach-result-area" class="kh-coach-result-area is-page">
-              ${this._renderCoachResultHtml()}
-            </div>
-
-            <div class="kh-coach-chat-bar">
-              <button type="button" id="wkc-mic-btn" class="kh-coach-mic-btn ${this._coachState.isRecording ? 'is-recording' : ''}" onclick="Workouts._onCoachOrbTap()" title="Falar com o Haven">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            <div class="kh-lab-cta-stack">
+              <button type="button" id="wkc-generate-btn" class="kh-lab-cta-primary" onclick="Workouts._generateCoachPlan()">
+                ${Utils.icon('haven')} Montar Treino Completo
               </button>
-              <input type="text" id="wkc-chat-input" class="form-input" placeholder="Fale na esfera, peça pesquisa web ou ajuste seu treino..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._sendCoachChat();}">
-              <button type="button" class="btn btn-primary btn-sm" onclick="Workouts._sendCoachChat()">Enviar</button>
+              <button type="button" id="wkc-diet-btn" class="kh-lab-cta-emerald" onclick="Workouts._generateCoachDiet()">
+                Montar Dieta Completa
+              </button>
             </div>
-          </div>
+          </aside>
         </div>
-      </div>
 
-      <!-- PROTOCOLO MONTADO EM LARGURA TOTAL (SEM APERTO) -->
-      <div id="wk-coach-blueprint-wrap">
-        ${this._renderCoachBlueprintHtml()}
+        <!-- PROTOCOLO MONTADO (TREINO + DIETA) EM LARGURA TOTAL -->
+        <div id="wk-coach-blueprint-wrap">
+          ${this._renderCoachBlueprintHtml()}
+        </div>
       </div>
     `;
   },
@@ -2057,16 +2095,26 @@ const Workouts = {
   },
 
   _updateCoachImc() {
-    const h = (parseFloat(document.getElementById('wkc-height')?.value) || 0) / 100;
-    const w = parseFloat(document.getElementById('wkc-weight')?.value) || 0;
-    const el = document.getElementById('wkc-imc-val');
-    if (el) el.textContent = (h > 0.5 && w > 15) ? (w / (h * h)).toFixed(1) : '—';
+    const met = this._computeMetabolicStats({
+      heightCm: document.getElementById('wkc-height')?.value,
+      weightKg: document.getElementById('wkc-weight')?.value,
+      daysPerWeek: document.getElementById('wkc-days')?.value,
+      jjPerWeek: document.getElementById('wkc-jj')?.value,
+      run5kPerWeek: document.getElementById('wkc-run5k')?.value
+    });
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setTxt('wkc-imc-val', met.imc);
+    setTxt('wkc-bmr-val', met.bmr ? `${met.bmr}` : '—');
+    setTxt('wkc-tdee-val', met.tdee ? `${met.tdee}` : '—');
+    setTxt('wkc-gym-kcal', met.gymKcal);
+    setTxt('wkc-jj-kcal', met.jjKcal);
+    setTxt('wkc-run-kcal', met.run5kKcal);
   },
 
   _setCoachChip(field, val, btn) {
     this._coachState[field] = val;
     if (btn && btn.parentElement) {
-      btn.parentElement.querySelectorAll('.kh-chip, .kh-coach-goal-card').forEach(c => c.classList.remove('active'));
+      btn.parentElement.querySelectorAll('.kh-chip, .kh-coach-goal-card, .kh-lab-goal-pill').forEach(c => c.classList.remove('active'));
       btn.classList.add('active');
     }
   },
@@ -2140,7 +2188,8 @@ const Workouts = {
 
   _renderCoachBlueprintHtml() {
     const g = this._coachState.generated;
-    if (!g || !Array.isArray(g.plans) || !g.plans.length) return '';
+    const d = this._coachState.diet;
+    if ((!g || !Array.isArray(g.plans) || !g.plans.length) && (!d || !Array.isArray(d.meals) || !d.meals.length)) return '';
     const splitAccent = (split = '') => {
       const s = String(split).toUpperCase();
       if (s.includes('A')) return '#06b6d4';
@@ -2151,44 +2200,86 @@ const Workouts = {
     };
     return `
       <div class="kh-coach-blueprint-section">
-        <div class="kh-coach-blueprint-hero">
-          <div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-              <span class="kh-wk-plan-badge" style="margin:0;">PROTOCOLO GERADO PELO HAVEN</span>
-              ${g.estimatedKcalPerSession ? `<span class="kh-conq-savings-pill">~${g.estimatedKcalPerSession} kcal / treino</span>` : ''}
+        ${g?.plans?.length ? `
+          <div class="kh-coach-blueprint-hero">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                <span class="kh-wk-plan-badge" style="margin:0;">PROTOCOLO DE TREINO</span>
+                ${g.estimatedKcalPerSession ? `<span class="kh-conq-savings-pill">~${g.estimatedKcalPerSession} kcal / treino</span>` : ''}
+              </div>
+              <p style="font-size:0.9rem;color:#e2e8f0;line-height:1.55;margin:0;max-width:75ch;">${this._esc(g.analysis || g.coachMessage || '')}</p>
             </div>
-            <p style="font-size:0.9rem;color:#e2e8f0;line-height:1.55;margin:0;max-width:75ch;">${this._esc(g.analysis || g.coachMessage || '')}</p>
+            <button type="button" class="kh-lab-cta-white" onclick="Workouts._applyCoachPlan()">Aplicar Treino nas Fichas</button>
           </div>
-          <button type="button" class="btn btn-primary" style="white-space:nowrap;" onclick="Workouts._applyCoachPlan()">Aplicar Treino nas Fichas</button>
-        </div>
 
-        <div class="kh-coach-blueprint-grid">
-          ${g.plans.map(p => `
-            <div class="kh-coach-bp-card" style="--wk-accent:${splitAccent(p.split)};">
-              <div class="kh-coach-bp-head">
-                <div>
-                  <span class="kh-wk-plan-badge" style="margin:0 0 4px 0;">${this._esc(p.split)}</span>
-                  <h4 style="margin:0;color:#fff;font-size:1rem;font-weight:800;">${this._esc(p.name)}</h4>
-                </div>
-                <span class="kh-wk-days-chip">${(p.days || []).map(id => this.WEEK_DAYS.find(d => d.id === id)?.short).filter(Boolean).join(' · ') || 'Flexível'}</span>
-              </div>
-              <div class="kh-coach-bp-exlist">
-                ${(p.exercises || []).map(ex => `
-                  <div class="kh-coach-bp-exrow">
-                    <div>
-                      <div class="kh-coach-bp-exname">${this._esc(ex.name)}</div>
-                      ${ex.tip ? `<div class="kh-coach-bp-extip">${this._esc(ex.tip)}</div>` : ''}
-                    </div>
-                    <div class="kh-coach-bp-exmeta">
-                      <span class="kh-coach-bp-sets">${ex.sets}×${this._esc(ex.reps)}</span>
-                      <span class="kh-coach-bp-rest">${this._fmtRestLabel(ex.restSec)} pausa</span>
-                    </div>
+          <div class="kh-coach-blueprint-grid">
+            ${g.plans.map(p => `
+              <div class="kh-coach-bp-card" style="--wk-accent:${splitAccent(p.split)};">
+                <div class="kh-coach-bp-head">
+                  <div>
+                    <span class="kh-wk-plan-badge" style="margin:0 0 4px 0;">${this._esc(p.split)}</span>
+                    <h4 style="margin:0;color:#fff;font-size:1rem;font-weight:800;">${this._esc(p.name)}</h4>
                   </div>
-                `).join('')}
+                  <span class="kh-wk-days-chip">${(p.days || []).map(id => this.WEEK_DAYS.find(d => d.id === id)?.short).filter(Boolean).join(' · ') || 'Flexível'}</span>
+                </div>
+                <div class="kh-coach-bp-exlist">
+                  ${(p.exercises || []).map(ex => `
+                    <div class="kh-coach-bp-exrow">
+                      <div>
+                        <div class="kh-coach-bp-exname">${this._esc(ex.name)}</div>
+                        ${ex.tip ? `<div class="kh-coach-bp-extip">${this._esc(ex.tip)}</div>` : ''}
+                      </div>
+                      <div class="kh-coach-bp-exmeta">
+                        <span class="kh-coach-bp-sets">${ex.sets}×${this._esc(ex.reps)}</span>
+                        <span class="kh-coach-bp-rest">${this._fmtRestLabel(ex.restSec)} pausa</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
               </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${d?.meals?.length ? `
+          <div class="kh-coach-blueprint-hero" style="border-color:rgba(16,185,129,0.28);">
+            <div style="flex:1;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <span class="kh-wk-plan-badge" style="margin:0;color:#34d399;background:rgba(16,185,129,0.14);border-color:rgba(16,185,129,0.35);">PLANO ALIMENTAR PERSONALIZADO</span>
+                <span class="kh-conq-savings-pill">${d.targetCalories || 2200} kcal / dia</span>
+                ${d.proteinG ? `<span class="kh-wk-days-chip">P: ${d.proteinG}g · C: ${d.carbsG || 0}g · G: ${d.fatG || 0}g</span>` : ''}
+              </div>
+              <p style="font-size:0.9rem;color:#e2e8f0;line-height:1.55;margin:0;max-width:75ch;">${this._esc(d.strategy || d.coachMessage || '')}</p>
             </div>
-          `).join('')}
-        </div>
+          </div>
+
+          <div class="kh-coach-blueprint-grid">
+            ${d.meals.map(m => `
+              <div class="kh-coach-bp-card" style="--wk-accent:#10b981;">
+                <div class="kh-coach-bp-head">
+                  <div>
+                    <span class="kh-wk-plan-badge" style="margin:0 0 4px 0;">${this._esc(m.time || 'REFEIÇÃO')}</span>
+                    <h4 style="margin:0;color:#fff;font-size:1rem;font-weight:800;">${this._esc(m.name)}</h4>
+                  </div>
+                  ${m.kcal ? `<span class="kh-wk-days-chip">${m.kcal} kcal</span>` : ''}
+                </div>
+                <div class="kh-coach-bp-exlist">
+                  ${(m.foods || []).map(f => `
+                    <div class="kh-coach-bp-exrow">
+                      <div>
+                        <div class="kh-coach-bp-exname">${this._esc(f.item || f.name || '')}</div>
+                        ${f.note ? `<div class="kh-coach-bp-extip">${this._esc(f.note)}</div>` : ''}
+                      </div>
+                      <div class="kh-coach-bp-exmeta">
+                        <span class="kh-coach-bp-sets">${this._esc(f.amount || '')}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
       </div>
     `;
   },
@@ -2200,6 +2291,8 @@ const Workouts = {
       caloriesTarget: (document.getElementById('wkc-kcal')?.value || '').trim(),
       testosterone: (document.getElementById('wkc-testo')?.value || '').trim(),
       daysPerWeek: parseInt(document.getElementById('wkc-days')?.value, 10) || 4,
+      jjPerWeek: parseInt(document.getElementById('wkc-jj')?.value, 10) || 0,
+      run5kPerWeek: parseInt(document.getElementById('wkc-run5k')?.value, 10) || 0,
       notes: (document.getElementById('wkc-notes')?.value || '').trim(),
       goal: this._coachState.goal,
       focusMuscle: this._coachState.focusMuscle
@@ -2364,6 +2457,140 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
     }
 
     throw new Error('Não consegui estruturar as fichas agora. Tente novamente.');
+  },
+
+  async _generateStructuredDiet(userInstruction, profile) {
+    const cfg = (typeof Store !== 'undefined' && Store.haven && Store.haven.getAIConfig) ? Store.haven.getAIConfig() : {};
+    const keys = cfg.apiKeys || {};
+    const groqKey = String(keys.groq || (cfg.provider === 'groq' ? cfg.apiKey : '') || '').trim();
+    const geminiKey = String(keys.gemini || (cfg.provider === 'gemini' ? cfg.apiKey : '') || '').trim();
+    const orKey = String(keys.openrouter || (cfg.provider === 'openrouter' ? cfg.apiKey : '') || '').trim();
+    if (groqKey.length <= 10 && geminiKey.length <= 10 && orKey.length <= 10) {
+      throw new Error('Configure uma chave de IA (Groq, Gemini ou OpenRouter) na aba Haven IA primeiro.');
+    }
+
+    const met = this._computeMetabolicStats(profile);
+    const sysPrompt = `Você é Nutricionista Esportivo & Fisiologista do Korhaven.
+Dados do atleta:
+- Altura: ${profile.heightCm || 'não informado'} cm | Peso: ${profile.weightKg || 'não informado'} kg | IMC: ${met.imc}
+- TMB estimada: ${met.bmr || 'não calculada'} kcal | Gasto Diário Total (TDEE c/ esportes): ${met.tdee || 'não calculado'} kcal
+- Esportes semanais: Academia ${met.gymDays}x/sem (~${met.gymKcal} kcal/sessão), Jiu-Jitsu ${met.jjDays}x/sem (~${met.jjKcal} kcal/hora), Corrida 5km ${met.runDays}x/sem (~${met.run5kKcal} kcal/corrida)
+- Objetivo: ${profile.goal || 'Definição / Hipertrofia'} | Preferências/observações: ${profile.notes || 'alimentos acessíveis do dia a dia brasileiro'}
+
+Monte uma dieta REALISTA e prática em português do Brasil com alimentos brasileiros (ovos, frango, carne magra, arroz, feijão, aveia, banana, whey se útil, azeite, salada) e quantidades exatas em gramas/unidades.
+Responda EXCLUSIVAMENTE um JSON válido:
+{
+  "targetCalories": 2300,
+  "proteinG": 200,
+  "carbsG": 210,
+  "fatG": 70,
+  "strategy": "Explicação do déficit/superávit considerando TMB, Jiu-Jitsu e corrida em 2 frases",
+  "coachMessage": "Resumo curto e motivador em português (máx 2 frases)",
+  "meals": [
+    {
+      "time": "07:30",
+      "name": "Café da Manhã",
+      "kcal": 480,
+      "foods": [
+        { "item": "Ovos inteiros mexidos", "amount": "4 unidades", "note": "Fonte de proteína e saciedade" },
+        { "item": "Pão francês ou integral", "amount": "50g (1 unid.)", "note": "" }
+      ]
+    }
+  ]
+}`;
+
+    const parseDiet = (raw) => {
+      try {
+        const cleaned = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```json|```/gi, '').trim();
+        const m = cleaned.match(/\{[\s\S]*\}/);
+        if (!m) return null;
+        const obj = JSON.parse(m[0]);
+        return (obj && Array.isArray(obj.meals) && obj.meals.length > 0) ? obj : null;
+      } catch (e) { return null; }
+    };
+
+    if (groqKey.length > 10) {
+      for (const gm of ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']) {
+        try {
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+            body: JSON.stringify({ model: gm, temperature: 0.35, max_tokens: 1800, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            const parsed = parseDiet(d?.choices?.[0]?.message?.content);
+            if (parsed) return parsed;
+          }
+        } catch (e) {}
+      }
+    }
+    if (geminiKey.length > 10) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: `${sysPrompt}\n\nPedido: ${userInstruction}` }] }], generationConfig: { temperature: 0.35, maxOutputTokens: 2800, responseMimeType: 'application/json' } })
+        });
+        if (res.ok) {
+          const d = await res.json();
+          const parsed = parseDiet((d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n'));
+          if (parsed) return parsed;
+        }
+      } catch (e) {}
+    }
+    if (orKey.length > 10) {
+      for (const om of ['meta/muse-ember-1.1:free', 'google/gemma-4-31b-it:free', 'meta-llama/llama-3.3-70b-instruct:free']) {
+        try {
+          const body = { model: om, temperature: 0.35, max_tokens: 2400, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] };
+          if (/muse/i.test(om)) body.reasoning = { effort: 'low' };
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${orKey}`, 'HTTP-Referer': location.origin || 'https://korhaven.app', 'X-Title': 'Korhaven Dashboard' },
+            body: JSON.stringify(body)
+          });
+          if (res.ok) {
+            const d = await res.json();
+            const parsed = parseDiet(d?.choices?.[0]?.message?.content);
+            if (parsed) return parsed;
+          }
+        } catch (e) {}
+      }
+    }
+    throw new Error('Não consegui montar a dieta agora. Tente novamente.');
+  },
+
+  async _generateCoachDiet() {
+    if (typeof Haven !== 'undefined' && Haven._unlockAudio) Haven._unlockAudio();
+    const profile = this._readCoachFormIntoProfile();
+    this._coachState.isLoading = true;
+    const area = document.getElementById('wk-coach-result-area');
+    if (area) area.innerHTML = this._renderCoachResultHtml();
+    const stEl = document.getElementById('wkc-status-txt');
+    if (stEl) stEl.textContent = 'Calculando calorias, Jiu-Jitsu, corrida e dieta...';
+    const orbEl = document.getElementById('wkc-orb');
+    if (orbEl) orbEl.classList.add('thinking');
+
+    try {
+      const diet = await this._generateStructuredDiet('Monte meu plano alimentar completo diário com alimentos e quantidades exatas para meu objetivo e rotina de treinos.', profile);
+      this._coachState.diet = diet;
+      const msg = [diet.strategy, diet.coachMessage].filter(Boolean).join(' ').trim();
+      if (msg) {
+        this._coachState.chat.push({ role: 'ai', text: msg });
+        Store.workouts.saveCoachChat(this._coachState.chat);
+        this._speakCoach(msg);
+      }
+      Utils.toast('Dieta personalizada montada pelo Haven!', 'success');
+    } catch (err) {
+      Utils.toast(err?.message || 'Erro ao montar dieta.', 'warning');
+    } finally {
+      this._coachState.isLoading = false;
+      if (orbEl) orbEl.classList.remove('thinking');
+      const areaAfter = document.getElementById('wk-coach-result-area');
+      if (areaAfter) areaAfter.innerHTML = this._renderCoachResultHtml();
+      const bpAfter = document.getElementById('wk-coach-blueprint-wrap');
+      if (bpAfter) bpAfter.innerHTML = this._renderCoachBlueprintHtml();
+    }
   },
 
   async _generateCoachPlan() {
@@ -2584,6 +2811,7 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
     if (typeof Haven !== 'undefined' && Haven.stopSpeaking) Haven.stopSpeaking();
     this._coachState.chat = [];
     this._coachState.generated = null;
+    this._coachState.diet = null;
     Store.workouts.saveCoachChat([]);
     const applyBtn = document.getElementById('wkc-apply-btn');
     if (applyBtn) applyBtn.style.display = 'none';
@@ -2652,21 +2880,24 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
     const prList = Object.values(prs || {}).sort((a, b) => (b.weight || 0) - (a.weight || 0));
     const runs = (typeof Store.runs !== 'undefined' && Store.runs.getAll) ? Store.runs.getAll().slice(0, 5) : [];
     const draftPlans = this._coachState.generated?.plans || [];
+    const met = this._computeMetabolicStats(profile);
 
-    const sysPrompt = `Você é o Haven Sports Coach — Personal Trainer, Especialista em Fisiologia, Corrida e Dieta Esportiva do Korhaven.
+    const sysPrompt = `Você é o Haven Sports Coach & Nutricionista Esportivo do Korhaven.
 BLOQUEIO DE DOMÍNIO ESTRITO:
-- Você atua EXCLUSIVAMENTE com treino, musculação, corrida, fisiologia, recuperação, sono esportivo e dieta/nutrição.
+- Você atua EXCLUSIVAMENTE com treino, musculação, artes marciais (Jiu-Jitsu), corrida, fisiologia, recuperação, sono esportivo e dieta/nutrição.
 - NUNCA fale sobre finanças, dinheiro, saldo bancário, cartões, investimentos, dívidas ou assuntos fora de treino/dieta/corrida. Você NÃO tem acesso a dados financeiros.
-- Se o usuário pedir algo fora de treino/dieta/corrida, responda educadamente que este laboratório é exclusivo para treino, dieta e performance esportiva.
+- Se o usuário pedir algo fora desse universo, responda educadamente que este laboratório é exclusivo para treino, dieta e performance esportiva.
 
-DADOS BIOMÉTRICOS E PERFIL DO ATLETA:
-- Altura: ${profile.heightCm || 'não informado'} cm | Peso: ${profile.weightKg || 'não informado'} kg
+DADOS BIOMÉTRICOS E GASTO CALÓRICO CALCULADO DO ATLETA:
+- Altura: ${profile.heightCm || 'não informado'} cm | Peso: ${profile.weightKg || 'não informado'} kg | IMC: ${met.imc}
+- TMB estimada: ${met.bmr || 'não calculada'} kcal/dia | Gasto Total Diário estimado (TDEE c/ esportes): ${met.tdee || 'não calculado'} kcal/dia
+- Gasto por sessão para o peso atual: Musculação 1h = ~${met.gymKcal} kcal | Jiu-Jitsu 1h (MET 9.5) = ~${met.jjKcal} kcal | Corrida 5 km = ~${met.run5kKcal} kcal
+- Rotina marcada no painel: Academia ${met.gymDays}x/sem · Jiu-Jitsu ${met.jjDays}x/sem · Corrida 5 km ${met.runDays}x/sem
 - Objetivo: ${profile.goal || 'não informado'} | Músculo foco: ${profile.focusMuscle || 'Corpo Todo'}
-- Frequência: ${profile.daysPerWeek || 4}x/semana | Meta calórica: ${profile.caloriesTarget || 'não informada'} kcal
-- Testosterona/Perfil hormonal: ${profile.testosterone || 'não informado'}
-- Observações: ${profile.notes || 'nenhuma'}
+- Meta calórica informada: ${profile.caloriesTarget || 'não informada'} kcal | Testosterona: ${profile.testosterone || 'não informado'}
+- Preferências/Observações: ${profile.notes || 'nenhuma'}
 - Análise corporal prévia: ${profile.bodyAnalysis || 'nenhuma'}
-- Foto corporal anexada no painel: ${this._coachState.photoDataUrl ? 'SIM' : 'NÃO'}
+- Foto corporal anexada: ${this._coachState.photoDataUrl ? 'SIM' : 'NÃO'}
 
 MEMÓRIA ESPORTIVA DE LONGO PRAZO:
 ${memories.length ? memories.map(m => `- ${m.fact}`).join('\n') : '- Nenhuma memória salva ainda.'}
@@ -2678,19 +2909,21 @@ TREINOS E HISTÓRICO RECENTE:
 - Recordes (PRs): ${prList.length ? prList.slice(0, 6).map(p => `${p.name}: ${p.weight}kg`).join(', ') : 'nenhum'}
 - Últimas corridas: ${runs.length ? runs.map(r => `${r.date}: ${Number(r.distanceKm || 0).toFixed(1)}km`).join(' | ') : 'nenhuma'}
 
-REGRAS DE RESPOSTA, HIPERTROFIA E AÇÕES:
+REGRAS DE RESPOSTA, HIPERTROFIA, DIETA E AÇÕES:
 1. Responda sempre em português do Brasil, de forma natural, direta e motivadora, considerando TODO o histórico da conversa.
-2. Nunca invente JSON ou blocos técnicos visíveis na fala. Responda em texto limpo para ser lido em voz alta (máximo 3 a 4 frases diretas, exceto quando explicar detalhes pedidos).
-3. CONHECIMENTO DE HIPERTROFIA: você entende profundamente tensão mecânica, RIR 1-2, progressão de carga e tempo de descanso real: 3 a 4 minutos (180-240s) nos compostos multiarticulares e 2 a 3 minutos (120-180s) nos isoladores. NUNCA sugira 60s de descanso para hipertrofia.
-4. Se o usuário pedir explicitamente para montar, gerar, criar ou alterar um treino/ficha agora, adicione no FINAL da resposta a tag: [GERAR_TREINO: instrução clara do que montar]
-5. Se o usuário revelar um fato físico/esportivo importante e duradouro (lesão, dor, restrição alimentar, equipamento disponível, preferência de horário), adicione no FINAL a tag: [MEMORIA: fato curto para lembrar sempre]
-6. PESQUISA NA WEB: se o usuário pedir para pesquisar na web ou perguntar sobre algum estudo, suplemento, técnica, biomecânica ou protocolo que precise de consulta externa, adicione no FINAL apenas a tag: [PESQUISAR_WEB: termo objetivo da pesquisa]`;
+2. Nunca invente JSON ou blocos técnicos visíveis na fala. Responda em texto limpo para ser lido em voz alta (máximo 3 a 4 frases diretas, exceto quando detalhar alimentos ou responder pesquisa).
+3. CONHECIMENTO DE HIPERTROFIA: tensão mecânica, 6-12 reps, 1-2 RIR, descanso de 3 a 4 minutos (180-240s) nos compostos multiarticulares e 2 a 3 minutos (120-180s) nos isoladores. NUNCA sugira 60s de descanso para hipertrofia.
+4. DIETA & MODALIDADES: quando o atleta citar Jiu-Jitsu, corrida de 5 km ou pedir dieta, calcule o gasto exato usando os valores acima (ex: Jiu-Jitsu ~${met.jjKcal} kcal/h, Corrida 5km ~${met.run5kKcal} kcal) e cite alimentos reais com quantidades.
+5. Se o usuário pedir para montar/gerar/alterar um treino/ficha agora, adicione no FINAL: [GERAR_TREINO: instrução clara do que montar]
+6. Se o usuário pedir para montar/gerar uma dieta/cardápio agora (ou treino + dieta), adicione no FINAL: [GERAR_DIETA: instrução clara da dieta considerando os esportes]
+7. Se revelar fato físico/alimentar duradouro (lesão, alergia, rotina de jiu-jitsu/corrida), adicione no FINAL: [MEMORIA: fato curto]
+8. PESQUISA NA WEB: se pedir para pesquisar na web ou perguntar sobre estudo/suplemento/técnica, adicione no FINAL: [PESQUISAR_WEB: termo objetivo]`;
 
     const photo = this._coachState.photoDataUrl;
     const mentionsPhoto = /(foto|imagem|corpo|físico|fisico|shape|postura|barriga|braço|peito|olh[ae])/i.test(txt) || (photo && historyBefore.length === 0);
-    const recentMsgs = historyBefore.slice(-12).map(m => ({
+    const recentMsgs = historyBefore.slice(-8).map(m => ({
       role: m.role === 'ai' ? 'assistant' : 'user',
-      content: m.text
+      content: String(m.text || '').slice(0, 600)
     }));
     const userContent = (photo && mentionsPhoto)
       ? [{ type: 'text', text: txt }, { type: 'image_url', image_url: { url: photo } }]
@@ -2706,7 +2939,7 @@ REGRAS DE RESPOSTA, HIPERTROFIA E AÇÕES:
       text = text.replace(/\[MEMORIA:\s*[^\]]+\]/gi, '').trim();
 
       const webMatch = text.match(/\[PESQUISAR_WEB:\s*([^\]]+)\]/i);
-      text = text.replace(/\[PESQUISAR_WEB:\s*([^\]]+)\]/gi, '').trim();
+      text = text.replace(/\[PESQUISAR_WEB:\s*[^\]]+\]/gi, '').trim();
       if (allowWeb && webMatch && webMatch[1]) {
         const stEl = document.getElementById('wkc-status-txt');
         if (stEl) stEl.textContent = `Pesquisando na web: ${webMatch[1].trim()}...`;
@@ -2726,56 +2959,81 @@ REGRAS DE RESPOSTA, HIPERTROFIA E AÇÕES:
 
       const genMatch = text.match(/\[GERAR_TREINO:\s*([^\]]+)\]/i);
       text = text.replace(/\[GERAR_TREINO:\s*[^\]]+\]/gi, '').trim();
+      const dietMatch = text.match(/\[GERAR_DIETA:\s*([^\]]+)\]/i);
+      text = text.replace(/\[GERAR_DIETA:\s*[^\]]+\]/gi, '').trim();
 
+      const extraReplies = [];
       if (genMatch && genMatch[1]) {
         const res = await this._generateStructuredWorkout(genMatch[1].trim(), profile);
         this._coachState.generated = res;
         if (res.analysis) Store.workouts.saveProfile({ bodyAnalysis: res.analysis });
         const applyBtn = document.getElementById('wkc-apply-btn');
         if (applyBtn) applyBtn.style.display = 'inline-flex';
-        const combined = [text, res.analysis, res.coachMessage].filter(Boolean).join(' ').trim();
-        return combined || 'Treino montado! Confira abaixo e clique em Aplicar Treino.';
+        if (res.coachMessage) extraReplies.push(res.coachMessage);
       }
-      return text;
+      if (dietMatch && dietMatch[1]) {
+        const diet = await this._generateStructuredDiet(dietMatch[1].trim(), profile);
+        this._coachState.diet = diet;
+        if (diet.coachMessage) extraReplies.push(diet.coachMessage);
+      }
+
+      const combined = [text, ...extraReplies].filter(Boolean).join(' ').trim();
+      return combined || 'Protocolo atualizado logo abaixo!';
     };
 
     const callOpenRouter = async (overrideMsgs = null) => {
       if (orKey.length <= 10) return null;
-      const model = aiCfg?.modelsByProvider?.openrouter || 'meta-llama/llama-4-maverick';
-      const isMuse = /muse/i.test(model);
-      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${orKey}`,
-          'HTTP-Referer': location.origin,
-          'X-Title': 'Korhaven Sports Lab'
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.55,
-          max_tokens: isMuse ? 1600 : 900,
-          ...(isMuse ? { reasoning: { effort: 'low' } } : {}),
-          messages: overrideMsgs || openAiMessages
-        })
-      });
-      if (!res.ok) return null;
-      const d = await res.json();
-      const c = d?.choices?.[0]?.message?.content;
-      return c ? String(c).trim() : null;
+      const cfgModel = aiCfg?.modelsByProvider?.openrouter;
+      const candidateModels = [...new Set([
+        cfgModel,
+        'meta/muse-ember-1.1:free',
+        'google/gemma-4-31b-it:free',
+        'meta-llama/llama-3.3-70b-instruct:free',
+        'qwen/qwen3-235b-a22b:free'
+      ].filter(Boolean))];
+      for (const model of candidateModels) {
+        try {
+          const isMuse = /muse/i.test(model);
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${orKey}`,
+              'HTTP-Referer': location.origin || 'https://korhaven.app',
+              'X-Title': 'Korhaven Sports Lab'
+            },
+            body: JSON.stringify({
+              model,
+              temperature: 0.55,
+              max_tokens: isMuse ? 1800 : 1000,
+              ...(isMuse ? { reasoning: { effort: 'low' } } : {}),
+              messages: overrideMsgs || openAiMessages
+            })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            const c = d?.choices?.[0]?.message?.content;
+            if (c && String(c).trim()) return String(c).trim();
+          }
+        } catch (e) {}
+      }
+      return null;
     };
 
     const callGroq = async (overrideMsgs = null) => {
       if (groqKey.length <= 10) return null;
       const gModels = (photo && mentionsPhoto && !overrideMsgs)
-        ? ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']
-        : ['llama-3.3-70b-versatile'];
+        ? ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'llama-3.3-70b-versatile']
+        : ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
       for (const gm of gModels) {
         try {
+          const useMsgs = (gm.includes('llama-3') && photo && mentionsPhoto && !overrideMsgs)
+            ? [{ role: 'system', content: sysPrompt }, ...recentMsgs, { role: 'user', content: txt }]
+            : (overrideMsgs || openAiMessages);
           const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
-            body: JSON.stringify({ model: gm, temperature: 0.55, max_tokens: 900, messages: overrideMsgs || openAiMessages })
+            body: JSON.stringify({ model: gm, temperature: 0.55, max_tokens: 1000, messages: useMsgs })
           });
           if (res.ok) {
             const d = await res.json();
@@ -2795,15 +3053,21 @@ REGRAS DE RESPOSTA, HIPERTROFIA E AÇÕES:
       const transcript = recentMsgs.map(m => `${m.role === 'assistant' ? 'Haven' : 'Atleta'}: ${m.content}`).join('\n');
       const parts = [{ text: `${sysPrompt}\n\nHISTÓRICO RECENTE:\n${transcript || '(início)'}\n\nAtleta: ${lastTxt}` }];
       if (photo && mentionsPhoto && !overrideMsgs) parts.push({ inline_data: { mime_type: 'image/jpeg', data: photo.split(',')[1] || '' } });
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.55, maxOutputTokens: 1000 } })
-      });
-      if (!res.ok) return null;
-      const d = await res.json();
-      const t = (d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
-      return t || null;
+      for (const gemModel of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gemModel}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.55, maxOutputTokens: 1100 } })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            const t = (d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
+            if (t) return t;
+          }
+        } catch (e) {}
+      }
+      return null;
     };
 
     const order = aiCfg?.provider === 'openrouter'
