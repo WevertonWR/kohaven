@@ -433,6 +433,8 @@ const Finances = {
             <input type="hidden" id="tx-type" value="expense">
             <input type="hidden" id="tx-category" value="${categories[0] || 'Moradia'}">
             <input type="hidden" id="tx-account-id" value="">
+            <input type="hidden" id="tx-receipt-data" value="">
+            <input type="file" id="tx-receipt-file" accept="image/*" style="display:none;" onchange="Finances.handleReceiptUpload(this)">
             <div class="form-group">
               <div class="kh-seg-switch">
                 <button type="button" class="kh-seg-btn active-expense" id="tx-btn-expense" onclick="Finances.setTxType('expense')" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;">
@@ -443,6 +445,24 @@ const Finances = {
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
                   Receita
                 </button>
+              </div>
+            </div>
+            <!-- Scanner Inteligente de Comprovante com IA -->
+            <div class="form-group">
+              <div class="kh-receipt-scanner" id="tx-receipt-scanner" onclick="document.getElementById('tx-receipt-file')?.click()">
+                <div class="kh-rs-preview" id="tx-rs-preview">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/><path d="M8 8h8"/><path d="M8 16h5"/></svg>
+                </div>
+                <div class="kh-rs-info">
+                  <div class="kh-rs-title" id="tx-rs-title">Ler Comprovante com IA</div>
+                  <div class="kh-rs-sub" id="tx-rs-sub">Print do PIX, cartão ou foto da notinha — preenche tudo</div>
+                </div>
+                <div class="kh-rs-actions" onclick="event.stopPropagation()">
+                  <button type="button" class="kh-rs-btn" id="tx-rs-btn" onclick="document.getElementById('tx-receipt-file')?.click()">Enviar Foto</button>
+                  <button type="button" class="kh-rs-clear" id="tx-rs-clear" style="display:none;" onclick="Finances.clearReceipt()" title="Remover comprovante">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
               </div>
             </div>
             <div class="form-group">
@@ -469,12 +489,22 @@ const Finances = {
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">Descrição</label>
-                <input type="text" class="form-input" id="tx-name" placeholder="Almoço, Salário...">
+                <label class="form-label">Descrição (o que comprou)</label>
+                <input type="text" class="form-input" id="tx-name" placeholder="Almoço, Compras, Salário...">
               </div>
+              <div class="form-group">
+                <label class="form-label">Loja / Estabelecimento</label>
+                <input type="text" class="form-input" id="tx-store" placeholder="Ex: Assaí, iFood, Posto Shell...">
+              </div>
+            </div>
+            <div class="form-row">
               <div class="form-group">
                 <label class="form-label">Data</label>
                 ${this._datePickerHtml('tx-date', Utils.today())}
+              </div>
+              <div class="form-group">
+                <label class="form-label">Horário</label>
+                <input type="time" class="form-input" id="tx-time" value="">
               </div>
             </div>
             <div class="form-group" style="margin-bottom: 0;">
@@ -1227,11 +1257,21 @@ const Finances = {
   _renderTxItem(t, showDelete = false) {
     const ic = this._txCategoryIcon(t.category);
     const txLabel = t.name || t.description || 'Sem descrição';
-    const brand = this._txBrandLogo(txLabel);
+    const storeName = String(t.store || '').trim();
+    const txTime = String(t.time || '').trim();
+    const brand = this._txBrandLogo(storeName || txLabel);
     const isIn = t.type === 'income';
     const accColor = t.accountColor || '#8b5cf6';
     const accBadge = t.accountName
       ? `<span class="kh-tx-acc-pill" style="--acc-c:${accColor};"><span class="kh-tx-acc-dot" style="background:${accColor};"></span>${t.accountName}</span>`
+      : '';
+    const storeBadge = storeName
+      ? `<span class="kh-tx-store-pill">${storeName}</span>`
+      : '';
+    const receiptBtn = t.receipt
+      ? `<button type="button" class="kh-tx-receipt-btn" onclick="Finances.openReceiptModal('${t.id}')" title="Ver comprovante">
+           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+         </button>`
       : '';
     return `
       <div class="kh-tx-row">
@@ -1245,16 +1285,17 @@ const Finances = {
           </div>
         `}
         <div class="kh-tx-info">
-          <div class="kh-tx-name">${txLabel}</div>
+          <div class="kh-tx-name">${txLabel} ${storeBadge}</div>
           <div class="kh-tx-meta">
             <span class="kh-tx-cat" style="color:${ic.c};">${t.category || 'Outros'}</span>
-            <span>· ${Utils.formatDate(t.date)}</span>
+            <span>· ${Utils.formatDate(t.date)}${txTime ? ` às ${txTime}` : ''}</span>
             ${accBadge}
           </div>
         </div>
         <div class="kh-tx-amount ${isIn ? 'income' : 'expense'}">
           ${isIn ? '+' : '−'}${Utils.formatCurrency(t.amount)}
         </div>
+        ${receiptBtn}
         ${showDelete ? `
           <button class="btn btn-icon btn-ghost sm" onclick="Finances.deleteTx('${t.id}')" style="opacity:0.7;" title="Excluir">
             ${Utils.icons.trash}
@@ -1294,8 +1335,285 @@ const Finances = {
     if (incBtn) incBtn.className = `kh-seg-btn ${val === 'income' ? 'active-income' : ''}`;
   },
 
+  _nowHHMM() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  },
+
+  clearReceipt() {
+    const dataInp = document.getElementById('tx-receipt-data');
+    if (dataInp) dataInp.value = '';
+    const fileInp = document.getElementById('tx-receipt-file');
+    if (fileInp) fileInp.value = '';
+    const box = document.getElementById('tx-receipt-scanner');
+    if (box) box.classList.remove('is-scanning', 'is-done');
+    const prev = document.getElementById('tx-rs-preview');
+    if (prev) prev.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/><path d="M8 8h8"/><path d="M8 16h5"/></svg>`;
+    const title = document.getElementById('tx-rs-title');
+    if (title) title.textContent = 'Ler Comprovante com IA';
+    const sub = document.getElementById('tx-rs-sub');
+    if (sub) sub.textContent = 'Print do PIX, cartão ou foto da notinha — preenche tudo';
+    const btn = document.getElementById('tx-rs-btn');
+    if (btn) btn.textContent = 'Enviar Foto';
+    const clr = document.getElementById('tx-rs-clear');
+    if (clr) clr.style.display = 'none';
+  },
+
+  _resizeImageToDataUrl(file, maxW = 1024, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Falha ao ler arquivo'));
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Imagem inválida'));
+        img.onload = () => {
+          const scale = Math.min(1, maxW / Math.max(img.width, img.height, 1));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  async _callVisionForReceipt(visionDataUrl) {
+    const cfg = (typeof Store !== 'undefined' && Store.haven && Store.haven.getAIConfig)
+      ? Store.haven.getAIConfig()
+      : {};
+    const keys = cfg.apiKeys || {};
+    const groqKey = String(keys.groq || (cfg.provider === 'groq' ? cfg.apiKey : '') || '').trim();
+    const geminiKey = String(keys.gemini || (cfg.provider === 'gemini' ? cfg.apiKey : '') || '').trim();
+    const orKey = String(keys.openrouter || (cfg.provider === 'openrouter' ? cfg.apiKey : '') || '').trim();
+
+    const categories = Store.finances.getCategories ? Store.finances.getCategories() : ['Alimentação', 'Transporte', 'Moradia', 'Saúde', 'Lazer', 'Assinaturas', 'Roupas', 'Outros'];
+    const accounts = Store.finances.getAccounts ? Store.finances.getAccounts().map(a => a.name) : [];
+    const prompt = `Analise este comprovante de compra, nota fiscal ou print de PIX/cartão brasileiro. Extraia e retorne APENAS um JSON válido (sem markdown, sem crases) com estes campos:
+{
+  "tipo": "expense" ou "income",
+  "valor": numero decimal (ex: 84.90),
+  "loja": "nome da loja, restaurante, posto ou recebedor/pagador",
+  "descricao": "resumo curto do que foi comprado ou motivo (ex: Compras mercado, Combustível, Almoço, PIX recebido)",
+  "data": "YYYY-MM-DD (se visível, senão string vazia)",
+  "hora": "HH:MM (se visível, senão string vazia)",
+  "categoria": "escolha a mais próxima desta lista: ${categories.join(', ')}",
+  "banco": "nome do banco/cartão visível no comprovante (ex: Nubank, Inter, C6, XP, Mercado Pago, Itaú, Bradesco, Santander, Caixa). Contas do usuário: ${accounts.join(', ') || 'nenhuma'}"
+}`;
+
+    const parseJson = (raw) => {
+      const cleaned = String(raw || '').replace(/```json|```/gi, '').trim();
+      const match = cleaned.match(/\{[\s\S]*\}/);
+      return match ? JSON.parse(match[0]) : null;
+    };
+
+    // 1) Groq Llama 4 Scout Vision (ultra rápido e grátis)
+    if (groqKey.length > 10) {
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+          body: JSON.stringify({
+            model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+            temperature: 0.1,
+            max_tokens: 320,
+            messages: [{
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: visionDataUrl } }
+              ]
+            }]
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const parsed = parseJson(data?.choices?.[0]?.message?.content);
+          if (parsed) return { parsed, provider: 'Groq Vision' };
+        }
+      } catch (e) {}
+    }
+
+    // 2) Gemini 2.5 Flash Vision
+    if (geminiKey.length > 10) {
+      try {
+        const b64 = visionDataUrl.split(',')[1] || '';
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: 'image/jpeg', data: b64 } }
+              ]
+            }],
+            generationConfig: { temperature: 0.1, maxOutputTokens: 320 }
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const parsed = parseJson(txt);
+          if (parsed) return { parsed, provider: 'Gemini Vision' };
+        }
+      } catch (e) {}
+    }
+
+    // 3) OpenRouter Vision fallback
+    if (orKey.length > 10) {
+      try {
+        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${orKey}`,
+            'HTTP-Referer': location.origin || 'https://korhaven.app',
+            'X-Title': 'Korhaven Dashboard'
+          },
+          body: JSON.stringify({
+            model: 'google/gemma-3-27b-it:free',
+            temperature: 0.1,
+            max_tokens: 320,
+            messages: [{
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: visionDataUrl } }
+              ]
+            }]
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const parsed = parseJson(data?.choices?.[0]?.message?.content);
+          if (parsed) return { parsed, provider: 'OpenRouter Vision' };
+        }
+      } catch (e) {}
+    }
+
+    throw new Error('Nenhuma chave de IA Vision (Groq, Gemini ou OpenRouter) respondeu. O comprovante ficou anexado para preenchimento manual.');
+  },
+
+  async handleReceiptUpload(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+
+    const box = document.getElementById('tx-receipt-scanner');
+    const prev = document.getElementById('tx-rs-preview');
+    const title = document.getElementById('tx-rs-title');
+    const sub = document.getElementById('tx-rs-sub');
+    const btn = document.getElementById('tx-rs-btn');
+    const clr = document.getElementById('tx-rs-clear');
+
+    try {
+      const [visionUrl, thumbUrl] = await Promise.all([
+        this._resizeImageToDataUrl(file, 1024, 0.84),
+        this._resizeImageToDataUrl(file, 540, 0.72)
+      ]);
+      const dataInp = document.getElementById('tx-receipt-data');
+      if (dataInp) dataInp.value = thumbUrl;
+
+      if (prev) prev.innerHTML = `<img src="${thumbUrl}" alt="Comprovante"><span class="kh-scan-beam"></span>`;
+      if (box) { box.classList.remove('is-done'); box.classList.add('is-scanning'); }
+      if (title) title.textContent = 'Analisando comprovante...';
+      if (sub) sub.textContent = 'Extraindo valor, loja, data, horário e cartão';
+      if (btn) btn.textContent = 'Lendo...';
+      if (clr) clr.style.display = 'inline-flex';
+
+      const { parsed, provider } = await this._callVisionForReceipt(visionUrl);
+
+      if (parsed.tipo === 'income' || parsed.tipo === 'expense') this.setTxType(parsed.tipo);
+      if (parsed.valor && Number(parsed.valor) > 0) {
+        const amtEl = document.getElementById('tx-amount');
+        if (amtEl) amtEl.value = Number(parsed.valor).toFixed(2);
+      }
+      if (parsed.descricao) {
+        const nameEl = document.getElementById('tx-name');
+        if (nameEl) nameEl.value = String(parsed.descricao).trim();
+      }
+      if (parsed.loja) {
+        const storeEl = document.getElementById('tx-store');
+        if (storeEl) storeEl.value = String(parsed.loja).trim();
+      }
+      if (parsed.data && /^\d{4}-\d{2}-\d{2}$/.test(parsed.data)) {
+        this._setDateField('tx-date', parsed.data);
+      }
+      if (parsed.hora && /^\d{1,2}:\d{2}/.test(parsed.hora)) {
+        const timeEl = document.getElementById('tx-time');
+        if (timeEl) timeEl.value = parsed.hora.slice(0, 5);
+      }
+      if (parsed.categoria) {
+        const cats = Store.finances.getCategories ? Store.finances.getCategories() : [];
+        const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const hit = cats.find(c => norm(c) === norm(parsed.categoria) || norm(c).includes(norm(parsed.categoria)));
+        if (hit) this.setTxCategory(hit);
+      }
+      if (parsed.banco && Store.finances.findAccountByQuery) {
+        const acc = Store.finances.findAccountByQuery(parsed.banco);
+        if (acc) this.setTxAccount(acc.id);
+      }
+
+      if (box) { box.classList.remove('is-scanning'); box.classList.add('is-done'); }
+      if (title) title.textContent = `Lido via ${provider}`;
+      if (sub) sub.textContent = [parsed.loja, parsed.data ? Utils.formatDate(parsed.data) : '', parsed.hora || ''].filter(Boolean).join(' · ') || 'Campos preenchidos automaticamente — confira e salve';
+      if (btn) btn.textContent = 'Trocar';
+      Utils.toast('Comprovante interpretado pela IA!', 'success');
+    } catch (err) {
+      if (box) box.classList.remove('is-scanning');
+      if (title) title.textContent = 'Comprovante anexado';
+      if (sub) sub.textContent = err?.message || 'Preencha os campos manualmente e salve';
+      if (btn) btn.textContent = 'Trocar';
+      Utils.toast(err?.message || 'Não foi possível ler automaticamente — comprovante salvo.', 'warning');
+    }
+  },
+
+  openReceiptModal(txId) {
+    const existing = document.getElementById('kh-receipt-lightbox');
+    if (existing) existing.remove();
+    const tx = Store.finances.getTransactions().find(t => t.id === txId);
+    if (!tx || !tx.receipt) return;
+    const isIn = tx.type === 'income';
+    const modal = document.createElement('div');
+    modal.id = 'kh-receipt-lightbox';
+    modal.className = 'modal-overlay';
+    modal.style.zIndex = '1200';
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    modal.innerHTML = `
+      <div class="modal kh-studio-modal" style="max-width:460px;">
+        <div class="modal-header kh-studio-header">
+          <div>
+            <div class="kh-medals-kicker">COMPROVANTE ANEXADO</div>
+            <h3 class="modal-title">${tx.name || tx.description || 'Transação'}</h3>
+          </div>
+          <button class="modal-close" onclick="document.getElementById('kh-receipt-lightbox')?.remove()">${Utils.icons.x}</button>
+        </div>
+        <div class="modal-body kh-studio-body" style="gap:12px;">
+          <div class="kh-receipt-full-wrap">
+            <img src="${tx.receipt}" alt="Comprovante de compra" class="kh-receipt-full-img">
+          </div>
+          <div class="kh-receipt-meta-grid">
+            <div><span>Valor</span><strong style="color:${isIn ? '#34d399' : '#fb7185'};">${isIn ? '+' : '−'}${Utils.formatCurrency(tx.amount)}</strong></div>
+            <div><span>Data & Hora</span><strong>${Utils.formatDate(tx.date)}${tx.time ? ` · ${tx.time}` : ''}</strong></div>
+            <div><span>Loja</span><strong>${tx.store || 'Não informada'}</strong></div>
+            <div><span>Conta / Cartão</span><strong>${tx.accountName || 'Dinheiro / Geral'}</strong></div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    setTimeout(() => modal.classList.add('active'), 20);
+  },
+
   openTxModal(preselectAccountId = '') {
     this._setDateField('tx-date', Utils.today());
+    const timeEl = document.getElementById('tx-time');
+    if (timeEl) timeEl.value = this._nowHHMM();
+    this.clearReceipt();
     const accounts = Store.finances.getAccounts ? Store.finances.getAccounts() : [];
     const defaultId = preselectAccountId || (accounts.length > 0 ? accounts[0].id : '');
     const picker = document.getElementById('tx-account-picker');
@@ -1306,6 +1624,8 @@ const Finances = {
     if (amtEl) amtEl.value = '';
     const nameEl = document.getElementById('tx-name');
     if (nameEl) nameEl.value = '';
+    const storeEl = document.getElementById('tx-store');
+    if (storeEl) storeEl.value = '';
     document.getElementById('tx-modal').classList.add('active');
   },
 
@@ -1315,12 +1635,18 @@ const Finances = {
 
   saveTx() {
     const name = document.getElementById('tx-name').value.trim();
+    const store = (document.getElementById('tx-store')?.value || '').trim();
     const amount = parseFloat(document.getElementById('tx-amount').value);
-    if (!name || !amount) { Utils.toast('Preencha todos os campos', 'warning'); return; }
+    if ((!name && !store) || !amount) { Utils.toast('Informe o valor e a descrição ou loja', 'warning'); return; }
 
     const accountId = document.getElementById('tx-account-id')?.value || '';
+    const time = (document.getElementById('tx-time')?.value || '').trim();
+    const receipt = (document.getElementById('tx-receipt-data')?.value || '').trim();
     const saved = Store.finances.saveTransaction({
-      name,
+      name: name || store,
+      store,
+      time,
+      receipt,
       amount,
       type: document.getElementById('tx-type').value,
       date: document.getElementById('tx-date').value,
