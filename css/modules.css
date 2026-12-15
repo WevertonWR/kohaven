@@ -10697,3 +10697,9 @@
 .kh-lab-act-chip button:hover {
   color: #f87171;
 }
+.kh-lab-sex-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}

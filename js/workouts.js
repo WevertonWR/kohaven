@@ -1916,13 +1916,25 @@ const Workouts = {
   },
 
   _computeMetabolicStats(profile = {}) {
+    const sex = profile.sex === 'F' ? 'F' : 'M';
+    const age = Math.min(90, Math.max(14, parseInt(profile.age, 10) || 28));
     const hCm = parseFloat(profile.heightCm) || 0;
     const wKg = parseFloat(profile.weightKg) || 0;
+    const bfPct = parseFloat(profile.bodyFatPct) || 0;
     const hM = hCm / 100;
     const imc = (hM > 0.5 && wKg > 15) ? (wKg / (hM * hM)).toFixed(1) : '—';
-    const bmr = (hM > 0.5 && wKg > 15) ? Math.round(10 * wKg + 6.25 * hCm - 5 * 28 + 5) : 0;
+    const leanMassKg = (wKg > 15 && bfPct >= 4 && bfPct <= 60) ? +(wKg * (1 - bfPct / 100)).toFixed(1) : 0;
+
+    // Katch-McArdle quando % gordura for informado; Mifflin-St Jeor separado por sexo caso contrário
+    let bmr = 0;
+    if (leanMassKg > 15) {
+      bmr = Math.round(370 + 21.6 * leanMassKg);
+    } else if (hM > 0.5 && wKg > 15) {
+      bmr = Math.round(10 * wKg + 6.25 * hCm - 5 * age + (sex === 'F' ? -161 : 5));
+    }
+
     const gymDays = parseInt(profile.daysPerWeek, 10) || 4;
-    const gymKcal = wKg > 15 ? Math.round(5.5 * wKg * 1.0) : 420;
+    const gymKcal = wKg > 15 ? Math.round((sex === 'F' ? 4.8 : 5.5) * wKg * 1.0) : 400;
 
     const activities = this._getActivitiesList(profile).map(a => {
       const met = parseFloat(a.met) || this._estimateActivityMet(a.name);
@@ -1937,7 +1949,15 @@ const Workouts = {
     const avgDailySportKcal = Math.round(weeklySportKcal / 7);
     const tdee = bmr > 0 ? Math.round(bmr * 1.25 + avgDailySportKcal) : 0;
 
-    return { imc, bmr, gymKcal, activities, avgDailySportKcal, tdee, gymDays };
+    const goalStr = String(profile.goal || '');
+    const isCut = /emagrec|defini|perda/i.test(goalStr);
+    const isBulk = /massa|hipertrofia|for[çc]a/i.test(goalStr);
+    const recommendedDelta = tdee > 0 ? (isCut ? -Math.min(750, Math.round(tdee * 0.2)) : (isBulk ? 300 : -250)) : 0;
+    const recommendedTargetKcal = tdee > 0 ? Math.max(sex === 'F' ? 1300 : 1600, tdee + recommendedDelta) : 0;
+    const refWeight = leanMassKg > 20 ? leanMassKg * 1.15 : wKg;
+    const recommendedProteinG = refWeight > 20 ? Math.round(refWeight * (sex === 'F' ? 1.8 : 2.0)) : 150;
+
+    return { sex, age, bfPct, leanMassKg, imc, bmr, gymKcal, activities, avgDailySportKcal, tdee, gymDays, recommendedDelta, recommendedTargetKcal, recommendedProteinG };
   },
 
   _renderCoachPage() {
@@ -1947,14 +1967,18 @@ const Workouts = {
       if (Array.isArray(savedChat) && savedChat.length) this._coachState.chat = savedChat;
       this._coachState._chatLoaded = true;
     }
+    this._coachState.sex = prof.sex === 'F' ? 'F' : 'M';
     this._coachState.goal = prof.goal || this._coachState.goal || 'Ganhar Massa (Hipertrofia)';
     this._coachState.focusMuscle = prof.focusMuscle || this._coachState.focusMuscle || 'Corpo Todo';
     this._coachState.daysPerWeek = parseInt(prof.daysPerWeek, 10) || this._coachState.daysPerWeek || 4;
 
     const met = this._computeMetabolicStats({
       ...prof,
+      sex: this._coachState.sex,
+      goal: this._coachState.goal,
       daysPerWeek: this._coachState.daysPerWeek
     });
+    const isFem = this._coachState.sex === 'F';
 
     const goals = [
       { id: 'Ganhar Massa (Hipertrofia)', tag: 'Hipertrofia', c: '#a855f7' },
@@ -2020,6 +2044,14 @@ const Workouts = {
 
           <!-- DIREITA: DOSSIÊ DO ATLETA & GASTO METABÓLICO -->
           <aside class="kh-lab-dossier">
+            <div class="kh-lab-sex-row">
+              <span class="kh-lab-lbl" style="margin:0;">Perfil Metabólico</span>
+              <div class="kh-seg-wrap" style="grid-template-columns:repeat(2, auto);padding:2px;">
+                <button type="button" class="kh-seg-btn ${!isFem ? 'active' : ''}" onclick="Workouts._setCoachSex('M')">Masculino</button>
+                <button type="button" class="kh-seg-btn ${isFem ? 'active' : ''}" onclick="Workouts._setCoachSex('F')">Feminino</button>
+              </div>
+            </div>
+
             <input type="file" id="wk-coach-photo-inp" accept="image/*" style="display:none;" onchange="Workouts._onCoachPhotoPick(this)">
             <div class="kh-lab-photo-hero" id="wk-coach-photo-box" onclick="document.getElementById('wk-coach-photo-inp')?.click()">
               <div class="kh-coach-scanner-prev" id="wk-coach-photo-prev">
@@ -2058,19 +2090,30 @@ const Workouts = {
             <div class="kh-lab-bio-row">
               <div class="kh-lab-field">
                 <label>Altura (cm)</label>
-                <input type="number" id="wkc-height" class="kh-lab-num" placeholder="190" value="${this._esc(prof.heightCm || '')}" oninput="Workouts._updateCoachImc()">
+                <input type="number" id="wkc-height" class="kh-lab-num" placeholder="${isFem ? '165' : '190'}" value="${this._esc(prof.heightCm || '')}" oninput="Workouts._updateCoachImc()">
               </div>
               <div class="kh-lab-field">
                 <label>Peso (kg)</label>
-                <input type="number" id="wkc-weight" class="kh-lab-num" step="0.1" placeholder="130" value="${this._esc(prof.weightKg || '')}" oninput="Workouts._updateCoachImc()">
+                <input type="number" id="wkc-weight" class="kh-lab-num" step="0.1" placeholder="${isFem ? '65' : '130'}" value="${this._esc(prof.weightKg || '')}" oninput="Workouts._updateCoachImc()">
               </div>
               <div class="kh-lab-field">
-                <label>Meta kcal</label>
-                <input type="number" id="wkc-kcal" class="kh-lab-num" placeholder="2400" value="${this._esc(prof.caloriesTarget || '')}">
+                <label>Idade</label>
+                <input type="number" id="wkc-age" class="kh-lab-num" placeholder="28" value="${this._esc(prof.age || '')}" oninput="Workouts._updateCoachImc()">
               </div>
               <div class="kh-lab-field">
-                <label>Testo</label>
-                <input type="text" id="wkc-testo" class="kh-lab-num" placeholder="600 ng/dL" value="${this._esc(prof.testosterone || '')}">
+                <label>% Gordura</label>
+                <input type="number" id="wkc-bf" class="kh-lab-num" step="0.5" placeholder="${isFem ? '24%' : '22%'}" value="${this._esc(prof.bodyFatPct || '')}" oninput="Workouts._updateCoachImc()">
+              </div>
+            </div>
+
+            <div class="kh-lab-bio-row" style="grid-template-columns: 1fr 1.3fr;">
+              <div class="kh-lab-field">
+                <label>Meta kcal ${met.recommendedTargetKcal ? `(Sug: ${met.recommendedTargetKcal})` : ''}</label>
+                <input type="number" id="wkc-kcal" class="kh-lab-num" placeholder="${met.recommendedTargetKcal || '2200'}" value="${this._esc(prof.caloriesTarget || '')}">
+              </div>
+              <div class="kh-lab-field">
+                <label>${isFem ? 'Ciclo / Saúde Hormonal' : 'Testosterona (opcional)'}</label>
+                <input type="text" id="wkc-testo" class="kh-lab-num" placeholder="${isFem ? 'Ex: regular, SOP, anticoncepcional...' : 'Ex: 600 ng/dL'}" value="${this._esc(isFem ? (prof.hormoneNotes || '') : (prof.testosterone || ''))}">
               </div>
             </div>
 
@@ -2155,10 +2198,21 @@ const Workouts = {
     App.renderCurrentPage();
   },
 
+  _setCoachSex(sex) {
+    const s = sex === 'F' ? 'F' : 'M';
+    this._coachState.sex = s;
+    Store.workouts.saveProfile({ sex: s });
+    App.renderCurrentPage();
+  },
+
   _updateCoachImc() {
     const prof = Store.workouts.getProfile();
     const met = this._computeMetabolicStats({
       ...prof,
+      sex: this._coachState.sex || prof.sex || 'M',
+      goal: this._coachState.goal,
+      age: document.getElementById('wkc-age')?.value,
+      bodyFatPct: document.getElementById('wkc-bf')?.value,
       heightCm: document.getElementById('wkc-height')?.value,
       weightKg: document.getElementById('wkc-weight')?.value,
       daysPerWeek: document.getElementById('wkc-days')?.value
@@ -2345,11 +2399,16 @@ const Workouts = {
 
   _readCoachFormIntoProfile() {
     const cur = Store.workouts.getProfile();
+    const isFem = (this._coachState.sex || cur.sex) === 'F';
+    const hormVal = (document.getElementById('wkc-testo')?.value || '').trim();
     const profile = {
+      sex: isFem ? 'F' : 'M',
+      age: (document.getElementById('wkc-age')?.value || '').trim(),
+      bodyFatPct: (document.getElementById('wkc-bf')?.value || '').trim(),
       heightCm: (document.getElementById('wkc-height')?.value || '').trim(),
       weightKg: (document.getElementById('wkc-weight')?.value || '').trim(),
       caloriesTarget: (document.getElementById('wkc-kcal')?.value || '').trim(),
-      testosterone: (document.getElementById('wkc-testo')?.value || '').trim(),
+      ...(isFem ? { hormoneNotes: hormVal } : { testosterone: hormVal }),
       daysPerWeek: parseInt(document.getElementById('wkc-days')?.value, 10) || 4,
       activities: this._getActivitiesList(cur),
       notes: (document.getElementById('wkc-notes')?.value || '').trim(),
@@ -2532,14 +2591,23 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
     const actsDesc = met.activities.length
       ? met.activities.map(a => `${a.name} ${a.perWeek}x/sem (~${a.kcalPerSession} kcal/sessão)`).join(', ')
       : 'nenhuma atividade extra informada';
-    const sysPrompt = `Você é Nutricionista Esportivo & Fisiologista do Korhaven.
-Dados do atleta:
+    const isFem = met.sex === 'F';
+    const sysPrompt = `Você é um NUTRICIONISTA CLÍNICO & ESPORTIVO especialista em composição corporal, déficit calórico seguro e metabolismo ${isFem ? 'FEMININO' : 'MASCULINO'}.
+Dados clínicos do paciente:
+- Sexo biológico: ${isFem ? 'FEMININO' : 'MASCULINO'} | Idade: ${met.age} anos
 - Altura: ${profile.heightCm || 'não informado'} cm | Peso: ${profile.weightKg || 'não informado'} kg | IMC: ${met.imc}
-- TMB estimada: ${met.bmr || 'não calculada'} kcal | Gasto Diário Total (TDEE c/ esportes): ${met.tdee || 'não calculado'} kcal
+- % Gordura corporal: ${met.bfPct ? `${met.bfPct}% (Massa Magra estimada: ${met.leanMassKg} kg)` : 'não informado'}
+- TMB (${met.leanMassKg > 15 ? 'Katch-McArdle' : 'Mifflin-St Jeor'}): ${met.bmr || 'não calculada'} kcal/dia
+- Gasto Diário Total (TDEE c/ treinos): ${met.tdee || 'não calculado'} kcal/dia
+- Meta calórica calculada/sugerida: ${profile.caloriesTarget || met.recommendedTargetKcal || 2100} kcal/dia (Delta: ${met.recommendedDelta || -500} kcal/dia) | Proteína alvo sugerida: ~${met.recommendedProteinG} g/dia
+- Perfil hormonal: ${isFem ? (profile.hormoneNotes || 'não informado (considerar saúde feminina, ferro, cálcio e sensibilidade energética)') : (profile.testosterone || 'não informado')}
 - Esportes semanais: Academia ${met.gymDays}x/sem (~${met.gymKcal} kcal/sessão), Extras: ${actsDesc}
 - Objetivo: ${profile.goal || 'Definição / Hipertrofia'} | Preferências/observações: ${profile.notes || 'alimentos acessíveis do dia a dia brasileiro'}
 
-Monte uma dieta REALISTA e prática em português do Brasil com alimentos brasileiros (ovos, frango, carne magra, arroz, feijão, aveia, banana, whey se útil, azeite, salada) e quantidades exatas em gramas/unidades.
+Regras Nutricionais:
+1. Calcule o déficit calórico seguro para preservar massa magra (nunca dieta extrema abaixo de ${isFem ? 1300 : 1600} kcal).
+2. ${isFem ? 'Para perfil feminino: priorize saciedade, aporte de ferro/cálcio/fibras, proteínas magras e distribuição equilibrada de carboidratos.' : 'Para perfil masculino: priorize proteína alta (~1.8-2.2g/kg de massa magra/peso alvo), gorduras essenciais para saúde hormonal e carboidratos nos horários de treino.'}
+3. Monte uma dieta REALISTA em português do Brasil com alimentos brasileiros e quantidades exatas em gramas/unidades.
 Responda EXCLUSIVAMENTE um JSON válido:
 {
   "targetCalories": 2300,
@@ -2954,8 +3022,12 @@ BLOQUEIO DE DOMÍNIO ESTRITO:
 - NUNCA fale sobre finanças, dinheiro, saldo bancário, cartões, investimentos, dívidas ou assuntos fora de saúde física/esporte/dieta.
 
 DADOS BIOMÉTRICOS E GASTO CALÓRICO CALCULADO DO ATLETA:
+- Sexo biológico: ${met.sex === 'F' ? 'FEMININO (adaptar perguntas e metabolismo feminino; não perguntar sobre testosterona masculina)' : 'MASCULINO'} | Idade: ${met.age} anos
 - Altura: ${profile.heightCm || 'não informado'} cm | Peso: ${profile.weightKg || 'não informado'} kg | IMC: ${met.imc}
-- TMB estimada: ${met.bmr || 'não calculada'} kcal/dia | Gasto Diário Total (TDEE c/ esportes): ${met.tdee || 'não calculado'} kcal/dia
+- % Gordura: ${met.bfPct ? `${met.bfPct}% (Massa Magra: ${met.leanMassKg} kg)` : 'não informado'}
+- TMB: ${met.bmr || 'não calculada'} kcal/dia | Gasto Diário Total (TDEE c/ esportes): ${met.tdee || 'não calculado'} kcal/dia
+- Déficit/Meta sugerida: ${met.recommendedTargetKcal || '—'} kcal/dia (${met.recommendedDelta} kcal/dia) · Proteína sugerida: ~${met.recommendedProteinG} g/dia
+- Perfil hormonal: ${met.sex === 'F' ? (profile.hormoneNotes || 'não informado (ciclo menstrual / saúde hormonal feminina)') : (profile.testosterone || 'não informado')}
 - Musculação: ${met.gymDays}x/sem (~${met.gymKcal} kcal/sessão de 60min)
 - Outras atividades na rotina: ${actsSummary}
 - Objetivo: ${profile.goal || 'não informado'} | Músculo foco: ${profile.focusMuscle || 'Corpo Todo'}
