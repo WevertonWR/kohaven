@@ -1337,11 +1337,7 @@ const TimerAwards = {
 
       const useMuse = orKey.length > 10;
       const apiKey = useMuse ? orKey : groqKey;
-      const tagElInit = document.getElementById('kh-cine-copy-tag');
-      if (!apiKey || apiKey.length <= 10) {
-        if (tagElInit) tagElInit.style.display = 'none';
-        return;
-      }
+      if (!apiKey || apiKey.length <= 10) return;
 
       const endpoint = useMuse
         ? 'https://openrouter.ai/api/v1/chat/completions'
@@ -1393,11 +1389,7 @@ const TimerAwards = {
         })
       });
       clearTimeout(timeoutId);
-      if (!resp.ok) {
-        const tagElErr = document.getElementById('kh-cine-copy-tag');
-        if (tagElErr && this._celebToken === token) tagElErr.style.display = 'none';
-        return;
-      }
+      if (!resp.ok) return;
 
       const data = await resp.json();
       let text = String(data?.choices?.[0]?.message?.content || '').trim();
@@ -1407,23 +1399,15 @@ const TimerAwards = {
       // Só aplica se a mesma cena ainda estiver aberta
       if (this._celebToken !== token) return;
       const msgEl = document.getElementById('kh-cine-msg-text');
-      const tagEl = document.getElementById('kh-cine-copy-tag');
       if (msgEl) {
         msgEl.classList.add('is-swapping');
         setTimeout(() => {
           if (this._celebToken !== token) return;
           msgEl.textContent = text;
           msgEl.classList.remove('is-swapping');
-          if (tagEl) {
-            tagEl.textContent = useMuse ? 'Copy exclusiva · Meta Muse' : 'Copy exclusiva · Haven IA';
-            tagEl.classList.add('is-ready');
-          }
         }, 180);
       }
-    } catch (e) {
-      const tagElErr = document.getElementById('kh-cine-copy-tag');
-      if (tagElErr && this._celebToken === token) tagElErr.style.display = 'none';
-    }
+    } catch (e) {}
   },
 
   showCelebration(hours, categoryName = '') {
@@ -1482,7 +1466,6 @@ const TimerAwards = {
 
         <div class="kh-cine-divider"></div>
         <p class="kh-cine-msg" id="kh-cine-msg-text">${this._esc(initialCopy)}</p>
-        <div class="kh-cine-copy-tag" id="kh-cine-copy-tag">Meta Muse criando sua mensagem...</div>
 
         <div class="kh-cine-actions">
           <button type="button" class="kh-cine-cta" onclick="TimerAwards.closeCelebration()">

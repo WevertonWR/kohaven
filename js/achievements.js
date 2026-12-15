@@ -789,166 +789,14 @@ const AchievementAwards = {
     };
   },
 
-  // 10 Brasões Metálicos 3D Exclusivos de Conquistas (SVG de Alta Joalheria — 100% diferente do Cronômetro!)
-  getMedalArt(tierObj, unlocked = true, size = 118) {
-    const uid = `achm_${tierObj.days}_${Math.floor(Math.random() * 100000)}`;
-    const isApex = tierObj.days === 1800;
-    const c1 = tierObj.c1;
-    const acc = tierObj.accent;
-    const c2 = tierObj.c2;
-    const c3 = tierObj.c3;
-
-    // 10 silhuetas arquitetônicas completamente exclusivas
-    let framePath = '';
-    switch (tierObj.shape) {
-      case 'octagon':
-        framePath = `
-          <polygon points="72,18 128,18 168,58 168,114 128,154 72,154 32,114 32,58" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
-          <polygon points="76,28 124,28 158,62 158,110 124,144 76,144 42,110 42,62" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.4" stroke-width="1.2"/>`;
-        break;
-      case 'kite':
-        framePath = `
-          <path d="M100,14 L164,44 L154,116 L100,164 L46,116 L36,44 Z" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
-          <path d="M100,26 L152,50 L144,110 L100,152 L56,110 L48,50 Z" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.45" stroke-width="1.2"/>`;
-        break;
-      case 'hex':
-        framePath = `
-          <polygon points="100,14 166,52 166,124 100,162 34,124 34,52" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
-          <polygon points="100,26 154,58 154,118 100,150 46,118 46,58" fill="url(#${uid}_core)" stroke="${acc}" stroke-opacity="0.7" stroke-width="1.4"/>`;
-        break;
-      case 'diamond':
-        framePath = `
-          <polygon points="100,10 172,86 100,164 28,86" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
-          <polygon points="100,24 158,86 100,148 42,86" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.5" stroke-width="1.3"/>`;
-        break;
-      case 'laurel':
-        framePath = `
-          <circle cx="100" cy="88" r="70" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
-          <circle cx="100" cy="88" r="58" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.5" stroke-width="1.4" stroke-dasharray="6 4"/>
-          <path d="M36,112 C24,90 28,60 46,42 M164,112 C176,90 172,60 154,42" fill="none" stroke="url(#${uid}_rim)" stroke-width="5" stroke-linecap="round"/>`;
-        break;
-      case 'winged':
-        framePath = `
-          <path d="M32,54 L10,66 L26,82 L14,96 L38,108 L52,134 L100,160 L148,134 L162,108 L186,96 L174,82 L190,66 L168,54 L148,34 L100,18 L52,34 Z" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="2.8"/>
-          <polygon points="100,30 148,54 140,118 100,146 60,118 52,54" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.45" stroke-width="1.3"/>`;
-        break;
-      case 'warshield':
-        framePath = `
-          <path d="M100,12 L166,34 L160,104 C158,132 132,152 100,166 C68,152 42,132 40,104 L34,34 Z" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
-          <path d="M100,24 L154,42 L149,100 C147,122 126,140 100,152 C74,140 53,122 51,100 L46,42 Z" fill="url(#${uid}_core)" stroke="${acc}" stroke-opacity="0.65" stroke-width="1.4"/>`;
-        break;
-      case 'astrolabe':
-        framePath = `
-          <circle cx="100" cy="88" r="72" fill="none" stroke="url(#${uid}_rim)" stroke-width="3" stroke-dasharray="18 6"/>
-          <circle cx="100" cy="88" r="62" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="3"/>
-          <circle cx="100" cy="88" r="50" fill="url(#${uid}_core)" stroke="${c1}" stroke-opacity="0.5" stroke-width="1.2"/>
-          <polygon points="100,8 106,24 94,24" fill="${c1}"/><polygon points="100,168 106,152 94,152" fill="${c1}"/>
-          <polygon points="20,88 36,82 36,94" fill="${c1}"/><polygon points="180,88 164,82 164,94" fill="${c1}"/>`;
-        break;
-      case 'sunburst':
-        framePath = `
-          <polygon points="100,8 116,32 144,18 144,46 174,48 160,74 184,90 158,104 170,132 140,130 136,158 110,144 100,168 90,144 64,158 60,130 30,132 42,104 16,90 40,74 26,48 56,46 56,18 84,32" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="2.2"/>
-          <circle cx="100" cy="88" r="46" fill="url(#${uid}_core)" stroke="${acc}" stroke-width="2"/>`;
-        break;
-      case 'sovereign':
-      default:
-        framePath = `
-          <path d="M22,48 L4,68 L28,84 L12,104 L42,116 L58,144 L100,166 L142,144 L158,116 L188,104 L172,84 L196,68 L178,48 L146,56 L124,20 L100,38 L76,20 L54,56 Z" fill="url(#${uid}_metal)" stroke="url(#${uid}_rim)" stroke-width="2.8"/>
-          <polygon points="100,36 146,66 134,126 100,150 66,126 54,66" fill="url(#${uid}_core)" stroke="${c1}" stroke-width="1.6"/>`;
-        break;
-    }
-
-    // 10 símbolos heráldicos centrais exclusivos
-    let symPath = '';
-    switch (tierObj.sym) {
-      case 'chain':
-        symPath = `
-          <path d="M74,98 L86,86 M114,74 L126,62" stroke="${c1}" stroke-width="5" stroke-linecap="round"/>
-          <rect x="64" y="88" width="24" height="14" rx="7" transform="rotate(-45 76 95)" fill="none" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
-          <rect x="112" y="64" width="24" height="14" rx="7" transform="rotate(-45 124 71)" fill="none" stroke="url(#${uid}_rim)" stroke-width="3.5"/>
-          <path d="M96,68 L104,80 M92,90 L108,86 M100,104 L106,94" stroke="${c1}" stroke-width="2.2" stroke-linecap="round"/>`;
-        break;
-      case 'north':
-        symPath = `<polygon points="100,44 109,78 140,86 109,94 100,128 91,94 60,86 91,78" fill="url(#${uid}_rim)" stroke="#ffffff" stroke-width="1"/>`;
-        break;
-      case 'prism':
-        symPath = `
-          <polygon points="100,44 132,86 100,128 68,86" fill="url(#${uid}_rim)" stroke="#ffffff" stroke-width="1.3"/>
-          <polyline points="100,44 100,128" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.2"/>
-          <polyline points="68,86 132,86" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1"/>`;
-        break;
-      case 'blades':
-        symPath = `
-          <path d="M72,56 L128,116 M128,56 L72,116" stroke="url(#${uid}_rim)" stroke-width="5.5" stroke-linecap="round"/>
-          <circle cx="100" cy="86" r="11" fill="${c3}" stroke="${c1}" stroke-width="2.2"/>`;
-        break;
-      case 'torch':
-        symPath = `
-          <path d="M100,42 C114,56 118,70 100,82 C82,70 86,56 100,42 Z" fill="url(#${uid}_rim)"/>
-          <path d="M88,86 L112,86 L106,124 L94,124 Z" fill="url(#${uid}_rim)" stroke="${c3}" stroke-width="1.2"/>`;
-        break;
-      case 'lotus':
-        symPath = `
-          <path d="M100,44 C112,62 112,84 100,104 C88,84 88,62 100,44 Z" fill="url(#${uid}_rim)"/>
-          <path d="M100,104 C118,92 132,76 130,58 C114,66 104,82 100,104 Z" fill="url(#${uid}_rim)" opacity="0.85"/>
-          <path d="M100,104 C82,92 68,76 70,58 C86,66 96,82 100,104 Z" fill="url(#${uid}_rim)" opacity="0.85"/>
-          <path d="M74,108 Q100,122 126,108" fill="none" stroke="${c1}" stroke-width="2.5" stroke-linecap="round"/>`;
-        break;
-      case 'phoenix':
-        symPath = `
-          <path d="M100,46 C116,66 134,64 136,88 C124,84 114,92 100,122 C86,92 76,84 64,88 C66,64 84,66 100,46 Z" fill="url(#${uid}_rim)" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1"/>`;
-        break;
-      case 'compass':
-        symPath = `
-          <circle cx="100" cy="88" r="30" fill="none" stroke="${c1}" stroke-opacity="0.45" stroke-width="1.4"/>
-          <polygon points="100,50 107,82 136,88 107,94 100,126 93,94 64,88 93,82" fill="url(#${uid}_rim)"/>
-          <circle cx="100" cy="88" r="5" fill="#ffffff"/>`;
-        break;
-      case 'kintsu':
-        symPath = `
-          <circle cx="100" cy="88" r="28" fill="#09090d" stroke="${acc}" stroke-width="2"/>
-          <path d="M80,68 L96,84 L88,108 M118,68 L102,88 L116,106 M96,84 L114,88" fill="none" stroke="#fef08a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
-        break;
-      case 'crown':
-      default:
-        symPath = `
-          <polygon points="100,48 124,82 100,118 76,82" fill="url(#${uid}_rim)" stroke="#ffffff" stroke-width="1.4"/>
-          <path d="M74,64 L84,48 L100,58 L116,48 L126,64 Z" fill="#fde047" stroke="#ffffff" stroke-width="1"/>`;
-        break;
-    }
-
+  // 10 Medalhas 3D Metálicas AAA Exclusivas de Conquistas (assets/medals/conq_180d.jpg ... conq_1800d.jpg)
+  getMedalArt(tierObj, unlocked = true, size = 122) {
+    const src = `assets/medals/conq_${tierObj.days}d.jpg`;
     return `
-      <svg class="kh-ach-svg-medal ${unlocked ? 'is-unlocked' : 'is-locked'}" viewBox="0 0 200 200" width="${size}" height="${size}" aria-label="Medalha ${tierObj.short} — ${this._esc(tierObj.name)}">
-        <defs>
-          <linearGradient id="${uid}_metal" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="${c3}"/>
-            <stop offset="30%" stop-color="${c2}"/>
-            <stop offset="52%" stop-color="${c1}"/>
-            <stop offset="76%" stop-color="${acc}"/>
-            <stop offset="100%" stop-color="${c3}"/>
-          </linearGradient>
-          <linearGradient id="${uid}_rim" x1="100%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#ffffff"/>
-            <stop offset="28%" stop-color="${c1}"/>
-            <stop offset="68%" stop-color="${acc}"/>
-            <stop offset="100%" stop-color="${c2}"/>
-          </linearGradient>
-          <radialGradient id="${uid}_core" cx="50%" cy="38%" r="62%">
-            <stop offset="0%" stop-color="${isApex ? '#2b194d' : c3}"/>
-            <stop offset="65%" stop-color="#0d0d16"/>
-            <stop offset="100%" stop-color="#050509"/>
-          </radialGradient>
-        </defs>
-        ${framePath}
-        ${symPath}
-        <!-- Faixa Heráldica Gravada com o Marco de Tempo -->
-        <g transform="translate(100, 166)">
-          <path d="M-54,-11 L-68,0 L-54,11 L-44,0 Z" fill="${c3}" stroke="${acc}" stroke-width="1"/>
-          <path d="M54,-11 L68,0 L54,11 L44,0 Z" fill="${c3}" stroke="${acc}" stroke-width="1"/>
-          <rect x="-54" y="-12" width="108" height="24" rx="5" fill="#0b0912" stroke="url(#${uid}_rim)" stroke-width="1.8"/>
-          <text x="0" y="4.5" text-anchor="middle" font-family="'Orbitron', sans-serif" font-weight="900" font-size="11.5" letter-spacing="1.4" fill="${c1}">${tierObj.short}</text>
-        </g>
-      </svg>
+      <img src="${src}" alt="Medalha ${tierObj.short} — ${this._esc(tierObj.name)}"
+           width="${size}" height="${size}" loading="lazy" decoding="async"
+           class="kh-medal-img ${unlocked ? 'is-unlocked' : 'is-locked-soft'}"
+           style="width:${size}px;height:${size}px;">
     `;
   },
 
@@ -1206,18 +1054,14 @@ const AchievementAwards = {
       const cfg = (typeof Store !== 'undefined' && Store.haven && Store.haven.getAIConfig)
         ? Store.haven.getAIConfig()
         : null;
-      const tagElInit = document.getElementById('kh-cine-copy-tag');
-      if (!cfg) { if (tagElInit) tagElInit.style.display = 'none'; return; }
+      if (!cfg) return;
 
       const keys = cfg.apiKeys || {};
       const orKey = String(keys.openrouter || (cfg.provider === 'openrouter' ? cfg.apiKey : '') || '').trim();
       const groqKey = String(keys.groq || (cfg.provider === 'groq' ? cfg.apiKey : '') || '').trim();
       const useMuse = orKey.length > 10;
       const apiKey = useMuse ? orKey : groqKey;
-      if (!apiKey || apiKey.length <= 10) {
-        if (tagElInit) tagElInit.style.display = 'none';
-        return;
-      }
+      if (!apiKey || apiKey.length <= 10) return;
 
       const endpoint = useMuse
         ? 'https://openrouter.ai/api/v1/chat/completions'
@@ -1270,11 +1114,7 @@ const AchievementAwards = {
         })
       });
       clearTimeout(timeoutId);
-      if (!resp.ok) {
-        const tagElErr = document.getElementById('kh-cine-copy-tag');
-        if (tagElErr && this._celebToken === token) tagElErr.style.display = 'none';
-        return;
-      }
+      if (!resp.ok) return;
 
       const data = await resp.json();
       let text = String(data?.choices?.[0]?.message?.content || '').trim();
@@ -1282,23 +1122,15 @@ const AchievementAwards = {
       if (!text || text.length < 18 || this._celebToken !== token) return;
 
       const msgEl = document.getElementById('kh-cine-msg-text');
-      const tagEl = document.getElementById('kh-cine-copy-tag');
       if (msgEl) {
         msgEl.classList.add('is-swapping');
         setTimeout(() => {
           if (this._celebToken !== token) return;
           msgEl.textContent = text;
           msgEl.classList.remove('is-swapping');
-          if (tagEl) {
-            tagEl.textContent = useMuse ? 'Copy exclusiva · Meta Muse' : 'Copy exclusiva · Haven IA';
-            tagEl.classList.add('is-ready');
-          }
         }, 180);
       }
-    } catch (e) {
-      const tagElErr = document.getElementById('kh-cine-copy-tag');
-      if (tagElErr && this._celebToken === token) tagElErr.style.display = 'none';
-    }
+    } catch (e) {}
   },
 
   // 10 Arquiteturas de Palco Exclusivas das Conquistas (100% diferentes do Cronômetro!)
@@ -1606,53 +1438,66 @@ const AchievementAwards = {
     const token = ++this._celebToken;
     const initialCopy = this._pickRandomFallbackCopy(tier, firstName, ctx);
 
+    const savingsPill = ctx.savings > 0
+      ? `<span class="kh-conq-savings-pill">Economia: ${Utils.formatCurrency(ctx.savings)}</span>`
+      : '';
+
     const overlay = document.createElement('div');
     overlay.id = 'kh-medal-celebration';
-    overlay.className = `kh-cine-overlay kh-anim-${animMode}`;
+    overlay.className = `kh-cine-overlay kh-conq-cine kh-anim-${animMode}`;
     overlay.style.setProperty('--medal-accent', tier.accent);
     overlay.style.setProperty('--medal-c1', tier.c1);
     overlay.style.setProperty('--medal-c2', tier.c2);
     overlay.innerHTML = `
       <canvas id="kh-celeb-confetti" class="kh-cine-canvas"></canvas>
+      <div class="kh-conq-flash"></div>
       <div class="kh-cine-letterbox top"></div>
       <div class="kh-cine-letterbox bottom"></div>
       <div class="kh-cine-backdrop"></div>
       ${stageFx.global}
 
-      <div class="kh-cine-content">
-        <div class="kh-cine-congrats-hero">PARABÉNS, ${this._esc(firstName.toUpperCase())}!</div>
-        <div class="kh-cine-kicker">MEDALHA DE DOMÍNIO · ${tier.tier.toUpperCase()}</div>
-
-        <div class="kh-cine-emblem-stage">
-          <div class="kh-cine-aura"></div>
-          ${stageFx.stage}
-          <div class="kh-cine-medal-3d is-svg-crest">
-            ${this.getMedalArt(tier, true, 232)}
-            <div class="kh-cine-sheen"></div>
+      <!-- Composição Widescreen Split Exclusiva de Conquistas (Pedestal 3D + Placa Editorial) -->
+      <div class="kh-conq-stage-layout">
+        <div class="kh-conq-pedestal-col">
+          <div class="kh-cine-emblem-stage kh-conq-emblem-stage">
+            <div class="kh-cine-aura"></div>
+            ${stageFx.stage}
+            <div class="kh-cine-medal-3d">
+              <img src="assets/medals/conq_${tier.days}d.jpg"
+                   alt="Medalha ${tier.short} — ${this._esc(tier.name)}"
+                   class="kh-cine-medal-img">
+              <div class="kh-cine-sheen"></div>
+            </div>
           </div>
+          <div class="kh-conq-pedestal-floor" aria-hidden="true"></div>
         </div>
 
-        <div class="kh-cine-hours-monument">
-          <span class="kh-cine-hours-num" id="kh-cine-hours-counter">0</span>
-          <span class="kh-cine-hours-unit">${tier.unit}</span>
-        </div>
+        <div class="kh-conq-editorial-col">
+          <div class="kh-conq-eyebrow">${tier.tier.toUpperCase()} · MARCO DE DOMÍNIO</div>
+          <div class="kh-cine-congrats-hero kh-conq-congrats">PARABÉNS, ${this._esc(firstName.toUpperCase())}!</div>
 
-        <h1 class="kh-cine-title">${tier.name}</h1>
+          <div class="kh-conq-stat-row">
+            <div class="kh-cine-hours-monument kh-conq-days-badge">
+              <span class="kh-cine-hours-num" id="kh-cine-hours-counter">0</span>
+              <span class="kh-cine-hours-unit">${tier.unit}</span>
+            </div>
+            <div class="kh-cine-cat-badge kh-conq-tag">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>${this._esc(ctx.rawName.toUpperCase())}</span>
+            </div>
+            ${savingsPill}
+          </div>
 
-        <div class="kh-cine-cat-badge">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <span>CONQUISTA · ${this._esc(ctx.rawName.toUpperCase())}</span>
-        </div>
+          <h1 class="kh-cine-title kh-conq-title">${tier.name}</h1>
+          <div class="kh-conq-rule"></div>
+          <p class="kh-cine-msg kh-conq-msg" id="kh-cine-msg-text">${this._esc(initialCopy)}</p>
 
-        <div class="kh-cine-divider"></div>
-        <p class="kh-cine-msg" id="kh-cine-msg-text">${this._esc(initialCopy)}</p>
-        <div class="kh-cine-copy-tag" id="kh-cine-copy-tag">Meta Muse criando sua mensagem...</div>
-
-        <div class="kh-cine-actions">
-          <button type="button" class="kh-cine-cta" onclick="AchievementAwards.closeCelebration()">
-            <span>Continuar Evoluindo</span>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-          </button>
+          <div class="kh-cine-actions">
+            <button type="button" class="kh-cine-cta" onclick="AchievementAwards.closeCelebration()">
+              <span>Continuar Evoluindo</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+          </div>
         </div>
       </div>
     `;
