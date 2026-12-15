@@ -37,6 +37,7 @@ const Cloud = {
   _syncTimer: null,
   _isApplyingCloud: false,
   _isPushing: false,
+  _pendingPushAfter: false,
 
   _getDirtyKeys() {
     try {
@@ -593,7 +594,10 @@ const Cloud = {
 
   async pushNow(opts = {}) {
     if (!this.hasSession() || typeof Store === 'undefined') return false;
-    if (this._isPushing) return false;
+    if (this._isPushing) {
+      this._pendingPushAfter = true;
+      return false;
+    }
     this._isPushing = true;
     try {
       const token = await this.ensureValidToken();
@@ -621,32 +625,44 @@ const Cloud = {
         return false;
       }
       const nowIso = new Date().toISOString();
-      const resp = await fetch(`${this.URL}/rest/v1/korhaven_user_data`, {
+      const bodyStr = JSON.stringify({
+        user_id: s.user.id,
+        email: s.user.email || '',
+        payload,
+        updated_at: nowIso
+      });
+      // Navegadores (Safari/Chrome) bloqueiam fetch com keepalive:true se o body passar de 64 KB!
+      const fetchOpts = {
         method: 'POST',
-        keepalive: true,
         headers: {
           ...this._headers(token),
           'Prefer': 'resolution=merge-duplicates,return=minimal'
         },
-        body: JSON.stringify({
-          user_id: s.user.id,
-          email: s.user.email || '',
-          payload,
-          updated_at: nowIso
-        })
-      });
+        body: bodyStr
+      };
+      if (opts.keepalive && bodyStr.length < 60000) {
+        fetchOpts.keepalive = true;
+      }
+      const resp = await fetch(`${this.URL}/rest/v1/korhaven_user_data`, fetchOpts);
       if (resp.ok) {
         this._clearDirty();
         this._setLastCloudAt(nowIso);
         if (typeof PWA !== 'undefined' && PWA._pendingPushSync && typeof PWA.syncRemindersToWorker === 'function') {
           PWA.syncRemindersToWorker().catch(() => {});
         }
+      } else {
+        console.warn('[Cloud] pushNow HTTP error:', resp.status);
       }
       return resp.ok;
     } catch (e) {
+      console.warn('[Cloud] pushNow error:', e);
       return false;
     } finally {
       this._isPushing = false;
+      if (this._pendingPushAfter) {
+        this._pendingPushAfter = false;
+        setTimeout(() => this.pushNow().catch(() => {}), 150);
+      }
     }
   },
 
@@ -689,15 +705,15 @@ const Cloud = {
 };
 
 if (typeof document !== 'undefined') {
-  const flushPendingSync = () => {
+  const flushPendingSync = (useKeepalive = false) => {
     if (Cloud.hasSession() && (Cloud._syncTimer || Cloud._getDirtyAt() > 0)) {
       clearTimeout(Cloud._syncTimer);
       Cloud._syncTimer = null;
-      Cloud.pushNow().catch(() => {});
+      Cloud.pushNow({ keepalive: useKeepalive }).catch(() => {});
     }
   };
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) flushPendingSync();
+    if (document.hidden) flushPendingSync(true);
   });
-  window.addEventListener('pagehide', flushPendingSync);
+  window.addEventListener('pagehide', () => flushPendingSync(true));
 }
