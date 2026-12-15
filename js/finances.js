@@ -489,11 +489,11 @@ const Finances = {
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">Descrição (o que comprou)</label>
-                <input type="text" class="form-input" id="tx-name" placeholder="Almoço, Compras, Salário...">
+                <label class="form-label" id="tx-name-label">Descrição (o que comprou)</label>
+                <input type="text" class="form-input" id="tx-name" placeholder="Almoço, Compras, Uber...">
               </div>
               <div class="form-group">
-                <label class="form-label">Loja / Estabelecimento</label>
+                <label class="form-label" id="tx-store-label">Loja / Estabelecimento</label>
                 <input type="text" class="form-input" id="tx-store" placeholder="Ex: Assaí, iFood, Posto Shell...">
               </div>
             </div>
@@ -1333,6 +1333,21 @@ const Finances = {
     const incBtn = document.getElementById('tx-btn-income');
     if (expBtn) expBtn.className = `kh-seg-btn ${val === 'expense' ? 'active-expense' : ''}`;
     if (incBtn) incBtn.className = `kh-seg-btn ${val === 'income' ? 'active-income' : ''}`;
+    const nameLbl = document.getElementById('tx-name-label');
+    const nameInp = document.getElementById('tx-name');
+    const storeLbl = document.getElementById('tx-store-label');
+    const storeInp = document.getElementById('tx-store');
+    if (val === 'income') {
+      if (nameLbl) nameLbl.textContent = 'Descrição (motivo da receita)';
+      if (nameInp) nameInp.placeholder = 'PIX recebido, Salário, Freelance...';
+      if (storeLbl) storeLbl.textContent = 'Quem enviou o PIX / Origem';
+      if (storeInp) storeInp.placeholder = 'Nome de quem mandou o PIX, Empresa...';
+    } else {
+      if (nameLbl) nameLbl.textContent = 'Descrição (o que comprou)';
+      if (nameInp) nameInp.placeholder = 'Almoço, Compras, Uber...';
+      if (storeLbl) storeLbl.textContent = 'Loja / Estabelecimento';
+      if (storeInp) storeInp.placeholder = 'Ex: Assaí, iFood, Posto Shell...';
+    }
   },
 
   _nowHHMM() {
@@ -1393,16 +1408,29 @@ const Finances = {
 
     const categories = Store.finances.getCategories ? Store.finances.getCategories() : ['Alimentação', 'Transporte', 'Moradia', 'Saúde', 'Lazer', 'Assinaturas', 'Roupas', 'Outros'];
     const accounts = Store.finances.getAccounts ? Store.finances.getAccounts().map(a => a.name) : [];
-    const prompt = `Analise este comprovante de compra, nota fiscal ou print de PIX/cartão brasileiro. Extraia e retorne APENAS um JSON válido (sem markdown, sem crases) com estes campos:
+    const ownerName = (Store.settings && Store.settings.get && Store.settings.get().userName) ? String(Store.settings.get().userName).trim() : '';
+    const prompt = `Analise este comprovante de compra, nota fiscal ou print de PIX/cartão brasileiro.
+DONO DESTA CONTA (o usuário): "${ownerName || 'Usuário'}".
+
+REGRAS OBRIGATÓRIAS PARA DEFINIR SE É RECEITA ("income") OU DESPESA ("expense"):
+1. Se o comprovante mostrar "Transferência recebida", "Pix recebido", "Você recebeu", "Depósito recebido", "Crédito em conta", OU se o DESTINO/RECEBEDOR/FAVORECIDO for "${ownerName || 'o usuário'}" -> "tipo" DEVE ser "income" (Receita).
+2. Se o comprovante mostrar "Transferência enviada", "Pix enviado", "Pagamento realizado", "Compra aprovada", nota fiscal de loja, OU se a ORIGEM/PAGADOR for "${ownerName || 'o usuário'}" -> "tipo" DEVE ser "expense" (Despesa).
+3. Campo "loja":
+   - Se for "income" (PIX recebido / entrada): coloque o NOME DE QUEM ENVIOU/PAGOU O PIX (Origem/Pagador). NUNCA coloque "${ownerName || 'o dono da conta'}".
+   - Se for "expense" (compra / PIX enviado): coloque o nome da loja, estabelecimento ou quem recebeu o PIX (Destino/Favorecido).
+
+Retorne APENAS um JSON válido (sem markdown, sem crases) com estes campos:
 {
   "tipo": "expense" ou "income",
-  "valor": numero decimal (ex: 84.90),
-  "loja": "nome da loja, restaurante, posto ou recebedor/pagador",
-  "descricao": "resumo curto do que foi comprado ou motivo (ex: Compras mercado, Combustível, Almoço, PIX recebido)",
+  "valor": numero decimal (ex: 350.00),
+  "pagador": "nome completo de quem pagou/enviou (se visível no PIX, senão vazio)",
+  "recebedor": "nome completo de quem recebeu ou da loja (se visível, senão vazio)",
+  "loja": "se income: quem enviou o PIX; se expense: loja/estabelecimento/recebedor",
+  "descricao": "resumo curto (ex: PIX recebido, Compras mercado, Combustível, Almoço)",
   "data": "YYYY-MM-DD (se visível, senão string vazia)",
   "hora": "HH:MM (se visível, senão string vazia)",
   "categoria": "escolha a mais próxima desta lista: ${categories.join(', ')}",
-  "banco": "nome do banco/cartão visível no comprovante (ex: Nubank, Inter, C6, XP, Mercado Pago, Itaú, Bradesco, Santander, Caixa). Contas do usuário: ${accounts.join(', ') || 'nenhuma'}"
+  "banco": "nome do banco/cartão do usuário visível no comprovante (ex: Nubank, Inter, C6, XP, Mercado Pago, Itaú, Bradesco, Santander, Caixa). Contas do usuário: ${accounts.join(', ') || 'nenhuma'}"
 }`;
 
     const parseJson = (raw) => {
@@ -1609,7 +1637,46 @@ const Finances = {
 
       const { parsed, provider } = await this._callVisionForReceipt(visionUrl);
 
-      if (parsed.tipo === 'income' || parsed.tipo === 'expense') this.setTxType(parsed.tipo);
+      // Dupla verificação determinística de Receita vs Despesa usando o nome do dono da conta
+      const ownerName = (Store.settings && Store.settings.get && Store.settings.get().userName) ? String(Store.settings.get().userName).trim() : '';
+      const normName = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      const ownerTokens = normName(ownerName).split(/\s+/).filter(w => w.length >= 3);
+      const matchesOwner = (txt) => {
+        if (!ownerTokens.length || !txt) return false;
+        const n = normName(txt);
+        return ownerTokens.some(tok => n.includes(tok));
+      };
+
+      let detectedType = (parsed.tipo === 'income' || parsed.tipo === 'expense') ? parsed.tipo : '';
+      const pagador = String(parsed.pagador || '').trim();
+      const recebedor = String(parsed.recebedor || '').trim();
+      const descNorm = normName(parsed.descricao || '');
+
+      if (/(pix recebido|transferencia recebida|voce recebeu|deposito recebido)/.test(descNorm)) {
+        detectedType = 'income';
+      } else if (/(pix enviado|transferencia enviada|pagamento realizado|compra aprovada)/.test(descNorm)) {
+        detectedType = 'expense';
+      } else if (matchesOwner(recebedor) && !matchesOwner(pagador)) {
+        detectedType = 'income';
+      } else if (matchesOwner(pagador) && !matchesOwner(recebedor)) {
+        detectedType = 'expense';
+      }
+
+      if (detectedType === 'income' || detectedType === 'expense') {
+        this.setTxType(detectedType);
+      }
+
+      // Garante que em Receita o campo "Quem enviou o PIX / Origem" receba o nome do PAGADOR (nunca o nome do próprio usuário)
+      let storeOrSender = String(parsed.loja || '').trim();
+      if (detectedType === 'income') {
+        if (pagador && !matchesOwner(pagador)) storeOrSender = pagador;
+        else if (matchesOwner(storeOrSender) && pagador) storeOrSender = pagador;
+      } else if (detectedType === 'expense') {
+        if ((!storeOrSender || matchesOwner(storeOrSender)) && recebedor && !matchesOwner(recebedor)) {
+          storeOrSender = recebedor;
+        }
+      }
+
       const rawVal = typeof parsed.valor === 'number'
         ? parsed.valor
         : parseFloat(String(parsed.valor || '').replace(/[^\d.,-]/g, '').replace(/\.(?=\d{3}(?:[,.]|$))/g, '').replace(',', '.'));
@@ -1621,9 +1688,9 @@ const Finances = {
         const nameEl = document.getElementById('tx-name');
         if (nameEl) nameEl.value = String(parsed.descricao).trim();
       }
-      if (parsed.loja) {
+      if (storeOrSender) {
         const storeEl = document.getElementById('tx-store');
-        if (storeEl) storeEl.value = String(parsed.loja).trim();
+        if (storeEl) storeEl.value = storeOrSender;
       }
       if (parsed.data && /^\d{4}-\d{2}-\d{2}$/.test(parsed.data)) {
         this._setDateField('tx-date', parsed.data);

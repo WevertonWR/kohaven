@@ -1,5 +1,5 @@
 // KORHAVEN — Service Worker
-const CACHE_NAME = 'korhaven-v6.90';
+const CACHE_NAME = 'korhaven-v6.91';
 
 const PRECACHE_ASSETS = [
   './',
@@ -138,7 +138,7 @@ self.addEventListener('push', (event) => {
       const existing = await self.registration.getNotifications();
       const same = existing.find(n => n.title === (data.title || 'Korhaven') && (n.body || '') === (data.body || ''));
       if (same && same.tag) tag = same.tag;
-    } catch (e) {}
+    } catch (e) { }
     if (!tag) tag = `kh_${String(data.title || 'alert').slice(0, 32)}`;
     const options = {
       body: data.body,
