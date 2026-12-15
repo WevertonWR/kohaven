@@ -1317,6 +1317,26 @@ const Store = {
   // TREINO (Academia + Corrida/Strava)
   // ============================================
   workouts: {
+    getProfile() {
+      return Store._get('workout_profile') || {
+        heightCm: '',
+        weightKg: '',
+        goal: 'Ganhar Massa (Hipertrofia)',
+        focusMuscle: 'Corpo Todo',
+        caloriesTarget: '',
+        testosterone: '',
+        daysPerWeek: 4,
+        notes: '',
+        bodyAnalysis: ''
+      };
+    },
+
+    saveProfile(profile) {
+      const next = { ...this.getProfile(), ...profile, updatedAt: new Date().toISOString() };
+      Store._set('workout_profile', next);
+      return next;
+    },
+
     getPlans() {
       return Store._get('workout_plans') || [];
     },
@@ -1328,7 +1348,9 @@ const Store = {
         name: String(ex.name || '').trim(),
         sets: Math.max(1, parseInt(ex.sets, 10) || 3),
         reps: String(ex.reps || '10').trim(),
-        weight: parseFloat(ex.weight) || 0
+        restSec: Math.max(15, parseInt(ex.restSec, 10) || 60),
+        weight: parseFloat(ex.weight) || 0,
+        tip: String(ex.tip || '').trim()
       })).filter(ex => ex.name);
       if (plan.id) {
         const idx = all.findIndex(p => p.id === plan.id);

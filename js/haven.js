@@ -5235,15 +5235,24 @@ const HavenAI = {
       lines.push(`ANOTAÇÕES ATIVAS: ${nList.join('; ')}`);
     }
 
-    // 11) Treino & Corrida (Academia + Strava)
+    // 11) Treino & Corrida (Academia + Strava + Biometria)
+    const wkProfile = (Store.workouts && Store.workouts.getProfile) ? Store.workouts.getProfile() : null;
     const wkPlans = Store.workouts ? Store.workouts.getPlans() : [];
     const wkSessions = Store.workouts ? Store.workouts.getSessions() : [];
     const wkRuns = Store.runs ? Store.runs.getAll() : [];
-    if (wkPlans.length > 0 || wkSessions.length > 0 || wkRuns.length > 0) {
+    if ((wkProfile && (wkProfile.weightKg || wkProfile.heightCm || wkProfile.goal)) || wkPlans.length > 0 || wkSessions.length > 0 || wkRuns.length > 0) {
       const totalKm = wkRuns.reduce((s, r) => s + (Number(r.distanceKm) || 0), 0);
       const prs = Store.workouts ? Object.values(Store.workouts.getPRs()).slice(0, 4).map(p => `${p.name}: ${p.weight}kg`) : [];
       const lastRun = wkRuns.length ? [...wkRuns].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] : null;
-      lines.push(`TREINO & CORRIDA: Academia ${wkSessions.length} treinos (${wkPlans.length} fichas${prs.length ? ', PRs: ' + prs.join(', ') : ''}) | Corrida ${wkRuns.length} registros, ${totalKm.toFixed(1)} km totais${lastRun ? ` (última: ${lastRun.distanceKm}km em ${lastRun.date})` : ''}${typeof StravaBridge !== 'undefined' && StravaBridge.isConnected() ? ' | Strava conectado' : ''}.`);
+      const bioParts = wkProfile ? [
+        wkProfile.heightCm ? `${wkProfile.heightCm}cm` : '',
+        wkProfile.weightKg ? `${wkProfile.weightKg}kg` : '',
+        wkProfile.goal ? `Objetivo: ${wkProfile.goal}` : '',
+        wkProfile.focusMuscle ? `Foco: ${wkProfile.focusMuscle}` : '',
+        wkProfile.caloriesTarget ? `Meta kcal: ${wkProfile.caloriesTarget}` : '',
+        wkProfile.testosterone ? `Testo: ${wkProfile.testosterone}` : ''
+      ].filter(Boolean) : [];
+      lines.push(`TREINO & CORRIDA: ${bioParts.length ? `[Biometria: ${bioParts.join(', ')}] ` : ''}Academia ${wkSessions.length} treinos (${wkPlans.length} fichas${prs.length ? ', PRs: ' + prs.join(', ') : ''}) | Corrida ${wkRuns.length} registros, ${totalKm.toFixed(1)} km totais${lastRun ? ` (última: ${lastRun.distanceKm}km em ${lastRun.date})` : ''}${typeof StravaBridge !== 'undefined' && StravaBridge.isConnected() ? ' | Strava conectado' : ''}.`);
     }
 
     // 12) Spotify

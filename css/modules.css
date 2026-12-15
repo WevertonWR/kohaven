@@ -9254,13 +9254,13 @@
 
 .kh-wkp-ex-row {
   display: grid;
-  grid-template-columns: 1fr 58px 66px 68px 34px;
+  grid-template-columns: 1fr 52px 60px 60px 58px 34px;
   gap: 6px;
   align-items: center;
 }
 @media (max-width: 560px) {
   .kh-wkp-ex-row {
-    grid-template-columns: 1fr 50px 56px 56px 30px;
+    grid-template-columns: 1fr 44px 50px 50px 48px 30px;
     gap: 4px;
   }
 }
@@ -9480,4 +9480,122 @@
 .kh-tx-row.is-focused {
   border-color: rgba(252, 82, 0, 0.65);
   background: rgba(252, 82, 0, 0.1);
+}
+
+/* Haven Sports Lab — Coach IA Modal (v7.00) */
+.kh-coach-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(56, 189, 248, 0.22));
+  border: 1px solid rgba(168, 85, 247, 0.52);
+  color: #f3e8ff;
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.22);
+}
+.kh-coach-cta-btn:hover {
+  border-color: #c084fc;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+.kh-coach-cta-btn .icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.kh-coach-body {
+  max-height: 76vh;
+  overflow-y: auto;
+}
+.kh-coach-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.05fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 780px) {
+  .kh-coach-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.kh-coach-bio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.kh-coach-right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 360px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(10, 10, 18, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kh-coach-result-area {
+  flex: 1;
+  max-height: 46vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kh-coach-placeholder,
+.kh-coach-loading {
+  margin: auto;
+  text-align: center;
+  padding: 28px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.kh-coach-analysis-card {
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(139, 92, 246, 0.14), rgba(15, 23, 42, 0.72));
+  border: 1px solid rgba(168, 85, 247, 0.34);
+}
+.kh-coach-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kh-coach-msg {
+  padding: 8px 11px;
+  border-radius: 11px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.kh-coach-msg.is-user {
+  align-self: flex-end;
+  background: rgba(139, 92, 246, 0.25);
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  color: #f8fafc;
+  max-width: 88%;
+}
+.kh-coach-msg.is-ai {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #cbd5e1;
+  max-width: 92%;
+}
+.kh-coach-plans-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kh-coach-plan-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kh-coach-chat-bar {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
