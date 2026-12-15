@@ -457,6 +457,22 @@ const Store = {
       return null;
     },
 
+    recalculateAccountBalance(accountId) {
+      if (!accountId) return null;
+      const all = this.getAccounts();
+      const idx = all.findIndex(a => a.id === accountId);
+      if (idx === -1) return null;
+      const acc = all[idx];
+      const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      const accNorm = norm(acc.name);
+      const txs = this.getTransactions();
+      const linked = txs.filter(t => t.accountId === acc.id || (!t.accountId && t.accountName && norm(t.accountName) === accNorm));
+      const sum = linked.reduce((s, t) => s + (t.type === 'income' ? Number(t.amount || 0) : -Number(t.amount || 0)), 0);
+      all[idx].balance = Math.round(sum * 100) / 100;
+      Store._set('bank_accounts', all);
+      return all[idx].balance;
+    },
+
     _applyAccountBalanceDelta(accountId, delta) {
       if (!accountId || !Number.isFinite(delta) || delta === 0) return null;
       const accounts = this.getAccounts();

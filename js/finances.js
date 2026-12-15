@@ -304,7 +304,10 @@ const Finances = {
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">Saldo Disponível (R$)</label>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+                  <label class="form-label" style="margin:0;">Saldo Disponível (R$)</label>
+                  <button type="button" id="acc-sync-bal-btn" class="kh-tx-add-card-link" style="display:none;" onclick="Finances.syncAccountBalanceInModal()">Sincronizar transações</button>
+                </div>
                 <input type="number" class="form-input" id="acc-balance" placeholder="0.00" step="0.01" oninput="Finances.previewAccount()">
               </div>
             </div>
@@ -2051,9 +2054,11 @@ Retorne APENAS um JSON válido (sem markdown, sem crases) com estes campos:
     document.getElementById('account-modal-title').textContent = acc ? 'Editar Conta / Cartão' : 'Nova Conta / Cartão';
     document.getElementById('acc-edit-id').value = acc ? acc.id : '';
     document.getElementById('acc-name').value = acc ? acc.name : '';
-    document.getElementById('acc-holder').value = acc ? (acc.holderName || '') : defaultHolder;
+    document.getElementById('acc-holder').value = acc ? (acc.holderName || defaultHolder) : defaultHolder;
     const shEl = document.getElementById('acc-show-holder');
     if (shEl) shEl.checked = acc ? (acc.showHolder !== false) : true;
+    const syncBtn = document.getElementById('acc-sync-bal-btn');
+    if (syncBtn) syncBtn.style.display = acc ? 'inline-block' : 'none';
     document.getElementById('acc-type').value = acc ? (acc.type || 'conta') : 'conta';
     document.getElementById('acc-balance').value = acc ? (acc.balance || 0) : '';
     this.setAccountColor(acc ? (acc.color || '#8b5cf6') : '#8b5cf6');
@@ -2266,6 +2271,7 @@ Retorne APENAS um JSON válido (sem markdown, sem crases) com estes campos:
           <div class="kh-bank-logo">${logo}</div>
           ${preview ? `<span class="kh-bank-type-pill">${typeLabel}</span>` : `
             <div class="kh-bank-actions">
+              <button type="button" class="kh-bank-btn" onclick="Finances.syncAccountBalance('${a.id}')" title="Sincronizar saldo com transações"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
               <button type="button" class="kh-bank-btn" onclick="Finances.openAccountModal('${a.id}')" title="Editar">${Utils.icons.edit}</button>
               <button type="button" class="kh-bank-btn" onclick="Finances.deleteAccount('${a.id}')" title="Excluir">${Utils.icons.trash}</button>
             </div>
@@ -2301,7 +2307,11 @@ Retorne APENAS um JSON válido (sem markdown, sem crases) com estes campos:
           <div class="kh-bank-bal-wrap">
             <div class="kh-bank-label">${typeLabel === 'Crédito' ? 'Limite disponível' : 'Saldo disponível'}</div>
             <div class="kh-bank-balance">${Utils.formatCurrency(a.balance || 0)}</div>
-            ${(a.showHolder !== false && a.holderName) ? `<div class="kh-bank-holder">${a.holderName}</div>` : ''}
+            ${(() => {
+              const fallbackUser = (typeof Store !== 'undefined' && Store.settings && Store.settings.get) ? String(Store.settings.get().userName || '').trim() : '';
+              const holderDisplay = (a.holderName && String(a.holderName).trim()) ? String(a.holderName).trim() : fallbackUser;
+              return (a.showHolder !== false && holderDisplay) ? `<div class="kh-bank-holder">${holderDisplay}</div>` : '';
+            })()}
           </div>
           <div class="kh-bank-brand-foot">
             ${networkMark}
@@ -2350,6 +2360,27 @@ Retorne APENAS um JSON válido (sem markdown, sem crases) com estes campos:
     this.closeAccountModal();
     Utils.toast('Conta salva!', 'success');
     App.renderCurrentPage();
+  },
+
+  syncAccountBalance(id) {
+    if (!id || !Store.finances.recalculateAccountBalance) return;
+    const newBal = Store.finances.recalculateAccountBalance(id);
+    if (newBal !== null) {
+      Utils.toast(`Saldo sincronizado: ${Utils.formatCurrency(newBal)}`, 'success');
+      App.renderCurrentPage();
+    }
+  },
+
+  syncAccountBalanceInModal() {
+    const id = document.getElementById('acc-edit-id')?.value;
+    if (!id || !Store.finances.recalculateAccountBalance) return;
+    const newBal = Store.finances.recalculateAccountBalance(id);
+    if (newBal !== null) {
+      const el = document.getElementById('acc-balance');
+      if (el) el.value = newBal.toFixed(2);
+      this.previewAccount();
+      Utils.toast(`Saldo recalculado pelas transações: ${Utils.formatCurrency(newBal)}`, 'success');
+    }
   },
 
   deleteAccount(id) {
