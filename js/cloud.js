@@ -21,8 +21,82 @@ const Cloud = {
     'haven_ai_config', 'haven_permissions', 'spotify_cfg', 'spotify_token'
   ],
 
+  MERGEABLE_ARRAY_KEYS: [
+    'transactions', 'habits', 'goals', 'achievements', 'timer_sessions',
+    'loans', 'loan_borrowers', 'bank_accounts', 'investments',
+    'saving_goals', 'debts', 'journal', 'books', 'media', 'notes',
+    'quotes', 'haven_memories', 'haven_chats'
+  ],
+
+  DIRTY_AT_KEY: 'korhaven_cloud_dirty_at',
+  DIRTY_KEYS_KEY: 'korhaven_cloud_dirty_keys',
+  LAST_CLOUD_AT_KEY: 'korhaven_cloud_last_seen_at',
+
   _syncTimer: null,
   _isApplyingCloud: false,
+  _isPushing: false,
+
+  _getDirtyKeys() {
+    try {
+      const raw = localStorage.getItem(this.DIRTY_KEYS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  _getDirtyAt() {
+    return Number(localStorage.getItem(this.DIRTY_AT_KEY) || 0);
+  },
+
+  _getLastCloudAt() {
+    return Number(localStorage.getItem(this.LAST_CLOUD_AT_KEY) || 0);
+  },
+
+  _setLastCloudAt(isoOrMs) {
+    const ms = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs || '');
+    if (Number.isFinite(ms) && ms > 0) {
+      try { localStorage.setItem(this.LAST_CLOUD_AT_KEY, String(ms)); } catch (e) {}
+    }
+  },
+
+  _markDirty(key) {
+    try {
+      localStorage.setItem(this.DIRTY_AT_KEY, String(Date.now()));
+      if (key) {
+        const set = new Set(this._getDirtyKeys());
+        set.add(key);
+        localStorage.setItem(this.DIRTY_KEYS_KEY, JSON.stringify(Array.from(set)));
+      }
+    } catch (e) {}
+  },
+
+  _clearDirty() {
+    try {
+      localStorage.removeItem(this.DIRTY_AT_KEY);
+      localStorage.removeItem(this.DIRTY_KEYS_KEY);
+    } catch (e) {}
+  },
+
+  _mergeArrayById(cloudArr, localArr) {
+    if (!Array.isArray(cloudArr)) return Array.isArray(localArr) ? localArr : [];
+    if (!Array.isArray(localArr) || localArr.length === 0) return cloudArr;
+    const byId = new Map();
+    cloudArr.forEach(item => {
+      if (item && typeof item === 'object' && item.id) byId.set(String(item.id), item);
+    });
+    const extras = [];
+    localArr.forEach(item => {
+      if (item && typeof item === 'object' && item.id) {
+        // Local dirty tem prioridade para o mesmo ID e preserva itens novos ainda não enviados
+        byId.set(String(item.id), item);
+      } else {
+        extras.push(item);
+      }
+    });
+    return [...Array.from(byId.values()), ...extras];
+  },
 
   isSyncedKey(key) {
     return this.SYNC_KEYS.includes(key);
@@ -380,19 +454,46 @@ const Cloud = {
     }
   },
 
-  async _fetchCloudPayload(token, userId) {
+  async _fetchCloudRow(token, userId) {
     const resp = await fetch(
-      `${this.URL}/rest/v1/korhaven_user_data?user_id=eq.${encodeURIComponent(userId)}&select=payload`,
+      `${this.URL}/rest/v1/korhaven_user_data?user_id=eq.${encodeURIComponent(userId)}&select=payload,updated_at`,
       { headers: this._headers(token) }
     );
     if (!resp.ok) return null;
     const rows = await resp.json().catch(() => []);
-    const raw = (Array.isArray(rows) && rows[0] && rows[0].payload) ? rows[0].payload : null;
-    return raw ? await this._decryptPayload(raw, userId) : null;
+    const row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+    if (!row || !row.payload) return null;
+    const payload = await this._decryptPayload(row.payload, userId);
+    return payload ? { payload, updatedAt: Date.parse(row.updated_at || '') || 0 } : null;
   },
 
-  _applyPayload(payload) {
+  async _fetchCloudPayload(token, userId) {
+    const row = await this._fetchCloudRow(token, userId);
+    if (row && row.updatedAt) this._setLastCloudAt(row.updatedAt);
+    return row ? row.payload : null;
+  },
+
+  async _fetchCloudUpdatedAt(token, userId) {
+    try {
+      const resp = await fetch(
+        `${this.URL}/rest/v1/korhaven_user_data?user_id=eq.${encodeURIComponent(userId)}&select=updated_at`,
+        { headers: this._headers(token) }
+      );
+      if (!resp.ok) return 0;
+      const rows = await resp.json().catch(() => []);
+      return (Array.isArray(rows) && rows[0] && rows[0].updated_at) ? (Date.parse(rows[0].updated_at) || 0) : 0;
+    } catch (e) {
+      return 0;
+    }
+  },
+
+  _applyPayload(payload, opts = {}) {
     if (!payload || typeof payload !== 'object' || typeof Store === 'undefined') return;
+    const preserveDirty = opts.preserveDirty !== false;
+    const dirtyKeys = preserveDirty ? new Set(this._getDirtyKeys()) : new Set();
+    const dirtyAt = preserveDirty ? this._getDirtyAt() : 0;
+    const cloudUpdatedAt = Number(opts.cloudUpdatedAt || 0);
+
     this._isApplyingCloud = true;
     try {
       Object.keys(payload).forEach(key => {
@@ -431,6 +532,12 @@ const Cloud = {
               ...payload[key],
               clientId: payload[key].clientId || localCfg.clientId || ''
             });
+          } else if (preserveDirty && dirtyKeys.has(key) && this.MERGEABLE_ARRAY_KEYS.includes(key) && Array.isArray(payload[key])) {
+            // Mescla sem perda: preserva itens novos locais (ex: transação recém-salva antes de atualizar) + itens da nuvem
+            const localArr = Store._get(key);
+            Store._set(key, this._mergeArrayById(payload[key], localArr));
+          } else if (preserveDirty && dirtyKeys.has(key) && dirtyAt > cloudUpdatedAt) {
+            // Mantém alteração local mais recente que a nuvem
           } else {
             Store._set(key, payload[key]);
           }
@@ -439,6 +546,7 @@ const Cloud = {
     } finally {
       this._isApplyingCloud = false;
     }
+    if (cloudUpdatedAt > 0) this._setLastCloudAt(cloudUpdatedAt);
     if (typeof PWA !== 'undefined') {
       if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
       if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
@@ -451,39 +559,64 @@ const Cloud = {
     const s = this.getSession();
     if (!token || !s?.user?.id) return false;
     try {
-      const payload = await this._fetchCloudPayload(token, s.user.id);
-      if (payload && Object.keys(payload).length > 0) {
-        this._applyPayload(payload);
+      const hadDirty = this._getDirtyAt() > 0 || this._getDirtyKeys().length > 0;
+      const row = await this._fetchCloudRow(token, s.user.id);
+      if (row && row.payload && Object.keys(row.payload).length > 0) {
+        this._applyPayload(row.payload, { preserveDirty: true, cloudUpdatedAt: row.updatedAt });
+        // Se havia alterações locais pendentes, envia imediatamente o resultado mesclado pra nuvem
+        if (hadDirty) {
+          this.pushNow({ skipPreCheck: true }).catch(() => {});
+        }
         return true;
       }
     } catch (e) {}
     return false;
   },
 
-  scheduleSync() {
+  scheduleSync(key = '') {
     if (!this.hasSession() || this._isApplyingCloud) return;
+    this._markDirty(key);
     clearTimeout(this._syncTimer);
+    // Operações financeiras/críticas sincronizam ainda mais rápido (400ms) para evitar perda em troca de aba/app
+    const isCritical = ['transactions', 'bank_accounts', 'loans', 'investments', 'saving_goals', 'debts'].includes(key);
     this._syncTimer = setTimeout(() => {
       this.pushNow().catch(() => {});
-    }, 1200);
+    }, isCritical ? 400 : 1000);
   },
 
-  async pushNow() {
+  async pushNow(opts = {}) {
     if (!this.hasSession() || typeof Store === 'undefined') return false;
-    const token = await this.ensureValidToken();
-    const s = this.getSession();
-    if (!token || !s?.user?.id) return false;
-
-    const rawPayload = Store.exportCloudSafe ? Store.exportCloudSafe() : {};
-    const payload = await this._encryptPayload(rawPayload, s.user.id);
-    // Segurança estrita: nunca enviar payload em texto puro contendo chaves API para o banco
-    if (!payload || payload.__enc !== 'aes-gcm-v1') {
-      console.warn('[Cloud] Criptografia AES-GCM indisponível; sync abortado para proteger chaves.');
-      return false;
-    }
+    if (this._isPushing) return false;
+    this._isPushing = true;
     try {
+      const token = await this.ensureValidToken();
+      const s = this.getSession();
+      if (!token || !s?.user?.id) return false;
+
+      // Proteção multi-dispositivo: se outro aparelho (ex: iPhone) salvou algo mais recente na nuvem,
+      // mescla os dados novos da nuvem ANTES de enviar, evitando que uma aba antiga sobrescreva uma transação recente!
+      if (!opts.skipPreCheck) {
+        const lastSeen = this._getLastCloudAt();
+        const remoteUpdatedAt = await this._fetchCloudUpdatedAt(token, s.user.id);
+        if (remoteUpdatedAt > 0 && lastSeen > 0 && remoteUpdatedAt > lastSeen + 1500) {
+          const row = await this._fetchCloudRow(token, s.user.id);
+          if (row && row.payload && Object.keys(row.payload).length > 0) {
+            this._applyPayload(row.payload, { preserveDirty: true, cloudUpdatedAt: row.updatedAt });
+          }
+        }
+      }
+
+      const rawPayload = Store.exportCloudSafe ? Store.exportCloudSafe() : {};
+      const payload = await this._encryptPayload(rawPayload, s.user.id);
+      // Segurança estrita: nunca enviar payload em texto puro contendo chaves API para o banco
+      if (!payload || payload.__enc !== 'aes-gcm-v1') {
+        console.warn('[Cloud] Criptografia AES-GCM indisponível; sync abortado para proteger chaves.');
+        return false;
+      }
+      const nowIso = new Date().toISOString();
       const resp = await fetch(`${this.URL}/rest/v1/korhaven_user_data`, {
         method: 'POST',
+        keepalive: true,
         headers: {
           ...this._headers(token),
           'Prefer': 'resolution=merge-duplicates,return=minimal'
@@ -492,15 +625,21 @@ const Cloud = {
           user_id: s.user.id,
           email: s.user.email || '',
           payload,
-          updated_at: new Date().toISOString()
+          updated_at: nowIso
         })
       });
-      if (resp.ok && typeof PWA !== 'undefined' && PWA._pendingPushSync && typeof PWA.syncRemindersToWorker === 'function') {
-        PWA.syncRemindersToWorker().catch(() => {});
+      if (resp.ok) {
+        this._clearDirty();
+        this._setLastCloudAt(nowIso);
+        if (typeof PWA !== 'undefined' && PWA._pendingPushSync && typeof PWA.syncRemindersToWorker === 'function') {
+          PWA.syncRemindersToWorker().catch(() => {});
+        }
       }
       return resp.ok;
     } catch (e) {
       return false;
+    } finally {
+      this._isPushing = false;
     }
   },
 
@@ -543,11 +682,15 @@ const Cloud = {
 };
 
 if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && Cloud.hasSession() && Cloud._syncTimer) {
+  const flushPendingSync = () => {
+    if (Cloud.hasSession() && (Cloud._syncTimer || Cloud._getDirtyAt() > 0)) {
       clearTimeout(Cloud._syncTimer);
       Cloud._syncTimer = null;
       Cloud.pushNow().catch(() => {});
     }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushPendingSync();
   });
+  window.addEventListener('pagehide', flushPendingSync);
 }

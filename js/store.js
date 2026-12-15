@@ -27,7 +27,7 @@ const Store = {
       this._memCache.set(key, value);
       localStorage.setItem(`korhaven_${key}`, JSON.stringify(value));
       if (typeof Cloud !== 'undefined' && Cloud.hasSession() && !Cloud._isApplyingCloud && Cloud.isSyncedKey(key)) {
-        Cloud.scheduleSync();
+        Cloud.scheduleSync(key);
       }
     } catch (e) {
       console.error(`Store._set error for ${key}:`, e);
