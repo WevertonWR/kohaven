@@ -1760,6 +1760,7 @@ const Workouts = {
     focusMuscle: 'Corpo Todo',
     daysPerWeek: 4,
     chat: [],
+    _chatLoaded: false,
     generated: null,
     isLoading: false,
     voiceEnabled: true,
@@ -1774,6 +1775,11 @@ const Workouts = {
 
   _renderCoachPage() {
     const prof = Store.workouts.getProfile();
+    if (!this._coachState._chatLoaded) {
+      const savedChat = Store.workouts.getCoachChat();
+      if (Array.isArray(savedChat) && savedChat.length) this._coachState.chat = savedChat;
+      this._coachState._chatLoaded = true;
+    }
     this._coachState.goal = prof.goal || this._coachState.goal || 'Ganhar Massa (Hipertrofia)';
     this._coachState.focusMuscle = prof.focusMuscle || this._coachState.focusMuscle || 'Corpo Todo';
     this._coachState.daysPerWeek = parseInt(prof.daysPerWeek, 10) || this._coachState.daysPerWeek || 4;
@@ -1897,6 +1903,7 @@ const Workouts = {
                 <button type="button" id="wkc-voice-toggle" class="kh-chip ${this._coachState.voiceEnabled ? 'active' : ''}" onclick="Workouts._toggleCoachVoice()">
                   ${this._coachState.voiceEnabled ? 'Voz: ON' : 'Voz: OFF'}
                 </button>
+                <button type="button" class="kh-chip" onclick="Workouts._clearCoachChat()" title="Limpar conversa atual (mantém memória esportiva)">Limpar</button>
                 <button type="button" id="wkc-apply-btn" class="btn btn-primary btn-sm" style="${this._coachState.generated?.plans?.length ? '' : 'display:none;'}" onclick="Workouts._applyCoachPlan()">Aplicar Treino</button>
               </div>
             </div>
@@ -2217,6 +2224,7 @@ Regras:
       const spokenSummary = [res.analysis, res.coachMessage].filter(Boolean).join(' ').trim();
       if (res.coachMessage) {
         this._coachState.chat.push({ role: 'ai', text: res.coachMessage });
+        Store.workouts.saveCoachChat(this._coachState.chat);
       }
       if (spokenSummary) this._speakCoach(spokenSummary);
       const applyBtn = document.getElementById('wkc-apply-btn');
@@ -2404,6 +2412,196 @@ Regras:
     this._setCoachMicUI(false);
   },
 
+  _clearCoachChat() {
+    if (typeof Haven !== 'undefined' && Haven.stopSpeaking) Haven.stopSpeaking();
+    this._coachState.chat = [];
+    this._coachState.generated = null;
+    Store.workouts.saveCoachChat([]);
+    const applyBtn = document.getElementById('wkc-apply-btn');
+    if (applyBtn) applyBtn.style.display = 'none';
+    const area = document.getElementById('wk-coach-result-area');
+    if (area) area.innerHTML = this._renderCoachResultHtml();
+    Utils.toast('Conversa limpa. Sua memória esportiva foi preservada.', 'info');
+  },
+
+  async _askCoachBrain(txt, profile) {
+    const historyBefore = this._coachState.chat.slice(0, -1);
+    const lastAiMsg = [...historyBefore].reverse().find(m => m.role === 'ai')?.text || '';
+    const lastUserMsg = [...historyBefore].reverse().find(m => m.role === 'user')?.text || '';
+
+    // Smart Confirmation Guard: se o Haven acabou de oferecer montar um treino/plano e o usuário confirmou
+    const aiOfferedPlan = /(mont(ar|o|e)|cri(ar|o|e)|fazer|gerar|plano|treino|ficha|quer que eu)/i.test(lastAiMsg);
+    const userConfirmed = txt.length <= 75 && /\b(pode ser|sim|bora|claro|manda|faz|monte|monta|quero|vai|com certeza|pode montar|pode fazer|fechado|isso|ok)\b/i.test(txt);
+    if (aiOfferedPlan && userConfirmed) {
+      const instruction = [lastUserMsg, txt].filter(Boolean).join('. ');
+      const res = await this._generateStructuredWorkout(instruction, profile);
+      this._coachState.generated = res;
+      if (res.analysis) Store.workouts.saveProfile({ bodyAnalysis: res.analysis });
+      const applyBtn = document.getElementById('wkc-apply-btn');
+      if (applyBtn) applyBtn.style.display = 'inline-flex';
+      return [res.analysis, res.coachMessage].filter(Boolean).join(' ').trim() || 'Pronto! Montei seu plano completo abaixo. Clique em Aplicar Treino para salvar.';
+    }
+
+    const aiCfg = (typeof Store !== 'undefined' && Store.haven?.getAIConfig) ? Store.haven.getAIConfig() : {};
+    const groqKey = String(aiCfg?.apiKeys?.groq || (aiCfg?.provider === 'groq' ? aiCfg?.apiKey : '') || '').trim();
+    const orKey = String(aiCfg?.apiKeys?.openrouter || (aiCfg?.provider === 'openrouter' ? aiCfg?.apiKey : '') || '').trim();
+    const geminiKey = String(aiCfg?.apiKeys?.gemini || (aiCfg?.provider === 'gemini' ? aiCfg?.apiKey : '') || '').trim();
+    if (groqKey.length <= 10 && orKey.length <= 10 && geminiKey.length <= 10) {
+      throw new Error('Configure uma chave de IA (Groq, OpenRouter ou Gemini) na aba Haven IA primeiro.');
+    }
+
+    const memories = Store.workouts.getCoachMemory();
+    const plans = Store.workouts.getPlans();
+    const sessions = Store.workouts.getSessions().slice(0, 5);
+    const prs = Store.workouts.getPRs();
+    const runs = (typeof Store.runs !== 'undefined' && Store.runs.getAll) ? Store.runs.getAll().slice(0, 5) : [];
+    const draftPlans = this._coachState.generated?.plans || [];
+
+    const sysPrompt = `Você é o Haven Sports Coach — Personal Trainer, Especialista em Fisiologia, Corrida e Dieta Esportiva do Korhaven.
+BLOQUEIO DE DOMÍNIO ESTRITO:
+- Você atua EXCLUSIVAMENTE com treino, musculação, corrida, fisiologia, recuperação, sono esportivo e dieta/nutrição.
+- NUNCA fale sobre finanças, dinheiro, saldo bancário, cartões, investimentos, dívidas ou assuntos fora de treino/dieta/corrida. Você NÃO tem acesso a dados financeiros.
+- Se o usuário pedir algo fora de treino/dieta/corrida, responda educadamente que este laboratório é exclusivo para treino, dieta e performance esportiva.
+
+DADOS BIOMÉTRICOS E PERFIL DO ATLETA:
+- Altura: ${profile.heightCm || 'não informado'} cm | Peso: ${profile.weightKg || 'não informado'} kg
+- Objetivo: ${profile.goal || 'não informado'} | Músculo foco: ${profile.focusMuscle || 'Corpo Todo'}
+- Frequência: ${profile.daysPerWeek || 4}x/semana | Meta calórica: ${profile.caloriesTarget || 'não informada'} kcal
+- Testosterona/Perfil hormonal: ${profile.testosterone || 'não informado'}
+- Observações: ${profile.notes || 'nenhuma'}
+- Análise corporal prévia: ${profile.bodyAnalysis || 'nenhuma'}
+- Foto corporal anexada no painel: ${this._coachState.photoDataUrl ? 'SIM' : 'NÃO'}
+
+MEMÓRIA ESPORTIVA DE LONGO PRAZO:
+${memories.length ? memories.map(m => `- ${m.fact}`).join('\n') : '- Nenhuma memória salva ainda.'}
+
+TREINOS E HISTÓRICO RECENTE:
+- Fichas salvas: ${plans.length ? plans.map(p => `${p.split}: ${p.name} (${(p.exercises || []).length} ex.)`).join(' | ') : 'nenhuma'}
+- Rascunho atual do Coach: ${draftPlans.length ? draftPlans.map(p => `${p.split}: ${p.name}`).join(' | ') : 'nenhum'}
+- Últimas sessões de academia: ${sessions.length ? sessions.map(s => `${s.date}: ${s.planName || 'Treino'} (${s.totalVolumeKg || 0} kg)`).join(' | ') : 'nenhuma'}
+- Recordes (PRs): ${prs.length ? prs.slice(0, 6).map(p => `${p.exercise}: ${p.weight}kg`).join(', ') : 'nenhum'}
+- Últimas corridas: ${runs.length ? runs.map(r => `${r.date}: ${Number(r.distanceKm || 0).toFixed(1)}km`).join(' | ') : 'nenhuma'}
+
+REGRAS DE RESPOSTA E AÇÕES:
+1. Responda sempre em português do Brasil, de forma natural, direta e motivadora, considerando TODO o histórico da conversa.
+2. Nunca invente JSON ou blocos técnicos visíveis na fala. Responda em texto limpo para ser lido em voz alta (máximo 3 a 4 frases diretas, exceto quando explicar detalhes pedidos).
+3. Se o usuário pedir explicitamente para montar, gerar, criar ou alterar um treino/ficha agora, adicione no FINAL da resposta a tag: [GERAR_TREINO: instrução clara do que montar]
+4. Se o usuário revelar um fato físico/esportivo importante e duradouro (lesão, dor, restrição alimentar, equipamento disponível, preferência de horário), adicione no FINAL a tag: [MEMORIA: fato curto para lembrar sempre]`;
+
+    const photo = this._coachState.photoDataUrl;
+    const mentionsPhoto = /(foto|imagem|corpo|físico|fisico|shape|postura|barriga|braço|peito|olh[ae])/i.test(txt) || (photo && historyBefore.length === 0);
+    const recentMsgs = historyBefore.slice(-12).map(m => ({
+      role: m.role === 'ai' ? 'assistant' : 'user',
+      content: m.text
+    }));
+    const userContent = (photo && mentionsPhoto)
+      ? [{ type: 'text', text: txt }, { type: 'image_url', image_url: { url: photo } }]
+      : txt;
+    const openAiMessages = [{ role: 'system', content: sysPrompt }, ...recentMsgs, { role: 'user', content: userContent }];
+
+    const cleanTagsAndRunActions = async (rawReply) => {
+      let text = String(rawReply || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+      const memMatches = [...text.matchAll(/\[MEMORIA:\s*([^\]]+)\]/gi)];
+      for (const m of memMatches) {
+        if (m[1]) Store.workouts.addCoachMemory(m[1].trim());
+      }
+      text = text.replace(/\[MEMORIA:\s*[^\]]+\]/gi, '').trim();
+
+      const genMatch = text.match(/\[GERAR_TREINO:\s*([^\]]+)\]/i);
+      text = text.replace(/\[GERAR_TREINO:\s*[^\]]+\]/gi, '').trim();
+
+      if (genMatch && genMatch[1]) {
+        const res = await this._generateStructuredWorkout(genMatch[1].trim(), profile);
+        this._coachState.generated = res;
+        if (res.analysis) Store.workouts.saveProfile({ bodyAnalysis: res.analysis });
+        const applyBtn = document.getElementById('wkc-apply-btn');
+        if (applyBtn) applyBtn.style.display = 'inline-flex';
+        const combined = [text, res.analysis, res.coachMessage].filter(Boolean).join(' ').trim();
+        return combined || 'Treino montado! Confira abaixo e clique em Aplicar Treino.';
+      }
+      return text;
+    };
+
+    const callOpenRouter = async () => {
+      if (orKey.length <= 10) return null;
+      const model = aiCfg?.modelsByProvider?.openrouter || 'meta-llama/llama-4-maverick';
+      const isMuse = /muse/i.test(model);
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${orKey}`,
+          'HTTP-Referer': location.origin,
+          'X-Title': 'Korhaven Sports Lab'
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.55,
+          max_tokens: isMuse ? 1600 : 900,
+          ...(isMuse ? { reasoning: { effort: 'low' } } : {}),
+          messages: openAiMessages
+        })
+      });
+      if (!res.ok) return null;
+      const d = await res.json();
+      const c = d?.choices?.[0]?.message?.content;
+      return c ? String(c).trim() : null;
+    };
+
+    const callGroq = async () => {
+      if (groqKey.length <= 10) return null;
+      const gModels = (photo && mentionsPhoto)
+        ? ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']
+        : ['llama-3.3-70b-versatile'];
+      for (const gm of gModels) {
+        try {
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+            body: JSON.stringify({ model: gm, temperature: 0.55, max_tokens: 900, messages: openAiMessages })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            const c = d?.choices?.[0]?.message?.content;
+            if (c && String(c).trim()) return String(c).trim();
+          }
+        } catch (e) {}
+      }
+      return null;
+    };
+
+    const callGemini = async () => {
+      if (geminiKey.length <= 10) return null;
+      const transcript = recentMsgs.map(m => `${m.role === 'assistant' ? 'Haven' : 'Atleta'}: ${m.content}`).join('\n');
+      const parts = [{ text: `${sysPrompt}\n\nHISTÓRICO RECENTE:\n${transcript || '(início)'}\n\nAtleta: ${txt}` }];
+      if (photo && mentionsPhoto) parts.push({ inline_data: { mime_type: 'image/jpeg', data: photo.split(',')[1] || '' } });
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.55, maxOutputTokens: 1000 } })
+      });
+      if (!res.ok) return null;
+      const d = await res.json();
+      const t = (d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
+      return t || null;
+    };
+
+    const order = aiCfg?.provider === 'openrouter'
+      ? [callOpenRouter, callGroq, callGemini]
+      : aiCfg?.provider === 'gemini'
+        ? [callGemini, callGroq, callOpenRouter]
+        : [callGroq, callOpenRouter, callGemini];
+
+    for (const fn of order) {
+      try {
+        const raw = await fn();
+        if (raw) return await cleanTagsAndRunActions(raw);
+      } catch (e) {}
+    }
+
+    throw new Error('Nenhuma IA respondeu no momento. Verifique suas chaves em Haven IA.');
+  },
+
   async _sendCoachChat() {
     if (typeof Haven !== 'undefined' && Haven._unlockAudio) Haven._unlockAudio();
     const inp = document.getElementById('wkc-chat-input');
@@ -2411,32 +2609,27 @@ Regras:
     const txt = this._cleanCoachSpeech(rawTxt);
     if (!txt) return;
     inp.value = '';
-    this._readCoachFormIntoProfile();
+    const profile = this._readCoachFormIntoProfile();
     this._coachState.chat.push({ role: 'user', text: txt });
+    Store.workouts.saveCoachChat(this._coachState.chat);
     this._coachState.isLoading = true;
     const area = document.getElementById('wk-coach-result-area');
     if (area) area.innerHTML = this._renderCoachResultHtml();
     const stEl = document.getElementById('wkc-status-txt');
-    if (stEl) stEl.textContent = 'Pensando...';
+    if (stEl) stEl.textContent = 'Pensando no seu treino...';
     const orbEl = document.getElementById('wkc-orb');
     if (orbEl) orbEl.classList.add('thinking');
 
     try {
-      // Usa o HavenAI REAL para conversar naturalmente (e chamar montar_treino_coach só quando você pedir treino!)
-      if (typeof HavenAI === 'undefined' || !HavenAI.ask) {
-        throw new Error('HavenAI não está carregado.');
-      }
-      const replyHtml = await HavenAI.ask(txt, txt.toLowerCase(), null, true);
-      const tmp = document.createElement('div');
-      tmp.innerHTML = replyHtml || '';
-      tmp.querySelectorAll('.haven-ai-actions-box, button').forEach(el => el.remove());
-      const cleanReply = tmp.textContent.replace(/\s+/g, ' ').trim();
+      const cleanReply = await this._askCoachBrain(txt, profile);
       if (cleanReply) {
         this._coachState.chat.push({ role: 'ai', text: cleanReply });
+        Store.workouts.saveCoachChat(this._coachState.chat);
         this._speakCoach(cleanReply);
       }
     } catch (err) {
       this._coachState.chat.push({ role: 'ai', text: err?.message || 'Não consegui responder agora.' });
+      Store.workouts.saveCoachChat(this._coachState.chat);
     } finally {
       this._coachState.isLoading = false;
       if (orbEl) orbEl.classList.remove('thinking');

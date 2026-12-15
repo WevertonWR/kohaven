@@ -1337,6 +1337,28 @@ const Store = {
       return next;
     },
 
+    getCoachChat() {
+      return Store._get('workout_coach_chat') || [];
+    },
+
+    saveCoachChat(messages) {
+      Store._set('workout_coach_chat', (messages || []).slice(-30));
+    },
+
+    getCoachMemory() {
+      return Store._get('workout_coach_memory') || [];
+    },
+
+    addCoachMemory(fact) {
+      const txt = String(fact || '').trim();
+      if (!txt) return;
+      const list = this.getCoachMemory();
+      if (!list.some(m => m.text.toLowerCase() === txt.toLowerCase())) {
+        list.push({ id: Store._generateId(), text: txt, date: new Date().toISOString() });
+        Store._set('workout_coach_memory', list.slice(-25));
+      }
+    },
+
     getPlans() {
       return Store._get('workout_plans') || [];
     },
