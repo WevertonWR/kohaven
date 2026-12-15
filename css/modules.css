@@ -9304,3 +9304,180 @@
 .kh-workout-medal-svg.is-locked-soft {
   filter: saturate(0.85) brightness(0.85);
 }
+
+/* Agenda Semanal, Modelos & Mapa GPS (v6.98) */
+.kh-wk-week-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.kh-wk-days-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+@media (max-width: 780px) {
+  .kh-wk-days-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .kh-wk-days-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.kh-wk-day-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.16s ease;
+}
+.kh-wk-day-pill:hover {
+  border-color: rgba(168, 85, 247, 0.45);
+  background: rgba(168, 85, 247, 0.08);
+}
+.kh-wk-day-pill.is-today {
+  border-color: rgba(168, 85, 247, 0.42);
+}
+.kh-wk-day-pill.active {
+  background: linear-gradient(145deg, rgba(139, 92, 246, 0.26), rgba(168, 85, 247, 0.1));
+  border-color: #a855f7;
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.22);
+}
+.kh-wk-day-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #cbd5e1;
+}
+.kh-wk-day-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.kh-wk-days-chip {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #94a3b8;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.kh-wk-today-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kh-wk-today-box {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(168, 85, 247, 0.18), transparent 60%), rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(168, 85, 247, 0.34);
+}
+.kh-wk-rest-banner {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+.kh-wk-models-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kh-wk-model-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Mapa GPS Integrado (Leaflet + HUD Strava) */
+.kh-run-map-card {
+  padding: 18px;
+}
+.kh-run-map-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.kh-run-map-wrap {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(252, 82, 0, 0.28);
+  background: #09090f;
+}
+.kh-run-map-canvas {
+  width: 100%;
+  height: 300px;
+  background: #09090f;
+  z-index: 1;
+}
+@media (max-width: 640px) {
+  .kh-run-map-canvas { height: 240px; }
+}
+.kh-run-hud {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 14px;
+  background: rgba(11, 11, 18, 0.94);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+@media (max-width: 640px) {
+  .kh-run-hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.kh-run-hud-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kh-run-hud-item span {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+.kh-run-hud-item strong {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.kh-tx-row.is-focused {
+  border-color: rgba(252, 82, 0, 0.65);
+  background: rgba(252, 82, 0, 0.1);
+}

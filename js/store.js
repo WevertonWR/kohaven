@@ -1418,11 +1418,17 @@ const Store = {
       const all = this.getAll();
       const distanceKm = Math.max(0, parseFloat(run.distanceKm) || 0);
       const durationSec = Math.max(0, parseInt(run.durationSec, 10) || 0);
+      const avgSpeedKmh = (distanceKm > 0 && durationSec > 0)
+        ? Math.round((distanceKm / (durationSec / 3600)) * 10) / 10
+        : (parseFloat(run.avgSpeedKmh) || 0);
       const doc = {
         ...run,
         distanceKm: Math.round(distanceKm * 100) / 100,
         durationSec,
         paceSecPerKm: distanceKm > 0 ? Math.round(durationSec / distanceKm) : 0,
+        avgSpeedKmh,
+        locationName: String(run.locationName || '').trim(),
+        routeCoords: Array.isArray(run.routeCoords) ? run.routeCoords : [],
         type: run.type || 'Run',
         source: run.source || 'manual'
       };

@@ -1,6 +1,8 @@
 /* ============================================
-   KORHAVEN — Treino (Academia + Corrida & Strava)
-   Fichas A/B/C, Modo Treino Ativo, PRs, Strava OAuth2 & Medalhas
+   KORHAVEN — Treino & Performance (v6.98)
+   Academia (Dias da Semana + Modelos de Exercícios + Modo Ativo)
+   Corrida & Strava (Mapa GPS Integrado + Rastreador ao Vivo + Sync)
+   12 Medalhas Exclusivas
    ============================================ */
 
 const StravaBridge = {
@@ -63,6 +65,22 @@ const StravaBridge = {
     if (typeof App !== 'undefined' && App.currentPage === 'workouts') App.renderCurrentPage();
   },
 
+  decodePolyline(encoded) {
+    if (!encoded || typeof encoded !== 'string') return [];
+    let index = 0, lat = 0, lng = 0;
+    const coords = [];
+    while (index < encoded.length) {
+      let b, shift = 0, result = 0;
+      do { b = encoded.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+      shift = 0; result = 0;
+      do { b = encoded.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+      coords.push([lat / 1e5, lng / 1e5]);
+    }
+    return coords;
+  },
+
   startAuth(clientIdInput = null, clientSecretInput = null) {
     const cfg = this.getConfig();
     const clientId = String(clientIdInput ?? cfg.clientId ?? '').trim();
@@ -117,7 +135,7 @@ const StravaBridge = {
       const json = await resp.json().catch(() => ({}));
       if (resp.ok && json.access_token) {
         this.saveTokenData(json);
-        Utils.toast('Strava conectado! Sincronizando corridas...', 'success');
+        Utils.toast('Strava conectado! Sincronizando corridas e rotas...', 'success');
         if (typeof Workouts !== 'undefined') Workouts.currentSubTab = 'run';
         await this.syncActivities({ silent: true });
         if (typeof App !== 'undefined') App.navigate('workouts');
@@ -178,9 +196,11 @@ const StravaBridge = {
         const localIso = String(act.start_date_local || act.start_date || '');
         const date = localIso.slice(0, 10) || Utils.today();
         const time = localIso.length >= 16 ? localIso.slice(11, 16) : '';
+        const poly = act.map && act.map.summary_polyline ? this.decodePolyline(act.map.summary_polyline) : [];
         Store.runs.save({
           stravaId: String(act.id),
           name: act.name || 'Corrida Strava',
+          locationName: [act.location_city, act.location_state].filter(Boolean).join(', '),
           date,
           time,
           distanceKm: distKm,
@@ -188,6 +208,7 @@ const StravaBridge = {
           elevationM: Math.round(Number(act.total_elevation_gain) || 0),
           avgHr: act.average_heartrate ? Math.round(act.average_heartrate) : 0,
           calories: act.calories ? Math.round(act.calories) : 0,
+          routeCoords: poly.length > 1 ? poly : (Array.isArray(act.start_latlng) && act.start_latlng.length === 2 ? [act.start_latlng] : []),
           type: act.sport_type || act.type || 'Run',
           source: 'strava'
         });
@@ -197,9 +218,7 @@ const StravaBridge = {
       if (!opts.silent) {
         Utils.toast(`${imported} corrida(s) sincronizada(s) do Strava!`, 'success');
       }
-      if (typeof WorkoutAwards !== 'undefined') {
-        WorkoutAwards.checkAndCelebrate('run');
-      }
+      if (typeof WorkoutAwards !== 'undefined') WorkoutAwards.checkAndCelebrate('run');
       if (typeof App !== 'undefined' && App.currentPage === 'workouts') App.renderCurrentPage();
       return { ok: true, imported };
     } catch (err) {
@@ -383,13 +402,75 @@ const Workouts = {
   _restTimer: null,
   _restRemaining: 0,
   _selectedPrExercise: '',
+  _selectedDay: new Date().getDay(), // 0=Dom..6=Sáb
+  _selectedModelGroup: 'Peito',
+
+  // Estado do Rastreador GPS ao Vivo (estilo Strava)
+  _liveRun: null, // { startedAt, pausedMs, pausedAt, watchId, timerId, coords: [[lat,lng]], distanceKm, currentSpeedKmh }
+  _runMap: null,
+  _runLayerGroup: null,
+  _focusedRunId: null,
+
+  WEEK_DAYS: [
+    { id: 1, short: 'Seg', full: 'Segunda' },
+    { id: 2, short: 'Ter', full: 'Terça' },
+    { id: 3, short: 'Qua', full: 'Quarta' },
+    { id: 4, short: 'Qui', full: 'Quinta' },
+    { id: 5, short: 'Sex', full: 'Sexta' },
+    { id: 6, short: 'Sáb', full: 'Sábado' },
+    { id: 0, short: 'Dom', full: 'Domingo' }
+  ],
+
+  EXERCISE_MODELS: {
+    'Peito': [
+      { name: 'Supino Reto Barra', equip: 'Barra', sets: 4, reps: '8-10', tip: 'Foco em peitoral médio e força base' },
+      { name: 'Supino Inclinado Halter', equip: 'Halteres', sets: 4, reps: '10-12', tip: 'Ênfase em peitoral superior' },
+      { name: 'Crucifixo Polia / Peck Deck', equip: 'Máquina / Cabo', sets: 3, reps: '12-15', tip: 'Alongamento e pico de contração' },
+      { name: 'Flexão de Braço', equip: 'Peso Corporal', sets: 3, reps: '15-20', tip: 'Finalizador metabólico' }
+    ],
+    'Costas': [
+      { name: 'Puxada Frente Aberta', equip: 'Polia', sets: 4, reps: '10-12', tip: 'Largura de dorsal' },
+      { name: 'Remada Curvada Barra', equip: 'Barra', sets: 4, reps: '8-10', tip: 'Espessura e lombar forte' },
+      { name: 'Remada Baixa Triângulo', equip: 'Polia', sets: 3, reps: '10-12', tip: 'Controle na fase excêntrica' },
+      { name: 'Serrote Unilateral', equip: 'Halteres', sets: 3, reps: '10-12', tip: 'Simetria e amplitude máxima' },
+      { name: 'Barra Fixa (Pull-up)', equip: 'Peso Corporal', sets: 3, reps: '6-10', tip: 'Força relativa pura' }
+    ],
+    'Pernas': [
+      { name: 'Agachamento Livre', equip: 'Barra', sets: 4, reps: '8-10', tip: 'Rei dos compostos de inferiores' },
+      { name: 'Leg Press 45°', equip: 'Máquina', sets: 4, reps: '12', tip: 'Sobrecarga segura para quadríceps' },
+      { name: 'Cadeira Extensora', equip: 'Máquina', sets: 3, reps: '12-15', tip: 'Isolamento de quadríceps' },
+      { name: 'Mesa Flexora', equip: 'Máquina', sets: 4, reps: '10-12', tip: 'Posterior de coxa' },
+      { name: 'Stiff com Barra / Halter', equip: 'Barra / Halteres', sets: 3, reps: '10', tip: 'Posterior e glúteo' },
+      { name: 'Panturrilha em Pé', equip: 'Máquina', sets: 4, reps: '15-20', tip: 'Pausa de 1s no alongamento' }
+    ],
+    'Ombros': [
+      { name: 'Desenvolvimento Halteres', equip: 'Halteres', sets: 4, reps: '8-10', tip: 'Deltoide anterior e força' },
+      { name: 'Elevação Lateral', equip: 'Halteres', sets: 4, reps: '12-15', tip: 'Largura lateral de ombros' },
+      { name: 'Crucifixo Inverso', equip: 'Máquina / Cabo', sets: 3, reps: '12-15', tip: 'Deltoide posterior e postura' }
+    ],
+    'Bíceps': [
+      { name: 'Rosca Direta Barra W', equip: 'Barra W', sets: 3, reps: '10-12', tip: 'Carga e controle sem roubo' },
+      { name: 'Rosca Martelo Halteres', equip: 'Halteres', sets: 3, reps: '10-12', tip: 'Braquial e antebraço' },
+      { name: 'Rosca Scott', equip: 'Máquina / Banco', sets: 3, reps: '10-12', tip: 'Pico de contração isolado' }
+    ],
+    'Tríceps': [
+      { name: 'Tríceps Corda Polia', equip: 'Polia', sets: 3, reps: '12-15', tip: 'Abrir a corda no final' },
+      { name: 'Tríceps Testa Barra W', equip: 'Barra W', sets: 3, reps: '10-12', tip: 'Cabeça longa do tríceps' },
+      { name: 'Paralelas / Banco', equip: 'Peso Corporal', sets: 3, reps: '10-12', tip: 'Composto para tríceps' }
+    ],
+    'Abdômen': [
+      { name: 'Abdominal Supra Polia', equip: 'Polia', sets: 4, reps: '15', tip: 'Progressão de carga real' },
+      { name: 'Elevação de Pernas', equip: 'Barra / Apoio', sets: 3, reps: '12-15', tip: 'Infra abdominal' },
+      { name: 'Prancha Isométrica', equip: 'Peso Corporal', sets: 3, reps: '60s', tip: 'Estabilidade do core' }
+    ]
+  },
 
   _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   },
 
   _fmtPace(secPerKm) {
-    if (!secPerKm || !Number.isFinite(secPerKm)) return '—';
+    if (!secPerKm || !Number.isFinite(secPerKm) || secPerKm <= 0) return '—';
     const m = Math.floor(secPerKm / 60);
     const s = Math.round(secPerKm % 60);
     return `${m}:${String(s).padStart(2, '0')} /km`;
@@ -401,8 +482,17 @@ const Workouts = {
     const m = Math.floor((s % 3600) / 60);
     const r = s % 60;
     return h > 0
-      ? `${h}h ${String(m).padStart(2, '0')}m`
-      : `${m}:${String(r).padStart(2, '0')}`;
+      ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`
+      : `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  },
+
+  _haversineKm(a, b) {
+    const R = 6371;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(b[0] - a[0]);
+    const dLon = toRad(b[1] - a[1]);
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
   },
 
   setSubTab(tab) {
@@ -419,16 +509,17 @@ const Workouts = {
       <div class="page-header kh-medals-page-header" style="margin-bottom: var(--space-5);">
         <div>
           <h1 class="page-title">Treino & Performance</h1>
-          <p class="page-subtitle">Fichas de academia, evolução de carga e corridas integradas ao Strava</p>
+          <p class="page-subtitle">Agenda semanal de academia, modelos de exercícios e corrida GPS estilo Strava</p>
         </div>
         <div class="kh-medals-header-actions">
-          <div class="kh-sub-tabs">
-            <button type="button" class="kh-sub-tab ${isGym ? 'active' : ''}" onclick="Workouts.setSubTab('gym')">Academia</button>
-            <button type="button" class="kh-sub-tab ${isRun ? 'active' : ''}" onclick="Workouts.setSubTab('run')">Corrida & Strava</button>
-            <button type="button" class="kh-sub-tab ${isMedals ? 'active' : ''}" onclick="Workouts.setSubTab('medals')">Medalhas (12)</button>
+          <div class="kh-medals-tabs">
+            <button type="button" class="kh-medals-tab ${isGym ? 'active' : ''}" onclick="Workouts.setSubTab('gym')">Academia</button>
+            <button type="button" class="kh-medals-tab ${isRun ? 'active' : ''}" onclick="Workouts.setSubTab('run')">Corrida & Strava</button>
+            <button type="button" class="kh-medals-tab ${isMedals ? 'active' : ''}" onclick="Workouts.setSubTab('medals')">Medalhas (12)</button>
           </div>
-          ${isGym ? `<button class="btn btn-primary" onclick="Workouts.openPlanModal()">+ Nova Ficha</button>` : ''}
-          ${isRun ? `<button class="btn btn-primary" onclick="Workouts.openRunModal()">+ Registrar Corrida</button>` : ''}
+          ${isGym ? `<button type="button" class="btn btn-secondary" onclick="Workouts.openExerciseModelsModal()">Modelos</button>` : ''}
+          ${isGym ? `<button type="button" class="btn btn-primary" onclick="Workouts.openPlanModal()">+ Nova Ficha</button>` : ''}
+          ${isRun ? `<button type="button" class="btn btn-primary" onclick="Workouts.openRunModal()">+ Registrar Corrida</button>` : ''}
         </div>
       </div>
 
@@ -441,12 +532,13 @@ const Workouts = {
       this._initPrChart();
       if (this._activeSession) this._startElapsedTick();
     } else if (this.currentSubTab === 'run') {
+      this._initRunMap();
       this._initRunChart();
     }
   },
 
   // ============================================
-  // 1) ACADEMIA
+  // 1) ACADEMIA (DIAS + MODELOS + MODO ATIVO)
   // ============================================
   _renderGym() {
     if (this._activeSession) return this._renderActiveSession();
@@ -456,6 +548,7 @@ const Workouts = {
     const prs = Store.workouts.getPRs();
     const prList = Object.values(prs).sort((a, b) => b.weight - a.weight);
     const now = new Date();
+    const todayDow = now.getDay();
     const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const monthCount = sessions.filter(s => String(s.date || '').startsWith(monthPrefix)).length;
     const totalVolumeKg = sessions.reduce((sum, s) => sum + (Number(s.volume) || 0), 0);
@@ -464,12 +557,80 @@ const Workouts = {
       this._selectedPrExercise = prList[0].name;
     }
 
+    const plansForDay = (dow) => plans.filter(p => Array.isArray(p.days) && p.days.includes(dow));
+    const selectedDayObj = this.WEEK_DAYS.find(d => d.id === this._selectedDay) || this.WEEK_DAYS[0];
+    const selectedPlans = plansForDay(this._selectedDay);
+
     return `
-      <div class="kh-telemetry-bar" style="margin-bottom: var(--space-5);">
-        <div class="kh-tele-item"><span>Treinos no Mês</span><strong>${monthCount}</strong><small>Sessões registradas</small></div>
-        <div class="kh-tele-item"><span>Total de Treinos</span><strong style="color:#a855f7;">${sessions.length}</strong><small>Histórico completo</small></div>
-        <div class="kh-tele-item"><span>Volume Levantado</span><strong style="color:#34d399;">${(totalVolumeKg / 1000).toFixed(1)} t</strong><small>${totalVolumeKg.toLocaleString('pt-BR')} kg totais</small></div>
-        <div class="kh-tele-item"><span>Recordes (PRs)</span><strong style="color:#fbbf24;">${prList.length}</strong><small>Exercícios rastreados</small></div>
+      <!-- Telemetria alinhada -->
+      <div class="kh-telemetry-bar stagger">
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Treinos no Mês</span>${Utils.icon('dumbbell')}</div>
+          <div class="kh-telemetry-val">${monthCount}</div>
+          <div class="kh-telemetry-sub">Sessões neste mês</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Total de Treinos</span>${Utils.icon('flame')}</div>
+          <div class="kh-telemetry-val" style="color:#c084fc;">${sessions.length}</div>
+          <div class="kh-telemetry-sub">Histórico acumulado</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Volume Levantado</span>${Utils.icon('trendUp')}</div>
+          <div class="kh-telemetry-val" style="color:#34d399;">${(totalVolumeKg / 1000).toFixed(1)} t</div>
+          <div class="kh-telemetry-sub">${totalVolumeKg.toLocaleString('pt-BR')} kg totais</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Recordes (PRs)</span>${Utils.icon('trophy')}</div>
+          <div class="kh-telemetry-val" style="color:#fbbf24;">${prList.length}</div>
+          <div class="kh-telemetry-sub">Exercícios rastreados</div>
+        </div>
+      </div>
+
+      <!-- Agenda Semanal (Dias da Semana + Treino do Dia) -->
+      <div class="card card-degrade-escuro kh-wk-week-card" style="margin-bottom: var(--space-5);">
+        <div class="kh-wk-week-head">
+          <div>
+            <div class="kh-medals-kicker">AGENDA DA SEMANA</div>
+            <h3 class="card-title" style="margin-top:2px;">Divisão por Dias & Treino de ${selectedDayObj.id === todayDow ? 'Hoje' : selectedDayObj.full}</h3>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="Workouts.openExerciseModelsModal()">Modelos de Exercícios</button>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="Workouts.startFreeWorkout()">Treino Livre</button>
+          </div>
+        </div>
+
+        <div class="kh-wk-days-strip">
+          ${this.WEEK_DAYS.map(d => {
+            const isToday = d.id === todayDow;
+            const isSel = d.id === this._selectedDay;
+            const dayPlans = plansForDay(d.id);
+            return `
+              <button type="button" class="kh-wk-day-pill ${isSel ? 'active' : ''} ${isToday ? 'is-today' : ''}" onclick="Workouts.selectDay(${d.id})">
+                <span class="kh-wk-day-name">${d.short}${isToday ? ' · Hoje' : ''}</span>
+                <span class="kh-wk-day-tag">${dayPlans.length > 0 ? this._esc(dayPlans[0].split || dayPlans[0].name) : 'Descanso'}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        ${selectedPlans.length > 0 ? `
+          <div class="kh-wk-today-hero">
+            ${selectedPlans.map(p => `
+              <div class="kh-wk-today-box">
+                <div>
+                  <span class="kh-wk-plan-badge">${this._esc(p.split || 'FICHA DO DIA')}</span>
+                  <h4 style="margin:4px 0 2px;font-size:1.05rem;color:#fff;">${this._esc(p.name)}</h4>
+                  <p style="font-size:0.78rem;color:var(--text-muted);margin:0;">${(p.exercises || []).length} exercícios · ${(p.exercises || []).slice(0, 3).map(e => this._esc(e.name)).join(', ')}${(p.exercises || []).length > 3 ? '...' : ''}</p>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="Workouts.startPlan('${p.id}')">Iniciar ${this._esc(p.split || 'Treino')}</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="kh-wk-rest-banner">
+            <span>Sem ficha agendada para <strong>${selectedDayObj.full}</strong> — edite uma ficha e marque o dia da semana, ou faça um treino livre.</span>
+          </div>
+        `}
       </div>
 
       <div class="grid-2-1" style="margin-bottom: var(--space-6);">
@@ -478,44 +639,50 @@ const Workouts = {
           <div class="card-header">
             <div>
               <h3 class="card-title">Suas Fichas de Treino</h3>
-              <p style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Inicie uma ficha para marcar séries, carga e descanso</p>
+              <p style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Clique em iniciar para marcar séries, carga e descanso</p>
             </div>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="Workouts.startFreeWorkout()">Treino Livre</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="Workouts.openPlanModal()">+ Ficha</button>
           </div>
           ${plans.length > 0 ? `
             <div class="kh-wk-plans-grid">
-              ${plans.map(p => `
-                <div class="kh-wk-plan-card">
-                  <div class="kh-wk-plan-top">
-                    <div>
-                      <div class="kh-wk-plan-badge">${this._esc(p.split || 'FICHA')}</div>
-                      <h4 class="kh-wk-plan-name">${this._esc(p.name)}</h4>
-                    </div>
-                    <div class="kh-bank-actions">
-                      <button type="button" class="kh-bank-btn" onclick="Workouts.openPlanModal('${p.id}')" title="Editar">${Utils.icons.edit}</button>
-                      <button type="button" class="kh-bank-btn" onclick="Workouts.deletePlan('${p.id}')" title="Excluir">${Utils.icons.trash}</button>
-                    </div>
-                  </div>
-                  <div class="kh-wk-ex-preview">
-                    ${(p.exercises || []).slice(0, 4).map(ex => `
-                      <div class="kh-wk-ex-mini">
-                        <span>${this._esc(ex.name)}</span>
-                        <strong>${ex.sets}×${this._esc(ex.reps)} ${ex.weight > 0 ? `· ${ex.weight}kg` : ''}</strong>
+              ${plans.map(p => {
+                const dayLabels = (p.days || []).map(id => this.WEEK_DAYS.find(d => d.id === id)?.short).filter(Boolean);
+                return `
+                  <div class="kh-wk-plan-card">
+                    <div class="kh-wk-plan-top">
+                      <div>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                          <span class="kh-wk-plan-badge" style="margin:0;">${this._esc(p.split || 'FICHA')}</span>
+                          ${dayLabels.length ? `<span class="kh-wk-days-chip">${dayLabels.join(' · ')}</span>` : ''}
+                        </div>
+                        <h4 class="kh-wk-plan-name">${this._esc(p.name)}</h4>
                       </div>
-                    `).join('')}
-                    ${(p.exercises || []).length > 4 ? `<div class="kh-wk-more">+${p.exercises.length - 4} exercício(s)</div>` : ''}
+                      <div class="kh-bank-actions">
+                        <button type="button" class="kh-bank-btn" onclick="Workouts.openPlanModal('${p.id}')" title="Editar">${Utils.icons.edit}</button>
+                        <button type="button" class="kh-bank-btn" onclick="Workouts.deletePlan('${p.id}')" title="Excluir">${Utils.icons.trash}</button>
+                      </div>
+                    </div>
+                    <div class="kh-wk-ex-preview">
+                      ${(p.exercises || []).slice(0, 4).map(ex => `
+                        <div class="kh-wk-ex-mini">
+                          <span>${this._esc(ex.name)}</span>
+                          <strong>${ex.sets}×${this._esc(ex.reps)} ${ex.weight > 0 ? `· ${ex.weight}kg` : ''}</strong>
+                        </div>
+                      `).join('')}
+                      ${(p.exercises || []).length > 4 ? `<div class="kh-wk-more">+${p.exercises.length - 4} exercício(s)</div>` : ''}
+                    </div>
+                    <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:auto;" onclick="Workouts.startPlan('${p.id}')">
+                      Iniciar Treino
+                    </button>
                   </div>
-                  <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:auto;" onclick="Workouts.startPlan('${p.id}')">
-                    Iniciar Treino
-                  </button>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
           ` : `
             <div class="kh-empty-box" style="padding:28px 16px;">
               <div class="kh-squircle violet">${Utils.icons.dumbbell}</div>
               <div style="font-weight:700;color:var(--text-primary);font-size:0.95rem;">Nenhuma ficha criada ainda</div>
-              <div style="font-size:0.8rem;color:var(--text-muted);max-width:340px;">Monte sua divisão (Treino A/B/C) ou comece com o modelo padrão de hipertrofia para editar como quiser.</div>
+              <div style="font-size:0.8rem;color:var(--text-muted);max-width:360px;">Monte sua divisão por dias da semana usando o catálogo de exercícios ou carregue o modelo A/B/C pronto.</div>
               <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
                 <button type="button" class="btn btn-primary btn-sm" onclick="Workouts.openPlanModal()">+ Criar Minha Ficha</button>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="Workouts.seedStarterPlans()">Carregar Modelo A/B/C</button>
@@ -545,8 +712,9 @@ const Workouts = {
               `).join('')}
             </div>
           ` : `
-            <div class="kh-empty-box" style="padding:24px 12px;">
-              <p style="font-size:0.8rem;color:var(--text-muted);">Conclua seu primeiro treino com carga para registrar recordes automaticamente.</p>
+            <div class="kh-empty-box" style="padding:28px 14px;">
+              <div class="kh-squircle violet">${Utils.icons.trophy}</div>
+              <p style="font-size:0.8rem;color:var(--text-muted);">Conclua seu primeiro treino com carga para registrar seus recordes aqui.</p>
             </div>
           `}
         </div>
@@ -558,12 +726,16 @@ const Workouts = {
           <div class="kh-chart-card-head">
             <div>
               <h3 class="card-title">Evolução de Carga</h3>
-              <p class="kh-chart-sub">${this._selectedPrExercise ? `Progressão em ${this._esc(this._selectedPrExercise)}` : 'Selecione um exercício com PR'}</p>
+              <p class="kh-chart-sub">${this._selectedPrExercise ? `Progressão em ${this._esc(this._selectedPrExercise)}` : 'Selecione um exercício com PR para ver o gráfico'}</p>
             </div>
           </div>
-          <div class="chart-container" style="height:220px;">
-            <canvas id="wk-pr-chart"></canvas>
-          </div>
+          ${this._selectedPrExercise ? `
+            <div class="chart-container" style="height:220px;"><canvas id="wk-pr-chart"></canvas></div>
+          ` : `
+            <div class="kh-empty-box" style="padding:34px 16px;">
+              <p style="font-size:0.82rem;color:var(--text-muted);">Assim que você concluir um treino, o gráfico de progressão de peso aparece aqui.</p>
+            </div>
+          `}
         </div>
 
         <div class="card card-degrade-escuro">
@@ -585,11 +757,76 @@ const Workouts = {
                 <div class="kh-tx-amount income" style="color:#c084fc;">${Number(s.volume || 0).toLocaleString('pt-BR')} kg</div>
                 <button type="button" class="kh-bank-btn" onclick="Workouts.deleteSession('${s.id}')" title="Excluir">${Utils.icons.trash}</button>
               </div>
-            `).join('') : `<div class="kh-empty-box" style="padding:20px;"><p style="font-size:0.82rem;color:var(--text-muted);">Nenhum treino concluído ainda.</p></div>`}
+            `).join('') : `<div class="kh-empty-box" style="padding:28px 16px;"><p style="font-size:0.82rem;color:var(--text-muted);">Nenhum treino concluído ainda.</p></div>`}
           </div>
         </div>
       </div>
     `;
+  },
+
+  selectDay(dow) {
+    this._selectedDay = dow;
+    App.renderCurrentPage();
+  },
+
+  openExerciseModelsModal(targetModal = false) {
+    document.getElementById('wk-models-modal')?.remove();
+    const groups = Object.keys(this.EXERCISE_MODELS);
+    const activeG = groups.includes(this._selectedModelGroup) ? this._selectedModelGroup : groups[0];
+    const modal = document.createElement('div');
+    modal.id = 'wk-models-modal';
+    modal.className = 'modal-overlay active';
+    modal.style.zIndex = '1150';
+    modal.innerHTML = `
+      <div class="modal" style="max-width:560px;">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title">Modelos de Exercícios</h3>
+            <p style="font-size:0.76rem;color:var(--text-muted);margin:2px 0 0;">Escolha um grupo muscular e adicione à sua ficha com 1 toque</p>
+          </div>
+          <button class="modal-close" onclick="document.getElementById('wk-models-modal')?.remove()">${Utils.icons.x}</button>
+        </div>
+        <div class="modal-body" style="max-height:70vh;overflow-y:auto;">
+          <div class="kh-chip-row" style="margin-bottom:14px;">
+            ${groups.map(g => `
+              <button type="button" class="kh-chip ${g === activeG ? 'active' : ''}" onclick="Workouts._selectedModelGroup='${g}'; Workouts.openExerciseModelsModal(${!!targetModal})">${g}</button>
+            `).join('')}
+          </div>
+          <div class="kh-wk-models-list">
+            ${this.EXERCISE_MODELS[activeG].map(ex => `
+              <div class="kh-wk-model-row">
+                <div>
+                  <div style="font-weight:700;color:#fff;font-size:0.88rem;">${this._esc(ex.name)}</div>
+                  <div style="font-size:0.73rem;color:#94a3b8;">${this._esc(ex.equip)} · ${ex.sets}×${ex.reps} · ${this._esc(ex.tip)}</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" onclick="Workouts.pickModelExercise('${this._esc(ex.name)}', ${ex.sets}, '${this._esc(ex.reps)}', ${!!targetModal})">+ Usar</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  },
+
+  pickModelExercise(name, sets, reps, intoPlanModal = false) {
+    if (intoPlanModal && document.getElementById('wkp-ex-rows')) {
+      document.getElementById('wkp-ex-rows').insertAdjacentHTML('beforeend', this._planExRowHtml({ name, sets, reps, weight: 0 }));
+      Utils.toast(`"${name}" adicionado à ficha!`, 'success');
+      return;
+    }
+    if (this._activeSession) {
+      this._activeSession.exercises.push({
+        name,
+        sets: Array.from({ length: sets }, () => ({ weight: 0, reps: parseInt(reps, 10) || 10, done: false }))
+      });
+      document.getElementById('wk-models-modal')?.remove();
+      App.renderCurrentPage();
+      Utils.toast(`"${name}" adicionado ao treino!`, 'success');
+      return;
+    }
+    document.getElementById('wk-models-modal')?.remove();
+    this.openPlanModal(null, [{ name, sets, reps, weight: 0 }]);
   },
 
   _renderActiveSession() {
@@ -643,6 +880,7 @@ const Workouts = {
 
         <div class="kh-wk-active-footer">
           <button type="button" class="btn btn-secondary" onclick="Workouts.addActiveExercise()">+ Exercício</button>
+          <button type="button" class="btn btn-secondary" onclick="Workouts.openExerciseModelsModal(false)">+ Dos Modelos</button>
           <div style="display:flex;gap:10px;margin-left:auto;">
             <button type="button" class="btn btn-secondary" onclick="Workouts.cancelActiveSession()">Cancelar</button>
             <button type="button" class="btn btn-primary" onclick="Workouts.finishActiveSession()">Finalizar & Salvar Treino</button>
@@ -779,27 +1017,30 @@ const Workouts = {
     const starters = [
       {
         split: 'TREINO A',
+        days: [1, 4],
         name: 'Peito, Ombro & Tríceps',
         exercises: [
-          { name: 'Supino Reto', sets: 4, reps: '8-10', weight: 20 },
+          { name: 'Supino Reto Barra', sets: 4, reps: '8-10', weight: 20 },
           { name: 'Supino Inclinado Halter', sets: 3, reps: '10-12', weight: 16 },
-          { name: 'Desenvolvimento Halter', sets: 3, reps: '10', weight: 14 },
+          { name: 'Desenvolvimento Halteres', sets: 3, reps: '10', weight: 14 },
           { name: 'Elevação Lateral', sets: 4, reps: '12-15', weight: 8 },
-          { name: 'Tríceps Corda', sets: 3, reps: '12', weight: 25 }
+          { name: 'Tríceps Corda Polia', sets: 3, reps: '12', weight: 25 }
         ]
       },
       {
         split: 'TREINO B',
+        days: [2, 5],
         name: 'Costas & Bíceps',
         exercises: [
-          { name: 'Puxada Frente', sets: 4, reps: '10', weight: 45 },
-          { name: 'Remada Curvada', sets: 4, reps: '8-10', weight: 30 },
-          { name: 'Remada Baixa', sets: 3, reps: '12', weight: 40 },
-          { name: 'Rosca Direta', sets: 3, reps: '10-12', weight: 12 }
+          { name: 'Puxada Frente Aberta', sets: 4, reps: '10', weight: 45 },
+          { name: 'Remada Curvada Barra', sets: 4, reps: '8-10', weight: 30 },
+          { name: 'Remada Baixa Triângulo', sets: 3, reps: '12', weight: 40 },
+          { name: 'Rosca Direta Barra W', sets: 3, reps: '10-12', weight: 12 }
         ]
       },
       {
         split: 'TREINO C',
+        days: [3, 6],
         name: 'Pernas & Core',
         exercises: [
           { name: 'Agachamento Livre', sets: 4, reps: '8-10', weight: 40 },
@@ -810,27 +1051,28 @@ const Workouts = {
       }
     ];
     starters.forEach(p => Store.workouts.savePlan(p));
-    Utils.toast('Fichas A/B/C criadas! Edite como quiser.', 'success');
+    Utils.toast('Fichas A/B/C criadas com dias da semana!', 'success');
     App.renderCurrentPage();
   },
 
-  openPlanModal(editId = null) {
+  openPlanModal(editId = null, prefillExercises = null) {
     document.getElementById('wk-plan-modal')?.remove();
     const plan = editId ? Store.workouts.getPlans().find(p => p.id === editId) : null;
-    const exList = (plan && plan.exercises && plan.exercises.length)
+    const selDays = new Set(plan && Array.isArray(plan.days) ? plan.days : [this._selectedDay]);
+    const exList = prefillExercises || ((plan && plan.exercises && plan.exercises.length)
       ? plan.exercises
-      : [{ name: '', sets: 3, reps: '10', weight: 0 }];
+      : [{ name: '', sets: 3, reps: '10', weight: 0 }]);
 
     const modal = document.createElement('div');
     modal.id = 'wk-plan-modal';
     modal.className = 'modal-overlay active';
     modal.innerHTML = `
-      <div class="modal" style="max-width:520px;">
+      <div class="modal" style="max-width:540px;">
         <div class="modal-header">
           <h3 class="modal-title">${plan ? 'Editar Ficha' : 'Nova Ficha de Treino'}</h3>
           <button class="modal-close" onclick="document.getElementById('wk-plan-modal')?.remove()">${Utils.icons.x}</button>
         </div>
-        <div class="modal-body" style="max-height:72vh;overflow-y:auto;">
+        <div class="modal-body" style="max-height:74vh;overflow-y:auto;">
           <input type="hidden" id="wkp-id" value="${plan ? plan.id : ''}">
           <div class="form-row">
             <div class="form-group">
@@ -842,10 +1084,21 @@ const Workouts = {
               <input type="text" id="wkp-name" class="form-input" placeholder="Ex: Peito & Tríceps" value="${this._esc(plan ? plan.name : '')}">
             </div>
           </div>
+          <div class="form-group">
+            <label class="form-label">Dias da Semana</label>
+            <div class="kh-chip-row" id="wkp-days-chips">
+              ${this.WEEK_DAYS.map(d => `
+                <button type="button" class="kh-chip wkp-day-chip ${selDays.has(d.id) ? 'active' : ''}" data-day="${d.id}" onclick="this.classList.toggle('active')">${d.short}</button>
+              `).join('')}
+            </div>
+          </div>
           <div class="form-group" style="margin-bottom:0;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
               <label class="form-label" style="margin:0;">Exercícios</label>
-              <button type="button" class="kh-tx-add-card-link" onclick="Workouts.appendPlanExRow()">+ Adicionar exercício</button>
+              <div style="display:flex;gap:12px;">
+                <button type="button" class="kh-tx-add-card-link" onclick="Workouts.openExerciseModelsModal(true)">+ Dos Modelos</button>
+                <button type="button" class="kh-tx-add-card-link" onclick="Workouts.appendPlanExRow()">+ Em branco</button>
+              </div>
             </div>
             <div id="wkp-ex-rows" style="display:flex;flex-direction:column;gap:8px;">
               ${exList.map(ex => this._planExRowHtml(ex)).join('')}
@@ -883,6 +1136,7 @@ const Workouts = {
     const split = (document.getElementById('wkp-split')?.value || 'TREINO').trim();
     const name = (document.getElementById('wkp-name')?.value || '').trim();
     if (!name) { Utils.toast('Informe o nome da ficha.', 'warning'); return; }
+    const days = Array.from(document.querySelectorAll('#wkp-days-chips .wkp-day-chip.active')).map(el => parseInt(el.dataset.day, 10));
     const exercises = [];
     document.querySelectorAll('#wkp-ex-rows .kh-wkp-ex-row').forEach(row => {
       const exName = (row.querySelector('.wkp-ex-name')?.value || '').trim();
@@ -895,7 +1149,7 @@ const Workouts = {
       });
     });
     if (exercises.length === 0) { Utils.toast('Adicione ao menos 1 exercício.', 'warning'); return; }
-    Store.workouts.savePlan({ id: id || undefined, split, name, exercises });
+    Store.workouts.savePlan({ id: id || undefined, split, name, days, exercises });
     document.getElementById('wk-plan-modal')?.remove();
     Utils.toast('Ficha salva!', 'success');
     App.renderCurrentPage();
@@ -952,25 +1206,75 @@ const Workouts = {
   },
 
   // ============================================
-  // 2) CORRIDA & STRAVA
+  // 2) CORRIDA & STRAVA (MAPA GPS INTEGRADO + LIVE TRACKER)
   // ============================================
   _renderRun() {
     const runs = [...Store.runs.getAll()].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     const totalKm = runs.reduce((s, r) => s + (Number(r.distanceKm) || 0), 0);
     const totalSec = runs.reduce((s, r) => s + (Number(r.durationSec) || 0), 0);
     const avgPace = totalKm > 0 ? totalSec / totalKm : 0;
-    const longest = runs.reduce((m, r) => Math.max(m, Number(r.distanceKm) || 0), 0);
+    const avgSpeed = (totalKm > 0 && totalSec > 0) ? (totalKm / (totalSec / 3600)) : 0;
     const connected = StravaBridge.isConnected();
     const sCfg = StravaBridge.getConfig();
     const sTok = StravaBridge.getTokenData();
     const athleteName = sTok?.athlete ? `${sTok.athlete.firstname || ''} ${sTok.athlete.lastname || ''}`.trim() : '';
 
+    const live = this._liveRun;
+    const liveSec = live ? this._getLiveElapsedSec() : 0;
+    const liveDist = live ? live.distanceKm : 0;
+    const livePace = liveDist > 0.02 ? (liveSec / liveDist) : 0;
+    const liveSpeed = live ? live.currentSpeedKmh : 0;
+
     return `
-      <div class="kh-telemetry-bar" style="margin-bottom: var(--space-5);">
-        <div class="kh-tele-item"><span>Distância Total</span><strong style="color:#fc5200;">${totalKm.toFixed(1)} km</strong><small>${runs.length} corridas</small></div>
-        <div class="kh-tele-item"><span>Pace Médio</span><strong>${this._fmtPace(avgPace)}</strong><small>Ritmo geral</small></div>
-        <div class="kh-tele-item"><span>Maior Corrida</span><strong style="color:#34d399;">${longest.toFixed(2)} km</strong><small>Recorde de distância</small></div>
-        <div class="kh-tele-item"><span>Tempo em Pista</span><strong style="color:#38bdf8;">${this._fmtDuration(totalSec)}</strong><small>Acumulado</small></div>
+      <div class="kh-telemetry-bar stagger">
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Distância Total</span>${Utils.icon('trendUp')}</div>
+          <div class="kh-telemetry-val" style="color:#fc5200;">${totalKm.toFixed(1)} km</div>
+          <div class="kh-telemetry-sub">${runs.length} corridas registradas</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Pace Médio</span>${Utils.icon('timer')}</div>
+          <div class="kh-telemetry-val">${this._fmtPace(avgPace)}</div>
+          <div class="kh-telemetry-sub">Ritmo por quilômetro</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Velocidade Média</span>${Utils.icon('zap')}</div>
+          <div class="kh-telemetry-val" style="color:#34d399;">${avgSpeed.toFixed(1)} km/h</div>
+          <div class="kh-telemetry-sub">Desempenho em pista</div>
+        </div>
+        <div class="kh-telemetry-cell">
+          <div class="kh-telemetry-label"><span>Tempo Total</span>${Utils.icon('flame')}</div>
+          <div class="kh-telemetry-val" style="color:#38bdf8;">${this._fmtDuration(totalSec)}</div>
+          <div class="kh-telemetry-sub">Acumulado em corridas</div>
+        </div>
+      </div>
+
+      <!-- Mapa GPS Estilo Strava + Rastreador ao Vivo -->
+      <div class="card card-degrade-escuro kh-run-map-card" style="margin-bottom: var(--space-5);">
+        <div class="kh-run-map-head">
+          <div>
+            <div class="kh-medals-kicker" style="color:#fb923c;">RASTREADOR GPS & MAPA DE ROTAS</div>
+            <h3 class="card-title" style="margin-top:2px;">${live ? (live.pausedAt ? 'Corrida Pausada' : 'Gravando Corrida ao Vivo...') : 'Mapa de Percursos (Korhaven + Strava)'}</h3>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${!live ? `
+              <button type="button" class="btn btn-primary btn-sm" style="background:#fc5200;border-color:#fc5200;" onclick="Workouts.startLiveRun()">Iniciar Corrida GPS</button>
+            ` : `
+              <button type="button" class="btn btn-secondary btn-sm" onclick="Workouts.togglePauseLiveRun()">${live.pausedAt ? 'Retomar' : 'Pausar'}</button>
+              <button type="button" class="btn btn-primary btn-sm" style="background:#10b981;border-color:#10b981;" onclick="Workouts.finishLiveRun()">Finalizar Corrida</button>
+            `}
+          </div>
+        </div>
+
+        <div class="kh-run-map-wrap">
+          <div id="wk-run-map" class="kh-run-map-canvas"></div>
+          <div class="kh-run-hud">
+            <div class="kh-run-hud-item"><span>Tempo</span><strong id="wk-live-time">${this._fmtDuration(liveSec)}</strong></div>
+            <div class="kh-run-hud-item"><span>Distância</span><strong id="wk-live-dist" style="color:#fb923c;">${liveDist.toFixed(2)} km</strong></div>
+            <div class="kh-run-hud-item"><span>Pace</span><strong id="wk-live-pace">${this._fmtPace(livePace)}</strong></div>
+            <div class="kh-run-hud-item"><span>Velocidade</span><strong id="wk-live-speed" style="color:#34d399;">${liveSpeed.toFixed(1)} km/h</strong></div>
+          </div>
+        </div>
       </div>
 
       <!-- Strava Connect Card -->
@@ -985,7 +1289,7 @@ const Workouts = {
               <p style="font-size:0.76rem;color:var(--text-muted);margin:2px 0 0;">
                 ${connected
                   ? `Conectado${athleteName ? ` como ${this._esc(athleteName)}` : ''}${sCfg.lastSyncAt ? ` · Última sync: ${Utils.formatDate(sCfg.lastSyncAt.slice(0, 10))}` : ''}`
-                  : 'Conecte sua conta Strava para puxar suas corridas, pace e batimentos automaticamente'}
+                  : 'Conecte sua conta Strava para puxar rotas no mapa, pace, velocidade e batimentos automaticamente'}
               </p>
             </div>
           </div>
@@ -1008,9 +1312,13 @@ const Workouts = {
               <p class="kh-chart-sub">Últimas corridas registradas (km)</p>
             </div>
           </div>
-          <div class="chart-container" style="height:220px;">
-            <canvas id="wk-run-chart"></canvas>
-          </div>
+          ${runs.length > 0 ? `
+            <div class="chart-container" style="height:220px;"><canvas id="wk-run-chart"></canvas></div>
+          ` : `
+            <div class="kh-empty-box" style="padding:34px 16px;">
+              <p style="font-size:0.82rem;color:var(--text-muted);">Inicie uma corrida GPS acima, conecte o Strava ou registre manualmente para ver sua evolução.</p>
+            </div>
+          `}
         </div>
 
         <div class="card card-degrade-escuro">
@@ -1019,34 +1327,197 @@ const Workouts = {
           </div>
           <div class="kh-recent-tx-list">
             ${runs.length > 0 ? runs.slice(0, 10).map(r => `
-              <div class="kh-tx-row">
+              <div class="kh-tx-row ${this._focusedRunId === r.id ? 'is-focused' : ''}" style="cursor:pointer;" onclick="Workouts.focusRunOnMap('${r.id}')">
                 <div class="kh-tx-icon ${r.source === 'strava' ? 'kh-run-strava-ic' : 'income'}" style="--tx-c:#fc5200;">
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="4" r="2"/><path d="M15.5 7.5 12 10l-3-1-2 3 3 2 2-1.5 2 3.5-3 4h2.5l3-4.5 2-4.5 2.5 1.5"/></svg>
                 </div>
                 <div class="kh-tx-info">
                   <div class="kh-tx-name">
                     ${this._esc(r.name || 'Corrida')}
-                    <span class="kh-tx-store-pill" style="${r.source === 'strava' ? 'color:#fdba74;border-color:rgba(252,82,0,0.4);background:rgba(252,82,0,0.12);' : ''}">${r.source === 'strava' ? 'Strava' : 'Manual'}</span>
+                    <span class="kh-tx-store-pill" style="${r.source === 'strava' ? 'color:#fdba74;border-color:rgba(252,82,0,0.4);background:rgba(252,82,0,0.12);' : ''}">${r.source === 'strava' ? 'Strava' : (r.source === 'gps' ? 'GPS' : 'Manual')}</span>
                   </div>
                   <div class="kh-tx-meta">
                     <span>${Utils.formatDate(r.date)}</span>
                     <span>· ${this._fmtDuration(r.durationSec)}</span>
-                    <span>· Pace ${this._fmtPace(r.paceSecPerKm)}</span>
-                    ${r.avgHr ? `<span>· ${r.avgHr} bpm</span>` : ''}
+                    <span>· ${this._fmtPace(r.paceSecPerKm)}</span>
+                    ${r.avgSpeedKmh ? `<span>· ${Number(r.avgSpeedKmh).toFixed(1)} km/h</span>` : ''}
+                    ${r.locationName ? `<span>· ${this._esc(r.locationName)}</span>` : ''}
                   </div>
                 </div>
                 <div class="kh-tx-amount income" style="color:#fb923c;">${Number(r.distanceKm).toFixed(2)} km</div>
-                <button type="button" class="kh-bank-btn" onclick="Workouts.deleteRun('${r.id}')" title="Excluir">${Utils.icons.trash}</button>
+                <button type="button" class="kh-bank-btn" onclick="event.stopPropagation(); Workouts.deleteRun('${r.id}')" title="Excluir">${Utils.icons.trash}</button>
               </div>
             `).join('') : `
-              <div class="kh-empty-box" style="padding:24px 12px;">
-                <p style="font-size:0.82rem;color:var(--text-muted);">Nenhuma corrida ainda. Conecte o Strava ou registre sua primeira corrida manualmente.</p>
+              <div class="kh-empty-box" style="padding:28px 12px;">
+                <p style="font-size:0.82rem;color:var(--text-muted);">Nenhuma corrida ainda. Use o GPS ao vivo, conecte o Strava ou registre manualmente.</p>
               </div>
             `}
           </div>
         </div>
       </div>
     `;
+  },
+
+  _getLiveElapsedSec() {
+    if (!this._liveRun) return 0;
+    const end = this._liveRun.pausedAt || Date.now();
+    return Math.max(0, Math.floor((end - this._liveRun.startedAt - this._liveRun.pausedMs) / 1000));
+  },
+
+  startLiveRun() {
+    if (!navigator.geolocation) {
+      Utils.toast('GPS não disponível neste navegador.', 'warning');
+      return;
+    }
+    this._liveRun = {
+      startedAt: Date.now(),
+      pausedMs: 0,
+      pausedAt: null,
+      coords: [],
+      distanceKm: 0,
+      currentSpeedKmh: 0,
+      watchId: null,
+      timerId: null
+    };
+    this._liveRun.watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const live = this._liveRun;
+        if (!live || live.pausedAt) return;
+        const pt = [pos.coords.latitude, pos.coords.longitude];
+        if (live.coords.length > 0) {
+          const prev = live.coords[live.coords.length - 1];
+          const segKm = this._haversineKm(prev, pt);
+          if (segKm >= 0.004 && segKm < 0.5) {
+            live.distanceKm += segKm;
+            live.coords.push(pt);
+          }
+        } else {
+          live.coords.push(pt);
+        }
+        if (typeof pos.coords.speed === 'number' && pos.coords.speed >= 0) {
+          live.currentSpeedKmh = Math.round(pos.coords.speed * 3.6 * 10) / 10;
+        } else {
+          const sec = this._getLiveElapsedSec();
+          live.currentSpeedKmh = sec > 5 ? Math.round((live.distanceKm / (sec / 3600)) * 10) / 10 : 0;
+        }
+        this._updateLiveRunUI();
+      },
+      () => Utils.toast('Ative a localização (GPS) para registrar a rota no mapa.', 'warning'),
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+    );
+    this._liveRun.timerId = setInterval(() => this._updateLiveRunUI(), 1000);
+    App.renderCurrentPage();
+  },
+
+  _updateLiveRunUI() {
+    const live = this._liveRun;
+    if (!live) return;
+    const sec = this._getLiveElapsedSec();
+    const tEl = document.getElementById('wk-live-time');
+    const dEl = document.getElementById('wk-live-dist');
+    const pEl = document.getElementById('wk-live-pace');
+    const sEl = document.getElementById('wk-live-speed');
+    if (tEl) tEl.textContent = this._fmtDuration(sec);
+    if (dEl) dEl.textContent = `${live.distanceKm.toFixed(2)} km`;
+    if (pEl) pEl.textContent = this._fmtPace(live.distanceKm > 0.02 ? (sec / live.distanceKm) : 0);
+    if (sEl) sEl.textContent = `${(live.currentSpeedKmh || 0).toFixed(1)} km/h`;
+    this._drawRunsOnMap();
+  },
+
+  togglePauseLiveRun() {
+    const live = this._liveRun;
+    if (!live) return;
+    if (live.pausedAt) {
+      live.pausedMs += (Date.now() - live.pausedAt);
+      live.pausedAt = null;
+    } else {
+      live.pausedAt = Date.now();
+    }
+    App.renderCurrentPage();
+  },
+
+  finishLiveRun() {
+    const live = this._liveRun;
+    if (!live) return;
+    if (live.watchId !== null) navigator.geolocation.clearWatch(live.watchId);
+    clearInterval(live.timerId);
+    const sec = Math.max(10, this._getLiveElapsedSec());
+    const dist = Math.max(0.05, Math.round(live.distanceKm * 100) / 100);
+    this._liveRun = null;
+
+    Store.runs.save({
+      name: 'Corrida GPS',
+      distanceKm: dist,
+      durationSec: sec,
+      date: Utils.today(),
+      routeCoords: live.coords,
+      source: 'gps'
+    });
+    Utils.toast(`Corrida salva: ${dist.toFixed(2)} km em ${this._fmtDuration(sec)}!`, 'success');
+    WorkoutAwards.checkAndCelebrate('run');
+    App.renderCurrentPage();
+  },
+
+  _initRunMap() {
+    const el = document.getElementById('wk-run-map');
+    if (!el || typeof L === 'undefined') return;
+    if (this._runMap) {
+      try { this._runMap.remove(); } catch (e) {}
+      this._runMap = null;
+    }
+    const map = L.map(el, { zoomControl: true, attributionControl: false }).setView([-15.793889, -47.882778], 4);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(map);
+    this._runMap = map;
+    this._runLayerGroup = L.layerGroup().addTo(map);
+    this._drawRunsOnMap(true);
+    setTimeout(() => map.invalidateSize(), 120);
+  },
+
+  _drawRunsOnMap(autoFit = false) {
+    if (!this._runMap || !this._runLayerGroup || typeof L === 'undefined') return;
+    this._runLayerGroup.clearLayers();
+    const bounds = [];
+
+    if (this._liveRun && this._liveRun.coords.length > 0) {
+      const coords = this._liveRun.coords;
+      L.polyline(coords, { color: '#fc5200', weight: 5, opacity: 0.95 }).addTo(this._runLayerGroup);
+      const last = coords[coords.length - 1];
+      L.circleMarker(last, { radius: 7, color: '#fff', weight: 2, fillColor: '#fc5200', fillOpacity: 1 }).addTo(this._runLayerGroup);
+      this._runMap.setView(last, 16);
+      return;
+    }
+
+    const runs = Store.runs.getAll();
+    const focusRun = this._focusedRunId ? runs.find(r => r.id === this._focusedRunId) : null;
+    const listToDraw = focusRun ? [focusRun] : runs.slice(-8);
+
+    listToDraw.forEach(r => {
+      if (!Array.isArray(r.routeCoords) || r.routeCoords.length === 0) return;
+      if (r.routeCoords.length > 1) {
+        L.polyline(r.routeCoords, { color: '#fc5200', weight: 4, opacity: 0.9 }).addTo(this._runLayerGroup);
+        r.routeCoords.forEach(pt => bounds.push(pt));
+      } else {
+        const pt = r.routeCoords[0];
+        L.circleMarker(pt, { radius: 7, color: '#fff', weight: 2, fillColor: '#fc5200', fillOpacity: 0.95 })
+          .bindPopup(`<strong>${this._esc(r.name)}</strong><br>${r.distanceKm} km`)
+          .addTo(this._runLayerGroup);
+        bounds.push(pt);
+      }
+    });
+
+    if (autoFit && bounds.length > 0) {
+      this._runMap.fitBounds(bounds, { padding: [26, 26], maxZoom: 15 });
+    } else if (autoFit && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => { if (this._runMap) this._runMap.setView([pos.coords.latitude, pos.coords.longitude], 14); },
+        () => {}
+      );
+    }
+  },
+
+  focusRunOnMap(runId) {
+    this._focusedRunId = (this._focusedRunId === runId) ? null : runId;
+    this._drawRunsOnMap(true);
   },
 
   _initRunChart() {
@@ -1122,7 +1593,7 @@ const Workouts = {
     modal.id = 'wk-run-modal';
     modal.className = 'modal-overlay active';
     modal.innerHTML = `
-      <div class="modal" style="max-width:440px;">
+      <div class="modal" style="max-width:460px;">
         <div class="modal-header">
           <h3 class="modal-title">Registrar Corrida</h3>
           <button class="modal-close" onclick="document.getElementById('wk-run-modal')?.remove()">${Utils.icons.x}</button>
@@ -1131,6 +1602,14 @@ const Workouts = {
           <div class="form-group">
             <label class="form-label">Nome / Percurso</label>
             <input type="text" id="run-name" class="form-input" placeholder="Ex: Corrida matinal no parque">
+          </div>
+          <div class="form-group">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label class="form-label" style="margin:0;">Local da Corrida</label>
+              <button type="button" class="kh-tx-add-card-link" onclick="Workouts.captureRunPin()">Usar GPS atual</button>
+            </div>
+            <input type="text" id="run-loc" class="form-input" placeholder="Ex: Parque Ibirapuera, Orla...">
+            <input type="hidden" id="run-latlng" value="">
           </div>
           <div class="form-row">
             <div class="form-group">
@@ -1162,22 +1641,43 @@ const Workouts = {
     document.body.appendChild(modal);
   },
 
+  captureRunPin() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const el = document.getElementById('run-latlng');
+        if (el) el.value = JSON.stringify([pos.coords.latitude, pos.coords.longitude]);
+        Utils.toast('Localização GPS capturada para o mapa!', 'success');
+      },
+      () => Utils.toast('Não foi possível obter sua localização.', 'warning')
+    );
+  },
+
   saveRunFromModal() {
     const name = (document.getElementById('run-name')?.value || 'Corrida').trim();
+    const locationName = (document.getElementById('run-loc')?.value || '').trim();
     const distanceKm = parseFloat(document.getElementById('run-dist')?.value) || 0;
     const mins = parseFloat(document.getElementById('run-min')?.value) || 0;
     const date = document.getElementById('run-date')?.value || Utils.today();
     const elevationM = parseInt(document.getElementById('run-elev')?.value, 10) || 0;
+    let routeCoords = [];
+    try {
+      const rawPin = document.getElementById('run-latlng')?.value;
+      if (rawPin) routeCoords = [JSON.parse(rawPin)];
+    } catch (e) {}
+
     if (distanceKm <= 0 || mins <= 0) {
       Utils.toast('Informe distância e duração válidas.', 'warning');
       return;
     }
     Store.runs.save({
       name,
+      locationName,
       distanceKm,
       durationSec: Math.round(mins * 60),
       date,
       elevationM,
+      routeCoords,
       source: 'manual'
     });
     document.getElementById('wk-run-modal')?.remove();
@@ -1238,7 +1738,7 @@ const Workouts = {
     `;
 
     return `
-      ${renderSection('Medalhas de Corrida (50 km → 2.500 km)', 'Soma automática de corridas manuais e importadas do Strava', WorkoutAwards.RUN_TIERS, totalKm, 'run')}
+      ${renderSection('Medalhas de Corrida (50 km → 2.500 km)', 'Soma automática de corridas GPS, manuais e do Strava', WorkoutAwards.RUN_TIERS, totalKm, 'run')}
       ${renderSection('Medalhas de Academia (10 → 500 treinos)', 'Sessões de treino concluídas no Korhaven', WorkoutAwards.GYM_TIERS, totalGym, 'gym')}
     `;
   }
