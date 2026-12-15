@@ -414,6 +414,10 @@ const App = {
     // Render page
     this.renderCurrentPage();
 
+    if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && ['dashboard', 'finances', 'habits', 'workouts', 'achievements', 'goals'].includes(cleanPage)) {
+      Cloud.pullIfNewer().catch(() => {});
+    }
+
     // If queryParams has noteId and we are on notes, open fichario
     if (cleanPage === 'notes' && queryParams.noteId) {
       setTimeout(() => {

@@ -561,6 +561,37 @@ const Cloud = {
     }
   },
 
+  async pullIfNewer(force = false) {
+    if (!this.hasSession() || this._isPushing || this._isApplyingCloud) return false;
+    const now = Date.now();
+    if (!force && this._lastCheckAt && (now - this._lastCheckAt) < 8000) return false;
+    this._lastCheckAt = now;
+
+    // Se este aparelho tem alterações locais pendentes, envia primeiro (que já faz pré-checagem e merge)
+    if (this._getDirtyAt() > 0) {
+      await this.pushNow().catch(() => {});
+      return false;
+    }
+
+    const token = await this.ensureValidToken();
+    const s = this.getSession();
+    if (!token || !s?.user?.id) return false;
+
+    try {
+      const lastSeen = this._getLastCloudAt();
+      const remoteUpdatedAt = await this._fetchCloudUpdatedAt(token, s.user.id);
+      if (remoteUpdatedAt > 0 && (!lastSeen || remoteUpdatedAt > lastSeen + 1000)) {
+        const applied = await this.pullAndApply();
+        if (applied && typeof App !== 'undefined') {
+          if (typeof App.updateProfileUI === 'function') App.updateProfileUI();
+          if (typeof App.renderCurrentPage === 'function') App.renderCurrentPage();
+        }
+        return applied;
+      }
+    } catch (e) {}
+    return false;
+  },
+
   async pullAndApply() {
     if (!this.hasSession()) return false;
     const token = await this.ensureValidToken();
@@ -714,6 +745,15 @@ if (typeof document !== 'undefined') {
   };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) flushPendingSync(true);
+    else if (Cloud.hasSession()) Cloud.pullIfNewer().catch(() => {});
+  });
+  window.addEventListener('focus', () => {
+    if (Cloud.hasSession()) Cloud.pullIfNewer().catch(() => {});
   });
   window.addEventListener('pagehide', () => flushPendingSync(true));
+  setInterval(() => {
+    if (!document.hidden && Cloud.hasSession()) {
+      Cloud.pullIfNewer().catch(() => {});
+    }
+  }, 25000);
 }
