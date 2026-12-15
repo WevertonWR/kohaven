@@ -1406,97 +1406,175 @@ const Finances = {
 }`;
 
     const parseJson = (raw) => {
-      const cleaned = String(raw || '').replace(/```json|```/gi, '').trim();
-      const match = cleaned.match(/\{[\s\S]*\}/);
-      return match ? JSON.parse(match[0]) : null;
+      try {
+        const cleaned = String(raw || '')
+          .replace(/<think>[\s\S]*?<\/think>/gi, '')
+          .replace(/```json|```/gi, '')
+          .trim();
+        const match = cleaned.match(/\{[\s\S]*\}/);
+        if (!match) return null;
+        return JSON.parse(match[0]);
+      } catch (e) {
+        return null;
+      }
     };
 
-    // 1) Groq Llama 4 Scout Vision (ultra rápido e grátis)
+    const hasAnyKey = groqKey.length > 10 || geminiKey.length > 10 || orKey.length > 10;
+    if (!hasAnyKey) {
+      throw new Error('Nenhuma chave de IA salva neste dispositivo. Abra Haven → Configurar IA e salve Groq, Gemini ou OpenRouter.');
+    }
+
+    const errors = [];
+
+    // 1) Groq Vision (tenta Scout, Maverick e descobre modelos vision ativos caso algum mude)
     if (groqKey.length > 10) {
-      try {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
-          body: JSON.stringify({
-            model: 'meta-llama/llama-4-scout-17b-16e-instruct',
-            temperature: 0.1,
-            max_tokens: 320,
-            messages: [{
-              role: 'user',
-              content: [
-                { type: 'text', text: prompt },
-                { type: 'image_url', image_url: { url: visionDataUrl } }
-              ]
-            }]
-          })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const parsed = parseJson(data?.choices?.[0]?.message?.content);
-          if (parsed) return { parsed, provider: 'Groq Vision' };
+      let groqModels = [
+        'meta-llama/llama-4-scout-17b-16e-instruct',
+        'meta-llama/llama-4-maverick-17b-128e-instruct'
+      ];
+      let groqLastErr = '';
+      for (let i = 0; i < groqModels.length; i++) {
+        const m = groqModels[i];
+        try {
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+            body: JSON.stringify({
+              model: m,
+              temperature: 0.1,
+              max_tokens: 800,
+              messages: [{
+                role: 'user',
+                content: [
+                  { type: 'text', text: prompt },
+                  { type: 'image_url', image_url: { url: visionDataUrl } }
+                ]
+              }]
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const parsed = parseJson(data?.choices?.[0]?.message?.content);
+            if (parsed) return { parsed, provider: 'Groq Vision' };
+            groqLastErr = 'JSON inválido';
+          } else {
+            const eb = await res.json().catch(() => ({}));
+            groqLastErr = `HTTP ${res.status}${eb?.error?.message ? ' ' + eb.error.message.slice(0, 60) : ''}`;
+            // Se ambos derem 404, tenta descobrir dinamicamente um modelo vision ativo na conta Groq
+            if (res.status === 404 && i === groqModels.length - 1 && groqModels.length === 2) {
+              try {
+                const mRes = await fetch('https://api.groq.com/openai/v1/models', {
+                  headers: { 'Authorization': `Bearer ${groqKey}` }
+                });
+                if (mRes.ok) {
+                  const mData = await mRes.json();
+                  const found = (mData.data || [])
+                    .map(x => x.id)
+                    .filter(id => /vision|llama-4/i.test(id) && !groqModels.includes(id));
+                  if (found.length) groqModels.push(...found.slice(0, 2));
+                }
+              } catch (e2) {}
+            }
+          }
+        } catch (e) {
+          groqLastErr = e?.message || 'rede';
         }
-      } catch (e) {}
+      }
+      if (groqLastErr) errors.push(`Groq (${groqLastErr})`);
     }
 
-    // 2) Gemini 2.5 Flash Vision
+    // 2) Gemini Vision (2.5-flash com folga de tokens para thinking + fallback 2.0-flash)
     if (geminiKey.length > 10) {
-      try {
-        const b64 = visionDataUrl.split(',')[1] || '';
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: 'image/jpeg', data: b64 } }
-              ]
-            }],
-            generationConfig: { temperature: 0.1, maxOutputTokens: 320 }
-          })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          const parsed = parseJson(txt);
-          if (parsed) return { parsed, provider: 'Gemini Vision' };
+      const b64 = visionDataUrl.split(',')[1] || '';
+      const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      let gemLastErr = '';
+      for (const gm of geminiModels) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gm}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: prompt },
+                  { inline_data: { mime_type: 'image/jpeg', data: b64 } }
+                ]
+              }],
+              generationConfig: {
+                temperature: 0.1,
+                maxOutputTokens: 1500,
+                responseMimeType: 'application/json'
+              }
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const parts = data?.candidates?.[0]?.content?.parts || [];
+            const txt = parts.map(p => p.text || '').join('\n');
+            const parsed = parseJson(txt);
+            if (parsed) return { parsed, provider: 'Gemini Vision' };
+            gemLastErr = 'JSON inválido';
+          } else {
+            gemLastErr = `HTTP ${res.status}`;
+          }
+        } catch (e) {
+          gemLastErr = e?.message || 'rede';
         }
-      } catch (e) {}
+      }
+      if (gemLastErr) errors.push(`Gemini (${gemLastErr})`);
     }
 
-    // 3) OpenRouter Vision fallback
+    // 3) OpenRouter Vision (cascata de modelos Vision gratuitos)
     if (orKey.length > 10) {
-      try {
-        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${orKey}`,
-            'HTTP-Referer': location.origin || 'https://korhaven.app',
-            'X-Title': 'Korhaven Dashboard'
-          },
-          body: JSON.stringify({
-            model: 'google/gemma-3-27b-it:free',
-            temperature: 0.1,
-            max_tokens: 320,
-            messages: [{
-              role: 'user',
-              content: [
-                { type: 'text', text: prompt },
-                { type: 'image_url', image_url: { url: visionDataUrl } }
-              ]
-            }]
-          })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const parsed = parseJson(data?.choices?.[0]?.message?.content);
-          if (parsed) return { parsed, provider: 'OpenRouter Vision' };
+      const orModels = [
+        'qwen/qwen2.5-vl-72b-instruct:free',
+        'mistralai/mistral-small-3.1-24b-instruct:free',
+        'google/gemma-3-27b-it:free',
+        'google/gemma-3-12b-it:free',
+        'nvidia/nemotron-nano-12b-v2-vl:free'
+      ];
+      let orLastErr = '';
+      for (const om of orModels) {
+        try {
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${orKey}`,
+              'HTTP-Referer': location.origin || 'https://korhaven.app',
+              'X-Title': 'Korhaven Dashboard'
+            },
+            body: JSON.stringify({
+              model: om,
+              temperature: 0.1,
+              max_tokens: 900,
+              messages: [{
+                role: 'user',
+                content: [
+                  { type: 'text', text: prompt },
+                  { type: 'image_url', image_url: { url: visionDataUrl } }
+                ]
+              }]
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const parsed = parseJson(data?.choices?.[0]?.message?.content);
+            if (parsed) return { parsed, provider: 'OpenRouter Vision' };
+            orLastErr = 'JSON inválido';
+          } else {
+            orLastErr = `HTTP ${res.status}`;
+          }
+        } catch (e) {
+          orLastErr = e?.message || 'rede';
         }
-      } catch (e) {}
+      }
+      if (orLastErr) errors.push(`OpenRouter (${orLastErr})`);
     }
 
-    throw new Error('Nenhuma chave de IA Vision (Groq, Gemini ou OpenRouter) respondeu. O comprovante ficou anexado para preenchimento manual.');
+    console.warn('[ReceiptVision] Falhas:', errors);
+    const detail = errors.length ? ` [${errors.join(' · ')}]` : '';
+    throw new Error(`IA Vision não conseguiu ler agora${detail}. Comprovante anexado para preenchimento manual.`);
   },
 
   async handleReceiptUpload(input) {
@@ -1528,9 +1606,12 @@ const Finances = {
       const { parsed, provider } = await this._callVisionForReceipt(visionUrl);
 
       if (parsed.tipo === 'income' || parsed.tipo === 'expense') this.setTxType(parsed.tipo);
-      if (parsed.valor && Number(parsed.valor) > 0) {
+      const rawVal = typeof parsed.valor === 'number'
+        ? parsed.valor
+        : parseFloat(String(parsed.valor || '').replace(/[^\d.,-]/g, '').replace(/\.(?=\d{3}(?:[,.]|$))/g, '').replace(',', '.'));
+      if (Number.isFinite(rawVal) && rawVal > 0) {
         const amtEl = document.getElementById('tx-amount');
-        if (amtEl) amtEl.value = Number(parsed.valor).toFixed(2);
+        if (amtEl) amtEl.value = rawVal.toFixed(2);
       }
       if (parsed.descricao) {
         const nameEl = document.getElementById('tx-name');
@@ -1543,9 +1624,10 @@ const Finances = {
       if (parsed.data && /^\d{4}-\d{2}-\d{2}$/.test(parsed.data)) {
         this._setDateField('tx-date', parsed.data);
       }
-      if (parsed.hora && /^\d{1,2}:\d{2}/.test(parsed.hora)) {
+      if (parsed.hora && /^\d{1,2}:\d{2}/.test(String(parsed.hora))) {
         const timeEl = document.getElementById('tx-time');
-        if (timeEl) timeEl.value = parsed.hora.slice(0, 5);
+        const [hh, mm] = String(parsed.hora).split(':');
+        if (timeEl) timeEl.value = `${String(hh).padStart(2, '0')}:${String(mm).slice(0, 2)}`;
       }
       if (parsed.categoria) {
         const cats = Store.finances.getCategories ? Store.finances.getCategories() : [];
