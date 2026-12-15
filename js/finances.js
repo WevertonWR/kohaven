@@ -1524,18 +1524,33 @@ const Finances = {
       if (gemLastErr) errors.push(`Gemini (${gemLastErr})`);
     }
 
-    // 3) OpenRouter Vision (cascata de modelos Vision gratuitos)
+    // 3) OpenRouter Vision (modelos Vision gratuitos 100% ATIVOS verificados ao vivo na API)
     if (orKey.length > 10) {
       const orModels = [
-        'qwen/qwen2.5-vl-72b-instruct:free',
-        'mistralai/mistral-small-3.1-24b-instruct:free',
-        'google/gemma-3-27b-it:free',
-        'google/gemma-3-12b-it:free',
-        'nvidia/nemotron-nano-12b-v2-vl:free'
+        'google/gemma-4-31b-it:free',
+        'meta/muse-ember-1.1:free',
+        'google/gemma-4-26b-a4b-it:free',
+        'nvidia/nemotron-3.5-super-vl:free',
+        'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
       ];
       let orLastErr = '';
       for (const om of orModels) {
         try {
+          const payload = {
+            model: om,
+            temperature: 0.1,
+            max_tokens: 1600,
+            messages: [{
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: visionDataUrl } }
+              ]
+            }]
+          };
+          if (/muse|reasoning/i.test(om)) {
+            payload.reasoning = { effort: 'low' };
+          }
           const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
             headers: {
@@ -1544,23 +1559,12 @@ const Finances = {
               'HTTP-Referer': location.origin || 'https://korhaven.app',
               'X-Title': 'Korhaven Dashboard'
             },
-            body: JSON.stringify({
-              model: om,
-              temperature: 0.1,
-              max_tokens: 900,
-              messages: [{
-                role: 'user',
-                content: [
-                  { type: 'text', text: prompt },
-                  { type: 'image_url', image_url: { url: visionDataUrl } }
-                ]
-              }]
-            })
+            body: JSON.stringify(payload)
           });
           if (res.ok) {
             const data = await res.json();
             const parsed = parseJson(data?.choices?.[0]?.message?.content);
-            if (parsed) return { parsed, provider: 'OpenRouter Vision' };
+            if (parsed) return { parsed, provider: /muse/i.test(om) ? 'Meta Muse Vision' : 'OpenRouter Vision' };
             orLastErr = 'JSON inválido';
           } else {
             orLastErr = `HTTP ${res.status}`;

@@ -1,5 +1,5 @@
 // KORHAVEN — Service Worker
-const CACHE_NAME = 'korhaven-v6.88';
+const CACHE_NAME = 'korhaven-v6.89';
 
 const PRECACHE_ASSETS = [
   './',
@@ -83,7 +83,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Local assets: Stale-While-Revalidate (opens instantly from cache on mobile, updates in background)
+  // HTML, JS e CSS locais: Network-First (sempre baixa a versão mais nova ao abrir no celular/PC; usa cache só se estiver offline)
+  const isCodeAsset = event.request.mode === 'navigate' || /\.(html|js|css)(\?|$)/i.test(url.pathname);
+  if (isCodeAsset) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        try {
+          const networkResponse = await fetch(event.request, { cache: 'no-cache' });
+          if (networkResponse && networkResponse.status === 200) {
+            cache.put(event.request, networkResponse.clone());
+          }
+          return networkResponse;
+        } catch (err) {
+          const cached = await cache.match(event.request);
+          if (cached) return cached;
+          if (event.request.mode === 'navigate') return caches.match('./index.html');
+          throw err;
+        }
+      })
+    );
+    return;
+  }
+
+  // Imagens/mídias locais: Stale-While-Revalidate (instantâneo no mobile)
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       const cached = await cache.match(event.request);
@@ -92,12 +114,7 @@ self.addEventListener('fetch', (event) => {
           cache.put(event.request, networkResponse.clone());
         }
         return networkResponse;
-      }).catch(async () => {
-        if (cached) return cached;
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
-        }
-      });
+      }).catch(() => cached);
       return cached || netPromise;
     })
   );
