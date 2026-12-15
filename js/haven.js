@@ -801,7 +801,7 @@ const Haven = {
         if (match) {
           match.reminder = { enabled: true, time: times[0], days: (match.reminder && Array.isArray(match.reminder.days) && match.reminder.days.length) ? match.reminder.days : [0, 1, 2, 3, 4, 5, 6] };
           Store.habits.save(match);
-          if (window.PWA) {
+          if (typeof PWA !== 'undefined') {
             if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
             if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
           }

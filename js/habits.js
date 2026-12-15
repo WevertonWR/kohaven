@@ -641,6 +641,7 @@ const Habits = {
                   <div class="kh-hc-tags">
                     <span class="kh-hc-cat">${catLabels[cat] || cat}</span>
                     ${remTime ? `<span class="kh-hc-time">${remTime}</span>` : ''}
+                    ${h.code ? `<span class="kh-hc-time" style="font-family:'Orbitron',monospace;letter-spacing:0.06em;opacity:0.8;" title="Código único do hábito">${h.code}</span>` : ''}
                   </div>
                 </div>
                 <span class="kh-hc-status ${doneToday ? 'done' : 'pending'}">
@@ -1092,7 +1093,7 @@ const Habits = {
         time: notifyTime,
         days: notifyDays.length > 0 ? notifyDays : [0, 1, 2, 3, 4, 5, 6]
       };
-      if (window.PWA && 'Notification' in window && Notification.permission !== 'granted') {
+      if (typeof PWA !== 'undefined' && 'Notification' in window && Notification.permission !== 'granted') {
         PWA.requestAndTestNotification().then(() => {
           if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
         });
@@ -1106,8 +1107,8 @@ const Habits = {
     if (savedHabit && savedHabit.id) {
       this._classifyIconWithHaven(savedHabit.id, savedHabit.name, savedHabit.category);
     }
-    if (window.PWA && typeof PWA.checkReminders === 'function') PWA.checkReminders();
-    if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker(null, true).catch(() => {});
+    if (typeof PWA !== 'undefined' && typeof PWA.checkReminders === 'function') PWA.checkReminders();
+    if (typeof PWA !== 'undefined' && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker(null, true).catch(() => {});
 
     // Gera variações contextuais com IA respeitando o horário/período do dia e re-sincroniza
     if (savedHabit && savedHabit.reminder && savedHabit.reminder.enabled && typeof HavenAI !== 'undefined' && HavenAI.isReady()) {
@@ -1117,7 +1118,7 @@ const Habits = {
         if (!latest || !latest.reminder || !latest.reminder.enabled) return;
         latest.reminder.customVariants = variants;
         Store.habits.save(latest);
-        if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') {
+        if (typeof PWA !== 'undefined' && typeof PWA.syncRemindersToWorker === 'function') {
           PWA.syncRemindersToWorker(null, false).catch(() => {});
         }
       }).catch(() => {});
@@ -1130,7 +1131,7 @@ const Habits = {
   confirmDelete(id) {
     Utils.confirm('Excluir este hábito e todo o histórico?', () => {
       Store.habits.delete(id);
-      if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker(null, true).catch(() => {});
+      if (typeof PWA !== 'undefined' && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker(null, true).catch(() => {});
       Utils.toast('Hábito removido', 'danger');
       App.renderCurrentPage();
     });

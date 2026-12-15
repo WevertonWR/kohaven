@@ -262,23 +262,50 @@ const Store = {
   // HABITS
   // ============================================
   habits: {
+    generateCode(existingList = []) {
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const used = new Set((existingList || []).map(h => h && h.code).filter(Boolean));
+      for (let attempt = 0; attempt < 40; attempt++) {
+        let suffix = '';
+        for (let i = 0; i < 4; i++) suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+        const code = `H-${suffix}`;
+        if (!used.has(code)) return code;
+      }
+      return `H-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+    },
+
     getAll() {
-      return Store._get('habits') || [];
+      const list = Store._get('habits') || [];
+      let migrated = false;
+      for (let i = 0; i < list.length; i++) {
+        if (list[i] && !list[i].code) {
+          list[i].code = this.generateCode(list);
+          migrated = true;
+        }
+      }
+      if (migrated) {
+        try { localStorage.setItem(Store._key('habits'), JSON.stringify(list)); } catch (e) {}
+      }
+      return list;
     },
 
     save(habit) {
       const all = this.getAll();
       if (habit.id) {
         const idx = all.findIndex(h => h.id === habit.id);
-        if (idx !== -1) all[idx] = { ...all[idx], ...habit };
+        if (idx !== -1) {
+          const preservedCode = all[idx].code || habit.code || this.generateCode(all);
+          all[idx] = { ...all[idx], ...habit, code: preservedCode };
+        }
       } else {
         habit.id = Store._generateId();
+        habit.code = habit.code || this.generateCode(all);
         habit.createdAt = new Date().toISOString();
         habit.checks = {};
         all.push(habit);
       }
       Store._set('habits', all);
-      if (window.PWA) {
+      if (typeof PWA !== 'undefined') {
         if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
         if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
       }
@@ -286,8 +313,10 @@ const Store = {
     },
 
     delete(id) {
+      const target = this.getAll().find(h => h.id === id);
       Store._set('habits', this.getAll().filter(h => h.id !== id));
-      if (window.PWA) {
+      if (typeof PWA !== 'undefined') {
+        if (target && typeof PWA.dismissHabitNotifications === 'function') PWA.dismissHabitNotifications(target);
         if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
         if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
       }
@@ -298,6 +327,7 @@ const Store = {
       const habit = all.find(h => h.id === habitId);
       if (!habit) return;
       if (!habit.checks) habit.checks = {};
+      if (!habit.code) habit.code = this.generateCode(all);
       
       const isChecking = !habit.checks[date];
       
@@ -323,7 +353,10 @@ const Store = {
       }
       
       Store._set('habits', all);
-      if (window.PWA) {
+      if (typeof PWA !== 'undefined') {
+        if (isChecking && typeof PWA.dismissHabitNotifications === 'function') {
+          PWA.dismissHabitNotifications(habit);
+        }
         if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
         if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
       }

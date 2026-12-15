@@ -590,19 +590,23 @@ export default {
             // Dispara no horário exato e depois a cada 10 minutos (0, 10, 20, 30...) até concluir, dispensar ou adiar
             if ((diff % 10) !== 0) continue;
             const slot = Math.floor(diff / 10);
-            const sentKey = `habit_${rem.id}_${todayStr}_${rem.time}_s${slot}`;
+            const habitKey = rem.code || rem.id;
+            const sentKey = `habit_${habitKey}_${todayStr}_${rem.time}_s${slot}`;
             if (sentKeys[sentKey]) continue;
 
             const variants = Array.isArray(rem.variants) && rem.variants.length > 0 ? rem.variants : null;
             const picked = variants ? variants[slot % variants.length] : { title: rem.title, body: rem.body };
-            const bodyTxt = picked.body || rem.body;
+            let titleTxt = picked.title || rem.title || `${rem.time} · ${rem.habitName || 'Hábito'}`;
+            if (rem.time && !titleTxt.includes(rem.time)) titleTxt = `${rem.time} · ${titleTxt}`;
+            let bodyTxt = picked.body || rem.body || '';
+            if (rem.code && !bodyTxt.includes(`[${rem.code}]`)) bodyTxt = `${bodyTxt} [${rem.code}]`;
 
             const status = await sendWebPush(
               row.subscription,
-              { title: picked.title || rem.title, body: bodyTxt, url: '#habits', tag: sentKey },
+              { title: titleTxt, body: bodyTxt, url: '#habits', tag: sentKey },
               env
             );
-            devDebug.pushes.push({ kind: 'habit', time: rem.time, status });
+            devDebug.pushes.push({ kind: 'habit', code: habitKey, time: rem.time, status });
             if (status === 404 || status === 410) {
               await fetch(`${sb.url}/rest/v1/korhaven_push_devices?device_id=eq.${encodeURIComponent(row.device_id)}`, {
                 method: 'DELETE',

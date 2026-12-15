@@ -423,9 +423,43 @@ const PWA = {
     ];
   },
 
+  _formatHabitPushIdentity(h, rawTitle, rawBody) {
+    const cleanName = String(h.name || 'Hábito').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+/u, '').trim() || 'Hábito';
+    const time = this._normalizeTime(h.reminder && h.reminder.time) || '';
+    const code = h.code || String(h.id || '').slice(-4).toUpperCase();
+    const prefix = time ? `${time} · ${cleanName}` : cleanName;
+    const baseTitle = String(rawTitle || '').trim();
+    const title = baseTitle.toLowerCase().includes(cleanName.toLowerCase())
+      ? (time && !baseTitle.includes(time) ? `${time} · ${baseTitle}` : baseTitle)
+      : `${prefix}`;
+    const baseBody = String(rawBody || `Hora de concluir ${cleanName}.`).trim();
+    const codeTag = code ? ` [${code}]` : '';
+    const body = baseBody.includes(`[${code}]`) ? baseBody : `${baseBody}${codeTag}`;
+    return { title: title.slice(0, 80), body: body.slice(0, 180) };
+  },
+
+  async dismissHabitNotifications(habit) {
+    if (!habit || !('serviceWorker' in navigator)) return;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg || typeof reg.getNotifications !== 'function') return;
+      const list = await reg.getNotifications();
+      const idStr = String(habit.id || '');
+      const codeStr = String(habit.code || '');
+      list.forEach(n => {
+        const tag = String(n.tag || '');
+        const body = String(n.body || '');
+        if ((idStr && tag.includes(idStr)) || (codeStr && (tag.includes(codeStr) || body.includes(`[${codeStr}]`)))) {
+          try { n.close(); } catch (e) {}
+        }
+      });
+    } catch (e) {}
+  },
+
   _buildHabitNotification(h, slot = 0) {
     const variants = this._buildHabitNotificationVariants(h);
-    return variants[slot % variants.length];
+    const picked = variants[slot % variants.length];
+    return this._formatHabitPushIdentity(h, picked.title, picked.body);
   },
 
   _buildNoteNotification(n) {
@@ -496,14 +530,18 @@ const PWA = {
         const diff = nowMinutes - targetMinutes;
         if (diff >= 0 && diff <= 120) {
           const slot = Math.floor(diff / 10); // Repete a cada 10 minutos (0, 10, 20, 30...)
-          const triggerKey = `habit_${h.id}_${todayStr}_${targetTime}_s${slot}`;
+          const habitKey = h.code || h.id;
+          const triggerKey = `habit_${habitKey}_${todayStr}_${targetTime}_s${slot}`;
           if (!this._triggeredReminders[triggerKey]) {
             this._markTriggered(triggerKey);
             const nowTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
             const fallbackMsg = this._buildHabitNotification(h, slot);
             if (typeof HavenAI !== 'undefined' && HavenAI.isReady() && typeof HavenAI.composeLiveNotification === 'function') {
               HavenAI.composeLiveNotification(h, nowTimeStr, diff).then((aiMsg) => {
-                const msg = aiMsg || fallbackMsg;
+                // Revalida se o usuário já concluiu enquanto a IA respondia
+                const latest = Store.habits ? Store.habits.getAll().find(x => x.id === h.id) : null;
+                if (!latest || (latest.checks && latest.checks[todayStr])) return;
+                const msg = aiMsg ? this._formatHabitPushIdentity(latest, aiMsg.title, aiMsg.body) : fallbackMsg;
                 this.sendNotification(msg.title, msg.body, '#habits', null, triggerKey);
               }).catch(() => {
                 this.sendNotification(fallbackMsg.title, fallbackMsg.body, '#habits', null, triggerKey);
@@ -616,8 +654,10 @@ const PWA = {
       if (!h.reminder || !h.reminder.enabled) return;
       const time = this._normalizeTime(h.reminder.time);
       if (!time) return;
-      const variants = this._buildHabitNotificationVariants(h);
+      const rawVariants = this._buildHabitNotificationVariants(h);
+      const variants = rawVariants.map(v => this._formatHabitPushIdentity(h, v.title, v.body));
       const msg = variants[0];
+      const cleanName = String(h.name || 'Hábito').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+/u, '').trim() || 'Hábito';
       const isDoneToday = !!(h.checks && h.checks[todayStr]);
       const isDismissedToday = h.reminder.dismissedDate === todayStr;
       const rawDays = (Array.isArray(h.reminder.days) ? h.reminder.days : [0, 1, 2, 3, 4, 5, 6]).map(Number);
@@ -630,6 +670,8 @@ const PWA = {
       reminders.push({
         kind: 'habit',
         id: h.id,
+        code: h.code || '',
+        habitName: cleanName,
         title: msg.title,
         body: msg.body,
         variants,
@@ -1031,6 +1073,9 @@ const PWA = {
     }
   }
 };
+
+// Expor explicitamente em window.PWA (const de topo não cria propriedade em window!)
+window.PWA = PWA;
 
 // Auto-initialize PWA
 if (document.readyState === 'loading') {
