@@ -2130,8 +2130,9 @@ Regras:
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
             body: JSON.stringify({
               model: gm,
-              temperature: 0.4,
-              max_tokens: 3400,
+              temperature: 0.35,
+              max_tokens: 1800,
+              ...(photo ? {} : { response_format: { type: 'json_object' } }),
               messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
             })
           });
@@ -2193,10 +2194,15 @@ Regras:
   },
 
   async _generateCoachPlan() {
+    if (typeof Haven !== 'undefined' && Haven._unlockAudio) Haven._unlockAudio();
     const profile = this._readCoachFormIntoProfile();
     this._coachState.isLoading = true;
     const area = document.getElementById('wk-coach-result-area');
     if (area) area.innerHTML = this._renderCoachResultHtml();
+    const stEl = document.getElementById('wkc-status-txt');
+    if (stEl) stEl.textContent = 'Analisando seus dados e montando fichas...';
+    const orbEl = document.getElementById('wkc-orb');
+    if (orbEl) orbEl.classList.add('thinking');
     const photoBox = document.getElementById('wk-coach-photo-box');
     const prev = document.getElementById('wk-coach-photo-prev');
     if (this._coachState.photoDataUrl && photoBox && prev && !prev.querySelector('.kh-scan-beam')) {
@@ -2208,10 +2214,11 @@ Regras:
       const res = await this._generateStructuredWorkout('Analise minha foto (se enviada), meus dados biométricos e monte minha divisão completa de treino com séries, repetições e tempo de pausa.', profile);
       this._coachState.generated = res;
       if (res.analysis) Store.workouts.saveProfile({ bodyAnalysis: res.analysis });
+      const spokenSummary = [res.analysis, res.coachMessage].filter(Boolean).join(' ').trim();
       if (res.coachMessage) {
         this._coachState.chat.push({ role: 'ai', text: res.coachMessage });
-        this._speakCoach(res.coachMessage);
       }
+      if (spokenSummary) this._speakCoach(spokenSummary);
       const applyBtn = document.getElementById('wkc-apply-btn');
       if (applyBtn) applyBtn.style.display = 'inline-flex';
       Utils.toast('Treino personalizado montado pelo Haven!', 'success');
@@ -2219,6 +2226,7 @@ Regras:
       Utils.toast(err?.message || 'Erro ao montar treino.', 'warning');
     } finally {
       this._coachState.isLoading = false;
+      if (orbEl) orbEl.classList.remove('thinking');
       if (photoBox) photoBox.classList.remove('is-scanning');
       document.querySelector('#wk-coach-photo-prev .kh-scan-beam')?.remove();
       const areaAfter = document.getElementById('wk-coach-result-area');
@@ -2239,12 +2247,16 @@ Regras:
   },
 
   _isCoachSpeaking() {
-    if (typeof Haven !== 'undefined' && Haven._currentAudio && !Haven._currentAudio.paused) return true;
+    if (typeof Haven !== 'undefined') {
+      if (Haven._audioSource) return true;
+      if (Haven._currentAudio && !Haven._currentAudio.paused) return true;
+    }
     if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)) return true;
     return false;
   },
 
   _onCoachOrbTap() {
+    if (typeof Haven !== 'undefined' && Haven._unlockAudio) Haven._unlockAudio();
     // 1) Se estiver gravando, para e envia
     if (this._coachState.isRecording) {
       this._stopCoachMic(false);
@@ -2252,7 +2264,7 @@ Regras:
     }
     // 2) Se o Haven estiver falando, aperta para ele PARAR de falar na hora!
     if (this._isCoachSpeaking()) {
-      if (typeof Haven !== 'undefined' && Haven._stopSpeech) Haven._stopSpeech();
+      if (typeof Haven !== 'undefined' && Haven.stopSpeaking) Haven.stopSpeaking();
       clearInterval(this._coachState._speakPoll);
       const orb = document.getElementById('wkc-orb');
       if (orb) orb.classList.remove('speaking');
@@ -2294,14 +2306,14 @@ Regras:
       btn.classList.toggle('active', this._coachState.voiceEnabled);
       btn.textContent = this._coachState.voiceEnabled ? 'Voz: ON' : 'Voz: OFF';
     }
-    if (!this._coachState.voiceEnabled && typeof Haven !== 'undefined' && Haven._stopSpeech) {
-      Haven._stopSpeech();
+    if (!this._coachState.voiceEnabled && typeof Haven !== 'undefined' && Haven.stopSpeaking) {
+      Haven.stopSpeaking();
     }
   },
 
   _closeHavenCoachModal() {
     this._stopCoachMic(true);
-    if (typeof Haven !== 'undefined' && Haven._stopSpeech) Haven._stopSpeech();
+    if (typeof Haven !== 'undefined' && Haven.stopSpeaking) Haven.stopSpeaking();
     document.getElementById('wk-haven-coach-modal')?.remove();
   },
 
@@ -2322,7 +2334,7 @@ Regras:
       this._stopCoachMic(false);
       return;
     }
-    if (typeof Haven !== 'undefined' && Haven._stopSpeech) Haven._stopSpeech();
+    if (typeof Haven !== 'undefined' && Haven.stopSpeaking) Haven.stopSpeaking();
 
     const canWhisper = typeof HavenAI !== 'undefined' && HavenAI.hasGroqKey && HavenAI.hasGroqKey() && navigator.mediaDevices?.getUserMedia && window.MediaRecorder;
     if (canWhisper) {
@@ -2393,6 +2405,7 @@ Regras:
   },
 
   async _sendCoachChat() {
+    if (typeof Haven !== 'undefined' && Haven._unlockAudio) Haven._unlockAudio();
     const inp = document.getElementById('wkc-chat-input');
     const rawTxt = (inp?.value || '').trim();
     const txt = this._cleanCoachSpeech(rawTxt);
