@@ -1885,26 +1885,29 @@ const Workouts = {
           </div>
         </div>
 
-        <!-- COLUNA DIREITA: Haven AI Live Voice & Arquiteto de Treinos -->
+        <!-- COLUNA DIREITA: Esfera Central do Haven + Chat & Fichas -->
         <div class="kh-coach-ai-col">
           <div class="card card-degrade-azul kh-coach-live-card">
-            <div class="kh-coach-orb-head">
-              <div class="kh-coach-orb-wrap">
-                <div class="haven-orb-shell kh-coach-real-orb ${this._coachState.isLoading ? 'thinking' : ''} ${this._coachState.isRecording ? 'listening' : ''}" id="wkc-orb" onclick="Workouts._toggleCoachMic()" title="Toque na esfera para falar com o Haven" role="button" tabindex="0">
-                  <video class="haven-orb-video" src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
-                </div>
-                <div>
-                  <div style="font-weight:800;color:#fff;font-size:1.02rem;">Haven AI · Personal & Dieta</div>
-                  <div class="kh-coach-status-txt" id="wkc-status-txt">
-                    ${this._coachState.isRecording ? 'Ouvindo você... toque na esfera para enviar' : (this._coachState.isLoading ? 'Pensando...' : 'Toque na esfera ou digite — conversa normal + skill de treino & dieta')}
-                  </div>
-                </div>
+            <div class="kh-coach-top-bar">
+              <div>
+                <div class="kh-medals-kicker">HAVEN SPORTS LAB</div>
+                <div style="font-weight:800;color:#fff;font-size:0.98rem;">Personal & Dieta IA</div>
               </div>
               <div style="display:flex;align-items:center;gap:8px;">
                 <button type="button" id="wkc-voice-toggle" class="kh-chip ${this._coachState.voiceEnabled ? 'active' : ''}" onclick="Workouts._toggleCoachVoice()">
                   ${this._coachState.voiceEnabled ? 'Voz: ON' : 'Voz: OFF'}
                 </button>
                 <button type="button" id="wkc-apply-btn" class="btn btn-primary btn-sm" style="${this._coachState.generated?.plans?.length ? '' : 'display:none;'}" onclick="Workouts._applyCoachPlan()">Aplicar Treino</button>
+              </div>
+            </div>
+
+            <!-- Palco Central com a Bolinha Real do Haven no Meio -->
+            <div class="kh-coach-orb-center-stage">
+              <div class="haven-orb-shell kh-coach-hero-orb ${this._coachState.isLoading ? 'thinking' : ''} ${this._coachState.isRecording ? 'listening' : ''}" id="wkc-orb" onclick="Workouts._onCoachOrbTap()" title="Toque para falar, parar ou interromper a voz" role="button" tabindex="0">
+                <video class="haven-orb-video" src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+              </div>
+              <div class="kh-coach-orb-pill" id="wkc-status-txt">
+                ${this._coachState.isRecording ? 'Ouvindo você... toque na esfera para enviar' : (this._coachState.isLoading ? 'Pensando...' : 'Toque na esfera para falar')}
               </div>
             </div>
 
@@ -1917,10 +1920,10 @@ const Workouts = {
             </div>
 
             <div class="kh-coach-chat-bar">
-              <button type="button" id="wkc-mic-btn" class="kh-coach-mic-btn ${this._coachState.isRecording ? 'is-recording' : ''}" onclick="Workouts._toggleCoachMic()" title="Falar com o Haven">
+              <button type="button" id="wkc-mic-btn" class="kh-coach-mic-btn ${this._coachState.isRecording ? 'is-recording' : ''}" onclick="Workouts._onCoachOrbTap()" title="Falar com o Haven">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
               </button>
-              <input type="text" id="wkc-chat-input" class="form-input" placeholder="Fale ou digite aqui (ex: monta meu treino ou troca supino por halter)..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._sendCoachChat();}">
+              <input type="text" id="wkc-chat-input" class="form-input" placeholder="Fale na esfera ou digite aqui..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._sendCoachChat();}">
               <button type="button" class="btn btn-primary btn-sm" onclick="Workouts._sendCoachChat()">Enviar</button>
             </div>
           </div>
@@ -2235,10 +2238,52 @@ Regras:
       .trim();
   },
 
+  _isCoachSpeaking() {
+    if (typeof Haven !== 'undefined' && Haven._currentAudio && !Haven._currentAudio.paused) return true;
+    if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)) return true;
+    return false;
+  },
+
+  _onCoachOrbTap() {
+    // 1) Se estiver gravando, para e envia
+    if (this._coachState.isRecording) {
+      this._stopCoachMic(false);
+      return;
+    }
+    // 2) Se o Haven estiver falando, aperta para ele PARAR de falar na hora!
+    if (this._isCoachSpeaking()) {
+      if (typeof Haven !== 'undefined' && Haven._stopSpeech) Haven._stopSpeech();
+      clearInterval(this._coachState._speakPoll);
+      const orb = document.getElementById('wkc-orb');
+      if (orb) orb.classList.remove('speaking');
+      const st = document.getElementById('wkc-status-txt');
+      if (st) st.textContent = 'Voz interrompida · Toque na esfera para falar';
+      return;
+    }
+    // 3) Senão, começa a ouvir você!
+    this._toggleCoachMic();
+  },
+
   _speakCoach(text) {
     if (!this._coachState.voiceEnabled || !text) return;
     if (typeof Haven !== 'undefined' && typeof Haven._speakText === 'function') {
       Haven._speakText(String(text));
+      const orb = document.getElementById('wkc-orb');
+      const st = document.getElementById('wkc-status-txt');
+      if (orb) orb.classList.add('speaking');
+      if (st) st.textContent = 'Falando... toque na esfera para parar';
+      clearInterval(this._coachState._speakPoll);
+      this._coachState._speakPoll = setInterval(() => {
+        if (!this._isCoachSpeaking()) {
+          clearInterval(this._coachState._speakPoll);
+          const o = document.getElementById('wkc-orb');
+          const s = document.getElementById('wkc-status-txt');
+          if (o) o.classList.remove('speaking');
+          if (s && !this._coachState.isRecording && !this._coachState.isLoading) {
+            s.textContent = 'Toque na esfera para falar';
+          }
+        }
+      }, 350);
     }
   },
 
@@ -2267,7 +2312,7 @@ Regras:
     const orb = document.getElementById('wkc-orb');
     if (orb) orb.classList.toggle('listening', recording);
     const st = document.getElementById('wkc-status-txt');
-    if (st) st.textContent = recording ? 'Ouvindo você... toque na esfera para enviar' : 'Toque na esfera ou digite — conversa normal + skill de treino & dieta';
+    if (st) st.textContent = recording ? 'Ouvindo você... toque na esfera para parar e enviar' : 'Toque na esfera para falar';
     const inp = document.getElementById('wkc-chat-input');
     if (inp) inp.placeholder = recording ? 'Ouvindo você... toque no microfone para enviar' : 'Fale ou digite aqui (ex: monta meu treino ou troca supino por halter)...';
   },
