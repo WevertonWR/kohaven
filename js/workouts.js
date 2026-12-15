@@ -1759,7 +1759,11 @@ const Workouts = {
     daysPerWeek: 4,
     chat: [],
     generated: null,
-    isLoading: false
+    isLoading: false,
+    voiceEnabled: true,
+    isRecording: false,
+    _mediaRecorder: null,
+    _recognition: null
   },
 
   openHavenCoachModal() {
@@ -1785,10 +1789,15 @@ const Workouts = {
       <div class="modal kh-coach-modal" style="max-width:860px;">
         <div class="modal-header kh-studio-header">
           <div>
-            <div class="kh-medals-kicker">HAVEN SPORTS LAB · IA VISION & BIOMETRIA</div>
+            <div class="kh-medals-kicker">HAVEN SPORTS LAB · IA VISION & VOZ</div>
             <h3 class="modal-title" style="margin:2px 0 0;">Montar Treino com o Haven</h3>
           </div>
-          <button class="modal-close" onclick="document.getElementById('wk-haven-coach-modal')?.remove()">${Utils.icons.x}</button>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" id="wkc-voice-toggle" class="kh-chip ${this._coachState.voiceEnabled ? 'active' : ''}" onclick="Workouts._toggleCoachVoice()" title="Ativar/desativar resposta falada">
+              ${this._coachState.voiceEnabled ? 'Voz: ON' : 'Voz: OFF'}
+            </button>
+            <button class="modal-close" onclick="Workouts._closeHavenCoachModal()">${Utils.icons.x}</button>
+          </div>
         </div>
         <div class="modal-body kh-coach-body">
           <div class="kh-coach-grid">
@@ -1865,14 +1874,17 @@ const Workouts = {
                 ${this._renderCoachResultHtml()}
               </div>
               <div class="kh-coach-chat-bar">
-                <input type="text" id="wkc-chat-input" class="form-input" placeholder="Converse com o Haven sobre o treino (ex: troca supino por halteres)..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._sendCoachChat();}">
+                <button type="button" id="wkc-mic-btn" class="kh-coach-mic-btn ${this._coachState.isRecording ? 'is-recording' : ''}" onclick="Workouts._toggleCoachMic()" title="Falar com o Haven">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                </button>
+                <input type="text" id="wkc-chat-input" class="form-input" placeholder="Fale ou digite (ex: troca supino por halteres)..." onkeydown="if(event.key==='Enter'){event.preventDefault();Workouts._sendCoachChat();}">
                 <button type="button" class="btn btn-primary btn-sm" onclick="Workouts._sendCoachChat()">Enviar</button>
               </div>
             </div>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" onclick="document.getElementById('wk-haven-coach-modal')?.remove()">Fechar</button>
+          <button class="btn btn-secondary" onclick="Workouts._closeHavenCoachModal()">Fechar</button>
           <button type="button" id="wkc-apply-btn" class="btn btn-primary" style="${this._coachState.generated ? '' : 'display:none;'}" onclick="Workouts._applyCoachPlan()">Aplicar Treino nas Minhas Fichas</button>
         </div>
       </div>
@@ -2013,14 +2025,16 @@ Dados do usuário:
 ${prevPlanJson ? `\nPlano atual para ajustar: ${prevPlanJson}` : ''}
 
 Regras:
-1. Se houver foto corporal anexada, faça uma avaliação visual técnica respeitosa de composição corporal, postura e grupos musculares prioritários no campo "analysis". (Nota: em testosterona, dê orientação educativa de treino/recuperação sem prescrição médica).
-2. Monte exatamente ${profile.daysPerWeek} fichas de treino distribuídas nos dias da semana (days usa 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sáb, 0=Dom).
-3. Para CADA exercício, defina obrigatoriamente "sets" (número), "reps" (ex: "8-12"), "restSec" (tempo de pausa em segundos, ex: 60, 90, 120) e "weight" (carga inicial sugerida em kg, 0 se livre).
-4. Responda APENAS um JSON válido (sem markdown, sem crases):
+1. CORREÇÃO INTELIGENTE DE VOZ/TEXTO (OBRIGATÓRIO): A mensagem do usuário pode vir de ditado por voz com palavras trocadas, gírias ou erros de digitação (ex: "alter" = halter, "subino" = supino, "cérias" = séries, "testo esterona" = testosterona, "raven/harv" = Haven, "pausa" = descanso, "quilo" = kg). Corrija mentalmente tudo pelo contexto de forma silenciosa — NUNCA repita o erro nem peça para repetir. Responda sempre limpo, direto e natural.
+2. Se houver foto corporal anexada, faça uma avaliação visual técnica respeitosa de composição corporal, postura e grupos musculares prioritários no campo "analysis". (Em testosterona, dê orientação educativa de treino/recuperação sem prescrição médica).
+3. Monte exatamente ${profile.daysPerWeek} fichas de treino distribuídas nos dias da semana (days usa 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sáb, 0=Dom).
+4. Para CADA exercício, defina obrigatoriamente "sets" (número), "reps" (ex: "8-12"), "restSec" (tempo de pausa em segundos, ex: 60, 90, 120) e "weight" (carga inicial sugerida em kg, 0 se livre).
+5. Responda APENAS um JSON válido (sem markdown, sem crases):
 {
+  "understoodText": "versão corrigida e limpa do que o usuário pediu (opcional, curto)",
   "analysis": "análise corporal/biométrica e estratégia do treino em 2-3 frases diretas",
   "estimatedKcalPerSession": 420,
-  "coachMessage": "resposta curta e motivadora ao usuário",
+  "coachMessage": "resposta falada curta, natural e direta em português do Brasil (máximo 2 frases)",
   "plans": [
     {
       "split": "TREINO A",
@@ -2135,7 +2149,10 @@ Regras:
       const res = await this._callCoachAI('Analise minha foto (se enviada), meus dados biométricos e monte minha divisão completa de treino com séries, repetições e tempo de pausa.', profile);
       this._coachState.generated = res;
       if (res.analysis) Store.workouts.saveProfile({ bodyAnalysis: res.analysis });
-      if (res.coachMessage) this._coachState.chat.push({ role: 'ai', text: res.coachMessage });
+      if (res.coachMessage) {
+        this._coachState.chat.push({ role: 'ai', text: res.coachMessage });
+        this._speakCoach(res.coachMessage);
+      }
       const applyBtn = document.getElementById('wkc-apply-btn');
       if (applyBtn) applyBtn.style.display = 'inline-flex';
       Utils.toast('Treino personalizado montado pelo Haven!', 'success');
@@ -2150,12 +2167,134 @@ Regras:
     }
   },
 
+  _cleanCoachSpeech(text) {
+    return String(text || '')
+      .replace(/\b(raven|harv|heaven|havin|rave|reven)\b/gi, 'Haven')
+      .replace(/\b(alter|alteres|altér)\b/gi, 'halter')
+      .replace(/\b(subino|supinu)\b/gi, 'supino')
+      .replace(/\b(cérias|cerias)\b/gi, 'séries')
+      .replace(/\b(agaxamento)\b/gi, 'agachamento')
+      .replace(/\b(testo\s*esterona)\b/gi, 'testosterona')
+      .replace(/\s+/g, ' ')
+      .trim();
+  },
+
+  _speakCoach(text) {
+    if (!this._coachState.voiceEnabled || !text) return;
+    if (typeof Haven !== 'undefined' && typeof Haven._speakText === 'function') {
+      Haven._speakText(String(text));
+    }
+  },
+
+  _toggleCoachVoice() {
+    this._coachState.voiceEnabled = !this._coachState.voiceEnabled;
+    const btn = document.getElementById('wkc-voice-toggle');
+    if (btn) {
+      btn.classList.toggle('active', this._coachState.voiceEnabled);
+      btn.textContent = this._coachState.voiceEnabled ? 'Voz: ON' : 'Voz: OFF';
+    }
+    if (!this._coachState.voiceEnabled && typeof Haven !== 'undefined' && Haven._stopSpeech) {
+      Haven._stopSpeech();
+    }
+  },
+
+  _closeHavenCoachModal() {
+    this._stopCoachMic(true);
+    if (typeof Haven !== 'undefined' && Haven._stopSpeech) Haven._stopSpeech();
+    document.getElementById('wk-haven-coach-modal')?.remove();
+  },
+
+  _setCoachMicUI(recording) {
+    this._coachState.isRecording = recording;
+    const btn = document.getElementById('wkc-mic-btn');
+    if (btn) btn.classList.toggle('is-recording', recording);
+    const inp = document.getElementById('wkc-chat-input');
+    if (inp) inp.placeholder = recording ? 'Ouvindo você... toque no microfone para enviar' : 'Fale ou digite (ex: troca supino por halteres)...';
+  },
+
+  async _toggleCoachMic() {
+    if (this._coachState.isRecording) {
+      this._stopCoachMic(false);
+      return;
+    }
+    if (typeof Haven !== 'undefined' && Haven._stopSpeech) Haven._stopSpeech();
+
+    const canWhisper = typeof HavenAI !== 'undefined' && HavenAI.hasGroqKey && HavenAI.hasGroqKey() && navigator.mediaDevices?.getUserMedia && window.MediaRecorder;
+    if (canWhisper) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+        const rec = new MediaRecorder(stream, { mimeType: mime });
+        const chunks = [];
+        rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        rec.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          this._coachState._mediaRecorder = null;
+          this._setCoachMicUI(false);
+          if (this._coachState._cancelMic || !chunks.length) return;
+          const blob = new Blob(chunks, { type: mime });
+          const inp = document.getElementById('wkc-chat-input');
+          if (inp) inp.value = 'Transcrevendo áudio...';
+          try {
+            const rawTxt = await HavenAI.transcribeAudioGroq(blob, mime);
+            const cleanTxt = this._cleanCoachSpeech(rawTxt);
+            if (inp) inp.value = cleanTxt;
+            if (cleanTxt) await this._sendCoachChat();
+          } catch (err) {
+            if (inp) inp.value = '';
+            Utils.toast('Não consegui transcrever o áudio agora.', 'warning');
+          }
+        };
+        this._coachState._cancelMic = false;
+        this._coachState._mediaRecorder = rec;
+        rec.start();
+        this._setCoachMicUI(true);
+        return;
+      } catch (e) {}
+    }
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      Utils.toast('Microfone indisponível. Configure o Groq no Haven para voz.', 'warning');
+      return;
+    }
+    const sr = new SR();
+    sr.lang = 'pt-BR';
+    sr.interimResults = false;
+    sr.onresult = (ev) => {
+      const txt = this._cleanCoachSpeech(ev.results?.[0]?.[0]?.transcript || '');
+      const inp = document.getElementById('wkc-chat-input');
+      if (inp) inp.value = txt;
+      if (txt) this._sendCoachChat();
+    };
+    sr.onend = () => {
+      this._coachState._recognition = null;
+      this._setCoachMicUI(false);
+    };
+    this._coachState._recognition = sr;
+    this._setCoachMicUI(true);
+    sr.start();
+  },
+
+  _stopCoachMic(cancel = false) {
+    this._coachState._cancelMic = cancel;
+    if (this._coachState._mediaRecorder && this._coachState._mediaRecorder.state !== 'inactive') {
+      try { this._coachState._mediaRecorder.stop(); } catch (e) {}
+    }
+    if (this._coachState._recognition) {
+      try { this._coachState._recognition.stop(); } catch (e) {}
+    }
+    this._setCoachMicUI(false);
+  },
+
   async _sendCoachChat() {
     const inp = document.getElementById('wkc-chat-input');
-    const txt = (inp?.value || '').trim();
+    const rawTxt = (inp?.value || '').trim();
+    const txt = this._cleanCoachSpeech(rawTxt);
     if (!txt) return;
     inp.value = '';
     const profile = this._readCoachFormIntoProfile();
+    const msgIdx = this._coachState.chat.length;
     this._coachState.chat.push({ role: 'user', text: txt });
     this._coachState.isLoading = true;
     const area = document.getElementById('wk-coach-result-area');
@@ -2163,8 +2302,14 @@ Regras:
 
     try {
       const res = await this._callCoachAI(txt, profile);
+      if (res.understoodText && this._coachState.chat[msgIdx]) {
+        this._coachState.chat[msgIdx].text = res.understoodText;
+      }
       this._coachState.generated = res;
-      if (res.coachMessage) this._coachState.chat.push({ role: 'ai', text: res.coachMessage });
+      if (res.coachMessage) {
+        this._coachState.chat.push({ role: 'ai', text: res.coachMessage });
+        this._speakCoach(res.coachMessage);
+      }
       const applyBtn = document.getElementById('wkc-apply-btn');
       if (applyBtn) applyBtn.style.display = 'inline-flex';
     } catch (err) {

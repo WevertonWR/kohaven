@@ -4360,7 +4360,7 @@ const HavenAI = {
       form.append('model', whisperModel);
       form.append('language', 'pt');
       form.append('temperature', '0');
-      form.append('prompt', 'Haven, Korhaven, Spotify, música, playlist, lembrete, finanças, metas.');
+      form.append('prompt', 'Haven, Korhaven, Spotify, Strava, Nubank, Inter, PIX, supino reto, halter, agachamento, testosterona, séries, repetições, descanso, hipertrofia, emagrecer, cardio, finanças, metas.');
       form.append('response_format', 'json');
 
       const controller = new AbortController();
@@ -5077,7 +5077,7 @@ const HavenAI = {
       `- REGRA DE OURO (SIMPLICIDADE MÁXIMA): Responda em NO MÁXIMO 2 frases curtas e diretas (cerca de 20 a 40 palavras). Fale como quem manda um áudio rápido no WhatsApp. NUNCA dê aula, introdução ou explicação longa, a menos que o usuário peça explicitamente "explica melhor" ou "detalha".`,
       `- Use os dados do dashboard Korhaven apenas quando o assunto tiver relação com a rotina, finanças, hábitos, metas ou memórias dele(a). Em outros temas, responda normalmente sobre qualquer assunto.`,
       `Data e hora EXATAS agora no aparelho: ${Haven._formatMemoryDate(now.toISOString())} (Hora atual: ${nowTimeStr}). Se o usuário pedir algo "daqui a X minutos" ou "daqui a X horas", calcule o horário exato somando à hora atual ${nowTimeStr}.`,
-      `Se a mensagem vier com gírias, abreviações ou erro de ditado por voz (ex: "N Video" = NVIDIA, "Vera Ruben/ruby" = Vera Rubin), entenda pelo contexto sem ficar pedindo para repetir. PROIBIDO dizer "não tenho informações, posso pesquisar na web?": se não souber com 100% de certeza quem é uma pessoa, empresa, assunto ou fato recente, CHAME pesquisar_web ou buscar_noticias IMEDIATAMENTE antes de responder.`,
+      `Se a mensagem vier com gírias, palavras trocadas, erros de digitação ou erros de ditado por voz (ex: "N Video" = NVIDIA, "raven/harv" = Haven, "alter" = halter, "subino" = supino, "no bank" = Nubank, "estrava" = Strava, "cérias" = séries, "quilo" = kg), CORRIJA mentalmente pelo contexto de forma silenciosa e inteligente, sem nunca zombar, repetir o erro ou pedir para o usuário repetir. Responda sempre limpo e direto ao ponto. PROIBIDO dizer "não tenho informações, posso pesquisar na web?": se não souber com 100% de certeza quem é uma pessoa, empresa, assunto ou fato recente, CHAME pesquisar_web ou buscar_noticias IMEDIATAMENTE antes de responder.`,
       `Ferramentas em tempo real disponíveis:`,
       `- buscar_noticias: use para últimas notícias do Brasil, do mundo, política, economia, esportes, tecnologia ou qualquer assunto recente.`,
       `- pesquisar_web: use para pesquisar fatos, pessoas, conceitos, acontecimentos atuais ou cotações (dólar, euro, bitcoin).`,
