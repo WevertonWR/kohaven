@@ -3809,12 +3809,25 @@ const Haven = {
               <span style="font-size:0.7rem;color:#34d399;font-weight:700;">Sem chave API</span>
             </div>
             <div class="form-group" style="margin-bottom:0;">
-              <label class="form-label">Voz Neural PT-BR</label>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                <label class="form-label" style="margin:0;">Voz Neural PT-BR (Grátis · Ilimitado)</label>
+                <button type="button" class="kh-chip" style="padding:3px 10px;font-size:0.7rem;" onclick="Haven._applyJarvisVoicePreset()" title="Configurar timbre grave e cadência estilo J.A.R.V.I.S.">Preset Jarvis</button>
+              </div>
               <select class="form-select" id="haven-voice-edge-voice">
                 ${[
-                  { id: 'pt-BR-AntonioNeural', label: 'Antonio (PT-BR) — Masculina natural e grave (Recomendada)' },
-                  { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew (Multilíngue PT-BR) — Masculina calorosa e fluida' },
+                  { id: 'de-DE-FlorianMultilingualNeural', label: 'Florian (Multilíngue PT-BR) — Grave, sóbria e elegante (Estilo Jarvis)' },
+                  { id: 'fr-FR-RemyMultilingualNeural', label: 'Remy (Multilíngue PT-BR) — Polida, calma e executiva (Estilo Jarvis)' },
                   { id: 'en-US-BrianMultilingualNeural', label: 'Brian (Multilíngue PT-BR) — Masculina firme e executiva' },
+                  { id: 'en-US-RyanMultilingualNeural', label: 'Ryan (Multilíngue PT-BR) — Masculina moderna e tecnológica' },
+                  { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew (Multilíngue PT-BR) — Masculina calorosa e fluida' },
+                  { id: 'it-IT-GiuseppeMultilingualNeural', label: 'Giuseppe (Multilíngue PT-BR) — Masculina madura e grave' },
+                  { id: 'pt-BR-AntonioNeural', label: 'Antonio (PT-BR) — Masculina natural e grave' },
+                  { id: 'pt-BR-NicolauNeural', label: 'Nicolau (PT-BR) — Masculina grave e firme' },
+                  { id: 'pt-BR-ValerioNeural', label: 'Valerio (PT-BR) — Masculina profunda' },
+                  { id: 'pt-BR-HumbertoNeural', label: 'Humberto (PT-BR) — Masculina séria e direta' },
+                  { id: 'pt-BR-FabioNeural', label: 'Fabio (PT-BR) — Masculina jovem e clara' },
+                  { id: 'pt-BR-JulioNeural', label: 'Julio (PT-BR) — Masculina calma e natural' },
+                  { id: 'pt-PT-DuarteNeural', label: 'Duarte (PT-PT) — Masculina clássica e elegante' },
                   { id: 'pt-BR-FranciscaNeural', label: 'Francisca (PT-BR) — Feminina super natural' },
                   { id: 'pt-BR-ThalitaMultilingualNeural', label: 'Thalita (PT-BR) — Feminina moderna conversacional' },
                   { id: 'en-US-AvaMultilingualNeural', label: 'Ava (Multilíngue PT-BR) — Feminina expressiva' },
@@ -4047,6 +4060,28 @@ const Haven = {
     } finally {
       if (btn) btn.disabled = false;
     }
+  },
+
+  _applyJarvisVoicePreset() {
+    this._unlockAudio();
+    const sel = document.getElementById('haven-voice-edge-voice');
+    if (sel) sel.value = 'de-DE-FlorianMultilingualNeural';
+    const rateEl = document.getElementById('haven-voice-rate');
+    if (rateEl) {
+      rateEl.value = '1.04';
+      const lbl = document.getElementById('haven-voice-rate-val');
+      if (lbl) lbl.textContent = '1.04x';
+    }
+    const pitchEl = document.getElementById('haven-voice-pitch');
+    if (pitchEl) {
+      pitchEl.value = '0.92';
+      const lbl = document.getElementById('haven-voice-pitch-val');
+      if (lbl) lbl.textContent = '0.92';
+    }
+    const tabBtn = document.querySelector('[data-vprov="edge"]');
+    if (tabBtn) tabBtn.click();
+    Utils.toast('Preset Jarvis aplicado (Florian · tom grave 0.92)! Clique em Salvar se gostar.', 'info');
+    this.testVoiceSettings();
   },
 
   testVoiceSettings() {
