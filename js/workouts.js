@@ -2788,11 +2788,15 @@ Responda EXCLUSIVAMENTE um JSON válido:
   _cleanCoachSpeech(text) {
     return String(text || '')
       .replace(/\b(raven|harv|heaven|havin|rave|reven|rami|ramy)\b/gi, 'Haven')
+      .replace(/\b(corhaven|kohaven|cor haven|corral|korral)\b/gi, 'Korhaven')
       .replace(/\b(alter|alteres|altér)\b/gi, 'halter')
       .replace(/\b(subino|supinu)\b/gi, 'supino')
       .replace(/\b(cérias|cerias)\b/gi, 'séries')
       .replace(/\b(agaxamento)\b/gi, 'agachamento')
       .replace(/\b(testo\s*esterona)\b/gi, 'testosterona')
+      .replace(/\b(quero que voc[êe]\s+)montou\b/gi, '$1monte')
+      .replace(/\b(quero que voc[êe]\s+)fez\b/gi, '$1faça')
+      .replace(/\b(quero que voc[êe]\s+)criou\b/gi, '$1crie')
       .replace(/\s+/g, ' ')
       .trim();
   },
@@ -3014,9 +3018,9 @@ Responda EXCLUSIVAMENTE um JSON válido:
     const aiOfferedPlan = /(mont(ar|o|e)|cri(ar|o|e)|fazer|gerar|estrutur(ar|o|e)|plano|treino|ficha|dieta|card[áa]pio|quer que eu|posso)/i.test(lastAiMsg);
     const userConfirmed = txt.length <= 75 && /\b(pode|pode ser|pode sim|sim|bora|claro|manda|manda ver|faz|faz isso|monte|monta|quero|quero sim|vai|com certeza|pode montar|pode fazer|fechado|isso|ok|beleza|combinado)\b/i.test(txt);
 
-    // 2) Disparo Direto de Pedido Explícito: "monta uma dieta...", "monta meu treino e dieta..."
-    const directWantsDiet = /\b(mont(a|e|ar)|cri(a|e|ar)|faz(er)?|ger(a|e|ar))\b[^.?!]*\b(dieta|card[áa]pio|alimenta[çc][ãa]o|plano alimentar)\b/i.test(txt);
-    const directWantsWorkout = /\b(mont(a|e|ar)|cri(a|e|ar)|faz(er)?|ger(a|e|ar))\b[^.?!]*\b(treino|ficha|divis[ãa]o|protocolo)\b/i.test(txt);
+    // 2) Disparo Direto de Pedido Explícito: "monta/monte/montou uma dieta...", "monta treino e dieta..."
+    const directWantsDiet = /\b(mont\w*|cri\w*|fa[çz]\w*|fez|ger\w*|pass\w*)\b[^.?!]*\b(dieta|card[áa]pio|alimenta\w*|plano alimentar)\b/i.test(txt);
+    const directWantsWorkout = /\b(mont\w*|cri\w*|fa[çz]\w*|fez|ger\w*|pass\w*)\b[^.?!]*\b(treino|ficha|divis[ãa]o|rotina de treino|protocolo)\b/i.test(txt);
 
     if ((aiOfferedPlan && userConfirmed) || directWantsDiet || directWantsWorkout) {
       const wantsBoth = (aiOfferedPlan && userConfirmed && /dieta|card[áa]pio/i.test(lastAiMsg) && /treino|ficha/i.test(lastAiMsg))
@@ -3098,15 +3102,16 @@ TREINOS E HISTÓRICO RECENTE:
 - Recordes (PRs): ${prList.length ? prList.slice(0, 6).map(p => `${p.name}: ${p.weight}kg`).join(', ') : 'nenhum'}
 - Últimas corridas: ${runs.length ? runs.map(r => `${r.date}: ${Number(r.distanceKm || 0).toFixed(1)}km`).join(' | ') : 'nenhuma'}
 
-REGRAS DE RESPOSTA E AÇÕES:
-1. Responda sempre em português do Brasil com naturalidade, inteligência de IA completa e embasamento científico em fisiologia, nutrição e treinamento (considere TODO o histórico).
-2. Nunca exiba JSON ou tags técnicas na fala. Texto limpo para ser lido em voz alta.
-3. HIPERTROFIA REAL: tensão mecânica, 6-12 reps, 1-2 RIR, descanso de 3 a 4 minutos (180-240s) nos compostos multiarticulares e 2 a 3 minutos (120-180s) nos isoladores.
-4. QUALQUER ATIVIDADE FÍSICA: se o usuário disser que pratica QUALQUER esporte/atividade (ex: boxe, calistenia, futebol, corrida, natação, jiu-jitsu, ciclismo...), calcule o gasto médio para o peso dele (MET × peso_kg × horas; se não tiver certeza do MET ou duração média, emita [PESQUISAR_WEB: ...]) E adicione no FINAL a tag: [REGISTRAR_ATIVIDADE: Nome | xPorSemana | minutosPorSessao | MET_estimado]
-5. Se pedir para montar/gerar/alterar um treino/ficha agora, adicione no FINAL: [GERAR_TREINO: instrução clara do que montar]
-6. Se pedir para montar/gerar uma dieta/cardápio agora (ou treino + dieta), adicione no FINAL: [GERAR_DIETA: instrução clara da dieta considerando todas as atividades]
-7. Se revelar fato físico/alimentar duradouro (lesão, alergia, preferência alimentar), adicione no FINAL: [MEMORIA: fato curto]
-8. PESQUISA NA WEB: sempre que precisar verificar gasto calórico (MET), estudo científico, suplemento, exercício ou protocolo de qualquer esporte, adicione no FINAL: [PESQUISAR_WEB: termo objetivo]`;
+REGRAS DE RESPOSTA, COMPREENSÃO E AÇÕES:
+1. COMPREENSÃO INTELIGENTE DE VOZ & AUTO-CORREÇÃO: o usuário fala por ditado de voz e pode cometer erros de transcrição, verbos trocados ("quero que você montou" = "monte") ou se corrigir no meio da frase ("faz 3x, quer dizer, 4x" / "não, na verdade é boxe"). NUNCA trave por literalidade. Reconstrua a intenção real pelo contexto, aplique sempre a correção mais recente da fala e responda direto ao ponto.
+2. Responda sempre em português do Brasil com naturalidade, inteligência de IA completa e embasamento científico em fisiologia, nutrição e treinamento (considere TODO o histórico).
+3. Nunca exiba JSON ou tags técnicas na fala. Texto limpo para ser lido em voz alta.
+4. HIPERTROFIA REAL: tensão mecânica, 6-12 reps, 1-2 RIR, descanso de 3 a 4 minutos (180-240s) nos compostos multiarticulares e 2 a 3 minutos (120-180s) nos isoladores.
+5. QUALQUER ATIVIDADE FÍSICA: se o usuário disser que pratica QUALQUER esporte/atividade (ex: boxe, calistenia, futebol, corrida, natação, jiu-jitsu, ciclismo...), calcule o gasto médio para o peso dele (MET × peso_kg × horas; se não tiver certeza do MET ou duração média, emita [PESQUISAR_WEB: ...]) E adicione no FINAL a tag: [REGISTRAR_ATIVIDADE: Nome | xPorSemana | minutosPorSessao | MET_estimado]
+6. Se pedir para montar/gerar/alterar um treino/ficha agora, adicione no FINAL: [GERAR_TREINO: instrução clara do que montar]
+7. Se pedir para montar/gerar uma dieta/cardápio agora (ou treino + dieta), adicione no FINAL: [GERAR_DIETA: instrução clara da dieta considerando todas as atividades]
+8. Se revelar fato físico/alimentar duradouro (lesão, alergia, preferência alimentar), adicione no FINAL: [MEMORIA: fato curto]
+9. PESQUISA NA WEB: sempre que precisar verificar gasto calórico (MET), estudo científico, suplemento, exercício ou protocolo de qualquer esporte, adicione no FINAL: [PESQUISAR_WEB: termo objetivo]`;
 
     const photo = this._coachState.photoDataUrl;
     const mentionsPhoto = /(foto|imagem|corpo|físico|fisico|shape|postura|barriga|braço|peito|olh[ae])/i.test(txt) || (photo && historyBefore.length === 0);
@@ -3198,6 +3203,9 @@ REGRAS DE RESPOSTA E AÇÕES:
       return combined || 'Protocolo atualizado logo abaixo!';
     };
 
+    const textOnlyMessages = [{ role: 'system', content: sysPrompt }, ...recentMsgs, { role: 'user', content: txt }];
+    const callErrors = [];
+
     const callOpenRouter = async (overrideMsgs = null) => {
       if (orKey.length <= 10) return null;
       const cfgModel = aiCfg?.modelsByProvider?.openrouter;
@@ -3211,6 +3219,8 @@ REGRAS DE RESPOSTA E AÇÕES:
       for (const model of candidateModels) {
         try {
           const isMuse = /muse/i.test(model);
+          const supportsVision = /(gemma-4|muse|gemini|claude|gpt-4o|vision|vl|llama-4)/i.test(model);
+          const msgsToSend = overrideMsgs || (supportsVision ? openAiMessages : textOnlyMessages);
           const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
             headers: {
@@ -3224,15 +3234,17 @@ REGRAS DE RESPOSTA E AÇÕES:
               temperature: 0.55,
               max_tokens: isMuse ? 1800 : 1000,
               ...(isMuse ? { reasoning: { effort: 'low' } } : {}),
-              messages: overrideMsgs || openAiMessages
+              messages: msgsToSend
             })
           });
           if (res.ok) {
             const d = await res.json();
             const c = d?.choices?.[0]?.message?.content;
             if (c && String(c).trim()) return String(c).trim();
+          } else {
+            callErrors.push(`OR(${model}): ${res.status}`);
           }
-        } catch (e) {}
+        } catch (e) { callErrors.push(`OR: ${e?.message || 'err'}`); }
       }
       return null;
     };
@@ -3245,7 +3257,7 @@ REGRAS DE RESPOSTA E AÇÕES:
       for (const gm of gModels) {
         try {
           const useMsgs = (gm.includes('llama-3') && photo && mentionsPhoto && !overrideMsgs)
-            ? [{ role: 'system', content: sysPrompt }, ...recentMsgs, { role: 'user', content: txt }]
+            ? textOnlyMessages
             : (overrideMsgs || openAiMessages);
           const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
@@ -3256,8 +3268,10 @@ REGRAS DE RESPOSTA E AÇÕES:
             const d = await res.json();
             const c = d?.choices?.[0]?.message?.content;
             if (c && String(c).trim()) return String(c).trim();
+          } else {
+            callErrors.push(`Groq(${gm}): ${res.status}`);
           }
-        } catch (e) {}
+        } catch (e) { callErrors.push(`Groq: ${e?.message || 'err'}`); }
       }
       return null;
     };
