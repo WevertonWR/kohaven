@@ -1965,6 +1965,9 @@ const Workouts = {
     if (!this._coachState._chatLoaded) {
       const savedChat = Store.workouts.getCoachChat();
       if (Array.isArray(savedChat) && savedChat.length) this._coachState.chat = savedChat;
+      const bp = Store.workouts.getCoachBlueprint();
+      if (bp?.generated && !this._coachState.generated) this._coachState.generated = bp.generated;
+      if (bp?.diet && !this._coachState.diet) this._coachState.diet = bp.diet;
       this._coachState._chatLoaded = true;
     }
     this._coachState.sex = prof.sex === 'F' ? 'F' : 'M';
@@ -2503,9 +2506,62 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
       ? [{ type: 'text', text: userInstruction }, { type: 'image_url', image_url: { url: photo } }]
       : userInstruction;
 
+    // Ranking dos melhores modelos disponíveis para montagem de treino
+    if (geminiKey.length > 10) {
+      for (const gemM of ['gemini-2.5-pro', 'gemini-2.5-flash']) {
+        try {
+          const parts = [{ text: `${sysPrompt}\n\nPedido: ${userInstruction}` }];
+          if (photo) parts.push({ inline_data: { mime_type: 'image/jpeg', data: photo.split(',')[1] || '' } });
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gemM}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.35, maxOutputTokens: 3400, responseMimeType: 'application/json' } })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            const txt = (d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n');
+            const parsed = parseJsonOnly(txt);
+            if (parsed) return parsed;
+          }
+        } catch (e) {}
+      }
+    }
+
+    if (orKey.length > 10) {
+      const cfgModel = cfg?.modelsByProvider?.openrouter;
+      const orModels = [...new Set([
+        cfgModel,
+        'qwen/qwen3-235b-a22b:free',
+        'meta/muse-ember-1.1:free',
+        'meta-llama/llama-3.3-70b-instruct:free',
+        'google/gemma-4-31b-it:free'
+      ].filter(Boolean))];
+      for (const om of orModels) {
+        try {
+          const body = {
+            model: om,
+            temperature: 0.35,
+            max_tokens: 3400,
+            messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
+          };
+          if (/muse/i.test(om)) body.reasoning = { effort: 'low' };
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${orKey}`, 'HTTP-Referer': location.origin || 'https://korhaven.app', 'X-Title': 'Korhaven Dashboard' },
+            body: JSON.stringify(body)
+          });
+          if (res.ok) {
+            const d = await res.json();
+            const parsed = parseJsonOnly(d?.choices?.[0]?.message?.content);
+            if (parsed) return parsed;
+          }
+        } catch (e) {}
+      }
+    }
+
     if (groqKey.length > 10) {
       const gModels = photo
-        ? ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']
+        ? ['meta-llama/llama-4-maverick-17b-128e-instruct', 'meta-llama/llama-4-scout-17b-16e-instruct']
         : ['llama-3.3-70b-versatile'];
       for (const gm of gModels) {
         try {
@@ -2519,51 +2575,6 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
               ...(photo ? {} : { response_format: { type: 'json_object' } }),
               messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
             })
-          });
-          if (res.ok) {
-            const d = await res.json();
-            const parsed = parseJsonOnly(d?.choices?.[0]?.message?.content);
-            if (parsed) return parsed;
-          }
-        } catch (e) {}
-      }
-    }
-
-    if (geminiKey.length > 10) {
-      try {
-        const parts = [{ text: `${sysPrompt}\n\nPedido: ${userInstruction}` }];
-        if (photo) parts.push({ inline_data: { mime_type: 'image/jpeg', data: photo.split(',')[1] || '' } });
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.4, maxOutputTokens: 3400, responseMimeType: 'application/json' } })
-        });
-        if (res.ok) {
-          const d = await res.json();
-          const txt = (d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n');
-          const parsed = parseJsonOnly(txt);
-          if (parsed) return parsed;
-        }
-      } catch (e) {}
-    }
-
-    if (orKey.length > 10) {
-      const orModels = photo
-        ? ['google/gemma-4-31b-it:free', 'meta/muse-ember-1.1:free']
-        : ['meta/muse-ember-1.1:free', 'google/gemma-4-31b-it:free', 'meta-llama/llama-3.3-70b-instruct:free'];
-      for (const om of orModels) {
-        try {
-          const body = {
-            model: om,
-            temperature: 0.4,
-            max_tokens: 3400,
-            messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
-          };
-          if (/muse/i.test(om)) body.reasoning = { effort: 'low' };
-          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${orKey}`, 'HTTP-Referer': location.origin || 'https://korhaven.app', 'X-Title': 'Korhaven Dashboard' },
-            body: JSON.stringify(body)
           });
           if (res.ok) {
             const d = await res.json();
@@ -2639,13 +2650,34 @@ Responda EXCLUSIVAMENTE um JSON válido:
       } catch (e) { return null; }
     };
 
-    if (groqKey.length > 10) {
-      for (const gm of ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']) {
+    // Ranking dos melhores modelos disponíveis para montagem de dieta
+    if (geminiKey.length > 10) {
+      for (const gemM of ['gemini-2.5-pro', 'gemini-2.5-flash']) {
         try {
-          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gemM}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
-            body: JSON.stringify({ model: gm, temperature: 0.35, max_tokens: 1800, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] })
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: `${sysPrompt}\n\nPedido: ${userInstruction}` }] }], generationConfig: { temperature: 0.35, maxOutputTokens: 2800, responseMimeType: 'application/json' } })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            const parsed = parseDiet((d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n'));
+            if (parsed) return parsed;
+          }
+        } catch (e) {}
+      }
+    }
+    if (orKey.length > 10) {
+      const cfgModel = cfg?.modelsByProvider?.openrouter;
+      const orModels = [...new Set([cfgModel, 'qwen/qwen3-235b-a22b:free', 'meta/muse-ember-1.1:free', 'meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-4-31b-it:free'].filter(Boolean))];
+      for (const om of orModels) {
+        try {
+          const body = { model: om, temperature: 0.35, max_tokens: 2400, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] };
+          if (/muse/i.test(om)) body.reasoning = { effort: 'low' };
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${orKey}`, 'HTTP-Referer': location.origin || 'https://korhaven.app', 'X-Title': 'Korhaven Dashboard' },
+            body: JSON.stringify(body)
           });
           if (res.ok) {
             const d = await res.json();
@@ -2655,29 +2687,13 @@ Responda EXCLUSIVAMENTE um JSON válido:
         } catch (e) {}
       }
     }
-    if (geminiKey.length > 10) {
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: `${sysPrompt}\n\nPedido: ${userInstruction}` }] }], generationConfig: { temperature: 0.35, maxOutputTokens: 2800, responseMimeType: 'application/json' } })
-        });
-        if (res.ok) {
-          const d = await res.json();
-          const parsed = parseDiet((d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n'));
-          if (parsed) return parsed;
-        }
-      } catch (e) {}
-    }
-    if (orKey.length > 10) {
-      for (const om of ['meta/muse-ember-1.1:free', 'google/gemma-4-31b-it:free', 'meta-llama/llama-3.3-70b-instruct:free']) {
+    if (groqKey.length > 10) {
+      for (const gm of ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']) {
         try {
-          const body = { model: om, temperature: 0.35, max_tokens: 2400, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] };
-          if (/muse/i.test(om)) body.reasoning = { effort: 'low' };
-          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${orKey}`, 'HTTP-Referer': location.origin || 'https://korhaven.app', 'X-Title': 'Korhaven Dashboard' },
-            body: JSON.stringify(body)
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+            body: JSON.stringify({ model: gm, temperature: 0.35, max_tokens: 1800, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] })
           });
           if (res.ok) {
             const d = await res.json();
@@ -2704,6 +2720,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
     try {
       const diet = await this._generateStructuredDiet('Monte meu plano alimentar completo diário com alimentos e quantidades exatas para meu objetivo e rotina de treinos.', profile);
       this._coachState.diet = diet;
+      Store.workouts.saveCoachBlueprint({ diet });
       const msg = [diet.strategy, diet.coachMessage].filter(Boolean).join(' ').trim();
       if (msg) {
         this._coachState.chat.push({ role: 'ai', text: msg });
@@ -2743,6 +2760,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
     try {
       const res = await this._generateStructuredWorkout('Analise minha foto (se enviada), meus dados biométricos e monte minha divisão completa de treino com séries, repetições e tempo de pausa.', profile);
       this._coachState.generated = res;
+      Store.workouts.saveCoachBlueprint({ generated: res });
       if (res.analysis) Store.workouts.saveProfile({ bodyAnalysis: res.analysis });
       const spokenSummary = [res.analysis, res.coachMessage].filter(Boolean).join(' ').trim();
       if (res.coachMessage) {
@@ -2943,6 +2961,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
     this._coachState.generated = null;
     this._coachState.diet = null;
     Store.workouts.saveCoachChat([]);
+    Store.workouts.saveCoachBlueprint({ generated: null, diet: null });
     const applyBtn = document.getElementById('wkc-apply-btn');
     if (applyBtn) applyBtn.style.display = 'none';
     const area = document.getElementById('wk-coach-result-area');
@@ -2977,22 +2996,55 @@ Responda EXCLUSIVAMENTE um JSON válido:
     return results.length ? results.join('\n\n') : `Nenhum artigo direto encontrado para "${q}". Use consenso científico de fisiologia do exercício.`;
   },
 
+  _autoExtractCoachMemory(txt) {
+    const raw = String(txt || '').trim();
+    if (!raw || raw.length < 4) return;
+    if (/\b(\d{2,3}\s*kg|\d[.,]\d{2}\s*m|jiu[\s-]*jitsu|boxe|muay|calistenia|nata[çc][ãa]o|corrida|corro|futebol|ciclismo|crossfit|les[ãa]o|joelho|ombro|lombar|alergia|intoler[âa]ncia|vegetariano|vegano)\b/i.test(raw)) {
+      Store.workouts.addCoachMemory(raw.slice(0, 180));
+    }
+  },
+
   async _askCoachBrain(txt, profile) {
+    this._autoExtractCoachMemory(txt);
     const historyBefore = this._coachState.chat.slice(0, -1);
     const lastAiMsg = [...historyBefore].reverse().find(m => m.role === 'ai')?.text || '';
     const lastUserMsg = [...historyBefore].reverse().find(m => m.role === 'user')?.text || '';
 
-    // Smart Confirmation Guard: se o Haven acabou de oferecer montar um treino/plano e o usuário confirmou
-    const aiOfferedPlan = /(mont(ar|o|e)|cri(ar|o|e)|fazer|gerar|plano|treino|ficha|quer que eu)/i.test(lastAiMsg);
-    const userConfirmed = txt.length <= 75 && /\b(pode ser|sim|bora|claro|manda|faz|monte|monta|quero|vai|com certeza|pode montar|pode fazer|fechado|isso|ok)\b/i.test(txt);
-    if (aiOfferedPlan && userConfirmed) {
+    // 1) Smart Confirmation Guard: "Pode", "Sim", "Manda", "Beleza" após o Haven oferecer montar treino e/ou dieta
+    const aiOfferedPlan = /(mont(ar|o|e)|cri(ar|o|e)|fazer|gerar|estrutur(ar|o|e)|plano|treino|ficha|dieta|card[áa]pio|quer que eu|posso)/i.test(lastAiMsg);
+    const userConfirmed = txt.length <= 75 && /\b(pode|pode ser|pode sim|sim|bora|claro|manda|manda ver|faz|faz isso|monte|monta|quero|quero sim|vai|com certeza|pode montar|pode fazer|fechado|isso|ok|beleza|combinado)\b/i.test(txt);
+
+    // 2) Disparo Direto de Pedido Explícito: "monta uma dieta...", "monta meu treino e dieta..."
+    const directWantsDiet = /\b(mont(a|e|ar)|cri(a|e|ar)|faz(er)?|ger(a|e|ar))\b[^.?!]*\b(dieta|card[áa]pio|alimenta[çc][ãa]o|plano alimentar)\b/i.test(txt);
+    const directWantsWorkout = /\b(mont(a|e|ar)|cri(a|e|ar)|faz(er)?|ger(a|e|ar))\b[^.?!]*\b(treino|ficha|divis[ãa]o|protocolo)\b/i.test(txt);
+
+    if ((aiOfferedPlan && userConfirmed) || directWantsDiet || directWantsWorkout) {
+      const wantsBoth = (aiOfferedPlan && userConfirmed && /dieta|card[áa]pio/i.test(lastAiMsg) && /treino|ficha/i.test(lastAiMsg))
+        || (directWantsDiet && directWantsWorkout);
+      const wantsDiet = wantsBoth || directWantsDiet || (aiOfferedPlan && userConfirmed && /dieta|card[áa]pio|alimenta/i.test(`${lastAiMsg} ${lastUserMsg}`) && !/treino|ficha/i.test(lastAiMsg));
+      const wantsWorkout = wantsBoth || directWantsWorkout || (aiOfferedPlan && userConfirmed && !wantsDiet);
+
       const instruction = [lastUserMsg, txt].filter(Boolean).join('. ');
-      const res = await this._generateStructuredWorkout(instruction, profile);
-      this._coachState.generated = res;
-      if (res.analysis) Store.workouts.saveProfile({ bodyAnalysis: res.analysis });
-      const applyBtn = document.getElementById('wkc-apply-btn');
-      if (applyBtn) applyBtn.style.display = 'inline-flex';
-      return [res.analysis, res.coachMessage].filter(Boolean).join(' ').trim() || 'Pronto! Montei seu plano completo abaixo. Clique em Aplicar Treino para salvar.';
+      const msgs = [];
+      if (wantsWorkout) {
+        const res = await this._generateStructuredWorkout(instruction, profile);
+        this._coachState.generated = res;
+        Store.workouts.saveCoachBlueprint({ generated: res });
+        if (res.analysis) Store.workouts.saveProfile({ bodyAnalysis: res.analysis });
+        const applyBtn = document.getElementById('wkc-apply-btn');
+        if (applyBtn) applyBtn.style.display = 'inline-flex';
+        if (res.analysis) msgs.push(res.analysis);
+        if (res.coachMessage) msgs.push(res.coachMessage);
+      }
+      if (wantsDiet) {
+        const diet = await this._generateStructuredDiet(instruction, profile);
+        this._coachState.diet = diet;
+        Store.workouts.saveCoachBlueprint({ diet });
+        if (diet.strategy) msgs.push(diet.strategy);
+        if (diet.coachMessage) msgs.push(diet.coachMessage);
+      }
+      if (msgs.length) return msgs.join(' ').trim();
+      return 'Pronto! Montei seu protocolo completo abaixo.';
     }
 
     const aiCfg = (typeof Store !== 'undefined' && Store.haven?.getAIConfig) ? Store.haven.getAIConfig() : {};
@@ -3037,7 +3089,7 @@ DADOS BIOMÉTRICOS E GASTO CALÓRICO CALCULADO DO ATLETA:
 - Foto corporal anexada: ${this._coachState.photoDataUrl ? 'SIM' : 'NÃO'}
 
 MEMÓRIA ESPORTIVA DE LONGO PRAZO:
-${memories.length ? memories.map(m => `- ${m.fact}`).join('\n') : '- Nenhuma memória salva ainda.'}
+${memories.length ? memories.map(m => `- ${m.text || m.fact || ''}`).filter(Boolean).join('\n') : '- Nenhuma memória salva ainda.'}
 
 TREINOS E HISTÓRICO RECENTE:
 - Fichas salvas: ${plans.length ? plans.map(p => `${p.split}: ${p.name} (${(p.exercises || []).length} ex.)`).join(' | ') : 'nenhuma'}
@@ -3213,17 +3265,28 @@ REGRAS DE RESPOSTA E AÇÕES:
     const callGemini = async (overrideMsgs = null) => {
       if (geminiKey.length <= 10) return null;
       const src = overrideMsgs || openAiMessages;
-      const lastUser = src[src.length - 1]?.content;
-      const lastTxt = typeof lastUser === 'string' ? lastUser : txt;
-      const transcript = recentMsgs.map(m => `${m.role === 'assistant' ? 'Haven' : 'Atleta'}: ${m.content}`).join('\n');
-      const parts = [{ text: `${sysPrompt}\n\nHISTÓRICO RECENTE:\n${transcript || '(início)'}\n\nAtleta: ${lastTxt}` }];
-      if (photo && mentionsPhoto && !overrideMsgs) parts.push({ inline_data: { mime_type: 'image/jpeg', data: photo.split(',')[1] || '' } });
+      const contents = src
+        .filter(m => m.role !== 'system')
+        .map(m => {
+          const role = m.role === 'assistant' ? 'model' : 'user';
+          if (Array.isArray(m.content)) {
+            const parts = m.content.map(c => c.type === 'image_url'
+              ? { inline_data: { mime_type: 'image/jpeg', data: (c.image_url?.url || '').split(',')[1] || '' } }
+              : { text: c.text || '' });
+            return { role, parts };
+          }
+          return { role, parts: [{ text: String(m.content || '') }] };
+        });
       for (const gemModel of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
         try {
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gemModel}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.55, maxOutputTokens: 1100 } })
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: sysPrompt }] },
+              contents,
+              generationConfig: { temperature: 0.55, maxOutputTokens: 1100 }
+            })
           });
           if (res.ok) {
             const d = await res.json();

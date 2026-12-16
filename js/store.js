@@ -1345,6 +1345,17 @@ const Store = {
       Store._set('workout_coach_chat', (messages || []).slice(-30));
     },
 
+    getCoachBlueprint() {
+      return Store._get('workout_coach_blueprint') || { generated: null, diet: null };
+    },
+
+    saveCoachBlueprint(patch) {
+      const cur = this.getCoachBlueprint();
+      const next = { ...cur, ...patch, updatedAt: new Date().toISOString() };
+      Store._set('workout_coach_blueprint', next);
+      return next;
+    },
+
     getCoachMemory() {
       return Store._get('workout_coach_memory') || [];
     },

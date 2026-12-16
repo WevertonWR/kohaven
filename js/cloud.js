@@ -20,7 +20,7 @@ const Cloud = {
     'haven_chats', 'haven_active_chat_id', 'haven_voice_config',
     'haven_ai_config', 'haven_permissions', 'spotify_cfg', 'spotify_token',
     'workout_plans', 'workout_sessions', 'runs', 'strava_cfg', 'strava_token', 'workout_awards_seen',
-    'workout_profile', 'workout_coach_chat', 'workout_coach_memory', 'cloud_tombstones'
+    'workout_profile', 'workout_coach_chat', 'workout_coach_memory', 'workout_coach_blueprint', 'cloud_tombstones'
   ],
 
   MERGEABLE_ARRAY_KEYS: [
