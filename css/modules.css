@@ -10703,3 +10703,53 @@
   justify-content: space-between;
   gap: 10px;
 }
+.kh-wk-demo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.kh-wk-demo-btn:hover {
+  background: rgba(56, 189, 248, 0.22);
+  transform: translateY(-1px);
+}
+.kh-wk-demo-stage {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0d0f15;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.kh-wk-demo-stage img {
+  width: 100%;
+  max-height: 290px;
+  object-fit: contain;
+  display: block;
+  background: #0d0f15;
+}
+.kh-wk-demo-phase {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(10, 11, 15, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.kh-diet-days-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}

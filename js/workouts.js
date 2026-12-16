@@ -929,9 +929,10 @@ const Workouts = {
               <div class="kh-wk-active-ex-head">
                 <div style="flex:1;min-width:160px;">
                   <input type="text" class="form-input kh-wk-ex-title-inp" value="${this._esc(ex.name)}" placeholder="Nome do exercício" onchange="Workouts.updateActiveExName(${exIdx}, this.value)">
-                  <div style="font-size:0.72rem;color:#94a3b8;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;">
+                  <div style="font-size:0.72rem;color:#94a3b8;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
                     <span>${exDone}/${ex.sets.length} séries</span>
                     ${prVal ? `<span style="color:#fbbf24;font-weight:700;">PR: ${prVal} kg</span>` : ''}
+                    <button type="button" class="kh-wk-demo-btn" onclick="Workouts.openExerciseDemo('${this._esc(ex.name)}')" title="Ver demonstração animada do exercício">▶ Ver execução</button>
                   </div>
                 </div>
                 <button type="button" class="btn btn-sm btn-secondary" style="white-space:nowrap;" onclick="Workouts.startRestTimer(${ex.restSec || 60})">Pausa ${ex.restSec || 60}s</button>
@@ -2302,10 +2303,161 @@ const Workouts = {
     `;
   },
 
+  _selectDietDay(idx) {
+    this._coachState.selectedDietDay = idx;
+    const bp = document.getElementById('wk-coach-blueprint-wrap');
+    if (bp) bp.innerHTML = this._renderCoachBlueprintHtml();
+  },
+
+  _exDbCache: null,
+  _exDemoTimer: null,
+
+  async _loadExerciseDb() {
+    if (Array.isArray(this._exDbCache)) return this._exDbCache;
+    try {
+      const res = await fetch('https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/dist/exercises.json');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          this._exDbCache = data;
+          return data;
+        }
+      }
+    } catch (e) {}
+    return [];
+  },
+
+  _translateExToEn(name = '') {
+    const n = String(name || '').toLowerCase();
+    const map = [
+      [/supino reto.*barra/, 'barbell bench press'],
+      [/supino reto.*halter/, 'dumbbell bench press'],
+      [/supino inclinado.*halter/, 'incline dumbbell press'],
+      [/supino inclinado.*barra/, 'incline barbell bench press'],
+      [/supino m[áa]quina/, 'machine bench press'],
+      [/crucifixo/, 'dumbbell flyes'],
+      [/desenvolvimento militar|desenvolvimento.*barra/, 'standing military press'],
+      [/desenvolvimento.*halter/, 'dumbbell shoulder press'],
+      [/eleva[çc][ãa]o lateral/, 'side lateral raise'],
+      [/tr[íi]ceps testa/, 'lying triceps press'],
+      [/tr[íi]ceps corda|tr[íi]ceps pulley/, 'triceps pushdown'],
+      [/tr[íi]ceps franc[êe]s/, 'standing dumbbell triceps extension'],
+      [/puxada alta|puxada frente|pulley frente/, 'wide-grip lat pulldown'],
+      [/barra fixa/, 'pullups'],
+      [/remada curvada/, 'bent over barbell row'],
+      [/remada unilateral|serrote/, 'one-arm dumbbell row'],
+      [/remada baixa|remada polia/, 'seated cable rows'],
+      [/rosca direta/, 'barbell curl'],
+      [/rosca martelo/, 'hammer curls'],
+      [/rosca concentrada/, 'concentration curls'],
+      [/agachamento livre|agachamento.*barra/, 'barbell full squat'],
+      [/leg press/, 'leg press'],
+      [/stiff|terra romeno/, 'romanian deadlift'],
+      [/levantamento terra/, 'barbell deadlift'],
+      [/cadeira extensora/, 'leg extensions'],
+      [/cadeira flexora|mesa flexora/, 'lying leg curls'],
+      [/panturrilha em p[ée]/, 'standing calf raises'],
+      [/panturrilha sentado/, 'seated calf raise'],
+      [/afundo|b[úu]lgaro/, 'dumbbell lunges'],
+      [/prancha/, 'plank'],
+      [/abdominal/, 'crunches']
+    ];
+    for (const [rx, en] of map) {
+      if (rx.test(n)) return en;
+    }
+    return n;
+  },
+
+  async openExerciseDemo(exerciseName) {
+    clearInterval(this._exDemoTimer);
+    document.getElementById('wk-ex-demo-modal')?.remove();
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.id = 'wk-ex-demo-modal';
+    const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`como fazer ${exerciseName} execução correta`)}`;
+    modal.innerHTML = `
+      <div class="modal-content" style="max-width:520px;width:94vw;">
+        <div class="modal-header">
+          <div>
+            <h3 style="margin:0;color:#fff;font-size:1.05rem;">${this._esc(exerciseName)}</h3>
+            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Demonstração visual de execução</div>
+          </div>
+          <button type="button" class="modal-close" onclick="clearInterval(Workouts._exDemoTimer); document.getElementById('wk-ex-demo-modal')?.remove()">${Utils.icons.x}</button>
+        </div>
+        <div id="wk-ex-demo-body" style="padding:14px 0;text-align:center;">
+          <div style="color:#94a3b8;font-size:0.85rem;padding:28px 0;">Carregando animação do exercício...</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+          <a href="${ytUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Assistir vídeo no YouTube</a>
+          <button type="button" class="btn btn-primary btn-sm" onclick="clearInterval(Workouts._exDemoTimer); document.getElementById('wk-ex-demo-modal')?.remove()">Fechar</button>
+        </div>
+      </div>
+    `;
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        clearInterval(this._exDemoTimer);
+        modal.remove();
+      }
+    });
+    document.body.appendChild(modal);
+
+    const db = await this._loadExerciseDb();
+    const enQuery = this._translateExToEn(exerciseName);
+    const tokens = enQuery.split(/\s+/).filter(w => w.length > 2);
+    let best = db.find(ex => String(ex.name || '').toLowerCase() === enQuery);
+    if (!best && tokens.length) {
+      let bestScore = 0;
+      for (const ex of db) {
+        const hay = String(ex.name || '').toLowerCase();
+        const score = tokens.reduce((acc, t) => acc + (hay.includes(t) ? 1 : 0), 0);
+        if (score > bestScore && Array.isArray(ex.images) && ex.images.length) {
+          bestScore = score;
+          best = ex;
+        }
+      }
+    }
+
+    const body = document.getElementById('wk-ex-demo-body');
+    if (!body) return;
+    if (best && Array.isArray(best.images) && best.images.length) {
+      const base = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/';
+      const imgs = best.images.map(p => `${base}${p}`);
+      let frame = 0;
+      body.innerHTML = `
+        <div class="kh-wk-demo-stage">
+          <img id="wk-demo-img" src="${imgs[0]}" alt="${this._esc(exerciseName)}">
+          <span id="wk-demo-phase" class="kh-wk-demo-phase">Fase 1 · Posição Inicial</span>
+        </div>
+        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          ${(best.primaryMuscles || []).map(m => `<span class="kh-wk-days-chip">${this._esc(m)}</span>`).join('')}
+          ${best.equipment ? `<span class="kh-wk-days-chip">${this._esc(best.equipment)}</span>` : ''}
+        </div>
+      `;
+      if (imgs.length > 1) {
+        this._exDemoTimer = setInterval(() => {
+          const imgEl = document.getElementById('wk-demo-img');
+          const phEl = document.getElementById('wk-demo-phase');
+          if (!imgEl) { clearInterval(this._exDemoTimer); return; }
+          frame = (frame + 1) % imgs.length;
+          imgEl.src = imgs[frame];
+          if (phEl) phEl.textContent = frame === 0 ? 'Fase 1 · Posição Inicial' : 'Fase 2 · Contração / Pico';
+        }, 900);
+      }
+    } else {
+      body.innerHTML = `
+        <div style="padding:20px 10px;color:#cbd5e1;font-size:0.86rem;">
+          Não encontrei a foto animada direta para <strong>${this._esc(exerciseName)}</strong>, mas você pode ver o vídeo completo de execução pelo botão abaixo.
+        </div>
+      `;
+    }
+  },
+
   _renderCoachBlueprintHtml() {
     const g = this._coachState.generated;
     const d = this._coachState.diet;
-    if ((!g || !Array.isArray(g.plans) || !g.plans.length) && (!d || !Array.isArray(d.meals) || !d.meals.length)) return '';
+    const hasPlans = !!(g && Array.isArray(g.plans) && g.plans.length);
+    const hasDiet = !!(d && ((Array.isArray(d.days) && d.days.length) || (Array.isArray(d.meals) && d.meals.length)));
+    if (!hasPlans && !hasDiet) return '';
     const splitAccent = (split = '') => {
       const s = String(split).toUpperCase();
       if (s.includes('A')) return '#06b6d4';
@@ -2314,9 +2466,19 @@ const Workouts = {
       if (s.includes('D')) return '#f59e0b';
       return '#6366f1';
     };
+
+    const dietDays = Array.isArray(d?.days) && d.days.length ? d.days : null;
+    const dayIdx = dietDays ? Math.min(dietDays.length - 1, Math.max(0, parseInt(this._coachState.selectedDietDay, 10) || 0)) : 0;
+    const activeDayObj = dietDays ? dietDays[dayIdx] : null;
+    const activeMeals = activeDayObj ? (activeDayObj.meals || []) : (d?.meals || []);
+    const activeKcal = activeDayObj?.kcal || d?.targetCalories || 2200;
+    const activeP = activeDayObj?.proteinG || d?.proteinG || 0;
+    const activeC = activeDayObj?.carbsG || d?.carbsG || 0;
+    const activeF = activeDayObj?.fatG || d?.fatG || 0;
+
     return `
       <div class="kh-coach-blueprint-section">
-        ${g?.plans?.length ? `
+        ${hasPlans ? `
           <div class="kh-coach-blueprint-hero">
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
@@ -2342,7 +2504,10 @@ const Workouts = {
                   ${(p.exercises || []).map(ex => `
                     <div class="kh-coach-bp-exrow">
                       <div>
-                        <div class="kh-coach-bp-exname">${this._esc(ex.name)}</div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                          <div class="kh-coach-bp-exname">${this._esc(ex.name)}</div>
+                          <button type="button" class="kh-wk-demo-btn" onclick="Workouts.openExerciseDemo('${this._esc(ex.name)}')" title="Ver demonstração do exercício">▶ Ver</button>
+                        </div>
                         ${ex.tip ? `<div class="kh-coach-bp-extip">${this._esc(ex.tip)}</div>` : ''}
                       </div>
                       <div class="kh-coach-bp-exmeta">
@@ -2357,20 +2522,27 @@ const Workouts = {
           </div>
         ` : ''}
 
-        ${d?.meals?.length ? `
+        ${hasDiet ? `
           <div class="kh-coach-blueprint-hero" style="border-color:rgba(16,185,129,0.28);">
             <div style="flex:1;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-                <span class="kh-wk-plan-badge" style="margin:0;color:#34d399;background:rgba(16,185,129,0.14);border-color:rgba(16,185,129,0.35);">PLANO ALIMENTAR PERSONALIZADO</span>
-                <span class="kh-conq-savings-pill">${d.targetCalories || 2200} kcal / dia</span>
-                ${d.proteinG ? `<span class="kh-wk-days-chip">P: ${d.proteinG}g · C: ${d.carbsG || 0}g · G: ${d.fatG || 0}g</span>` : ''}
+                <span class="kh-wk-plan-badge" style="margin:0;color:#34d399;background:rgba(16,185,129,0.14);border-color:rgba(16,185,129,0.35);">${dietDays ? `CARDÁPIO SEMANAL (${dietDays.length} DIAS)` : 'PLANO ALIMENTAR PERSONALIZADO'}</span>
+                <span class="kh-conq-savings-pill">${activeKcal} kcal / dia</span>
+                ${activeP ? `<span class="kh-wk-days-chip">P: ${activeP}g · C: ${activeC}g · G: ${activeF}g</span>` : ''}
               </div>
               <p style="font-size:0.9rem;color:#e2e8f0;line-height:1.55;margin:0;max-width:75ch;">${this._esc(d.strategy || d.coachMessage || '')}</p>
+              ${dietDays ? `
+                <div class="kh-diet-days-tabs">
+                  ${dietDays.map((dayObj, i) => `
+                    <button type="button" class="kh-lab-goal-pill ${i === dayIdx ? 'active' : ''}" style="--gc:#10b981;" onclick="Workouts._selectDietDay(${i})">${this._esc(dayObj.day || `Dia ${i + 1}`)}</button>
+                  `).join('')}
+                </div>
+              ` : ''}
             </div>
           </div>
 
           <div class="kh-coach-blueprint-grid">
-            ${d.meals.map(m => `
+            ${activeMeals.map(m => `
               <div class="kh-coach-bp-card" style="--wk-accent:#10b981;">
                 <div class="kh-coach-bp-head">
                   <div>
@@ -2603,6 +2775,7 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
       ? met.activities.map(a => `${a.name} ${a.perWeek}x/sem (~${a.kcalPerSession} kcal/sessão)`).join(', ')
       : 'nenhuma atividade extra informada';
     const isFem = met.sex === 'F';
+    const wants7Days = /(7\s*dias|sete\s*dias|semana|varia[çc][ãa]o|variar|segunda.*domingo)/i.test(String(userInstruction || ''));
     const sysPrompt = `Você é um NUTRICIONISTA CLÍNICO & ESPORTIVO especialista em composição corporal, déficit calórico seguro e metabolismo ${isFem ? 'FEMININO' : 'MASCULINO'}.
 Dados clínicos do paciente:
 - Sexo biológico: ${isFem ? 'FEMININO' : 'MASCULINO'} | Idade: ${met.age} anos
@@ -2619,13 +2792,33 @@ Regras Nutricionais:
 1. Calcule o déficit calórico seguro para preservar massa magra (nunca dieta extrema abaixo de ${isFem ? 1300 : 1600} kcal).
 2. ${isFem ? 'Para perfil feminino: priorize saciedade, aporte de ferro/cálcio/fibras, proteínas magras e distribuição equilibrada de carboidratos.' : 'Para perfil masculino: priorize proteína alta (~1.8-2.2g/kg de massa magra/peso alvo), gorduras essenciais para saúde hormonal e carboidratos nos horários de treino.'}
 3. Monte uma dieta REALISTA em português do Brasil com alimentos brasileiros e quantidades exatas em gramas/unidades.
-Responda EXCLUSIVAMENTE um JSON válido:
+${wants7Days ? `4. VARIAÇÃO SEMANAL DE 7 DIAS: Gere exatamente 7 dias (Segunda a Domingo) variando proteínas (frango, carne magra, peixe/tilápia, ovos, carne suína magra), carboidratos (arroz, batata, mandioca, macarrão, aveia, tapioca) e preparos entre os dias. Responda EXCLUSIVAMENTE um JSON válido:
 {
   "targetCalories": 2300,
   "proteinG": 200,
   "carbsG": 210,
   "fatG": 70,
-  "strategy": "Explicação do déficit/superávit considerando TMB, Jiu-Jitsu e corrida em 2 frases",
+  "strategy": "Explicação do déficit/superávit semanal em 2 frases",
+  "coachMessage": "Resumo curto e motivador em português (máx 2 frases)",
+  "days": [
+    {
+      "day": "Seg",
+      "kcal": 2300,
+      "proteinG": 200,
+      "carbsG": 210,
+      "fatG": 70,
+      "meals": [
+        { "time": "07:30", "name": "Café da Manhã", "kcal": 520, "foods": [{ "item": "Ovos mexidos", "amount": "4 unid", "note": "" }] }
+      ]
+    }
+  ]
+}` : `Responda EXCLUSIVAMENTE um JSON válido:
+{
+  "targetCalories": 2300,
+  "proteinG": 200,
+  "carbsG": 210,
+  "fatG": 70,
+  "strategy": "Explicação do déficit/superávit considerando TMB e esportes em 2 frases",
   "coachMessage": "Resumo curto e motivador em português (máx 2 frases)",
   "meals": [
     {
@@ -2638,7 +2831,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
       ]
     }
   ]
-}`;
+}`}`;
 
     const parseDiet = (raw) => {
       try {
@@ -2646,9 +2839,12 @@ Responda EXCLUSIVAMENTE um JSON válido:
         const m = cleaned.match(/\{[\s\S]*\}/);
         if (!m) return null;
         const obj = JSON.parse(m[0]);
+        if (obj && Array.isArray(obj.days) && obj.days.length > 0) return obj;
         return (obj && Array.isArray(obj.meals) && obj.meals.length > 0) ? obj : null;
       } catch (e) { return null; }
     };
+
+    const maxTok = wants7Days ? 7800 : 3200;
 
     // Ranking dos melhores modelos disponíveis para montagem de dieta
     if (geminiKey.length > 10) {
@@ -2657,7 +2853,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gemM}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: `${sysPrompt}\n\nPedido: ${userInstruction}` }] }], generationConfig: { temperature: 0.35, maxOutputTokens: 2800, responseMimeType: 'application/json' } })
+            body: JSON.stringify({ contents: [{ parts: [{ text: `${sysPrompt}\n\nPedido: ${userInstruction}` }] }], generationConfig: { temperature: 0.35, maxOutputTokens: 8192, responseMimeType: 'application/json' } })
           });
           if (res.ok) {
             const d = await res.json();
@@ -2672,7 +2868,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
       const orModels = [...new Set([cfgModel, 'qwen/qwen3-235b-a22b:free', 'meta/muse-ember-1.1:free', 'meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-4-31b-it:free'].filter(Boolean))];
       for (const om of orModels) {
         try {
-          const body = { model: om, temperature: 0.35, max_tokens: 2400, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] };
+          const body = { model: om, temperature: 0.35, max_tokens: maxTok, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] };
           if (/muse/i.test(om)) body.reasoning = { effort: 'low' };
           const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
@@ -2693,7 +2889,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
           const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
-            body: JSON.stringify({ model: gm, temperature: 0.35, max_tokens: 1800, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] })
+            body: JSON.stringify({ model: gm, temperature: 0.35, max_tokens: wants7Days ? 6500 : 2800, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] })
           });
           if (res.ok) {
             const d = await res.json();
@@ -3018,8 +3214,9 @@ Responda EXCLUSIVAMENTE um JSON válido:
     const aiOfferedPlan = /(mont(ar|o|e)|cri(ar|o|e)|fazer|gerar|estrutur(ar|o|e)|plano|treino|ficha|dieta|card[áa]pio|quer que eu|posso)/i.test(lastAiMsg);
     const userConfirmed = txt.length <= 75 && /\b(pode|pode ser|pode sim|sim|bora|claro|manda|manda ver|faz|faz isso|monte|monta|quero|quero sim|vai|com certeza|pode montar|pode fazer|fechado|isso|ok|beleza|combinado)\b/i.test(txt);
 
-    // 2) Disparo Direto de Pedido Explícito: "monta/monte/montou uma dieta...", "monta treino e dieta..."
-    const directWantsDiet = /\b(mont\w*|cri\w*|fa[çz]\w*|fez|ger\w*|pass\w*)\b[^.?!]*\b(dieta|card[áa]pio|alimenta\w*|plano alimentar)\b/i.test(txt);
+    // 2) Disparo Direto de Pedido Explícito: "monta/monte/montou uma dieta...", "variação dessa dieta para 7 dias..."
+    const directWantsDiet = /\b(mont\w*|cri\w*|fa[çz]\w*|fez|ger\w*|pass\w*|varia\w*|receitas?)\b[^.?!]*\b(dieta|card[áa]pio|alimenta\w*|plano alimentar|7\s*dias|sete\s*dias)\b/i.test(txt)
+      || /\b(varia[çc][ãa]o|7\s*dias|sete\s*dias)\b[^.?!]*\b(dieta|receita|card[áa]pio)\b/i.test(txt);
     const directWantsWorkout = /\b(mont\w*|cri\w*|fa[çz]\w*|fez|ger\w*|pass\w*)\b[^.?!]*\b(treino|ficha|divis[ãa]o|rotina de treino|protocolo)\b/i.test(txt);
 
     if ((aiOfferedPlan && userConfirmed) || directWantsDiet || directWantsWorkout) {
