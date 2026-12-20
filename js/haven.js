@@ -5970,11 +5970,12 @@ const HavenAI = {
         if (!place) {
           return { result: { ok: false, error: `Cidade "${rawCidade}" não encontrada.` } };
         }
-        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`;
+        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=1`;
         const wRes = await fetch(weatherUrl);
         const wData = await wRes.json();
         const cur = wData.current || {};
         const daily = wData.daily || {};
+        const hourly = wData.hourly || {};
         const codeMap = {
           0: 'Céu limpo', 1: 'Predominantemente limpo', 2: 'Parcialmente nublado', 3: 'Nublado',
           45: 'Neblina', 48: 'Neblina com geada',
@@ -5984,6 +5985,63 @@ const HavenAI = {
           95: 'Trovoada', 96: 'Trovoada com granizo leve', 99: 'Trovoada com granizo forte'
         };
         const condicao = codeMap[cur.weather_code] || `Código ${cur.weather_code}`;
+        const weatherSvg = (code) => {
+          const c = Number(code) || 0;
+          if (c >= 95) return `<svg class="kh-jw-svg storm" viewBox="0 0 48 48" width="48" height="48" fill="none"><path d="M14 29h20a8 8 0 0 0 1-15.9A11 11 0 0 0 13.5 16 7 7 0 0 0 14 29Z" fill="rgba(148,163,184,0.28)" stroke="#94a3b8" stroke-width="2"/><polygon points="25 26 20 35 25 35 23 43 31 32 26 32 28 26" fill="#fbbf24"/></svg>`;
+          if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return `<svg class="kh-jw-svg rain" viewBox="0 0 48 48" width="48" height="48" fill="none"><path d="M14 28h20a8 8 0 0 0 1-15.9A11 11 0 0 0 13.5 15 7 7 0 0 0 14 28Z" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="2"/><line x1="18" y1="33" x2="16" y2="40" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/><line x1="25" y1="33" x2="23" y2="41" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/><line x1="32" y1="33" x2="30" y2="40" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+          if (c === 2 || c === 3 || c === 45 || c === 48) return `<svg class="kh-jw-svg cloud" viewBox="0 0 48 48" width="48" height="48" fill="none"><circle cx="19" cy="18" r="7" fill="#fbbf24" opacity="0.85"/><path d="M15 33h19a7.5 7.5 0 0 0 1-14.9A10 10 0 0 0 15.5 21 6.5 6.5 0 0 0 15 33Z" fill="rgba(226,232,240,0.22)" stroke="#cbd5e1" stroke-width="2"/></svg>`;
+          return `<svg class="kh-jw-svg sun" viewBox="0 0 48 48" width="48" height="48" fill="none"><circle cx="24" cy="24" r="9" fill="#fbbf24"/><g stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"><line x1="24" y1="6" x2="24" y2="10"/><line x1="24" y1="38" x2="24" y2="42"/><line x1="6" y1="24" x2="10" y2="24"/><line x1="38" y1="24" x2="42" y2="24"/><line x1="11.3" y1="11.3" x2="14.1" y2="14.1"/><line x1="33.9" y1="33.9" x2="36.7" y2="36.7"/><line x1="36.7" y1="11.3" x2="33.9" y2="14.1"/><line x1="14.1" y1="33.9" x2="11.3" y2="36.7"/></g></svg>`;
+        };
+        const targetHours = [6, 9, 12, 15, 18, 21];
+        const hourlySlots = targetHours.map(h => {
+          const temp = hourly.temperature_2m?.[h];
+          const rain = hourly.precipitation_probability?.[h];
+          return {
+            label: `${String(h).padStart(2, '0')}h`,
+            temp: temp !== undefined ? Math.round(temp) : null,
+            rain: rain !== undefined ? Math.round(rain) : 0
+          };
+        }).filter(s => s.temp !== null);
+
+        const precipMm = Number(daily.precipitation_sum?.[0] ?? cur.precipitation ?? 0).toFixed(1);
+        const rainMaxPct = Math.round(daily.precipitation_probability_max?.[0] ?? 0);
+        const localStr = `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}`;
+
+        const widgetHtml = `
+          <div class="kh-jarvis-weather-card">
+            <div class="kh-jw-top">
+              <div class="kh-jw-hero">
+                ${weatherSvg(cur.weather_code)}
+                <div>
+                  <div class="kh-jw-temp">${Math.round(cur.temperature_2m ?? 0)}<span>°C</span></div>
+                  <div class="kh-jw-cond">${Haven._escapeHtml(condicao)}</div>
+                </div>
+              </div>
+              <div class="kh-jw-loc">
+                <strong>${Haven._escapeHtml(localStr)}</strong>
+                <span>Mín ${Math.round(daily.temperature_2m_min?.[0] ?? 0)}° · Máx ${Math.round(daily.temperature_2m_max?.[0] ?? 0)}°</span>
+              </div>
+            </div>
+            <div class="kh-jw-metrics">
+              <div class="kh-jw-m"><span>Sensação</span><strong>${Math.round(cur.apparent_temperature ?? cur.temperature_2m ?? 0)}°C</strong></div>
+              <div class="kh-jw-m"><span>Chance chuva</span><strong>${rainMaxPct}%</strong></div>
+              <div class="kh-jw-m"><span>Precipitação</span><strong>${precipMm} mm</strong></div>
+              <div class="kh-jw-m"><span>Vento / Umid.</span><strong>${Math.round(cur.wind_speed_10m ?? 0)}km/h · ${Math.round(cur.relative_humidity_2m ?? 0)}%</strong></div>
+            </div>
+            ${hourlySlots.length ? `
+              <div class="kh-jw-timeline">
+                ${hourlySlots.map(s => `
+                  <div class="kh-jw-slot">
+                    <span class="kh-jw-hr">${s.label}</span>
+                    <strong class="kh-jw-t">${s.temp}°</strong>
+                    <span class="kh-jw-r">${s.rain}%</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+
         return {
           result: {
             ok: true,
@@ -5995,9 +6053,11 @@ const HavenAI = {
             condicao,
             minima_c: daily.temperature_2m_min?.[0],
             maxima_c: daily.temperature_2m_max?.[0],
-            chance_chuva_pct: daily.precipitation_probability_max?.[0]
+            chance_chuva_pct: rainMaxPct,
+            precipitacao_mm: precipMm,
+            ao_decorrer_do_dia: hourlySlots.map(s => `${s.label}: ${s.temp}°C (${s.rain}% chuva)`).join(' | ')
           },
-          badgeHtml: `<div class="haven-ai-action-chip">🌤️ Clima consultado: ${Haven._escapeHtml(place.name)} (${cur.temperature_2m}°C)</div>`
+          badgeHtml: widgetHtml
         };
       } catch (err) {
         return { result: { ok: false, error: err?.message || 'Falha ao consultar clima.' } };
