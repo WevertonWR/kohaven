@@ -3203,26 +3203,12 @@ const Haven = {
       `);
     }
 
-    // Investimentos & Empréstimos
-    const investments = (Store.finances && Store.finances.getInvestments) ? Store.finances.getInvestments() : [];
-    if (investments.length > 0) {
-      const totalInv = investments.reduce((s, i) => s + (Number(i.current) || 0), 0);
-      lines.push(`INVESTIMENTOS (Total R$${totalInv.toFixed(2)}): ${investments.map(i => `${i.name} [${i.type || 'CDB'}${i.institution ? ' · ' + i.institution : ''}] R$${Number(i.current || 0).toFixed(2)} (${Number(i.yieldRate || 0)}% a.a.${i.target ? `, meta R$${Number(i.target).toFixed(0)}` : ''})`).join('; ')}`);
-    }
-    const loans = (Store.finances && Store.finances.getLoans) ? Store.finances.getLoans() : [];
-    if (loans.length > 0) {
-      lines.push(`EMPRÉSTIMOS: ${loans.map(l => `${l.person || 'Pessoa'} (R$${Number(l.amount || 0).toFixed(0)}, juros ${Number(l.interestRate || 0)}%, ${l.status === 'paid' ? 'quitado' : 'em aberto'}${l.dueDate ? ', vence ' + l.dueDate : ''})`).join('; ')}`);
-    }
-
-    // Cofrinhos & Dívidas
-    const savingGoals = Store.finances && Store.finances.getSavingGoals ? Store.finances.getSavingGoals() : [];
-    if (savingGoals.length > 0) {
-      lines.push(`COFRINHOS: ${savingGoals.map(g => `${g.title || g.name} (R$${Number(g.currentAmount || g.current || 0).toFixed(0)}/${Number(g.targetAmount || g.target || 0).toFixed(0)})`).join('; ')}`);
-    }
-    const debts = Store.finances && Store.finances.getDebts ? Store.finances.getDebts() : [];
-    if (debts.length > 0) {
-      lines.push(`DÍVIDAS: ${debts.map(d => `${d.title || d.name} (${d.paid ? 'quitada' : `R$${Number(d.paidAmount || 0).toFixed(0)}/${Number(d.totalAmount || d.amount || 0).toFixed(0)}`})`).join('; ')}`);
-    }
+    // Investimentos & Empréstimos + Cofrinhos & Dívidas (snapshot unificado e fiel ao módulo Finanças)
+    const finSnap = HavenAI._getAccurateFinancesSnapshot();
+    if (finSnap.investLine) lines.push(finSnap.investLine);
+    if (finSnap.loansLine) lines.push(finSnap.loansLine);
+    if (finSnap.goalsLine) lines.push(finSnap.goalsLine);
+    if (finSnap.debtsLine) lines.push(finSnap.debtsLine);
 
     // Conquistas
     const achievements = Store.achievements ? Store.achievements.getAll() : [];
@@ -5667,6 +5653,56 @@ const HavenAI = {
     }
   },
 
+  _getAccurateFinancesSnapshot() {
+    const fin = Store.finances;
+    if (!fin) return {};
+    const bankAccounts = fin.getAccounts ? fin.getAccounts() : [];
+    const accountsTotal = bankAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+
+    const rawInv = fin.getInvestments ? fin.getInvestments() : [];
+    const invItems = rawInv.map(i => {
+      const calc = (typeof Finances !== 'undefined' && typeof Finances._investValue === 'function')
+        ? Finances._investValue(i)
+        : (() => {
+            const movs = Array.isArray(i.movements) ? i.movements : [];
+            const dep = movs.filter(m => m.type === 'deposit').reduce((s, m) => s + (Number(m.amount) || 0), 0);
+            const wd = movs.filter(m => m.type === 'withdraw').reduce((s, m) => s + (Number(m.amount) || 0), 0);
+            const net = Math.max(0, dep - wd);
+            return { value: Number(i.current ?? net) || 0, net, profit: 0 };
+          })();
+      return { ...i, _val: Number(calc.value || 0), _net: Number(calc.net || 0), _profit: Number(calc.profit || 0) };
+    });
+    const totalInv = invItems.reduce((s, i) => s + i._val, 0);
+    const totalInvProfit = invItems.reduce((s, i) => s + i._profit, 0);
+    const investLine = invItems.length > 0
+      ? `INVESTIMENTOS E CAIXINHAS (Patrimônio Total R$${totalInv.toFixed(2)}, Lucro R$${totalInvProfit.toFixed(2)}): ${invItems.map(i => `${i.name} [${i.type || 'CDB'}${i.institution ? ' · ' + i.institution : ''}] Saldo atual R$${i._val.toFixed(2)} (Aplicado R$${i._net.toFixed(2)}, ${Number(i.yieldRate || 0)}% a.a.${i.target ? `, meta R$${Number(i.target).toFixed(0)}` : ''})`).join('; ')}`
+      : '';
+
+    const loans = fin.getLoans ? fin.getLoans() : [];
+    const loansLine = loans.length > 0
+      ? `EMPRÉSTIMOS: ${loans.map(l => `${l.person || 'Pessoa'} (R$${Number(l.amount || 0).toFixed(2)}, juros ${Number(l.interestRate || 0)}%, ${l.status === 'paid' ? 'quitado' : 'em aberto'}${l.dueDate ? ', vence ' + l.dueDate : ''})`).join('; ')}`
+      : '';
+
+    const savingGoals = fin.getSavingGoals ? fin.getSavingGoals() : [];
+    const goalsTotal = savingGoals.reduce((s, g) => s + Number(g.current ?? g.currentAmount ?? 0), 0);
+    const goalsLine = savingGoals.length > 0
+      ? `COFRINHOS / METAS DE ECONOMIA (Total guardado R$${goalsTotal.toFixed(2)}): ${savingGoals.map(g => `${g.title || g.name} (Guardado R$${Number(g.current ?? g.currentAmount ?? 0).toFixed(2)} de R$${Number(g.target ?? g.targetAmount ?? 0).toFixed(2)})`).join('; ')}`
+      : '';
+
+    const debts = fin.getDebts ? fin.getDebts() : [];
+    const openDebts = debts.filter(d => !d.paid && Number(d.remaining ?? d.total ?? d.totalAmount ?? d.amount ?? 0) > 0);
+    const totalDebt = openDebts.reduce((s, d) => s + Number(d.remaining ?? d.total ?? d.totalAmount ?? d.amount ?? 0), 0);
+    const debtsLine = debts.length > 0
+      ? `DÍVIDAS (${openDebts.length} em aberto, Total pendente R$${totalDebt.toFixed(2)}): ${debts.map(d => {
+          const rem = Number(d.remaining ?? d.total ?? d.totalAmount ?? d.amount ?? 0);
+          const tot = Number(d.total ?? d.totalAmount ?? d.amount ?? rem);
+          return `${d.title || d.name} (${d.paid ? 'quitada' : `Falta R$${rem.toFixed(2)} de R$${tot.toFixed(2)}`}${d.dueDate ? `, vence ${d.dueDate}` : ''})`;
+        }).join('; ')}`
+      : '';
+
+    return { bankAccounts, accountsTotal, totalInv, investLine, loansLine, goalsTotal, goalsLine, totalDebt, debtsLine };
+  },
+
   _buildSystemPrompt(userLower, includeMemories = true) {
     const userName = Store.settings.get().userName || 'Usuário';
     const now = new Date();
@@ -5709,9 +5745,10 @@ const HavenAI = {
       lines.push(`HÁBITOS HOJE (${doneCount}/${habits.length} concluídos): ${hList.join('; ')}`);
     }
 
-    // 2) Finanças (saldos, resumo do mês e últimas transações com loja, horário e cartão)
+    // 2) Finanças (saldos reais em contas, mês atual e últimas transações)
+    const finSnap = this._getAccurateFinancesSnapshot();
     const txs = Store.finances ? Store.finances.getTransactions() : [];
-    if (txs.length > 0) {
+    if (txs.length > 0 || (finSnap.bankAccounts && finSnap.bankAccounts.length > 0)) {
       const monthTx = txs.filter(t => {
         const d = new Date(t.date);
         return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
@@ -5723,11 +5760,9 @@ const HavenAI = {
         const c = t.category || 'Outros';
         byCat[c] = (byCat[c] || 0) + (t.amount || 0);
       });
-      const totalInc = txs.filter(t => t.type === 'income').reduce((s, t) => s + (t.amount || 0), 0);
-      const totalExp = txs.filter(t => t.type === 'expense').reduce((s, t) => s + (t.amount || 0), 0);
-      const totalBalance = totalInc - totalExp;
       const topCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${c}: R$${v.toFixed(0)}`);
-      lines.push(`FINANÇAS: Saldo acumulado R$${totalBalance.toFixed(2)} | Este mês: Receitas R$${inc.toFixed(2)}, Despesas R$${exp.toFixed(2)}, Saldo do mês R$${(inc - exp).toFixed(2)}${topCats.length ? ` (Maiores gastos: ${topCats.join(', ')})` : ''}`);
+      const realCash = finSnap.bankAccounts && finSnap.bankAccounts.length > 0 ? finSnap.accountsTotal : (inc - exp);
+      lines.push(`FINANÇAS (USE ESTES VALORES REAIS): Saldo disponível nas contas R$${realCash.toFixed(2)} | Este mês (${now.getMonth() + 1}/${now.getFullYear()}): Receitas R$${inc.toFixed(2)}, Despesas R$${exp.toFixed(2)}, Lucro líquido do mês R$${(inc - exp).toFixed(2)}${topCats.length ? ` (Maiores gastos do mês: ${topCats.join(', ')})` : ''}`);
 
       const recentTx = [...txs]
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
@@ -5747,29 +5782,15 @@ const HavenAI = {
     }
 
     // 3) Contas e Cartões Bancários
-    const bankAccounts = (Store.finances && Store.finances.getAccounts) ? Store.finances.getAccounts() : [];
-    if (bankAccounts.length > 0) {
-      lines.push(`CONTAS/CARTÕES CADASTRADOS (use conta_cartao ao registrar transações!): ${bankAccounts.map(a => `${a.name} [${a.type || 'conta'}]: R$${Number(a.balance || 0).toFixed(2)}`).join(' | ')}`);
+    if (finSnap.bankAccounts && finSnap.bankAccounts.length > 0) {
+      lines.push(`CONTAS/CARTÕES CADASTRADOS (use conta_cartao ao registrar transações!): ${finSnap.bankAccounts.map(a => `${a.name} [${a.type || 'conta'}]: R$${Number(a.balance || 0).toFixed(2)}`).join(' | ')}`);
     }
 
-    // 4) Investimentos, Empréstimos, Cofrinhos & Dívidas
-    const investments = (Store.finances && Store.finances.getInvestments) ? Store.finances.getInvestments() : [];
-    if (investments.length > 0) {
-      const totalInv = investments.reduce((s, i) => s + (Number(i.current) || 0), 0);
-      lines.push(`INVESTIMENTOS (Total R$${totalInv.toFixed(2)}): ${investments.map(i => `${i.name} [${i.type || 'CDB'}${i.institution ? ' · ' + i.institution : ''}] R$${Number(i.current || 0).toFixed(2)} (${Number(i.yieldRate || 0)}% a.a.${i.target ? `, meta R$${Number(i.target).toFixed(0)}` : ''})`).join('; ')}`);
-    }
-    const loans = (Store.finances && Store.finances.getLoans) ? Store.finances.getLoans() : [];
-    if (loans.length > 0) {
-      lines.push(`EMPRÉSTIMOS: ${loans.map(l => `${l.person || 'Pessoa'} (R$${Number(l.amount || 0).toFixed(0)}, juros ${Number(l.interestRate || 0)}%, ${l.status === 'paid' ? 'quitado' : 'em aberto'}${l.dueDate ? ', vence ' + l.dueDate : ''})`).join('; ')}`);
-    }
-    const savingGoals = Store.finances && Store.finances.getSavingGoals ? Store.finances.getSavingGoals() : [];
-    if (savingGoals.length > 0) {
-      lines.push(`COFRINHOS: ${savingGoals.map(g => `${g.title || g.name} (R$${Number(g.currentAmount || g.current || 0).toFixed(0)}/${Number(g.targetAmount || g.target || 0).toFixed(0)})`).join('; ')}`);
-    }
-    const debts = Store.finances && Store.finances.getDebts ? Store.finances.getDebts() : [];
-    if (debts.length > 0) {
-      lines.push(`DÍVIDAS: ${debts.map(d => `${d.title || d.name} (${d.paid ? 'quitada' : `R$${Number(d.paidAmount || 0).toFixed(0)}/${Number(d.totalAmount || d.amount || 0).toFixed(0)}`})`).join('; ')}`);
-    }
+    // 4) Investimentos, Caixinhas, Empréstimos, Cofrinhos & Dívidas
+    if (finSnap.investLine) lines.push(finSnap.investLine);
+    if (finSnap.loansLine) lines.push(finSnap.loansLine);
+    if (finSnap.goalsLine) lines.push(finSnap.goalsLine);
+    if (finSnap.debtsLine) lines.push(finSnap.debtsLine);
 
     // 5) Conquistas (com dias ativos, recorde, economia e medalhas 180d -> 5 anos)
     const achievements = Store.achievements ? Store.achievements.getAll() : [];
