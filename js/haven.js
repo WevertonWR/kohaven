@@ -2989,6 +2989,8 @@ const Haven = {
           this._wakeCooldownUntil = Date.now() + 2500;
           this._stopWakeWordLoop();
           this._playWakeChime();
+          this._globalDockVisible = true;
+          this.syncGlobalDock();
           const cleanCmd = this._normalizeVoiceTranscript(cmdAfterWake);
           this._addUserMessage(cleanCmd);
           this._processMessage(cleanCmd, true);
@@ -2996,6 +2998,8 @@ const Haven = {
           this._wakeCooldownUntil = Date.now() + 2500;
           this._stopWakeWordLoop();
           this._playWakeChime();
+          this._globalDockVisible = true;
+          this.syncGlobalDock();
           this.startVoice();
         }
       };
@@ -3040,6 +3044,8 @@ const Haven = {
     }
   },
 
+  _globalDockVisible: false,
+
   mountGlobalDock() {
     if (document.getElementById('haven-global-dock')) {
       this.syncGlobalDock();
@@ -3047,17 +3053,13 @@ const Haven = {
     }
     const dock = document.createElement('div');
     dock.id = 'haven-global-dock';
-    dock.className = 'haven-global-dock';
+    dock.className = 'haven-global-dock is-hidden';
     dock.setAttribute('data-state', 'idle');
     dock.innerHTML = `
       <div class="haven-gd-reply" id="haven-gd-reply" style="display:none;"></div>
-      <div class="haven-gd-bar">
-        <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Falar com o Haven em qualquer tela"></button>
-        <button type="button" class="haven-gd-wake" id="haven-gd-wake" onclick="Haven.toggleWakeWord()" title="Ativar/desativar escuta contínua (diga 'Haven')">
-          <span>🎙️</span>
-          <span class="haven-gd-wake-txt" id="haven-gd-wake-label">Escuta</span>
-        </button>
-      </div>
+      <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Toque para falar com o Haven">
+        <video src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+      </button>
     `;
     document.body.appendChild(dock);
     this.syncGlobalDock();
@@ -3069,13 +3071,11 @@ const Haven = {
   syncGlobalDock(currentPage = (typeof App !== 'undefined' ? App.currentPage : '')) {
     const dock = document.getElementById('haven-global-dock');
     if (!dock) return;
-    dock.classList.toggle('is-hidden', currentPage === 'haven');
-    const wakeOn = this.isWakeWordEnabled();
-    dock.setAttribute('data-wake', wakeOn ? 'on' : 'off');
-    const wakeBtn = document.getElementById('haven-gd-wake');
-    const wakeLbl = document.getElementById('haven-gd-wake-label');
-    if (wakeBtn) wakeBtn.classList.toggle('is-on', wakeOn);
-    if (wakeLbl) wakeLbl.textContent = wakeOn ? 'Ouvindo "Haven"' : 'Escuta';
+    const activeState = typeof HavenOrb !== 'undefined' && HavenOrb._state && HavenOrb._state !== 'idle';
+    const shouldShow = currentPage !== 'haven' && (this._globalDockVisible || activeState || this._isListening || this._isProcessing);
+    dock.classList.toggle('is-hidden', !shouldShow);
+    const vid = dock.querySelector('video');
+    if (vid && shouldShow && vid.paused) vid.play().catch(() => { });
   },
 
   _showGlobalReply(html) {
@@ -3086,6 +3086,7 @@ const Haven = {
     tmp.querySelectorAll('button, .haven-ai-notice').forEach(el => el.remove());
     const cleanTxt = (tmp.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 260);
     if (!cleanTxt) return;
+    this._globalDockVisible = true;
     box.innerHTML = `
       <div class="haven-gd-reply-head">
         <span>Haven</span>
@@ -3097,15 +3098,18 @@ const Haven = {
       <div>${this._escapeHtml(cleanTxt)}${cleanTxt.length >= 260 ? '...' : ''}</div>
     `;
     box.style.display = 'block';
-    clearTimeout(this._globalReplyTimer);
+    this.syncGlobalDock();
   },
 
   dismissGlobalReply() {
+    this._globalDockVisible = false;
     const box = document.getElementById('haven-gd-reply');
     if (box) box.style.display = 'none';
+    if (this._isListening) this.stopVoice();
     if (typeof HavenOrb !== 'undefined' && HavenOrb._state === 'speaking') {
       this.stopSpeaking();
     }
+    this.syncGlobalDock();
   },
 
   // ============================================
@@ -7622,6 +7626,7 @@ const HavenOrb = {
     if (stage) stage.setAttribute('data-state', this._state);
     const globalDock = document.getElementById('haven-global-dock');
     if (globalDock) globalDock.setAttribute('data-state', this._state);
+    if (typeof Haven !== 'undefined' && Haven.syncGlobalDock) Haven.syncGlobalDock();
     if (this._state === 'speaking' || this._state === 'listening') {
       if (typeof Haven !== 'undefined' && Haven._stopWakeWordLoop) Haven._stopWakeWordLoop();
     } else if (this._state === 'idle') {
