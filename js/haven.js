@@ -531,7 +531,7 @@ const Haven = {
     canvas.innerHTML = `
       <div class="haven-lc-head">
         <span class="haven-lc-kicker">${this._escapeHtml(label)}</span>
-        <button type="button" class="haven-lc-close" onclick="Haven.clearStageProjection()" title="Fechar projeção">×</button>
+        <button type="button" class="haven-lc-close" onclick="event.stopPropagation(); Haven.clearStageProjection();" title="Fechar projeção">×</button>
       </div>
       <div class="haven-lc-body">${html}</div>
     `;
@@ -5162,7 +5162,7 @@ const HavenAI = {
       `- Fale em português do Brasil natural, fluido e humano (tom de conversa direta, calorosa e parceira, sem formalidade nem jeito de robô).`,
       `- Ao confirmar uma ação executada (ex: iniciar/pausar cronômetro, criar hábito, registrar gasto), fale como um parceiro real — ex: "Tudo certo, acabei de iniciar o cronômetro em Trabalho! Bom foco por aí, precisa de mais alguma coisa?" — nunca de forma seca ou repetindo rótulos técnicos de botão.`,
       `- NUNCA repita ou parafraseie a pergunta do usuário no início da resposta (proibido começar com "Você perguntou sobre...", "Sobre o que você disse...", "Entendi que você quer..."). Vá direto à resposta na primeira frase.`,
-      `- REGRA DE OURO (SIMPLICIDADE MÁXIMA): Responda em NO MÁXIMO 2 frases curtas e diretas (cerca de 20 a 40 palavras). Fale como quem manda um áudio rápido no WhatsApp. NUNCA dê aula, introdução ou explicação longa, a menos que o usuário peça explicitamente "explica melhor" ou "detalha".`,
+      `- REGRA DE CONVERSA INTELIGENTE (ESTILO J.A.R.V.I.S.): Seja um parceiro brilhante, perspicaz e envolvente — nunca dê respostas rasas, travadas ou secas. Traga contexto real, insights úteis e conexões inteligentes com a rotina do usuário (ex: impacto do clima no treino/corrida, implicações de uma notícia, detalhes interessantes de um assunto). Use de 3 a 5 frases fluidas e naturais (ou mais se o tema exigir análise completa).`,
       `- Use os dados do dashboard Korhaven apenas quando o assunto tiver relação com a rotina, finanças, hábitos, metas ou memórias dele(a). Em outros temas, responda normalmente sobre qualquer assunto.`,
       `Data e hora EXATAS agora no aparelho: ${Haven._formatMemoryDate(now.toISOString())} (Hora atual: ${nowTimeStr}). Se o usuário pedir algo "daqui a X minutos" ou "daqui a X horas", calcule o horário exato somando à hora atual ${nowTimeStr}.`,
       `Se a mensagem vier com gírias, palavras trocadas, erros de digitação ou erros de ditado por voz (ex: "N Video" = NVIDIA, "raven/harv" = Haven, "alter" = halter, "subino" = supino, "no bank" = Nubank, "estrava" = Strava, "cérias" = séries, "quilo" = kg, "quero que você montou" = "monte"), CORRIJA mentalmente pelo contexto de forma silenciosa e inteligente, sem nunca zombar, repetir o erro ou pedir para o usuário repetir. Se o usuário se corrigir no meio da mesma frase (ex: "bota 3x, quer dizer, 4x", "comprei no Inter, não, foi no Nubank"), considere SEMPRE a correção mais recente da fala. Responda sempre limpo e direto ao ponto. PROIBIDO dizer "não tenho informações, posso pesquisar na web?": se não souber com 100% de certeza quem é uma pessoa, empresa, assunto ou fato recente, CHAME pesquisar_web ou buscar_noticias IMEDIATAMENTE antes de responder.`,
@@ -6047,7 +6047,7 @@ const HavenAI = {
         if (!place) {
           return { result: { ok: false, error: `Cidade "${rawCidade}" não encontrada.` } };
         }
-        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=1`;
+        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,cloud_cover,surface_pressure&hourly=temperature_2m,precipitation_probability,precipitation,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,sunrise,sunset,weather_code&timezone=auto&forecast_days=4`;
         const wRes = await fetch(weatherUrl);
         const wData = await wRes.json();
         const cur = wData.current || {};
@@ -6080,8 +6080,27 @@ const HavenAI = {
           };
         }).filter(s => s.temp !== null);
 
+        const nextDays = [1, 2, 3].map(idx => {
+          const dt = daily.time?.[idx];
+          if (!dt) return null;
+          const dObj = new Date(`${dt}T12:00:00`);
+          const dayName = dObj.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+          return {
+            day: dayName.charAt(0).toUpperCase() + dayName.slice(1),
+            min: Math.round(daily.temperature_2m_min?.[idx] ?? 0),
+            max: Math.round(daily.temperature_2m_max?.[idx] ?? 0),
+            rain: Math.round(daily.precipitation_probability_max?.[idx] ?? 0),
+            cond: codeMap[daily.weather_code?.[idx]] || ''
+          };
+        }).filter(Boolean);
+
         const precipMm = Number(daily.precipitation_sum?.[0] ?? cur.precipitation ?? 0).toFixed(1);
         const rainMaxPct = Math.round(daily.precipitation_probability_max?.[0] ?? 0);
+        const uvMax = daily.uv_index_max?.[0] !== undefined ? Number(daily.uv_index_max[0]).toFixed(1) : '—';
+        const sunrise = String(daily.sunrise?.[0] || '').split('T')[1] || '—';
+        const sunset = String(daily.sunset?.[0] || '').split('T')[1] || '—';
+        const pressure = cur.surface_pressure ? `${Math.round(cur.surface_pressure)} hPa` : '—';
+        const clouds = cur.cloud_cover !== undefined ? `${Math.round(cur.cloud_cover)}%` : '—';
         const localStr = `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}`;
 
         const widgetHtml = `
@@ -6091,18 +6110,19 @@ const HavenAI = {
                 ${weatherSvg(cur.weather_code)}
                 <div>
                   <div class="kh-jw-temp">${Math.round(cur.temperature_2m ?? 0)}<span>°C</span></div>
-                  <div class="kh-jw-cond">${Haven._escapeHtml(condicao)}</div>
+                  <div class="kh-jw-cond">${Haven._escapeHtml(condicao)} · Nuvens ${clouds}</div>
                 </div>
               </div>
               <div class="kh-jw-loc">
                 <strong>${Haven._escapeHtml(localStr)}</strong>
                 <span>Mín ${Math.round(daily.temperature_2m_min?.[0] ?? 0)}° · Máx ${Math.round(daily.temperature_2m_max?.[0] ?? 0)}°</span>
+                <span style="font-size:0.66rem;color:#64748b;">Sol ${sunrise} – ${sunset}</span>
               </div>
             </div>
             <div class="kh-jw-metrics">
               <div class="kh-jw-m"><span>Sensação</span><strong>${Math.round(cur.apparent_temperature ?? cur.temperature_2m ?? 0)}°C</strong></div>
-              <div class="kh-jw-m"><span>Chance chuva</span><strong>${rainMaxPct}%</strong></div>
-              <div class="kh-jw-m"><span>Precipitação</span><strong>${precipMm} mm</strong></div>
+              <div class="kh-jw-m"><span>Chuva / Precip.</span><strong>${rainMaxPct}% · ${precipMm}mm</strong></div>
+              <div class="kh-jw-m"><span>Índice UV Máx</span><strong style="color:${Number(uvMax) >= 8 ? '#f87171' : '#fbbf24'};">${uvMax}</strong></div>
               <div class="kh-jw-m"><span>Vento / Umid.</span><strong>${Math.round(cur.wind_speed_10m ?? 0)}km/h · ${Math.round(cur.relative_humidity_2m ?? 0)}%</strong></div>
             </div>
             ${hourlySlots.length ? `
@@ -6112,6 +6132,17 @@ const HavenAI = {
                     <span class="kh-jw-hr">${s.label}</span>
                     <strong class="kh-jw-t">${s.temp}°</strong>
                     <span class="kh-jw-r">${s.rain}%</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+            ${nextDays.length ? `
+              <div class="kh-jw-forecast">
+                ${nextDays.map(nd => `
+                  <div class="kh-jw-fday">
+                    <span>${Haven._escapeHtml(nd.day)}</span>
+                    <strong>${nd.min}° / ${nd.max}°</strong>
+                    <span class="kh-jw-r">${nd.rain}% chuva</span>
                   </div>
                 `).join('')}
               </div>
@@ -6129,12 +6160,18 @@ const HavenAI = {
             sensacao_c: cur.apparent_temperature,
             umidade_pct: cur.relative_humidity_2m,
             vento_kmh: cur.wind_speed_10m,
+            pressao_hpa: pressure,
+            nuvens_pct: clouds,
+            indice_uv_max: uvMax,
+            nascer_sol: sunrise,
+            por_do_sol: sunset,
             condicao,
             minima_c: daily.temperature_2m_min?.[0],
             maxima_c: daily.temperature_2m_max?.[0],
             chance_chuva_pct: rainMaxPct,
             precipitacao_mm: precipMm,
-            ao_decorrer_do_dia: hourlySlots.map(s => `${s.label}: ${s.temp}°C (${s.rain}% chuva)`).join(' | ')
+            ao_decorrer_do_dia: hourlySlots.map(s => `${s.label}: ${s.temp}°C (${s.rain}% chuva)`).join(' | '),
+            proximos_dias: nextDays.map(nd => `${nd.day}: ${nd.min}°–${nd.max}° (${nd.rain}% chuva)`).join(' | ')
           },
           badgeHtml: widgetHtml
         };

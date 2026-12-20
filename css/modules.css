@@ -11079,6 +11079,8 @@ body.haven-is-fullscreen .haven-shell {
 }
 .haven-live-canvas {
   display: none;
+  position: relative;
+  z-index: 25;
   width: 100%;
   max-width: 780px;
   max-height: calc(100vh - 180px);
@@ -11104,29 +11106,31 @@ body.haven-is-fullscreen .haven-shell {
   gap: 14px;
 }
 .haven-shell.has-live-projection .haven-voice-stage {
+  width: 100%;
+  height: 100%;
   justify-content: center;
   padding-top: 64px;
 }
 .haven-shell.has-live-projection .haven-agent-visual {
   position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 12;
+  top: 16px;
+  right: 22px;
+  z-index: 30;
   transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .haven-shell.has-live-projection .haven-orb-stage-wrap {
-  width: 112px;
-  height: 112px;
+  width: 104px;
+  height: 104px;
 }
 .haven-shell.has-live-projection .haven-orb-shell {
-  width: 82px;
-  height: 82px;
+  width: 78px;
+  height: 78px;
 }
 .haven-shell.has-live-projection .haven-orb-state {
   position: absolute;
-  top: 130px;
-  right: 18px;
-  z-index: 12;
+  top: 124px;
+  right: 24px;
+  z-index: 30;
   font-size: 0.68rem;
 }
 .haven-lc-head {
@@ -11145,15 +11149,40 @@ body.haven-is-fullscreen .haven-shell {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .haven-lc-close {
-  width: 28px;
-  height: 28px;
+  position: relative;
+  z-index: 35;
+  pointer-events: auto;
+  width: 30px;
+  height: 30px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
   color: #e2e8f0;
-  font-size: 1.05rem;
+  font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
+}
+.kh-jw-forecast {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kh-jw-fday {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+.kh-jw-fday strong {
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
 }
 .haven-lc-close:hover {
   background: rgba(239, 68, 68, 0.22);
