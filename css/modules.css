@@ -11432,8 +11432,8 @@ body.haven-is-fullscreen .haven-shell {
   cursor: pointer;
   padding: 0;
   overflow: hidden;
-  background: radial-gradient(circle at 32% 30%, #67e8f9 0%, #6366f1 46%, #7c3aed 82%, #1e1b4b 100%);
-  box-shadow: 0 0 26px rgba(139, 92, 246, 0.7), 0 0 12px rgba(56, 189, 248, 0.45);
+  background: transparent;
+  box-shadow: 0 0 24px rgba(139, 92, 246, 0.78), 0 0 42px rgba(168, 85, 247, 0.42);
   transition: transform 0.22s ease, box-shadow 0.22s ease;
 }
 .haven-gd-orb video {
@@ -11442,6 +11442,8 @@ body.haven-is-fullscreen .haven-shell {
   object-fit: cover;
   border-radius: 50%;
   display: block;
+  transform: scale(1.32);
+  mix-blend-mode: screen;
   pointer-events: none;
 }
 .haven-gd-orb:hover {

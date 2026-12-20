@@ -2986,23 +2986,33 @@ const Haven = {
         const wakeMatch = raw.match(/\b(?:ei\s+|oi\s+|fala\s+|ok\s+|eae\s+|salve\s+)?(?:haven|raven|ravel|harv|harvey|reive|rêive|reiven|heiven|eiven|havin|heaven|aven|javi|havi|ravi)\b[,:.!?]?\s*(.*)$/i);
         if (!wakeMatch) return;
 
+        // Mostra a bolinha imediatamente ao reconhecer o chamado
+        if (!this._globalDockVisible) {
+          this._globalDockVisible = true;
+          this.syncGlobalDock();
+          this._playWakeChime();
+        }
+
         const cmdAfterWake = (wakeMatch[1] || '').trim();
-        if (cmdAfterWake.length >= 4 && isFinal) {
+        clearTimeout(this._wakeDebounceTimer);
+        const dispatchWake = () => {
+          if (Date.now() < this._wakeCooldownUntil || this._isListening || this._isProcessing) return;
           this._wakeCooldownUntil = Date.now() + 2500;
           this._stopWakeWordLoop();
-          this._playWakeChime();
-          this._globalDockVisible = true;
-          this.syncGlobalDock();
-          const cleanCmd = this._normalizeVoiceTranscript(cmdAfterWake);
-          this._addUserMessage(cleanCmd);
-          this._processMessage(cleanCmd, true);
-        } else if (!cmdAfterWake && isFinal) {
-          this._wakeCooldownUntil = Date.now() + 2500;
-          this._stopWakeWordLoop();
-          this._playWakeChime();
-          this._globalDockVisible = true;
-          this.syncGlobalDock();
-          this.startVoice();
+          if (cmdAfterWake.length >= 4) {
+            const cleanCmd = this._normalizeVoiceTranscript(cmdAfterWake);
+            this._addUserMessage(cleanCmd);
+            this._processMessage(cleanCmd, true);
+          } else {
+            this.startVoice();
+          }
+        };
+
+        if (isFinal) {
+          dispatchWake();
+        } else {
+          // Não espera 4-5s pelo isFinal do iOS/Chrome: envia após 950ms de pausa
+          this._wakeDebounceTimer = setTimeout(dispatchWake, cmdAfterWake.length >= 4 ? 950 : 1200);
         }
       };
 
@@ -3034,7 +3044,9 @@ const Haven = {
 
   _stopWakeWordLoop() {
     clearTimeout(this._wakeRestartTimer);
+    clearTimeout(this._wakeDebounceTimer);
     this._wakeRestartTimer = null;
+    this._wakeDebounceTimer = null;
     this._wakeActive = false;
     if (this._wakeRec) {
       const r = this._wakeRec;
@@ -5245,7 +5257,7 @@ const HavenAI = {
     const l = Haven._norm(lower || '');
     if (!l) return true;
     const actionRe = /\b(cria|criar|adiciona|adicionar|registra|registrar|marca|marcar|conclui|concluir|apaga|apagar|exclui|excluir|edita|editar|inicia|iniciar|pausa|pausar|liga|ligar|desliga|desligar|toca|tocar|pula|pular|abre|abrir|vai para|monta|montar|gera|gerar|atualiza|atualizar|salva|salvar|transfere|transferir|deposita|depositar|saca|sacar|paga|pagar|muda|mudar|altera|alterar|define|definir)\b/;
-    const liveRe = /\b(agora|nesse momento|atualiza|atualizado|ao vivo|ultimas|cotacao|dolar|euro|bitcoin|previsao|clima|tempo hoje|ja fiz|fiz hoje|meu saldo|quanto tenho|quanto gastei)\b/;
+    const liveRe = /\b(agora|nesse momento|atualiza|atualizado|ao vivo|ultimas|cotacao|dolar|euro|bitcoin|previsao|clima|tempo hoje|ja fiz|fiz hoje|meu saldo|quanto tenho|quanto gastei|financas|investimento|investimentos|caixinha|caixinhas|divida|dividas|cartao|nubank|inter)\b/;
     return actionRe.test(l) || liveRe.test(l);
   },
 
