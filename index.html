@@ -464,7 +464,7 @@
             <div class="kh-prof-meta">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <h3 class="kh-prof-name" id="kh-prof-display-name">Usuário</h3>
-                <span id="korhaven-version-badge" class="kh-studio-badge">v7.18</span>
+                <span id="korhaven-version-badge" class="kh-studio-badge">v7.19</span>
               </div>
               <div class="kh-prof-sub" id="kh-prof-display-sub">Membro Korhaven</div>
               <button type="button" class="kh-prof-remove-photo" id="profile-avatar-remove" onclick="App.removeAvatar()"
@@ -528,8 +528,7 @@
                 <button type="button" class="kh-mini-action-btn" onclick="App.closeProfile(); Achievements.openMedalsTab();">Ver todas →</button>
               </div>
             </div>
-            <div class="kh-studio-hint" style="margin-top: -4px;">Complete marcas reais no Korhaven para desbloquear
-              troféus e recompensas.</div>
+            <div class="kh-studio-hint" style="margin-top: -4px;">Exibindo somente as medalhas e prêmios já conquistados por você.</div>
             <div class="kh-awards-grid" id="kh-prof-awards-grid"></div>
           </div>
         </div>
@@ -550,6 +549,19 @@
               <label class="form-label">Nova Senha</label>
               <input type="password" class="form-input" id="profile-pass-input"
                 placeholder="Deixe em branco para não alterar">
+            </div>
+          </div>
+
+          <div class="kh-studio-card kh-studio-stack" id="kh-prof-admin-card" style="margin-top: 12px; border-color: rgba(168, 85, 247, 0.32);">
+            <div class="kh-studio-section-head">
+              <span>Modo Administrador (Dono)</span>
+              <span class="kh-studio-badge" id="kh-admin-badge">Padrão</span>
+            </div>
+            <div class="kh-studio-hint" style="margin-top: -4px;">Conta vinculada: <strong id="kh-admin-email" style="color:#fff;">—</strong>. Ative para acessar e testar todas as medalhas, cenas de prêmio e recursos do app.</div>
+            <button type="button" id="kh-admin-toggle-btn" class="btn btn-secondary sm" onclick="App.toggleAdminMode()" style="width:100%;justify-content:center;">Ativar Modo Administrador (Dono)</button>
+            <div id="kh-admin-tools" style="display:none;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary sm" style="flex:1;justify-content:center;" onclick="App.closeProfile(); if(typeof TimerAwards!=='undefined') TimerAwards.showCelebration(1000, 'Administrador');">Testar Cena 1000h</button>
+              <button type="button" class="btn btn-secondary sm" style="flex:1;justify-content:center;" onclick="if(window.PWA){ localStorage.removeItem(PWA._AI_COPY_KEY); PWA.syncRemindersToWorker(null, true); }">Renovar Push IA</button>
             </div>
           </div>
 

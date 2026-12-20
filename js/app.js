@@ -941,7 +941,9 @@ const App = {
     const fillEl = document.getElementById('kh-prof-xp-fill');
 
     if (nameEl) nameEl.textContent = userName || 'Usuário';
-    if (subEl) subEl.textContent = userEmail ? `${userEmail} · ${rankLabel}` : `Membro Korhaven · ${rankLabel}`;
+    const isAdmin = this.isAdmin();
+    if (subEl) subEl.textContent = `${userEmail ? `${userEmail} · ` : ''}${isAdmin ? 'Administrador (Dono)' : rankLabel}`;
+    this._updateAdminUI();
     if (lvlEl) lvlEl.textContent = `LVL ${level}`;
     if (rankEl) rankEl.textContent = `Patente: ${rankLabel}`;
     if (xpEl) xpEl.textContent = `${xpInLevel} / 250 XP`;
@@ -1006,24 +1008,56 @@ const App = {
     const gridEl = document.getElementById('kh-prof-awards-grid');
     if (typeof TimerAwards !== 'undefined' && gridEl) {
       const preview = TimerAwards.renderProfilePreview();
-      if (countEl) countEl.textContent = `${preview.unlockedCount}/${preview.totalCount} Cronômetro`;
+      if (countEl) countEl.textContent = isAdmin ? `Admin (${preview.totalCount}/${preview.totalCount})` : `${preview.unlockedCount} conquistada(s)`;
       gridEl.innerHTML = preview.html;
     } else if (gridEl) {
-      const unlockedCount = awards.filter(a => a.cur >= a.target).length;
-      if (countEl) countEl.textContent = `${unlockedCount}/${awards.length}`;
-      gridEl.innerHTML = awards.map(a => {
-        const unlocked = a.cur >= a.target;
-        const pct = Math.min(100, Math.round((a.cur / a.target) * 100));
+      const unlockedAwards = isAdmin ? awards : awards.filter(a => a.cur >= a.target);
+      if (countEl) countEl.textContent = `${unlockedAwards.length} conquistada(s)`;
+      gridEl.innerHTML = unlockedAwards.length ? unlockedAwards.map(a => {
+        const unlocked = isAdmin || a.cur >= a.target;
+        const pct = unlocked ? 100 : Math.min(100, Math.round((a.cur / a.target) * 100));
         return `
-          <div class="kh-award-card ${unlocked ? 'is-unlocked' : 'is-locked'}" style="--award-accent:${a.color};" onclick="Utils.toast('${a.title} (${a.tier}): ${a.cur}/${a.target} — ${a.desc}', '${unlocked ? 'success' : 'info'}')">
+          <div class="kh-award-card ${unlocked ? 'is-unlocked' : 'is-locked'}" style="--award-accent:${a.color};" onclick="Utils.toast('${a.title} (${a.tier}): ${a.cur}/${a.target} — ${a.desc}', 'success')">
             <div class="kh-award-ico">${a.svg}</div>
             <div class="kh-award-title">${a.title}</div>
-            <div class="kh-award-tier">${unlocked ? a.tier : `${pct}%`}</div>
+            <div class="kh-award-tier">${a.tier}</div>
             <div class="kh-award-bar"><div class="kh-award-bar-fill" style="width:${pct}%;"></div></div>
           </div>
         `;
-      }).join('');
+      }).join('') : `<div class="kh-studio-hint" style="grid-column:1/-1;text-align:center;padding:18px 10px;">Nenhuma medalha conquistada ainda.</div>`;
     }
+  },
+
+  isAdmin() {
+    const s = Store.settings.get() || {};
+    return s.isAdmin === true;
+  },
+
+  _updateAdminUI() {
+    const isAdmin = this.isAdmin();
+    const badge = document.getElementById('kh-admin-badge');
+    const btn = document.getElementById('kh-admin-toggle-btn');
+    const tools = document.getElementById('kh-admin-tools');
+    const emailEl = document.getElementById('kh-admin-email');
+    const email = Store._get('auth_email') || (typeof Cloud !== 'undefined' ? Cloud.getSession?.()?.user?.email : '') || 'Conta local';
+    if (emailEl) emailEl.textContent = email;
+    if (badge) {
+      badge.textContent = isAdmin ? 'ADMIN ATIVO' : 'Padrão';
+      badge.style.background = isAdmin ? 'rgba(16, 185, 129, 0.18)' : '';
+      badge.style.color = isAdmin ? '#34d399' : '';
+      badge.style.borderColor = isAdmin ? 'rgba(16, 185, 129, 0.4)' : '';
+    }
+    if (btn) btn.textContent = isAdmin ? 'Desativar Modo Administrador' : 'Ativar Modo Administrador (Dono)';
+    if (tools) tools.style.display = isAdmin ? 'flex' : 'none';
+  },
+
+  toggleAdminMode() {
+    const next = !this.isAdmin();
+    const email = Store._get('auth_email') || (typeof Cloud !== 'undefined' ? Cloud.getSession?.()?.user?.email : '') || '';
+    Store.settings.save({ isAdmin: next, ...(next && email ? { adminEmail: email } : {}) });
+    if (typeof Cloud !== 'undefined' && Cloud.hasSession()) Cloud.pushNow().catch(() => {});
+    this.updateProfileUI();
+    Utils.toast(next ? 'Modo Administrador ativado! Todas as medalhas e funções liberadas.' : 'Modo Administrador desativado.', next ? 'success' : 'info');
   },
 
   closeProfile() {

@@ -1019,28 +1019,34 @@ const TimerAwards = {
 
   renderProfilePreview() {
     const bd = this.getBreakdown();
+    const isAdmin = typeof App !== 'undefined' && typeof App.isAdmin === 'function' && App.isAdmin();
     const unlocked = this.TIERS.filter(t => bd.totalHours >= t.hours);
-    const nextTiers = this.TIERS.filter(t => bd.totalHours < t.hours);
-    const featured = [
-      ...unlocked.slice(-3).reverse(),
-      ...nextTiers.slice(0, Math.max(3, 6 - unlocked.slice(-3).length))
-    ].slice(0, 6);
+    const listToShow = isAdmin ? this.TIERS : unlocked;
+
+    if (!listToShow.length) {
+      return {
+        unlockedCount: 0,
+        totalCount: this.TIERS.length,
+        html: `<div class="kh-studio-hint" style="grid-column:1/-1;text-align:center;padding:18px 10px;">Nenhuma medalha conquistada ainda. Acumule horas no Cronômetro, conclua treinos ou conquistas para exibir seus troféus aqui!</div>`
+      };
+    }
 
     return {
       unlockedCount: unlocked.length,
       totalCount: this.TIERS.length,
-      html: featured.map(t => {
+      html: listToShow.map(t => {
         const idx = this.TIERS.findIndex(x => x.hours === t.hours);
         const p = this.getSequentialProgress(idx, bd.totalHours);
+        const unlockedOrAdmin = p.unlocked || isAdmin;
         const catInfo = this.getMedalCategory(t.hours, '__all__', bd);
         return `
-          <button type="button" class="kh-medal-card is-compact ${p.unlocked ? 'is-unlocked' : (p.inProgress ? 'is-active-tier' : 'is-locked')}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '__all__')">
+          <button type="button" class="kh-medal-card is-compact ${unlockedOrAdmin ? 'is-unlocked' : 'is-locked'}" style="--medal-accent:${t.accent};" onclick="TimerAwards.openDetail(${t.hours}, '__all__')">
             <div class="kh-medal-emblem-wrap">
-              ${this.getMedalArt(t, p.unlocked || p.inProgress, 76)}
+              ${this.getMedalArt(t, unlockedOrAdmin, 76)}
             </div>
             <div class="kh-medal-name">${t.name}</div>
             <div class="kh-medal-reason">${t.hours}h · ${this._esc(catInfo.name)}</div>
-            <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${p.pct}%;"></div></div>
+            <div class="kh-medal-bar"><div class="kh-medal-bar-fill" style="width:${unlockedOrAdmin ? 100 : p.pct}%;"></div></div>
           </button>
         `;
       }).join('')
