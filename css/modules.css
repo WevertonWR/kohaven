@@ -11115,6 +11115,9 @@ body.haven-is-fullscreen .haven-shell {
   position: absolute;
   top: 16px;
   right: 22px;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
   z-index: 30;
   transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -11260,6 +11263,10 @@ body.haven-is-fullscreen .haven-shell {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
   transition: border-color 0.16s ease, transform 0.16s ease;
 }
 .haven-lc-news-card:hover {
@@ -11271,6 +11278,7 @@ body.haven-is-fullscreen .haven-shell {
   height: 110px;
   border-radius: 8px;
   object-fit: cover;
+  background: rgba(30, 41, 59, 0.7);
 }
 .haven-lc-news-title {
   font-size: 0.82rem;
@@ -11282,4 +11290,70 @@ body.haven-is-fullscreen .haven-shell {
   font-size: 0.7rem;
   color: #94a3b8;
   line-height: 1.35;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.haven-chat-visual-card {
+  margin-top: 10px;
+  width: 100%;
+}
+.haven-chat-visual-card .haven-lc-news-grid {
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+.haven-chat-visual-card .haven-lc-news-thumb {
+  height: 92px;
+}
+.haven-news-detail-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.haven-news-detail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+  color: #e0f2fe;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.haven-news-detail-btn:hover {
+  background: rgba(56, 189, 248, 0.24);
+}
+.haven-news-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.haven-news-gallery img {
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 42, 0.8);
+}
+.haven-inline-news-detail {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(9, 15, 28, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+@media (max-width: 900px) {
+  .haven-live-canvas {
+    display: none !important;
+  }
 }
