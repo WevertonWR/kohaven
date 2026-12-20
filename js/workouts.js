@@ -533,11 +533,29 @@ const Workouts = {
   afterRender() {
     if (this.currentSubTab === 'gym') {
       this._initPrChart();
-      if (this._activeSession) this._startElapsedTick();
+      if (this._activeSession) {
+        this._startElapsedTick();
+        this._hydrateActiveThumbs();
+      }
     } else if (this.currentSubTab === 'run') {
       this._initRunMap();
       this._initRunChart();
     }
+  },
+
+  async _hydrateActiveThumbs() {
+    const btns = document.querySelectorAll('[data-ex-thumb]');
+    if (!btns.length) return;
+    const db = await this._loadExerciseDb();
+    if (!db.length) return;
+    const base = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/';
+    btns.forEach(btn => {
+      const name = btn.getAttribute('data-ex-thumb') || '';
+      const ex = this._matchExerciseInDb(db, name);
+      if (ex?.images?.[0]) {
+        btn.innerHTML = `<img src="${base}${ex.images[0]}" alt="${this._esc(name)}" loading="lazy">`;
+      }
+    });
   },
 
   // ============================================
@@ -718,10 +736,10 @@ const Workouts = {
                     </div>
                     <div class="kh-wk-ex-preview">
                       ${(p.exercises || []).slice(0, 4).map(ex => `
-                        <div class="kh-wk-ex-mini">
-                          <span>${this._esc(ex.name)}</span>
+                        <button type="button" class="kh-wk-ex-mini kh-wk-ex-mini-btn" onclick="Workouts.openExerciseDemo('${this._esc(ex.name)}')" title="Ver avatar e passo a passo de execução">
+                          <span><i class="kh-wk-mini-play">▶</i> ${this._esc(ex.name)}</span>
                           <strong>${ex.sets}×${this._esc(ex.reps)}${ex.restSec ? ` · ${ex.restSec}s` : ''}${ex.weight > 0 ? ` · ${ex.weight}kg` : ''}</strong>
-                        </div>
+                        </button>
                       `).join('')}
                       ${(p.exercises || []).length > 4 ? `<div class="kh-wk-more">+${p.exercises.length - 4} exercício(s)</div>` : ''}
                     </div>
@@ -927,12 +945,15 @@ const Workouts = {
             return `
             <div class="kh-wk-active-ex ${exDone === ex.sets.length && ex.sets.length > 0 ? 'all-done' : ''}">
               <div class="kh-wk-active-ex-head">
-                <div style="flex:1;min-width:160px;">
+                <button type="button" class="kh-wk-ex-avatar-btn" data-ex-thumb="${this._esc(ex.name)}" onclick="Workouts.openExerciseDemo('${this._esc(ex.name)}')" title="Ver avatar e instruções de execução">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="5" r="2.5"/><path d="M7 10.5l5-1.5 5 1.5"/><path d="M12 9v6l-3 5"/><path d="M12 15l3 5"/></svg>
+                </button>
+                <div style="flex:1;min-width:150px;">
                   <input type="text" class="form-input kh-wk-ex-title-inp" value="${this._esc(ex.name)}" placeholder="Nome do exercício" onchange="Workouts.updateActiveExName(${exIdx}, this.value)">
                   <div style="font-size:0.72rem;color:#94a3b8;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
                     <span>${exDone}/${ex.sets.length} séries</span>
                     ${prVal ? `<span style="color:#fbbf24;font-weight:700;">PR: ${prVal} kg</span>` : ''}
-                    <button type="button" class="kh-wk-demo-btn" onclick="Workouts.openExerciseDemo('${this._esc(ex.name)}')" title="Ver demonstração animada do exercício">▶ Ver execução</button>
+                    <button type="button" class="kh-wk-demo-btn" onclick="Workouts.openExerciseDemo('${this._esc(ex.name)}')">▶ Como executar</button>
                   </div>
                 </div>
                 <button type="button" class="btn btn-sm btn-secondary" style="white-space:nowrap;" onclick="Workouts.startRestTimer(${ex.restSec || 60})">Pausa ${ex.restSec || 60}s</button>
@@ -2368,40 +2389,8 @@ const Workouts = {
     return n;
   },
 
-  async openExerciseDemo(exerciseName) {
-    clearInterval(this._exDemoTimer);
-    document.getElementById('wk-ex-demo-modal')?.remove();
-    const modal = document.createElement('div');
-    modal.className = 'modal-overlay';
-    modal.id = 'wk-ex-demo-modal';
-    const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`como fazer ${exerciseName} execução correta`)}`;
-    modal.innerHTML = `
-      <div class="modal-content" style="max-width:520px;width:94vw;">
-        <div class="modal-header">
-          <div>
-            <h3 style="margin:0;color:#fff;font-size:1.05rem;">${this._esc(exerciseName)}</h3>
-            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Demonstração visual de execução</div>
-          </div>
-          <button type="button" class="modal-close" onclick="clearInterval(Workouts._exDemoTimer); document.getElementById('wk-ex-demo-modal')?.remove()">${Utils.icons.x}</button>
-        </div>
-        <div id="wk-ex-demo-body" style="padding:14px 0;text-align:center;">
-          <div style="color:#94a3b8;font-size:0.85rem;padding:28px 0;">Carregando animação do exercício...</div>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
-          <a href="${ytUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Assistir vídeo no YouTube</a>
-          <button type="button" class="btn btn-primary btn-sm" onclick="clearInterval(Workouts._exDemoTimer); document.getElementById('wk-ex-demo-modal')?.remove()">Fechar</button>
-        </div>
-      </div>
-    `;
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) {
-        clearInterval(this._exDemoTimer);
-        modal.remove();
-      }
-    });
-    document.body.appendChild(modal);
-
-    const db = await this._loadExerciseDb();
+  _matchExerciseInDb(db, exerciseName) {
+    if (!Array.isArray(db) || !db.length) return null;
     const enQuery = this._translateExToEn(exerciseName);
     const tokens = enQuery.split(/\s+/).filter(w => w.length > 2);
     let best = db.find(ex => String(ex.name || '').toLowerCase() === enQuery);
@@ -2416,7 +2405,111 @@ const Workouts = {
         }
       }
     }
+    return best || null;
+  },
 
+  _getExerciseStepsPT(name = '') {
+    const n = String(name || '').toLowerCase();
+    if (/rosca|b[íi]ceps/.test(n)) {
+      return [
+        'Fique ereto com o abdômen contraído, pés na largura dos ombros e cotovelos colados ao tronco.',
+        'Segure a barra ou halteres com as palmas voltadas para cima (ou neutras no martelo) e os braços estendidos.',
+        'Expire e flexione apenas os cotovelos, subindo o peso com controle até a contração máxima do bíceps sem balançar o tronco.',
+        'Segure 1 segundo no topo e desça lentamente em 2 a 3 segundos até estender quase por completo.'
+      ];
+    }
+    if (/supino|crucifixo/.test(n)) {
+      return [
+        'Deite no banco com os pés firmes no chão, escápulas encaixadas para trás e peito aberto.',
+        'Segure a carga um pouco além da largura dos ombros, alinhando punhos e cotovelos.',
+        'Inspire e desça a carga de forma controlada (2–3s) até próximo ao meio do peito, com cotovelos em ~45°.',
+        'Expire empurrando com potência até quase travar os cotovelos, mantendo a tensão no peitoral.'
+      ];
+    }
+    if (/puxada|remada|barra fixa/.test(n)) {
+      return [
+        'Mantenha a coluna neutra e o peito aberto; inicie o movimento puxando os ombros para baixo e para trás.',
+        'Puxe a barra ou halteres trazendo os cotovelos junto ao corpo em direção às costelas/quadril.',
+        'Segure 1 segundo na contração máxima espremendo as escápulas sem compensar com a lombar.',
+        'Controle o retorno alongando totalmente a dorsal antes da próxima repetição.'
+      ];
+    }
+    if (/agachamento|leg press|stiff|terra|extensora|flexora/.test(n)) {
+      return [
+        'Posicione os pés firmes na largura dos ombros com joelhos alinhados à ponta dos pés e core travado.',
+        'Inspire e controle a fase excêntrica (descida) em 2–3 segundos mantendo a coluna alinhada.',
+        'Alcance a máxima amplitude segura sem perder a postura lombar ou tirar os calcanhares do apoio.',
+        'Expire empurrando o chão/plataforma com os calcanhares e o meio do pé até retornar ao topo.'
+      ];
+    }
+    if (/desenvolvimento|eleva[çc][ãa]o lateral|ombro/.test(n)) {
+      return [
+        'Mantenha o tronco estável e o abdômen travado para evitar impulso com a lombar.',
+        'Eleve ou empurre os halteres/barra no plano escapular com controle, sem encolher o trapézio.',
+        'Pause brevemente no topo da contração sentindo o deltoide trabalhar.',
+        'Desça devagar resistindo à gravidade em 2–3 segundos.'
+      ];
+    }
+    if (/tr[íi]ceps/.test(n)) {
+      return [
+        'Mantenha os cotovelos fixos próximos à cabeça ou ao tronco durante toda a série.',
+        'Expire estendendo totalmente os antebraços pela força do tríceps sem abrir os cotovelos.',
+        'Segure 1 segundo na extensão máxima e retorne devagar alongando bem o músculo.'
+      ];
+    }
+    return [
+      'Ajuste a postura com coluna neutra, abdômen firme e amplitude completa de movimento.',
+      'Execute a fase de subida/contração com intenção e controle, expirando no esforço.',
+      'Segure 1 segundo no pico da contração muscular sem usar impulso.',
+      'Retorne em 2 a 3 segundos controlando a descida para maximizar a hipertrofia.'
+    ];
+  },
+
+  async openExerciseDemo(exerciseName) {
+    clearInterval(this._exDemoTimer);
+    document.getElementById('wk-ex-demo-modal')?.remove();
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.id = 'wk-ex-demo-modal';
+    const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(`como fazer ${exerciseName} execução correta`)}`;
+    const stepsPT = this._getExerciseStepsPT(exerciseName);
+    modal.innerHTML = `
+      <div class="modal-content" style="max-width:560px;width:94vw;max-height:90vh;overflow-y:auto;">
+        <div class="modal-header">
+          <div>
+            <h3 style="margin:0;color:#fff;font-size:1.1rem;font-weight:800;">${this._esc(exerciseName)}</h3>
+            <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Avatar demonstrativo & guia passo a passo</div>
+          </div>
+          <button type="button" class="modal-close" onclick="clearInterval(Workouts._exDemoTimer); document.getElementById('wk-ex-demo-modal')?.remove()">${Utils.icons.x}</button>
+        </div>
+        <div id="wk-ex-demo-body" style="padding:12px 0;">
+          <div style="color:#94a3b8;font-size:0.85rem;padding:28px 0;text-align:center;">Carregando avatar do exercício...</div>
+        </div>
+        <div class="kh-wk-demo-steps">
+          <div class="kh-wk-demo-steps-title">COMO EXECUTAR PASSO A PASSO</div>
+          ${stepsPT.map((s, idx) => `
+            <div class="kh-wk-demo-step-row">
+              <span class="kh-wk-demo-step-num">${idx + 1}</span>
+              <p>${this._esc(s)}</p>
+            </div>
+          `).join('')}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:12px;margin-top:12px;border-top:1px solid rgba(255,255,255,0.08);">
+          <a href="${ytUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Assistir vídeo no YouTube</a>
+          <button type="button" class="btn btn-primary btn-sm" onclick="clearInterval(Workouts._exDemoTimer); document.getElementById('wk-ex-demo-modal')?.remove()">Fechar</button>
+        </div>
+      </div>
+    `;
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        clearInterval(this._exDemoTimer);
+        modal.remove();
+      }
+    });
+    document.body.appendChild(modal);
+
+    const db = await this._loadExerciseDb();
+    const best = this._matchExerciseInDb(db, exerciseName);
     const body = document.getElementById('wk-ex-demo-body');
     if (!body) return;
     if (best && Array.isArray(best.images) && best.images.length) {
@@ -2429,8 +2522,9 @@ const Workouts = {
           <span id="wk-demo-phase" class="kh-wk-demo-phase">Fase 1 · Posição Inicial</span>
         </div>
         <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
-          ${(best.primaryMuscles || []).map(m => `<span class="kh-wk-days-chip">${this._esc(m)}</span>`).join('')}
+          ${(best.primaryMuscles || []).map(m => `<span class="kh-wk-plan-badge" style="margin:0;">${this._esc(m)}</span>`).join('')}
           ${best.equipment ? `<span class="kh-wk-days-chip">${this._esc(best.equipment)}</span>` : ''}
+          ${best.mechanic ? `<span class="kh-wk-days-chip">${this._esc(best.mechanic)}</span>` : ''}
         </div>
       `;
       if (imgs.length > 1) {
@@ -2445,8 +2539,15 @@ const Workouts = {
       }
     } else {
       body.innerHTML = `
-        <div style="padding:20px 10px;color:#cbd5e1;font-size:0.86rem;">
-          Não encontrei a foto animada direta para <strong>${this._esc(exerciseName)}</strong>, mas você pode ver o vídeo completo de execução pelo botão abaixo.
+        <div class="kh-wk-demo-stage" style="padding:24px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <svg class="kh-wk-svg-avatar" viewBox="0 0 120 120" width="110" height="110" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="60" cy="24" r="10"/>
+            <path d="M35 48 L60 40 L85 48"/>
+            <path class="kh-wk-svg-arm" d="M35 48 L26 70 L38 56"/>
+            <path class="kh-wk-svg-arm" d="M85 48 L94 70 L82 56"/>
+            <path d="M60 40 L60 76 M60 76 L44 108 M60 76 L76 108"/>
+          </svg>
+          <span class="kh-wk-demo-phase" style="position:static;">Avatar Guiado · Siga os passos abaixo</span>
         </div>
       `;
     }
@@ -2563,6 +2664,7 @@ const Workouts = {
                       </div>
                     </div>
                   `).join('')}
+                  ${m.prep ? `<div class="kh-diet-prep-box"><strong>Preparo / Receita:</strong> ${this._esc(m.prep)}</div>` : ''}
                 </div>
               </div>
             `).join('')}
@@ -2775,7 +2877,15 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
       ? met.activities.map(a => `${a.name} ${a.perWeek}x/sem (~${a.kcalPerSession} kcal/sessão)`).join(', ')
       : 'nenhuma atividade extra informada';
     const isFem = met.sex === 'F';
-    const wants7Days = /(7\s*dias|sete\s*dias|semana|varia[çc][ãa]o|variar|segunda.*domingo)/i.test(String(userInstruction || ''));
+    const instrLower = String(userInstruction || '').toLowerCase();
+    const daysMatch = instrLower.match(/\b(3|tr[êe]s|4|quatro|5|cinco|6|seis|7|sete)\s*dias?\b/);
+    const wordToNum = { 'três': 3, 'tres': 3, 'quatro': 4, 'cinco': 5, 'seis': 6, 'sete': 7 };
+    let multiDaysCount = daysMatch ? (parseInt(daysMatch[1], 10) || wordToNum[daysMatch[1]] || 5) : 0;
+    if (!multiDaysCount && /(semana|varia[çc][ãa]o|variar|segunda.*sexta|segunda.*domingo|receitas?)/i.test(instrLower)) {
+      multiDaysCount = /(domingo|7)/i.test(instrLower) ? 7 : 5;
+    }
+    const wants7Days = multiDaysCount > 0;
+    const dayLabels = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].slice(0, multiDaysCount || 5);
     const sysPrompt = `Você é um NUTRICIONISTA CLÍNICO & ESPORTIVO especialista em composição corporal, déficit calórico seguro e metabolismo ${isFem ? 'FEMININO' : 'MASCULINO'}.
 Dados clínicos do paciente:
 - Sexo biológico: ${isFem ? 'FEMININO' : 'MASCULINO'} | Idade: ${met.age} anos
@@ -2788,17 +2898,17 @@ Dados clínicos do paciente:
 - Esportes semanais: Academia ${met.gymDays}x/sem (~${met.gymKcal} kcal/sessão), Extras: ${actsDesc}
 - Objetivo: ${profile.goal || 'Definição / Hipertrofia'} | Preferências/observações: ${profile.notes || 'alimentos acessíveis do dia a dia brasileiro'}
 
-Regras Nutricionais:
+Regras Nutricionais (PROIBIDO dar suposições vagas — entregue alimentos exatos + como preparar):
 1. Calcule o déficit calórico seguro para preservar massa magra (nunca dieta extrema abaixo de ${isFem ? 1300 : 1600} kcal).
 2. ${isFem ? 'Para perfil feminino: priorize saciedade, aporte de ferro/cálcio/fibras, proteínas magras e distribuição equilibrada de carboidratos.' : 'Para perfil masculino: priorize proteína alta (~1.8-2.2g/kg de massa magra/peso alvo), gorduras essenciais para saúde hormonal e carboidratos nos horários de treino.'}
-3. Monte uma dieta REALISTA em português do Brasil com alimentos brasileiros e quantidades exatas em gramas/unidades.
-${wants7Days ? `4. VARIAÇÃO SEMANAL DE 7 DIAS: Gere exatamente 7 dias (Segunda a Domingo) variando proteínas (frango, carne magra, peixe/tilápia, ovos, carne suína magra), carboidratos (arroz, batata, mandioca, macarrão, aveia, tapioca) e preparos entre os dias. Responda EXCLUSIVAMENTE um JSON válido:
+3. Monte uma dieta REALISTA em português do Brasil com quantidades exatas em gramas/unidades E o campo "prep" em cada refeição explicando a receita/preparo prático (como fazer).
+${wants7Days ? `4. VARIAÇÃO DE ${multiDaysCount} DIAS (${dayLabels.join(', ')}): Gere exatamente ${multiDaysCount} dias variando proteínas (frango, patinho/acém magro, tilápia/peixe, ovos, lombo suíno), carboidratos (arroz, batata, mandioca, macarrão, aveia, tapioca) e receitas práticas entre os dias. Responda EXCLUSIVAMENTE um JSON válido:
 {
   "targetCalories": 2300,
   "proteinG": 200,
   "carbsG": 210,
   "fatG": 70,
-  "strategy": "Explicação do déficit/superávit semanal em 2 frases",
+  "strategy": "Explicação objetiva do déficit/superávit considerando TMB e treinos em 2 frases",
   "coachMessage": "Resumo curto e motivador em português (máx 2 frases)",
   "days": [
     {
@@ -2808,7 +2918,7 @@ ${wants7Days ? `4. VARIAÇÃO SEMANAL DE 7 DIAS: Gere exatamente 7 dias (Segunda
       "carbsG": 210,
       "fatG": 70,
       "meals": [
-        { "time": "07:30", "name": "Café da Manhã", "kcal": 520, "foods": [{ "item": "Ovos mexidos", "amount": "4 unid", "note": "" }] }
+        { "time": "07:30", "name": "Café da Manhã", "kcal": 520, "prep": "Bater os ovos com aveia e banana amassada e dourar na frigideira por 3 min.", "foods": [{ "item": "Ovos inteiros", "amount": "4 unid", "note": "" }, { "item": "Aveia em flocos", "amount": "40g", "note": "" }] }
       ]
     }
   ]
@@ -2818,15 +2928,16 @@ ${wants7Days ? `4. VARIAÇÃO SEMANAL DE 7 DIAS: Gere exatamente 7 dias (Segunda
   "proteinG": 200,
   "carbsG": 210,
   "fatG": 70,
-  "strategy": "Explicação do déficit/superávit considerando TMB e esportes em 2 frases",
+  "strategy": "Explicação objetiva do déficit/superávit considerando TMB e esportes em 2 frases",
   "coachMessage": "Resumo curto e motivador em português (máx 2 frases)",
   "meals": [
     {
       "time": "07:30",
       "name": "Café da Manhã",
       "kcal": 480,
+      "prep": "Mexer os ovos em fogo baixo com 1 fio de azeite e servir com o pão na chapa.",
       "foods": [
-        { "item": "Ovos inteiros mexidos", "amount": "4 unidades", "note": "Fonte de proteína e saciedade" },
+        { "item": "Ovos inteiros mexidos", "amount": "4 unidades", "note": "Proteína base" },
         { "item": "Pão francês ou integral", "amount": "50g (1 unid.)", "note": "" }
       ]
     }
@@ -3214,9 +3325,9 @@ ${wants7Days ? `4. VARIAÇÃO SEMANAL DE 7 DIAS: Gere exatamente 7 dias (Segunda
     const aiOfferedPlan = /(mont(ar|o|e)|cri(ar|o|e)|fazer|gerar|estrutur(ar|o|e)|plano|treino|ficha|dieta|card[áa]pio|quer que eu|posso)/i.test(lastAiMsg);
     const userConfirmed = txt.length <= 75 && /\b(pode|pode ser|pode sim|sim|bora|claro|manda|manda ver|faz|faz isso|monte|monta|quero|quero sim|vai|com certeza|pode montar|pode fazer|fechado|isso|ok|beleza|combinado)\b/i.test(txt);
 
-    // 2) Disparo Direto de Pedido Explícito: "monta/monte/montou uma dieta...", "variação dessa dieta para 7 dias..."
-    const directWantsDiet = /\b(mont\w*|cri\w*|fa[çz]\w*|fez|ger\w*|pass\w*|varia\w*|receitas?)\b[^.?!]*\b(dieta|card[áa]pio|alimenta\w*|plano alimentar|7\s*dias|sete\s*dias)\b/i.test(txt)
-      || /\b(varia[çc][ãa]o|7\s*dias|sete\s*dias)\b[^.?!]*\b(dieta|receita|card[áa]pio)\b/i.test(txt);
+    // 2) Disparo Direto de Pedido Explícito: "monta/monte/montou uma dieta...", "5 dias", "receitas"
+    const directWantsDiet = /\b(mont\w*|cri\w*|fa[çz]\w*|fez|ger\w*|pass\w*|varia\w*|receitas?|quero)\b[^.?!]*\b(dieta|card[áa]pio|alimenta\w*|plano alimentar|(?:3|4|5|6|7|tr[êe]s|cinco|sete)\s*dias|receitas?)\b/i.test(txt)
+      || /\b(varia[çc][ãa]o|(?:3|4|5|6|7|tr[êe]s|cinco|sete)\s*dias|receitas?)\b[^.?!]*\b(dieta|receita|card[áa]pio|comer|refei[çc])\b/i.test(txt);
     const directWantsWorkout = /\b(mont\w*|cri\w*|fa[çz]\w*|fez|ger\w*|pass\w*)\b[^.?!]*\b(treino|ficha|divis[ãa]o|rotina de treino|protocolo)\b/i.test(txt);
 
     if ((aiOfferedPlan && userConfirmed) || directWantsDiet || directWantsWorkout) {
