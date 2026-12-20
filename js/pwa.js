@@ -348,8 +348,10 @@ const PWA = {
     const key = `${kind}_${id}`;
     const entry = cache[key];
     if (!entry || entry.label !== String(label || '').trim()) return null;
-    // Renova a cada 3 dias para nunca ficar repetitivo
-    if (Date.now() - (entry.ts || 0) > 3 * 24 * 60 * 60 * 1000) return null;
+    const todayIso = (typeof Utils !== 'undefined' && Utils.today) ? Utils.today() : new Date().toISOString().slice(0, 10);
+    // Renova todos os dias (e a cada 2h se o app for sincronizado novamente) para nunca repetir mensagem
+    if (entry.date !== todayIso) return null;
+    if (Date.now() - (entry.ts || 0) > 2 * 60 * 60 * 1000) return null;
     return entry;
   },
 
@@ -380,8 +382,9 @@ Crie mensagens de NOTIFICAÇÃO PUSH para celular que NÃO pareçam robóticas, 
 Regras:
 - Cada notificação deve combinar diretamente com o tema da tarefa (ex: treino, jiu-jitsu, estudo, água, leitura, financeiro, remédio, trabalho).
 - Tom: amigo inteligente, direto, espirituoso e motivador em português do Brasil. NUNCA escreva "Hora do hábito:" nem "Lembrete:" genérico.
-- Para cada item com tipo "habito": gere 4 variações em "variants": [{ "title": "máx 36 chars", "body": "máx 105 chars" }].
-- Para cada item com tipo "lembrete": gere { "title": "máx 36 chars", "body": "máx 105 chars" }.
+- REGRA DE ORIGINALIDADE TOTAL: cada variação precisa ter ângulo, abertura e vocabulário completamente diferentes das outras (proibido repetir fórmulas).
+- Para cada item com tipo "habito": gere 8 variações bem distintas em "variants": [{ "title": "máx 36 chars", "body": "máx 105 chars" }].
+- Para cada item com tipo "lembrete": gere 3 variações bem distintas em "variants" + "title" e "body" principais.
 Responda EXCLUSIVAMENTE um JSON válido:
 {
   "items": {
@@ -457,10 +460,11 @@ Responda EXCLUSIVAMENTE um JSON válido:
     if (generatedItems) {
       const cache = this._readAINotifCache();
       const now = Date.now();
+      const todayIso = (typeof Utils !== 'undefined' && Utils.today) ? Utils.today() : new Date().toISOString().slice(0, 10);
       itemsPrompt.forEach(it => {
         const res = generatedItems[it.key];
         if (res && (res.title || (Array.isArray(res.variants) && res.variants.length))) {
-          cache[it.key] = { ...res, label: it.label, ts: now };
+          cache[it.key] = { ...res, label: it.label, date: todayIso, ts: now };
         }
       });
       this._writeAINotifCache(cache);
@@ -602,18 +606,30 @@ Responda EXCLUSIVAMENTE um JSON válido:
 
   _buildHabitNotification(h, slot = 0) {
     const variants = this._buildHabitNotificationVariants(h);
-    const picked = variants[slot % variants.length];
+    const daySeed = Math.floor(Date.now() / 86400000);
+    const picked = variants[(daySeed + slot) % variants.length];
     return this._formatHabitPushIdentity(h, picked.title, picked.body);
   },
 
   _buildNoteNotification(n) {
     const rem = n.reminder || {};
     const aiCached = this._getCachedAINotifCopy('note', n.id, n.title || n.notifyMessage);
-    if (aiCached && (aiCached.title || aiCached.body)) {
-      return {
-        title: String(aiCached.title || n.title || 'Haven').slice(0, 70),
-        body: String(aiCached.body || n.notifyMessage || rem.message || n.title || '').slice(0, 160)
-      };
+    if (aiCached) {
+      if (Array.isArray(aiCached.variants) && aiCached.variants.length > 0) {
+        const pick = aiCached.variants[Math.floor(Math.random() * aiCached.variants.length)];
+        if (pick && (pick.title || pick.body)) {
+          return {
+            title: String(pick.title || n.title || 'Haven').slice(0, 70),
+            body: String(pick.body || n.notifyMessage || rem.message || n.title || '').slice(0, 160)
+          };
+        }
+      }
+      if (aiCached.title || aiCached.body) {
+        return {
+          title: String(aiCached.title || n.title || 'Haven').slice(0, 70),
+          body: String(aiCached.body || n.notifyMessage || rem.message || n.title || '').slice(0, 160)
+        };
+      }
     }
     if (n.type === 'diaria') {
       if (n.importance === 'super') {

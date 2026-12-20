@@ -18,6 +18,7 @@ function getCorsHeaders(request) {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Vary': 'Origin'
+
   };
 }
 
@@ -379,7 +380,7 @@ async function synthesizeEdgeTTS(text, voice = 'pt-BR-AntonioNeural', ratePct = 
 
   return await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      try { ws.close(); } catch (e) {}
+      try { ws.close(); } catch (e) { }
       if (chunks.length > 0) resolve(concatBytes(...chunks));
       else reject(new Error(`Edge TTS timeout (${dbg.join('|')})`));
     }, 12000);
@@ -391,7 +392,7 @@ async function synthesizeEdgeTTS(text, voice = 'pt-BR-AntonioNeural', ratePct = 
             // Aguarda 1 microtask caso o último chunk Blob ainda esteja convertendo
             setTimeout(() => {
               clearTimeout(timer);
-              try { ws.close(); } catch (e) {}
+              try { ws.close(); } catch (e) { }
               if (chunks.length > 0) resolve(concatBytes(...chunks));
               else reject(new Error('Edge TTS sem áudio'));
             }, 30);
@@ -416,7 +417,7 @@ async function synthesizeEdgeTTS(text, voice = 'pt-BR-AntonioNeural', ratePct = 
             }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     });
 
     ws.addEventListener('error', () => {
@@ -826,7 +827,8 @@ export default {
             if (sentKeys[sentKey]) continue;
 
             const variants = Array.isArray(rem.variants) && rem.variants.length > 0 ? rem.variants : null;
-            const picked = variants ? variants[slot % variants.length] : { title: rem.title, body: rem.body };
+            const daySeed = Math.floor(Date.now() / 86400000);
+            const picked = variants ? variants[(daySeed + slot) % variants.length] : { title: rem.title, body: rem.body };
             let titleTxt = picked.title || rem.title || `${rem.time} · ${rem.habitName || 'Hábito'}`;
             if (rem.time && !titleTxt.includes(rem.time)) titleTxt = `${rem.time} · ${titleTxt}`;
             const bodyTxt = picked.body || rem.body || '';
