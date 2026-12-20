@@ -4766,7 +4766,89 @@ const HavenAI = {
     }
   },
 
+  _BRAIN_CACHE_KEY: 'korhaven_haven_brain_cache_v1',
+
+  _getBrainCache() {
+    try {
+      const raw = localStorage.getItem(this._BRAIN_CACHE_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      const now = Date.now();
+      const valid = arr.filter(it => it && it.expiresAt > now);
+      if (valid.length !== arr.length) {
+        localStorage.setItem(this._BRAIN_CACHE_KEY, JSON.stringify(valid));
+      }
+      return valid;
+    } catch (e) {
+      return [];
+    }
+  },
+
+  _saveBrainCache({ key, type, query, summary, payload, stageHtml = '', stageTitle = '', ttlMs = 3600000 }) {
+    try {
+      const normKey = Haven._norm(key || query || '').trim();
+      if (!normKey || normKey.length < 3) return;
+      const keywords = Haven._extractKeywords ? Haven._extractKeywords(normKey) : normKey.split(/\s+/).filter(w => w.length >= 4);
+      const now = Date.now();
+      const list = this._getBrainCache().filter(it => !(it.type === type && it.key === normKey));
+      list.unshift({
+        key: normKey,
+        type,
+        query: String(query || '').slice(0, 140),
+        keywords,
+        summary: String(summary || '').slice(0, 320),
+        payload: payload || null,
+        stageHtml: stageHtml || '',
+        stageTitle: stageTitle || '',
+        createdAt: now,
+        expiresAt: now + ttlMs
+      });
+      localStorage.setItem(this._BRAIN_CACHE_KEY, JSON.stringify(list.slice(0, 60)));
+    } catch (e) { /* ignore quota */ }
+  },
+
+  _findBrainCache(type, queryOrLower) {
+    const normQ = Haven._norm(queryOrLower || '').trim();
+    if (!normQ || normQ.length < 3) return null;
+    const list = this._getBrainCache().filter(it => it.type === type);
+    if (!list.length) return null;
+    const exact = list.find(it => it.key === normQ);
+    if (exact) return exact;
+    const qWords = Haven._extractKeywords ? Haven._extractKeywords(normQ) : normQ.split(/\s+/).filter(w => w.length >= 4);
+    if (qWords.length < 2) return null;
+    let best = null;
+    let bestScore = 0;
+    for (const it of list) {
+      const kws = Array.isArray(it.keywords) ? it.keywords : [];
+      if (!kws.length) continue;
+      const overlap = qWords.filter(w => kws.includes(w)).length;
+      const ratio = overlap / Math.max(qWords.length, kws.length);
+      if (overlap >= 2 && ratio >= 0.72 && ratio > bestScore) {
+        bestScore = ratio;
+        best = it;
+      }
+    }
+    return best;
+  },
+
+  _isDynamicOrActionPrompt(lower) {
+    const l = Haven._norm(lower || '');
+    if (!l) return true;
+    const actionRe = /\b(cria|criar|adiciona|adicionar|registra|registrar|marca|marcar|conclui|concluir|apaga|apagar|exclui|excluir|edita|editar|inicia|iniciar|pausa|pausar|liga|ligar|desliga|desligar|toca|tocar|pula|pular|abre|abrir|vai para|monta|montar|gera|gerar|atualiza|atualizar|salva|salvar|transfere|transferir|deposita|depositar|saca|sacar|paga|pagar|muda|mudar|altera|alterar|define|definir)\b/;
+    const liveRe = /\b(agora|nesse momento|atualiza|atualizado|ao vivo|ultimas|cotacao|dolar|euro|bitcoin|previsao|clima|tempo hoje|ja fiz|fiz hoje|meu saldo|quanto tenho|quanto gastei)\b/;
+    return actionRe.test(l) || liveRe.test(l);
+  },
+
   async ask(userText, userLower, audioPart = null, fromVoice = false) {
+    if (!audioPart && !this._isDynamicOrActionPrompt(userLower)) {
+      const cachedQa = this._findBrainCache('qa', userLower);
+      if (cachedQa && cachedQa.payload?.replyHtml) {
+        if (cachedQa.stageHtml) Haven.projectStage(cachedQa.stageHtml, cachedQa.stageTitle || 'CÉREBRO · MEMÓRIA');
+        this._lastBadgeLabel = '🧠 Cérebro · 0 créditos';
+        return cachedQa.payload.replyHtml;
+      }
+    }
     const cfg = Store.haven.getAIConfig();
     const keys = cfg.apiKeys || {};
     const primary = this.getProviderMeta(cfg.provider).id;
@@ -4819,6 +4901,16 @@ const HavenAI = {
           ? (pid === 'openrouter' ? '' : (routeMode === 'action' ? ' · Ação' : ' · Backup'))
           : '';
         this._lastBadgeLabel = `${providerTag}${modeTag}`;
+        if (!audioPart && !this._isDynamicOrActionPrompt(userLower) && !String(result || '').includes('haven-ai-action-chip')) {
+          this._saveBrainCache({
+            key: userLower,
+            type: 'qa',
+            query: userText,
+            summary: String(result || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+            payload: { replyHtml: result },
+            ttlMs: 3 * 60 * 60 * 1000
+          });
+        }
         return result;
       } catch (err) {
         lastErr = err;
@@ -5174,6 +5266,7 @@ const HavenAI = {
       `Ferramentas do dashboard Korhaven (use quando o usuário pedir ou o assunto for sobre o dashboard):`,
       `- registrar_transacao, editar_ou_excluir_item, gerenciar_cofrinho, gerenciar_divida, concluir_habito, criar_habito, montar_treino_coach, registrar_treino, registrar_corrida, sincronizar_strava, criar_meta, atualizar_meta, gerenciar_conquista, criar_anotacao_diaria, registrar_foco, controlar_cronometro, controlar_spotify, salvar_midia, salvar_frase, registrar_evolucao, navegar_aba, buscar_memorias, salvar_memoria.`,
       `REGRA ANTI-ALUCINAÇÃO: NUNCA diga "Criei", "Marquei", "Registrei" ou "Salvei" se não tiver chamado e concluído a ferramenta correspondente antes.`,
+      `ECONOMIA DE CRÉDITOS E REUSO DO CÉREBRO (OBRIGATÓRIO): Antes de chamar pesquisar_web, buscar_noticias, consultar_clima ou repetir uma tarefa, verifique os blocos CACHE DO CÉREBRO, MEMÓRIAS SALVAS, HÁBITOS HOJE, FINANÇAS e TREINO & CORRIDA abaixo. Se a informação já estiver disponível e atualizada no Cérebro, ou se a tarefa já tiver sido feita hoje (ex: hábito marcado como 'feito hoje'), NÃO pesquise na web nem duplique a tarefa — responda direto usando o que já está no Cérebro.`,
       `REGRA DE MEMÓRIA AUTOMÁTICA (OBRIGATÓRIA): Toda conversa já é salva automaticamente no histórico e na memória do Haven. NUNCA pergunte ao usuário "gostaria que eu salvasse na memória?" ou "quer que eu salve isso?". Se quiser guardar um fato importante separado, chame salvar_memoria silenciosamente.`
     ];
 
@@ -5355,6 +5448,19 @@ const HavenAI = {
     const otherChats = allChats.filter(c => c.id !== activeChatId && c.messages && c.messages.length > 0).slice(0, 8);
     if (otherChats.length > 0) {
       lines.push(`CONVERSAS RECENTES DO USUÁRIO: ${otherChats.map(c => `"${c.title}" (${c.messages.length} msgs)`).join('; ')}`);
+    }
+
+    // Cache do Cérebro (pesquisas, notícias e clima recentes para economizar créditos)
+    const brainHits = this._getBrainCache().filter(it => it.type !== 'qa');
+    if (brainHits.length > 0) {
+      const qWords = Haven._extractKeywords ? Haven._extractKeywords(userLower || '') : [];
+      const matched = qWords.length
+        ? brainHits.filter(it => qWords.some(w => (it.key || '').includes(w) || (it.summary || '').toLowerCase().includes(w)))
+        : [];
+      const toInject = (matched.length ? matched : brainHits).slice(0, 4);
+      if (toInject.length > 0) {
+        lines.push(`CACHE DO CÉREBRO (REAPROVEITE ANTES DE PESQUISAR NA WEB):\n${toInject.map(it => `- [${it.type.toUpperCase()}] ${it.query}: ${it.summary}`).join('\n')}`);
+      }
     }
 
     // Memórias (só injeta quando for conversa pessoal/lembrança, evitando puxar memória em perguntas gerais ao vivo)
@@ -5824,6 +5930,14 @@ const HavenAI = {
 
     if (name === 'buscar_noticias') {
       const assunto = String(args.assunto || 'Brasil').trim();
+      const cachedNews = this._findBrainCache('news', assunto);
+      if (cachedNews && cachedNews.payload) {
+        if (cachedNews.stageHtml) Haven.projectStage(cachedNews.stageHtml, cachedNews.stageTitle);
+        return {
+          result: { ...cachedNews.payload, do_cerebro: true },
+          badgeHtml: `<div class="haven-ai-action-chip">🧠 Notícias do Cérebro: ${Haven._escapeHtml(assunto)}</div>`
+        };
+      }
       try {
         const isGeneralBrazil = !assunto || /^(brasil|manchetes|ultimas|últimas|gerais|hoje)$/i.test(assunto);
         const rssUrl = isGeneralBrazil
@@ -5853,8 +5967,19 @@ const HavenAI = {
           </div>
         `;
         Haven.projectStage(newsStageHtml, `NOTÍCIAS · ${assunto.toUpperCase()}`);
+        const newsPayload = { ok: true, assunto, noticias: items.map(({ titulo, data: dStr, fonte }) => ({ titulo, data: dStr, fonte })) };
+        this._saveBrainCache({
+          key: assunto,
+          type: 'news',
+          query: assunto,
+          summary: items.slice(0, 3).map(i => i.titulo).join(' | '),
+          payload: newsPayload,
+          stageHtml: newsStageHtml,
+          stageTitle: `NOTÍCIAS · ${assunto.toUpperCase()}`,
+          ttlMs: 30 * 60 * 1000
+        });
         return {
-          result: { ok: true, assunto, noticias: items.map(({ titulo, data: dStr, fonte }) => ({ titulo, data: dStr, fonte })) },
+          result: newsPayload,
           badgeHtml: `<div class="haven-ai-action-chip">📰 Notícias projetadas: ${Haven._escapeHtml(assunto)} (${items.length})</div>`
         };
       } catch (err) {
@@ -5865,6 +5990,14 @@ const HavenAI = {
     if (name === 'pesquisar_web') {
       const consulta = String(args.consulta || '').trim();
       if (!consulta) return { result: { ok: false, error: 'Informe o termo de pesquisa.' } };
+      const cachedWeb = this._findBrainCache('web', consulta);
+      if (cachedWeb && cachedWeb.payload) {
+        if (cachedWeb.stageHtml) Haven.projectStage(cachedWeb.stageHtml, cachedWeb.stageTitle);
+        return {
+          result: { ...cachedWeb.payload, do_cerebro: true },
+          badgeHtml: `<div class="haven-ai-action-chip">🧠 Pesquisa do Cérebro: "${Haven._escapeHtml(consulta)}"</div>`
+        };
+      }
       try {
         const keyWords = Haven._norm(consulta).split(/\s+/).filter(w => w.length >= 4);
         const isRelevant = (title, body) => {
@@ -5932,8 +6065,9 @@ const HavenAI = {
         const webHits = tavilyRes?.results?.length
           ? tavilyRes.results
           : (workerRes?.web?.length ? workerRes.web : []);
+        let webStageHtml = '';
         if (mainWiki || webHits.length || quotes) {
-          const stageHtml = `
+          webStageHtml = `
             <div class="haven-lc-dossier">
               ${mainWiki ? `
                 <div class="haven-lc-hero-row">
@@ -5963,23 +6097,36 @@ const HavenAI = {
               ` : ''}
             </div>
           `;
-          Haven.projectStage(stageHtml, `DOSSIÊ · ${consulta.toUpperCase()}`);
+          Haven.projectStage(webStageHtml, `DOSSIÊ · ${consulta.toUpperCase()}`);
         }
 
+        const webPayload = {
+          ok: true,
+          consulta,
+          tavily_answer: tavilyRes?.answer || undefined,
+          web: tavilyRes?.results?.length
+            ? tavilyRes.results.map(r => ({ titulo: r.title, resumo: String(r.content || '').slice(0, 350) }))
+            : (workerRes?.web?.length ? workerRes.web : undefined),
+          noticias: workerRes?.news?.length ? workerRes.news : undefined,
+          artigos_tech: hnRes.length ? hnRes : undefined,
+          wikipedia_en: wikiEn.length ? wikiEn.map(({ titulo, resumo }) => ({ titulo, resumo })) : undefined,
+          wikipedia_pt: wikiPt.length ? wikiPt.map(({ titulo, resumo }) => ({ titulo, resumo })) : undefined,
+          cotacoes: quotes || undefined
+        };
+        const webSummary = tavilyRes?.answer || mainWiki?.resumo || (webHits[0] ? (webHits[0].content || webHits[0].resumo || webHits[0].title) : consulta);
+        this._saveBrainCache({
+          key: consulta,
+          type: 'web',
+          query: consulta,
+          summary: webSummary,
+          payload: webPayload,
+          stageHtml: webStageHtml,
+          stageTitle: `DOSSIÊ · ${consulta.toUpperCase()}`,
+          ttlMs: needCurrency ? 10 * 60 * 1000 : 6 * 60 * 60 * 1000
+        });
+
         return {
-          result: {
-            ok: true,
-            consulta,
-            tavily_answer: tavilyRes?.answer || undefined,
-            web: tavilyRes?.results?.length
-              ? tavilyRes.results.map(r => ({ titulo: r.title, resumo: String(r.content || '').slice(0, 350) }))
-              : (workerRes?.web?.length ? workerRes.web : undefined),
-            noticias: workerRes?.news?.length ? workerRes.news : undefined,
-            artigos_tech: hnRes.length ? hnRes : undefined,
-            wikipedia_en: wikiEn.length ? wikiEn.map(({ titulo, resumo }) => ({ titulo, resumo })) : undefined,
-            wikipedia_pt: wikiPt.length ? wikiPt.map(({ titulo, resumo }) => ({ titulo, resumo })) : undefined,
-            cotacoes: quotes || undefined
-          },
+          result: webPayload,
           badgeHtml: `<div class="haven-ai-action-chip">🌐 Pesquisa web: "${Haven._escapeHtml(consulta)}"</div>`
         };
       } catch (err) {
@@ -5990,6 +6137,14 @@ const HavenAI = {
       const rawCidade = String(args.cidade || '').trim();
       const cidade = rawCidade.split(',')[0].trim();
       if (!cidade) return { result: { ok: false, error: 'Informe o nome da cidade.' } };
+      const cachedWeather = this._findBrainCache('weather', cidade);
+      if (cachedWeather && cachedWeather.payload) {
+        if (cachedWeather.stageHtml) Haven.projectStage(cachedWeather.stageHtml, cachedWeather.stageTitle);
+        return {
+          result: { ...cachedWeather.payload, do_cerebro: true },
+          badgeHtml: cachedWeather.stageHtml || `<div class="haven-ai-action-chip">🧠 Clima do Cérebro: ${Haven._escapeHtml(cidade)}</div>`
+        };
+      }
       try {
         const lookupGeo = async (q) => {
           const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=pt&format=json`);
@@ -6153,27 +6308,39 @@ const HavenAI = {
 
         Haven.projectStage(widgetHtml, `CLIMA · ${localStr.toUpperCase()}`);
 
+        const weatherPayload = {
+          ok: true,
+          local: `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}${place.country ? ' - ' + place.country : ''}`,
+          temperatura_c: cur.temperature_2m,
+          sensacao_c: cur.apparent_temperature,
+          umidade_pct: cur.relative_humidity_2m,
+          vento_kmh: cur.wind_speed_10m,
+          pressao_hpa: pressure,
+          nuvens_pct: clouds,
+          indice_uv_max: uvMax,
+          nascer_sol: sunrise,
+          por_do_sol: sunset,
+          condicao,
+          minima_c: daily.temperature_2m_min?.[0],
+          maxima_c: daily.temperature_2m_max?.[0],
+          chance_chuva_pct: rainMaxPct,
+          precipitacao_mm: precipMm,
+          ao_decorrer_do_dia: hourlySlots.map(s => `${s.label}: ${s.temp}°C (${s.rain}% chuva)`).join(' | '),
+          proximos_dias: nextDays.map(nd => `${nd.day}: ${nd.min}°–${nd.max}° (${nd.rain}% chuva)`).join(' | ')
+        };
+        this._saveBrainCache({
+          key: cidade,
+          type: 'weather',
+          query: localStr,
+          summary: `${localStr}: ${Math.round(cur.temperature_2m ?? 0)}°C, ${condicao}, chuva ${rainMaxPct}%, UV ${uvMax}`,
+          payload: weatherPayload,
+          stageHtml: widgetHtml,
+          stageTitle: `CLIMA · ${localStr.toUpperCase()}`,
+          ttlMs: 30 * 60 * 1000
+        });
+
         return {
-          result: {
-            ok: true,
-            local: `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}${place.country ? ' - ' + place.country : ''}`,
-            temperatura_c: cur.temperature_2m,
-            sensacao_c: cur.apparent_temperature,
-            umidade_pct: cur.relative_humidity_2m,
-            vento_kmh: cur.wind_speed_10m,
-            pressao_hpa: pressure,
-            nuvens_pct: clouds,
-            indice_uv_max: uvMax,
-            nascer_sol: sunrise,
-            por_do_sol: sunset,
-            condicao,
-            minima_c: daily.temperature_2m_min?.[0],
-            maxima_c: daily.temperature_2m_max?.[0],
-            chance_chuva_pct: rainMaxPct,
-            precipitacao_mm: precipMm,
-            ao_decorrer_do_dia: hourlySlots.map(s => `${s.label}: ${s.temp}°C (${s.rain}% chuva)`).join(' | '),
-            proximos_dias: nextDays.map(nd => `${nd.day}: ${nd.min}°–${nd.max}° (${nd.rain}% chuva)`).join(' | ')
-          },
+          result: weatherPayload,
           badgeHtml: widgetHtml
         };
       } catch (err) {
