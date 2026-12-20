@@ -11070,3 +11070,187 @@ body.haven-is-fullscreen .haven-shell {
   color: #38bdf8;
   font-variant-numeric: tabular-nums;
 }
+
+/* ============================================================
+   HAVEN LIVE HOLOGRAPHIC CANVAS + ESFERA NO CANTO SUPERIOR DIREITO (v7.25)
+   ============================================================ */
+.haven-voice-stage {
+  position: relative;
+}
+.haven-live-canvas {
+  display: none;
+  width: 100%;
+  max-width: 780px;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 90% 10%, rgba(56, 189, 248, 0.14), transparent 50%),
+    radial-gradient(circle at 10% 90%, rgba(139, 92, 246, 0.16), transparent 55%),
+    rgba(10, 13, 24, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: khFadeInUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes khFadeInUp {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.haven-shell.has-live-projection .haven-live-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.haven-shell.has-live-projection .haven-voice-stage {
+  justify-content: center;
+  padding-top: 64px;
+}
+.haven-shell.has-live-projection .haven-agent-visual {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 12;
+  transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.haven-shell.has-live-projection .haven-orb-stage-wrap {
+  width: 112px;
+  height: 112px;
+}
+.haven-shell.has-live-projection .haven-orb-shell {
+  width: 82px;
+  height: 82px;
+}
+.haven-shell.has-live-projection .haven-orb-state {
+  position: absolute;
+  top: 130px;
+  right: 18px;
+  z-index: 12;
+  font-size: 0.68rem;
+}
+.haven-lc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+}
+.haven-lc-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #38bdf8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.haven-lc-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.haven-lc-close:hover {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+.haven-lc-dossier {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.haven-lc-hero-row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.haven-lc-hero-img {
+  width: 156px;
+  height: 156px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  flex-shrink: 0;
+}
+.haven-lc-hero-txt {
+  flex: 1;
+  min-width: 200px;
+}
+.haven-lc-hero-txt h3 {
+  margin: 0 0 6px;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+.haven-lc-hero-txt p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+  line-height: 1.55;
+}
+.haven-lc-quotes-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.haven-lc-q {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.haven-lc-q span {
+  font-size: 0.68rem;
+  color: #94a3b8;
+}
+.haven-lc-q strong {
+  font-size: 0.98rem;
+  color: #34d399;
+  font-variant-numeric: tabular-nums;
+}
+.haven-lc-news-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.haven-lc-news-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-decoration: none;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.haven-lc-news-card:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  transform: translateY(-2px);
+}
+.haven-lc-news-thumb {
+  width: 100%;
+  height: 110px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.haven-lc-news-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.35;
+}
+.haven-lc-news-meta {
+  font-size: 0.7rem;
+  color: #94a3b8;
+  line-height: 1.35;
+}

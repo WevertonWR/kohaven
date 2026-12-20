@@ -155,6 +155,9 @@ const Haven = {
               <span class="haven-orb-dot"></span>
               <span id="haven-orb-state-text"></span>
             </div>
+
+            <!-- Palco Holográfico J.A.R.V.I.S. (projeção dinâmica de imagens, clima, notícias e dados) -->
+            <div class="haven-live-canvas" id="haven-live-canvas" aria-live="polite"></div>
           </div>
 
           <!-- Painel de Chat -->
@@ -519,6 +522,27 @@ const Haven = {
         }
       });
     }
+  },
+
+  projectStage(html, label = 'PROJEÇÃO AO VIVO') {
+    const shell = document.getElementById('haven-shell');
+    const canvas = document.getElementById('haven-live-canvas');
+    if (!shell || !canvas || !html) return;
+    canvas.innerHTML = `
+      <div class="haven-lc-head">
+        <span class="haven-lc-kicker">${this._escapeHtml(label)}</span>
+        <button type="button" class="haven-lc-close" onclick="Haven.clearStageProjection()" title="Fechar projeção">×</button>
+      </div>
+      <div class="haven-lc-body">${html}</div>
+    `;
+    shell.classList.add('has-live-projection');
+  },
+
+  clearStageProjection() {
+    const shell = document.getElementById('haven-shell');
+    const canvas = document.getElementById('haven-live-canvas');
+    if (shell) shell.classList.remove('has-live-projection');
+    if (canvas) canvas.innerHTML = '';
   },
 
   toggleFullscreen(forceOff = false) {
@@ -5809,14 +5833,28 @@ const HavenAI = {
         const items = (data?.items || []).slice(0, 6).map(it => ({
           titulo: (it.title || '').trim(),
           data: it.pubDate || '',
-          fonte: it.author || ''
+          fonte: it.author || '',
+          link: it.link || '',
+          thumb: it.thumbnail || it.enclosure?.link || ''
         }));
         if (!items.length) {
           return { result: { ok: false, error: `Nenhuma notícia encontrada para "${assunto}".` } };
         }
+        const newsStageHtml = `
+          <div class="haven-lc-news-grid">
+            ${items.map(n => `
+              <a class="haven-lc-news-card" href="${Haven._escapeHtml(n.link || '#')}" target="_blank" rel="noopener noreferrer">
+                ${n.thumb ? `<img class="haven-lc-news-thumb" src="${Haven._escapeHtml(n.thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
+                <div class="haven-lc-news-title">${Haven._escapeHtml(n.titulo)}</div>
+                <div class="haven-lc-news-meta">${Haven._escapeHtml(n.fonte || 'Notícia')}${n.data ? ` · ${Haven._escapeHtml(String(n.data).slice(0, 16))}` : ''}</div>
+              </a>
+            `).join('')}
+          </div>
+        `;
+        Haven.projectStage(newsStageHtml, `NOTÍCIAS · ${assunto.toUpperCase()}`);
         return {
-          result: { ok: true, assunto, noticias: items },
-          badgeHtml: `<div class="haven-ai-action-chip">📰 Notícias pesquisadas: ${Haven._escapeHtml(assunto)} (${items.length})</div>`
+          result: { ok: true, assunto, noticias: items.map(({ titulo, data: dStr, fonte }) => ({ titulo, data: dStr, fonte })) },
+          badgeHtml: `<div class="haven-ai-action-chip">📰 Notícias projetadas: ${Haven._escapeHtml(assunto)} (${items.length})</div>`
         };
       } catch (err) {
         return { result: { ok: false, error: err?.message || 'Falha ao buscar notícias.' } };
@@ -5841,12 +5879,13 @@ const HavenAI = {
           const hits = (d?.query?.search || []).filter(s => isRelevant(s.title, s.snippet));
           if (!hits.length) return [];
           const top = hits[0];
-          const ext = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles=${encodeURIComponent(top.title)}&format=json&origin=*`)
+          const ext = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=700&titles=${encodeURIComponent(top.title)}&format=json&origin=*`)
             .then(r => r.json())
             .catch(() => null);
           const page = Object.values(ext?.query?.pages || {})[0];
           const text = String(page?.extract || top.snippet || '').replace(/<[^>]+>/g, '').trim().slice(0, 900);
-          return [{ titulo: top.title, resumo: text }];
+          const image = page?.thumbnail?.source || '';
+          return [{ titulo: top.title, resumo: text, image }];
         };
 
         const tavilyKey = (Store.haven.getAIConfig().tavilyKey || '').trim();
@@ -5888,6 +5927,44 @@ const HavenAI = {
           tavilyTask, workerTask, fetchWiki('pt'), fetchWiki('en'), hnTask, currencyTask
         ]);
 
+        const mainWiki = wikiPt[0] || wikiEn[0] || null;
+        const webHits = tavilyRes?.results?.length
+          ? tavilyRes.results
+          : (workerRes?.web?.length ? workerRes.web : []);
+        if (mainWiki || webHits.length || quotes) {
+          const stageHtml = `
+            <div class="haven-lc-dossier">
+              ${mainWiki ? `
+                <div class="haven-lc-hero-row">
+                  ${mainWiki.image ? `<img class="haven-lc-hero-img" src="${Haven._escapeHtml(mainWiki.image)}" alt="${Haven._escapeHtml(mainWiki.titulo)}" loading="lazy">` : ''}
+                  <div class="haven-lc-hero-txt">
+                    <h3>${Haven._escapeHtml(mainWiki.titulo)}</h3>
+                    <p>${Haven._escapeHtml(String(mainWiki.resumo || '').slice(0, 380))}${String(mainWiki.resumo || '').length > 380 ? '...' : ''}</p>
+                  </div>
+                </div>
+              ` : ''}
+              ${quotes ? `
+                <div class="haven-lc-quotes-row">
+                  ${quotes.USDBRL ? `<div class="haven-lc-q"><span>Dólar</span><strong>R$ ${Number(quotes.USDBRL.bid).toFixed(2)}</strong></div>` : ''}
+                  ${quotes.EURBRL ? `<div class="haven-lc-q"><span>Euro</span><strong>R$ ${Number(quotes.EURBRL.bid).toFixed(2)}</strong></div>` : ''}
+                  ${quotes.BTCBRL ? `<div class="haven-lc-q"><span>Bitcoin</span><strong>R$ ${Math.round(Number(quotes.BTCBRL.bid)).toLocaleString('pt-BR')}</strong></div>` : ''}
+                </div>
+              ` : ''}
+              ${webHits.length ? `
+                <div class="haven-lc-news-grid">
+                  ${webHits.slice(0, 4).map(w => `
+                    <a class="haven-lc-news-card" href="${Haven._escapeHtml(w.url || '#')}" target="_blank" rel="noopener noreferrer">
+                      <div class="haven-lc-news-title">${Haven._escapeHtml(w.title || w.titulo || '')}</div>
+                      <div class="haven-lc-news-meta">${Haven._escapeHtml(String(w.content || w.resumo || '').slice(0, 120))}</div>
+                    </a>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+          Haven.projectStage(stageHtml, `DOSSIÊ · ${consulta.toUpperCase()}`);
+        }
+
         return {
           result: {
             ok: true,
@@ -5898,8 +5975,8 @@ const HavenAI = {
               : (workerRes?.web?.length ? workerRes.web : undefined),
             noticias: workerRes?.news?.length ? workerRes.news : undefined,
             artigos_tech: hnRes.length ? hnRes : undefined,
-            wikipedia_en: wikiEn.length ? wikiEn : undefined,
-            wikipedia_pt: wikiPt.length ? wikiPt : undefined,
+            wikipedia_en: wikiEn.length ? wikiEn.map(({ titulo, resumo }) => ({ titulo, resumo })) : undefined,
+            wikipedia_pt: wikiPt.length ? wikiPt.map(({ titulo, resumo }) => ({ titulo, resumo })) : undefined,
             cotacoes: quotes || undefined
           },
           badgeHtml: `<div class="haven-ai-action-chip">🌐 Pesquisa web: "${Haven._escapeHtml(consulta)}"</div>`
@@ -6041,6 +6118,8 @@ const HavenAI = {
             ` : ''}
           </div>
         `;
+
+        Haven.projectStage(widgetHtml, `CLIMA · ${localStr.toUpperCase()}`);
 
         return {
           result: {
