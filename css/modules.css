@@ -2295,12 +2295,28 @@
   content: '';
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(196, 181, 253, 0.11) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(196, 181, 253, 0.13) 1px, transparent 1px);
   background-size: 26px 26px;
   mask-image: radial-gradient(ellipse 80% 75% at 50% 45%, #000 35%, transparent 90%);
   -webkit-mask-image: radial-gradient(ellipse 80% 75% at 50% 45%, #000 35%, transparent 90%);
   pointer-events: none;
   z-index: 0;
+}
+.haven-shell::after {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  background:
+    radial-gradient(circle 420px at 26% 45%, rgba(139, 92, 246, 0.24), transparent 70%),
+    radial-gradient(circle 360px at 74% 35%, rgba(56, 189, 248, 0.16), transparent 70%);
+  animation: havenAuroraFloat 14s ease-in-out infinite alternate;
+  pointer-events: none;
+  z-index: 0;
+}
+@keyframes havenAuroraFloat {
+  0% { transform: translate3d(-2%, -2%, 0) scale(1); opacity: 0.78; }
+  50% { transform: translate3d(2%, 3%, 0) scale(1.06); opacity: 1; }
+  100% { transform: translate3d(-1%, 1%, 0) scale(0.98); opacity: 0.85; }
 }
 .haven-shell > * {
   position: relative;
@@ -2510,16 +2526,13 @@
 .haven-menu-dropdown {
   z-index: 85 !important;
 }
-.haven-shell.haven-fullscreen {
-  position: fixed !important;
-  inset: 0 !important;
+body.haven-is-fullscreen .haven-shell {
   width: 100vw !important;
   height: 100vh !important;
   max-height: 100vh !important;
   min-height: 100vh !important;
   border-radius: 0 !important;
-  z-index: 1200 !important;
-  margin: 0 !important;
+  padding: 14px 28px 20px !important;
 }
 
 .haven-topbar-brand {
@@ -6696,20 +6709,52 @@
 }
 
 /* ============================================
-   HAVEN ORB — Esfera Pura Sem Sombra e Sem Borda Preta (v7.21)
+   HAVEN ORB — Sem Borda Preta + Luz Roxa de Trás + Anéis Jarvis (v7.23)
    ============================================ */
+.haven-orb-stage-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 290px;
+  height: 290px;
+  margin: 0 auto;
+}
+.haven-jarvis-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.haven-jarvis-ring.r1 {
+  inset: 8px;
+  border: 1px dashed rgba(168, 85, 247, 0.34);
+  animation: khJarvisSpin 24s linear infinite;
+}
+.haven-jarvis-ring.r2 {
+  inset: 22px;
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-top-color: rgba(192, 132, 252, 0.72);
+  border-right-color: transparent;
+  animation: khJarvisSpinRev 14s linear infinite;
+}
+@keyframes khJarvisSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes khJarvisSpinRev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
 .haven-orb-shell {
-  width: 230px;
-  height: 230px;
+  width: 210px;
+  height: 210px;
   border-radius: 50%;
   overflow: hidden;
   position: relative;
   cursor: pointer;
   margin: 0 auto;
   background: transparent;
-  box-shadow: none;
-  filter: none;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 65px 12px rgba(139, 92, 246, 0.56), 0 0 130px 30px rgba(168, 85, 247, 0.26);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
   will-change: transform;
   transform: translateZ(0);
 }
@@ -6721,19 +6766,28 @@
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
-  transform: scale(1.54) translateZ(0);
-  mask-image: radial-gradient(circle, #000 62%, transparent 69%);
-  -webkit-mask-image: radial-gradient(circle, #000 62%, transparent 69%);
+  transform: scale(1.78) translateZ(0);
+  mask-image: radial-gradient(circle, #000 47%, transparent 56%);
+  -webkit-mask-image: radial-gradient(circle, #000 47%, transparent 56%);
   pointer-events: none;
   display: block;
 }
 .haven-voice-stage[data-state="listening"] .haven-orb-shell {
+  box-shadow: 0 0 82px 18px rgba(168, 85, 247, 0.78), 0 0 150px 38px rgba(56, 189, 248, 0.34);
   animation: kh-orb-pulse 1.5s ease-in-out infinite;
 }
+.haven-voice-stage[data-state="listening"] .haven-jarvis-ring.r2 {
+  animation-duration: 5s;
+}
 .haven-voice-stage[data-state="thinking"] .haven-orb-shell {
+  box-shadow: 0 0 78px 16px rgba(139, 92, 246, 0.72), 0 0 140px 32px rgba(99, 102, 241, 0.36);
   animation: kh-orb-pulse 1.1s ease-in-out infinite;
 }
+.haven-voice-stage[data-state="thinking"] .haven-jarvis-ring.r1 {
+  animation-duration: 6s;
+}
 .haven-voice-stage[data-state="speaking"] .haven-orb-shell {
+  box-shadow: 0 0 90px 20px rgba(168, 85, 247, 0.85), 0 0 160px 40px rgba(56, 189, 248, 0.38);
   animation: kh-orb-pulse 0.85s ease-in-out infinite;
 }
 @keyframes kh-orb-pulse {

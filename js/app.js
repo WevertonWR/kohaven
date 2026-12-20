@@ -24,6 +24,9 @@ const App = {
     // Theme setup
     const savedTheme = localStorage.getItem('korhaven_theme') || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
+    if (localStorage.getItem('korhaven_sidebar_collapsed') === '1') {
+      document.body.classList.add('sidebar-collapsed');
+    }
     
     const themeBtn = document.getElementById('theme-toggle');
     if (themeBtn) {
@@ -1026,6 +1029,11 @@ const App = {
         `;
       }).join('') : `<div class="kh-studio-hint" style="grid-column:1/-1;text-align:center;padding:18px 10px;">Nenhuma medalha conquistada ainda.</div>`;
     }
+  },
+
+  toggleSidebar() {
+    const collapsed = document.body.classList.toggle('sidebar-collapsed');
+    try { localStorage.setItem('korhaven_sidebar_collapsed', collapsed ? '1' : '0'); } catch (e) {}
   },
 
   isAdmin() {

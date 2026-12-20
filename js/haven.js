@@ -142,8 +142,12 @@ const Haven = {
           <!-- Palco Central do Agente (Vídeo nativo acelerado por hardware — 0% CPU JS) -->
           <div class="haven-voice-stage" id="haven-voice-stage" data-state="idle">
             <div class="haven-agent-visual">
-              <div class="haven-orb-shell" id="haven-orb-shell" onclick="Haven.toggleVoice()" title="Toque na esfera para falar" role="button" tabindex="0" aria-label="Falar com o Haven">
-                <video id="haven-orb-video" class="haven-orb-video" src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+              <div class="haven-orb-stage-wrap">
+                <div class="haven-jarvis-ring r1"></div>
+                <div class="haven-jarvis-ring r2"></div>
+                <div class="haven-orb-shell" id="haven-orb-shell" onclick="Haven.toggleVoice()" title="Toque na esfera para falar" role="button" tabindex="0" aria-label="Falar com o Haven">
+                  <video id="haven-orb-video" class="haven-orb-video" src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+                </div>
               </div>
             </div>
 
@@ -517,13 +521,25 @@ const Haven = {
     }
   },
 
-  toggleFullscreen() {
-    const shell = document.getElementById('haven-shell');
-    if (!shell) return;
-    const isFull = shell.classList.toggle('haven-fullscreen');
+  toggleFullscreen(forceOff = false) {
+    const isFull = forceOff ? false : !document.body.classList.contains('haven-is-fullscreen');
     document.body.classList.toggle('haven-is-fullscreen', isFull);
     const btn = document.getElementById('haven-fullscreen-btn');
-    if (btn) btn.classList.toggle('is-active', isFull);
+    if (btn) {
+      btn.classList.toggle('is-active', isFull);
+      btn.title = isFull ? 'Sair da Tela Cheia (ESC)' : 'Abrir Haven em Tela Cheia';
+      btn.innerHTML = isFull
+        ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+    }
+    if (isFull && !this._escFullBound) {
+      this._escFullBound = true;
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.body.classList.contains('haven-is-fullscreen')) {
+          this.toggleFullscreen(true);
+        }
+      });
+    }
   },
 
   toggleChatVisibility() {
