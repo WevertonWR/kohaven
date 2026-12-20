@@ -3055,7 +3055,7 @@ const Haven = {
         <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Falar com o Haven em qualquer tela"></button>
         <button type="button" class="haven-gd-wake" id="haven-gd-wake" onclick="Haven.toggleWakeWord()" title="Ativar/desativar escuta contínua (diga 'Haven')">
           <span>🎙️</span>
-          <span id="haven-gd-wake-label">Escuta</span>
+          <span class="haven-gd-wake-txt" id="haven-gd-wake-label">Escuta</span>
         </button>
       </div>
     `;
@@ -3091,21 +3091,21 @@ const Haven = {
         <span>Haven</span>
         <div class="haven-gd-reply-actions">
           <button type="button" class="haven-gd-reply-btn" onclick="Haven.dismissGlobalReply(); if (typeof App !== 'undefined') App.navigate('haven');">Abrir</button>
-          <button type="button" class="haven-gd-reply-btn" onclick="Haven.dismissGlobalReply()">×</button>
+          <button type="button" class="haven-gd-reply-btn" onclick="Haven.dismissGlobalReply()">Dispensar ×</button>
         </div>
       </div>
       <div>${this._escapeHtml(cleanTxt)}${cleanTxt.length >= 260 ? '...' : ''}</div>
     `;
     box.style.display = 'block';
     clearTimeout(this._globalReplyTimer);
-    this._globalReplyTimer = setTimeout(() => {
-      if (!HavenOrb || HavenOrb._state !== 'speaking') this.dismissGlobalReply();
-    }, 11000);
   },
 
   dismissGlobalReply() {
     const box = document.getElementById('haven-gd-reply');
     if (box) box.style.display = 'none';
+    if (typeof HavenOrb !== 'undefined' && HavenOrb._state === 'speaking') {
+      this.stopSpeaking();
+    }
   },
 
   // ============================================

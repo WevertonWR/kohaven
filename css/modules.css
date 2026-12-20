@@ -11487,7 +11487,36 @@ body.haven-is-fullscreen .haven-shell {
 }
 @media (max-width: 900px) {
   .haven-global-dock {
-    right: 14px;
-    bottom: 84px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    align-items: center;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+  }
+  .haven-gd-reply {
+    width: min(360px, calc(100vw - 24px));
+    border-radius: 20px;
+    border-color: rgba(56, 189, 248, 0.42);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 28px rgba(139, 92, 246, 0.28);
+  }
+  .haven-gd-bar {
+    padding: 5px 8px 5px 5px;
+    gap: 6px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 20px rgba(139, 92, 246, 0.3);
+  }
+  .haven-global-dock[data-state="listening"] .haven-gd-orb,
+  .haven-global-dock[data-state="thinking"] .haven-gd-orb,
+  .haven-global-dock[data-state="speaking"] .haven-gd-orb {
+    width: 48px;
+    height: 48px;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.85), 0 0 28px rgba(139, 92, 246, 0.85);
+  }
+  .haven-gd-wake-txt {
+    display: none;
+  }
+  .haven-gd-wake {
+    padding: 6px 8px;
   }
 }
