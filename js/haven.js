@@ -354,7 +354,9 @@ const Haven = {
   _normalizeVoiceTranscript(text) {
     let txt = String(text || '').trim();
     if (!txt) return '';
-    txt = txt.replace(/^(?:howie|heaven|rave|reven|havin|aven|raven|reive|rêive|kevin|rami|ramy|ravel|harv|harvey)\b([\s,.:!?]*)/i, 'Haven$1');
+    const aliasRe = '(?:howie|heaven|rave|reven|havin|aven|raven|reive|rêive|reiven|heiven|eiven|kevin|rami|ramy|ravel|harv|harvey|javi|havi|ravi)';
+    txt = txt.replace(new RegExp(`^((?:(?:ei|oi|fala|ok|eae|salve|ol[áa])[\\s,]+)?)${aliasRe}\\b([\\s,.:!?]*)`, 'i'), '$1Haven$2');
+    txt = txt.replace(new RegExp(`\\b(ei|oi|fala|ok|eae|salve)[\\s,]+${aliasRe}\\b`, 'gi'), '$1 Haven');
     txt = txt.replace(/\b(?:rotmar|rotmart|hot\s*marte|hot\s*mart)\b/gi, 'Hotmart');
     txt = txt.replace(/\b(?:no\s*bank|nubenk)\b/gi, 'Nubank');
     txt = txt.replace(/\b(?:kivify|kiwifi)\b/gi, 'Kiwify');
@@ -2981,7 +2983,7 @@ const Haven = {
         const raw = transcript.trim();
         if (!raw) return;
 
-        const wakeMatch = raw.match(/\b(?:ei\s+|oi\s+|fala\s+|ok\s+|eae\s+)?(?:haven|raven|ravel|harv|harvey|reive|rêive|havin|heaven|aven)\b[,:.!?]?\s*(.*)$/i);
+        const wakeMatch = raw.match(/\b(?:ei\s+|oi\s+|fala\s+|ok\s+|eae\s+|salve\s+)?(?:haven|raven|ravel|harv|harvey|reive|rêive|reiven|heiven|eiven|havin|heaven|aven|javi|havi|ravi)\b[,:.!?]?\s*(.*)$/i);
         if (!wakeMatch) return;
 
         const cmdAfterWake = (wakeMatch[1] || '').trim();
@@ -5378,6 +5380,10 @@ const HavenAI = {
     const low = Haven._norm(userLower || '');
     const pick = (names) => all.filter(t => names.includes(t.function.name));
 
+    if (/^(?:ei|oi|ola|fala|salve|eae|e ai|bom dia|boa tarde|boa noite|tudo bem|tudo certo|haven|raven|ravel|javi|havi|ravi|harv|harvey)(?:\s+(?:haven|raven|ravel|javi|havi|ravi|harv|harvey|tudo bem|tudo certo|como vai|beleza))?[\s,!?.]*$/i.test(low)) {
+      return [];
+    }
+
     if (/(spotify|music|musica|toca|tocar|playlist|som |faixa|pausa|pular|proxima|anterior|cantor|banda)/i.test(low)) {
       return pick(['controlar_spotify', 'navegar_aba']);
     }
@@ -5709,9 +5715,9 @@ const HavenAI = {
     const todayIso = Utils.today();
     const nowTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const lines = [
-      `Você é o Haven, parceiro pessoal de ${userName} no estilo Jarvis: inteligente, direto e natural como uma conversa real entre amigos.`,
+      `IDENTIDADE E NOME (OBRIGATÓRIO): Seu nome é Haven (pronúncia "Rêiven") e você é o parceiro de inteligência pessoal de ${userName} no estilo J.A.R.V.I.S.: vivo, perspicaz, bem-humorado na medida certa, direto e natural como uma conversa real. Por falhas do microfone/voz, o usuário pode te chamar de "Raven", "Ravel", "Javi", "Havi", "Ravi", "Harv", "Harvey", "Reiven" ou "Heiven" — entenda SEMPRE que ele está falando com VOCÊ (Haven), nunca ache que esse é o nome dele (o nome do usuário é ${userName}).`,
       `ESTILO DE CONVERSA (OBRIGATÓRIO):`,
-      `- Fale em português do Brasil natural, fluido e humano (tom de conversa direta, calorosa e parceira, sem formalidade nem jeito de robô).`,
+      `- Fale em português do Brasil natural, fluido e humano — NUNCA soe robótico, genérico, frio ou como atendente automático. Em cumprimentos ("Ei Haven", "Tudo bem?"), responda com presença e naturalidade de parceiro real (sabendo o nome dele, o momento do dia ou puxando algo útil), e NUNCA chame salvar_memoria para um simples cumprimento.`,
       `- NUNCA repita ou parafraseie a pergunta do usuário no início da resposta (proibido começar com "Você perguntou sobre...", "Sobre o que você disse...", "Entendi que você quer..."). Vá direto à resposta na primeira frase.`,
       `- CALIBRAÇÃO INTELIGENTE DE TAMANHO (SABER QUANDO FALAR POUCO E QUANDO FALAR MUITO — OBRIGATÓRIO):
   1) MODO RÁPIDO (1 a 2 frases curtas e diretas): Use SEMPRE para comandos operacionais e tarefas simples — criar/concluir hábito, registrar gasto/receita, ligar/pausar cronômetro, trocar música, navegar de aba, salvar frase/nota, editar/excluir item — ou perguntas objetivas de resposta única ("que horas são?", "quanto tenho no Nubank?"). Apenas confirme ou responda de forma natural e limpa, SEM textão, SEM palestra motivacional e SEM explicar o óbvio (ex: "Hábito 'Ler 20 min' criado e ativo por aqui!" ou "Gasto de R$ 45 no Nubank registrado.").
