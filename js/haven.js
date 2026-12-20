@@ -33,6 +33,9 @@ const Haven = {
             <span class="haven-ai-status ${HavenAI.isReady() ? 'on' : 'off'}" id="haven-ai-status" onclick="Haven.openAISettings()" title="Status da IA">
               ${HavenAI.isReady() ? HavenAI.getProviderMeta(Store.haven.getAIConfig().provider).label.split(' ')[0] : 'Local'}
             </span>
+            <button type="button" class="haven-top-btn" id="haven-fullscreen-btn" onclick="Haven.toggleFullscreen()" title="Abrir Haven em Tela Cheia (sem barra lateral)" aria-label="Tela Cheia">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
             <button type="button" class="haven-top-btn haven-menu-btn" id="haven-menu-btn" onclick="event.stopPropagation(); Haven.toggleHavenMenu();" title="Menu e Configurações do Haven" aria-label="Menu do Haven" aria-expanded="false">
               <svg class="haven-menu-svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                 <line class="hm-line hm-top" x1="4" y1="6.5" x2="20" y2="6.5"/>
@@ -512,6 +515,15 @@ const Haven = {
         }
       });
     }
+  },
+
+  toggleFullscreen() {
+    const shell = document.getElementById('haven-shell');
+    if (!shell) return;
+    const isFull = shell.classList.toggle('haven-fullscreen');
+    document.body.classList.toggle('haven-is-fullscreen', isFull);
+    const btn = document.getElementById('haven-fullscreen-btn');
+    if (btn) btn.classList.toggle('is-active', isFull);
   },
 
   toggleChatVisibility() {
