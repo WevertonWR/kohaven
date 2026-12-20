@@ -341,8 +341,19 @@ const Haven = {
     this._processMessage(text, fromVoice);
   },
 
+  _normalizeVoiceTranscript(text) {
+    let txt = String(text || '').trim();
+    if (!txt) return '';
+    txt = txt.replace(/^(?:howie|heaven|rave|reven|havin|aven|raven|reive|rêive|kevin|rami|ramy|ravel|harv|harvey)\b([\s,.:!?]*)/i, 'Haven$1');
+    txt = txt.replace(/\b(?:rotmar|rotmart|hot\s*marte|hot\s*mart)\b/gi, 'Hotmart');
+    txt = txt.replace(/\b(?:no\s*bank|nubenk)\b/gi, 'Nubank');
+    txt = txt.replace(/\b(?:kivify|kiwifi)\b/gi, 'Kiwify');
+    txt = txt.replace(/\bestrava\b/gi, 'Strava');
+    return txt.trim();
+  },
+
   _sendVoiceTranscript(text) {
-    const clean = (text || '').trim();
+    const clean = this._normalizeVoiceTranscript(text);
     if (!clean) return;
     this._addUserMessage(clean);
     this._processMessage(clean, true);
@@ -549,7 +560,7 @@ const Haven = {
 
   _extractTopicSearchQuery(headline, overallTopic = '') {
     const clean = String(headline || '').replace(/\s+[-–|]\s+[^-–|]{2,45}$/, '').trim();
-    const stop = new Set(['para','como','sobre','apos','após','entre','contra','pelo','pela','pelos','pelas','com','sem','que','dos','das','nos','nas','uma','uns','umas','mais','menos','muito','pode','podem','diz','fala','novo','nova','novos','novas','hoje','brasil','mundo','eua','sobre','acusacao','acusação','inedito','inédito','relacionada','culpa','morte','caso','dizem','afirma','afirmam','busca','prioriza','critica','aprova','cotadas','ocupar','cargos']);
+    const stop = new Set(['para', 'como', 'sobre', 'apos', 'após', 'entre', 'contra', 'pelo', 'pela', 'pelos', 'pelas', 'com', 'sem', 'que', 'dos', 'das', 'nos', 'nas', 'uma', 'uns', 'umas', 'mais', 'menos', 'muito', 'pode', 'podem', 'diz', 'fala', 'novo', 'nova', 'novos', 'novas', 'hoje', 'brasil', 'mundo', 'eua', 'sobre', 'acusacao', 'acusação', 'inedito', 'inédito', 'relacionada', 'culpa', 'morte', 'caso', 'dizem', 'afirma', 'afirmam', 'busca', 'prioriza', 'critica', 'aprova', 'cotadas', 'ocupar', 'cargos']);
     const overallWords = new Set(this._norm(overallTopic).split(/\s+/).filter(w => w.length >= 3));
     const words = clean.replace(/["'“”‘’.,:;!?()]/g, ' ').split(/\s+/).filter(Boolean);
 
@@ -720,7 +731,7 @@ const Haven = {
     const btn = document.getElementById('haven-chat-toggle-btn');
     if (!shell) return;
     const isHidden = shell.classList.toggle('haven-chat-hidden');
-    try { localStorage.setItem('haven_chat_hidden', isHidden ? '1' : '0'); } catch (e) {}
+    try { localStorage.setItem('haven_chat_hidden', isHidden ? '1' : '0'); } catch (e) { }
     if (btn) {
       const strong = btn.querySelector('strong');
       if (strong) strong.textContent = isHidden ? 'Mostrar Chat' : 'Ocultar Chat';
@@ -1004,7 +1015,7 @@ const Haven = {
           Store.habits.save(match);
           if (typeof PWA !== 'undefined') {
             if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
-            if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+            if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => { });
           }
           if (typeof App !== 'undefined' && App.currentPage === 'habits') App.renderCurrentPage();
           return `
@@ -1049,7 +1060,7 @@ const Haven = {
       }));
       if (window.PWA) {
         if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
-        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => { });
       }
       if (typeof App !== 'undefined' && App.currentPage === 'notes') App.renderCurrentPage();
       this.syncBrainDatabase();
@@ -1077,7 +1088,7 @@ const Haven = {
     if (!speech || typeof this._speakText !== 'function') return;
     try {
       this._speakText(speech);
-    } catch (e) {}
+    } catch (e) { }
   },
 
   _extractHabitFromText(text) {
@@ -1163,7 +1174,7 @@ const Haven = {
     if (isDismiss) {
       match.reminder = { ...match.reminder, dismissedDate: today };
       Store.habits.save(match);
-      if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+      if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => { });
       return `
         Tudo bem! ✋ Parei as cobranças de <strong>"${this._escapeHtml(match.name)}"</strong> por hoje. Amanhã ele volta normalmente!
         <div class="haven-ai-actions-box">
@@ -1193,7 +1204,7 @@ const Haven = {
     const untilStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     match.reminder = { ...match.reminder, snoozeUntil: until };
     Store.habits.save(match);
-    if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+    if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => { });
 
     return `
       Combinado! ⏳ Vou segurar as notificações de <strong>"${this._escapeHtml(match.name)}"</strong> por <strong>${mins} minutos</strong> (volto a te lembrar às <strong>${untilStr}</strong>).
@@ -1240,7 +1251,7 @@ const Haven = {
     });
     if (hora && window.PWA) {
       if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
-      if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+      if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => { });
     }
     if (typeof App !== 'undefined' && App.currentPage === 'habits') {
       App.renderCurrentPage();
@@ -1447,7 +1458,7 @@ const Haven = {
       if (AudioCtx) {
         if (!this._audioCtx) this._audioCtx = new AudioCtx();
         if (this._audioCtx.state === 'suspended') {
-          this._audioCtx.resume().catch(() => {});
+          this._audioCtx.resume().catch(() => { });
         }
         // Tocar 1 sample silencioso mantém o AudioContext desbloqueado no iOS durante toda a sessão
         const buf = this._audioCtx.createBuffer(1, 1, 22050);
@@ -1468,7 +1479,7 @@ const Haven = {
         u.rate = 2;
         speechSynthesis.speak(u);
       }
-    } catch (e) {}
+    } catch (e) { }
   },
 
   async _playAudioBlob(blob, rate, token) {
@@ -1860,7 +1871,7 @@ const Haven = {
       if (res.status === 401 || res.status === 402 || res.status === 429 || /quota|billing|insufficient/i.test(msg)) {
         err.isQuota = res.status === 429 || /quota|billing|insufficient/i.test(msg);
         if (err.isQuota) {
-          try { localStorage.setItem('haven_openai_tts_cooldown_until', String(Date.now() + 15 * 60 * 1000)); } catch (e) {}
+          try { localStorage.setItem('haven_openai_tts_cooldown_until', String(Date.now() + 15 * 60 * 1000)); } catch (e) { }
         }
       }
       throw err;
@@ -1905,7 +1916,7 @@ const Haven = {
       err.status = res.status;
       if (res.status === 401 || res.status === 402 || res.status === 429 || /quota|credit|exceed|limit/i.test(msg)) {
         err.isQuota = true;
-        try { localStorage.setItem('haven_eleven_cooldown_until', String(Date.now() + 30 * 60 * 1000)); } catch (e) {}
+        try { localStorage.setItem('haven_eleven_cooldown_until', String(Date.now() + 30 * 60 * 1000)); } catch (e) { }
       }
       throw err;
     }
@@ -1914,7 +1925,7 @@ const Haven = {
     const usedCost = costHeader > 0 ? costHeader : Math.ceil(Math.min(plain.length, 1500) * 0.5);
     try {
       localStorage.setItem('haven_eleven_last_cost', String(usedCost));
-    } catch (e) {}
+    } catch (e) { }
 
     const blob = await res.blob();
     if (token !== this._speechToken) return;
@@ -2023,7 +2034,7 @@ const Haven = {
     }
     // Libera rota de áudio no iOS caso AudioContext esteja ativo após gravação
     if (this._audioCtx && this._audioCtx.state === 'running') {
-      this._audioCtx.suspend().catch(() => {});
+      this._audioCtx.suspend().catch(() => { });
     }
     if (this._speechWatchdog) {
       clearTimeout(this._speechWatchdog);
@@ -2110,7 +2121,7 @@ const Haven = {
     const msg = this._chatHistory[idx];
     if (!msg) return;
     if ((this._currentAudio && !this._currentAudio.paused) ||
-        ('speechSynthesis' in window && speechSynthesis.speaking)) {
+      ('speechSynthesis' in window && speechSynthesis.speaking)) {
       this.stopSpeaking();
       return;
     }
@@ -2121,14 +2132,14 @@ const Haven = {
   stopSpeaking() {
     this._speechToken++;
     if (this._audioSource) {
-      try { this._audioSource.stop(); } catch (e) {}
+      try { this._audioSource.stop(); } catch (e) { }
       this._audioSource = null;
     }
     if (this._currentAudio) {
       try {
         this._currentAudio.pause();
         this._currentAudio.currentTime = 0;
-      } catch (e) {}
+      } catch (e) { }
       this._currentAudio = null;
     }
     if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)) {
@@ -2163,6 +2174,24 @@ const Haven = {
 
     // Detectar categoria automaticamente
     const category = this._detectCategory(normalizedText);
+
+    // Se for pedido de anotação/lembrete/salvar pendência, também cria Anotação Diária real
+    if (Store.notes && /\b(anot|lembr|preciso|tarefa|pendencia|esquecer)\b/.test(normalizedText)) {
+      Store.notes.save({
+        type: 'diaria',
+        category: 'Geral',
+        title: infoToSave.slice(0, 80),
+        content: infoToSave,
+        importance: 'normal',
+        date: Utils.today(),
+        time: '09:00',
+        deadlineDate: Utils.today(),
+        deadlineTime: '23:59',
+        notifyMessage: infoToSave.slice(0, 80),
+        expired: false,
+        reminder: { enabled: false }
+      });
+    }
 
     // Salvar na memória
     Store.haven.addMemory({
@@ -2323,7 +2352,7 @@ const Haven = {
     }
 
     let html = '<strong>🎯 Suas Metas Ativas:</strong><br><br>';
-    
+
     goals.forEach(g => {
       const progress = g.progress || 0;
       const statusIcon = progress >= 100 ? '✅' : progress >= 50 ? '🟡' : '🔴';
@@ -2575,7 +2604,7 @@ const Haven = {
         oldRec.onresult = null;
         oldRec.onerror = null;
         oldRec.onend = null;
-        try { oldRec.abort(); } catch (e) {}
+        try { oldRec.abort(); } catch (e) { }
       }
       this.stopVoice();
 
@@ -2616,25 +2645,24 @@ const Haven = {
   },
 
   async _startAudioRecording() {
+    const isIOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        }
-      });
+      const audioConstraints = isIOS
+        ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        : { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
       this._audioStream = stream;
       this._audioChunks = [];
 
-      const mimeTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+      const mimeTypes = isIOS
+        ? ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm']
+        : ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
       const chosenMime = mimeTypes.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
       let recorder;
       try {
-        recorder = chosenMime
+        recorder = (!isIOS && chosenMime)
           ? new MediaRecorder(stream, { mimeType: chosenMime, audioBitsPerSecond: 128000 })
-          : new MediaRecorder(stream, { audioBitsPerSecond: 128000 });
+          : (chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream));
       } catch (e) {
         recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
       }
@@ -2650,7 +2678,7 @@ const Haven = {
 
       recorder.onstop = () => {
         const chunks = this._audioChunks.slice();
-        const mime = recorder.mimeType || chosenMime || 'audio/webm';
+        const mime = recorder.mimeType || chosenMime || (isIOS ? 'audio/mp4' : 'audio/webm');
         this._cleanupAudioStream();
         if (!chunks.length) {
           Utils.toast('Nenhum áudio captado — tente falar mais perto do microfone.', 'warning');
@@ -2664,13 +2692,30 @@ const Haven = {
         this._processAudioBlob(blob, mime);
       };
 
-      recorder.start(250);
+      // No iPhone/iOS Safari, start() sem timeslice gera MP4/M4A íntegro sem corromper fragmentos
+      if (isIOS) {
+        recorder.start();
+      } else {
+        recorder.start(250);
+      }
       this._isListening = true;
       const orb = document.getElementById('haven-mic-orb');
       if (orb) orb.classList.add('is-listening');
       if (typeof HavenOrb !== 'undefined') HavenOrb.setState('listening');
       const stateText = document.getElementById('haven-orb-state-text');
-      if (stateText) stateText.textContent = 'Ouvindo... fale agora (ou toque para enviar)';
+      if (stateText) {
+        stateText.textContent = isIOS
+          ? 'Gravando no iPhone... toque na Orb para enviar'
+          : 'Ouvindo... fale agora (ou toque para enviar)';
+      }
+
+      if (isIOS) {
+        // No iOS WebKit, AudioContext paralelo ao MediaRecorder degrada/corta o áudio gravado; usa apenas limite de segurança de 30s
+        this._vadTimer = setTimeout(() => {
+          if (this._isListening) this.stopVoice();
+        }, 30000);
+        return;
+      }
 
       // Detecção automática de fim de fala (silêncio após falar) para não exigir 2º toque
       try {
@@ -2715,7 +2760,7 @@ const Haven = {
             }
           }, 150);
         }
-      } catch (e) {}
+      } catch (e) { }
     } catch (err) {
       this._cleanupAudioStream();
       this._isListening = false;
@@ -2729,7 +2774,7 @@ const Haven = {
       this._vadTimer = null;
     }
     if (this._vadCtx) {
-      try { this._vadCtx.close(); } catch (e) {}
+      try { this._vadCtx.close(); } catch (e) { }
       this._vadCtx = null;
     }
     if (this._audioStream) {
@@ -2829,7 +2874,7 @@ const Haven = {
     if (this._recognition) {
       const rec = this._recognition;
       this._recognition = null;
-      try { rec.stop(); } catch (e) {}
+      try { rec.stop(); } catch (e) { }
     }
 
     const orb = document.getElementById('haven-mic-orb');
@@ -3048,7 +3093,7 @@ const Haven = {
     try {
       const cur = this._getInteractionSec();
       localStorage.setItem('korhaven_haven_interaction_sec', String(cur + Math.max(0, Math.round(sec))));
-    } catch (_) {}
+    } catch (_) { }
   },
 
   _getIntelligenceStats() {
@@ -3089,11 +3134,11 @@ const Haven = {
       Math.min(txs.length, 40) * 2;
 
     const levels = [
-      { min: 0,   level: 1, title: 'Despertando',      next: 60 },
-      { min: 60,  level: 2, title: 'Aprendendo',       next: 150 },
-      { min: 150, level: 3, title: 'Conectado',        next: 300 },
+      { min: 0, level: 1, title: 'Despertando', next: 60 },
+      { min: 60, level: 2, title: 'Aprendendo', next: 150 },
+      { min: 150, level: 3, title: 'Conectado', next: 300 },
       { min: 300, level: 4, title: 'Sinapse Avançada', next: 520 },
-      { min: 520, level: 5, title: 'Mente Plena',      next: 850 }
+      { min: 520, level: 5, title: 'Mente Plena', next: 850 }
     ];
     let cur = levels[0];
     for (const l of levels) { if (score >= l.min) cur = l; }
@@ -3131,10 +3176,10 @@ const Haven = {
 
     const categories = {
       finances: { label: '💰 Finanças', count: txs.length, pct: finPct, summary: `Saldo R$ ${(totalInc - totalExp).toFixed(2)} · ${txs.length} mov.` },
-      habits:   { label: '🔥 Hábitos', count: habits.length, pct: habPct, summary: `${doneToday}/${habits.length} concluídos hoje` },
-      goals:    { label: '🎯 Metas', count: goals.length, pct: goalPct, summary: `${goals.length} ativa(s) · média ${avgGoal}%` },
-      notes:    { label: '📝 Anotações', count: notes.length, pct: notePct, summary: `${notes.length} registro(s) ativo(s)` },
-      chats:    { label: '💬 Conversas', count: userMsgs.length, pct: chatPct, summary: `${chats.length} chat(s) · ${userMsgs.length} msg(s) · ${Math.floor(this._getInteractionSec() / 60)}m` },
+      habits: { label: '🔥 Hábitos', count: habits.length, pct: habPct, summary: `${doneToday}/${habits.length} concluídos hoje` },
+      goals: { label: '🎯 Metas', count: goals.length, pct: goalPct, summary: `${goals.length} ativa(s) · média ${avgGoal}%` },
+      notes: { label: '📝 Anotações', count: notes.length, pct: notePct, summary: `${notes.length} registro(s) ativo(s)` },
+      chats: { label: '💬 Conversas', count: userMsgs.length, pct: chatPct, summary: `${chats.length} chat(s) · ${userMsgs.length} msg(s) · ${Math.floor(this._getInteractionSec() / 60)}m` },
       memories: { label: '🧠 Memórias', count: memories.length, pct: memPct, summary: `${memories.length} fato(s) salvo(s)` }
     };
     return Store.haven.syncBrainDB({ totalItems, categories });
@@ -3180,8 +3225,8 @@ const Haven = {
               ${memories.length > 0 ? `<button type="button" class="btn btn-ghost sm" onclick="Haven.clearAllMemories(); Haven.openDatabaseVault();" style="font-size:0.72rem; color:#f87171;">Apagar todas</button>` : ''}
             </div>
             ${memories.length === 0
-              ? `<div style="text-align:center; padding: 14px; color: #94a3b8; font-size:0.84rem;">Nenhuma memória guardada ainda. Converse com o Haven para alimentar a mente.</div>`
-              : memories.slice().reverse().map(m => `
+        ? `<div style="text-align:center; padding: 14px; color: #94a3b8; font-size:0.84rem;">Nenhuma memória guardada ainda. Converse com o Haven para alimentar a mente.</div>`
+        : memories.slice().reverse().map(m => `
                   <div class="haven-brain-mem-card">
                     <span style="font-size: 1.05rem; flex-shrink: 0;">${this._getMemoryIcon(m.category)}</span>
                     <div style="flex: 1; min-width: 0;">
@@ -3194,15 +3239,15 @@ const Haven = {
                     <button type="button" class="btn btn-ghost sm" onclick="Haven.deleteMemory('${m.id}'); Haven.openDatabaseVault();" title="Apagar" style="color: #94a3b8; padding: 4px;">🗑️</button>
                   </div>
                 `).join('')
-            }
+      }
           </div>
         </div>
 
         <div class="haven-vault-grid" role="region" aria-label="Resumo do Banco de Dados">
           ${catEntries.map(c => {
-            const pct = Math.max(0, Math.min(100, c.pct));
-            const shortName = c.label.replace(/^[^\p{L}\p{N}]+\s*/u, '');
-            return `
+        const pct = Math.max(0, Math.min(100, c.pct));
+        const shortName = c.label.replace(/^[^\p{L}\p{N}]+\s*/u, '');
+        return `
             <div class="haven-vault-cat" title="${this._escapeHtml(shortName)} · ${this._escapeHtml(c.summary)} (${c.count} reg.)">
               <div class="haven-vault-cat-head">
                 <span class="haven-vault-cat-name">${shortName}</span>
@@ -3214,7 +3259,7 @@ const Haven = {
               <div class="haven-vault-cat-val">${c.summary}</div>
             </div>
           `;
-          }).join('')}
+      }).join('')}
         </div>
       </div>
     `;
@@ -3260,12 +3305,12 @@ const Haven = {
     const stats = this._getIntelligenceStats();
     const memories = stats.memories;
     const hudCats = [
-      { name: 'Finanças',  pct: db.categories.finances.pct || 0, val: db.categories.finances.count },
-      { name: 'Hábitos',   pct: db.categories.habits.pct || 0,   val: db.categories.habits.count },
-      { name: 'Metas',     pct: db.categories.goals.pct || 0,    val: db.categories.goals.count },
-      { name: 'Notas',     pct: db.categories.notes.pct || 0,    val: db.categories.notes.count },
-      { name: 'Memórias',  pct: db.categories.memories.pct || 0, val: db.categories.memories.count },
-      { name: 'Conversas', pct: db.categories.chats.pct || 0,    val: db.categories.chats.count }
+      { name: 'Finanças', pct: db.categories.finances.pct || 0, val: db.categories.finances.count },
+      { name: 'Hábitos', pct: db.categories.habits.pct || 0, val: db.categories.habits.count },
+      { name: 'Metas', pct: db.categories.goals.pct || 0, val: db.categories.goals.count },
+      { name: 'Notas', pct: db.categories.notes.pct || 0, val: db.categories.notes.count },
+      { name: 'Memórias', pct: db.categories.memories.pct || 0, val: db.categories.memories.count },
+      { name: 'Conversas', pct: db.categories.chats.pct || 0, val: db.categories.chats.count }
     ];
 
     const screen = document.createElement('div');
@@ -3344,8 +3389,8 @@ const Haven = {
               ${memories.length > 0 ? `<button type="button" class="btn btn-ghost sm" onclick="Haven.clearAllMemories()" style="font-size:0.72rem; color:#f87171;">Apagar todas</button>` : ''}
             </div>
             ${memories.length === 0
-              ? `<div style="text-align:center; padding: 14px; color: #94a3b8; font-size:0.84rem;">Nenhuma memória salva ainda.</div>`
-              : memories.slice().reverse().map(m => `
+        ? `<div style="text-align:center; padding: 14px; color: #94a3b8; font-size:0.84rem;">Nenhuma memória salva ainda.</div>`
+        : memories.slice().reverse().map(m => `
                   <div class="haven-brain-mem-card">
                     <span style="font-size: 1.05rem; flex-shrink: 0;">${this._getMemoryIcon(m.category)}</span>
                     <div style="flex: 1; min-width: 0;">
@@ -3357,7 +3402,7 @@ const Haven = {
                     <button type="button" class="btn btn-ghost sm" onclick="Haven.deleteMemory('${m.id}')" title="Apagar" style="color: #94a3b8; padding: 4px;">🗑️</button>
                   </div>
                 `).join('')
-            }
+      }
           </div>
         </div>
       </div>
@@ -3637,16 +3682,16 @@ const Haven = {
           <!-- Barra de status clicável dos provedores -->
           <div class="kh-provider-pills">
             ${['groq', 'openrouter', 'gemini'].map(p => {
-              const ok = !!(cfg.apiKeys && cfg.apiKeys[p] && cfg.apiKeys[p].trim().length > 10);
-              const active = p === provider;
-              const lbl = p === 'openrouter' ? 'Meta Muse' : (p === 'gemini' ? 'Gemini' : 'Groq');
-              return `
+      const ok = !!(cfg.apiKeys && cfg.apiKeys[p] && cfg.apiKeys[p].trim().length > 10);
+      const active = p === provider;
+      const lbl = p === 'openrouter' ? 'Meta Muse' : (p === 'gemini' ? 'Gemini' : 'Groq');
+      return `
                 <button type="button" class="kh-prov-pill ${ok ? 'is-ok' : ''} ${active ? 'is-selected' : ''}" onclick="const sel = document.getElementById('haven-ai-provider'); if (sel) { sel.value='${p}'; Haven.onAIProviderChange('${p}'); } document.querySelectorAll('.kh-prov-pill').forEach(el => el.classList.remove('is-selected')); this.classList.add('is-selected');">
                   <span class="kh-prov-dot ${ok ? 'on' : ''}"></span>
                   <span>${lbl}</span>
                 </button>
               `;
-            }).join('')}
+    }).join('')}
           </div>
 
           <!-- Grupo de Chaves / Comportamento -->
@@ -3762,9 +3807,9 @@ const Haven = {
           const lc = localStorage.getItem('haven_eleven_last_cost');
           credEl.innerHTML = `Créditos ElevenLabs: <strong>${used.toLocaleString('pt-BR')} / ${limit.toLocaleString('pt-BR')}</strong> usados${lc ? ` · Última fala: ~${lc}` : ''}`;
         })
-        .catch(() => {});
+        .catch(() => { });
       if (!cfg.elevenLabsVoices || cfg.elevenLabsVoices.length === 0) {
-        this.loadElevenLabsVoices(true).catch(() => {});
+        this.loadElevenLabsVoices(true).catch(() => { });
       }
     }
   },
@@ -3839,8 +3884,8 @@ const Haven = {
 
           <div style="display:flex; flex-direction:column; gap:8px;">
             ${items.map(it => {
-              const val = perms[it.key] || 'auto';
-              return `
+      const val = perms[it.key] || 'auto';
+      return `
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; background:var(--bg-surface-alt); border:1px solid var(--border); border-radius:var(--radius-md);">
                   <div style="min-width:0;">
                     <div style="font-weight:700; font-size:0.85rem; color:var(--text-primary);">${it.label}</div>
@@ -3853,7 +3898,7 @@ const Haven = {
                   </select>
                 </div>
               `;
-            }).join('')}
+    }).join('')}
           </div>
         </div>
         <div class="modal-footer">
@@ -3990,13 +4035,13 @@ const Haven = {
           <div class="kh-seg-wrap" style="grid-template-columns: repeat(6, 1fr);">
             <input type="hidden" id="haven-voice-provider" value="${this._escapeHtml(curVoiceProv)}">
             ${[
-              { id: 'edge', label: 'Edge' },
-              { id: 'auto', label: 'Auto' },
-              { id: 'openai', label: 'OpenAI' },
-              { id: 'elevenlabs', label: 'Eleven' },
-              { id: 'gemini', label: 'Gemini' },
-              { id: 'browser', label: 'Local' }
-            ].map(opt => `
+        { id: 'edge', label: 'Edge' },
+        { id: 'auto', label: 'Auto' },
+        { id: 'openai', label: 'OpenAI' },
+        { id: 'elevenlabs', label: 'Eleven' },
+        { id: 'gemini', label: 'Gemini' },
+        { id: 'browser', label: 'Local' }
+      ].map(opt => `
               <button type="button" class="kh-seg-btn ${curVoiceProv === opt.id ? 'active' : ''}" style="padding:7px 4px;font-size:0.72rem;" onclick="document.getElementById('haven-voice-provider').value='${opt.id}'; this.parentElement.querySelectorAll('.kh-seg-btn').forEach(b=>b.classList.remove('active')); this.classList.add('active');">
                 ${opt.label}
               </button>
@@ -4016,24 +4061,24 @@ const Haven = {
               </div>
               <select class="form-select" id="haven-voice-edge-voice">
                 ${[
-                  { id: 'de-DE-FlorianMultilingualNeural', label: 'Florian (Multilíngue PT-BR) — Grave, sóbria e elegante (Estilo Jarvis)' },
-                  { id: 'fr-FR-RemyMultilingualNeural', label: 'Remy (Multilíngue PT-BR) — Polida, calma e executiva (Estilo Jarvis)' },
-                  { id: 'en-US-BrianMultilingualNeural', label: 'Brian (Multilíngue PT-BR) — Masculina firme e executiva' },
-                  { id: 'en-US-RyanMultilingualNeural', label: 'Ryan (Multilíngue PT-BR) — Masculina moderna e tecnológica' },
-                  { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew (Multilíngue PT-BR) — Masculina calorosa e fluida' },
-                  { id: 'it-IT-GiuseppeMultilingualNeural', label: 'Giuseppe (Multilíngue PT-BR) — Masculina madura e grave' },
-                  { id: 'pt-BR-AntonioNeural', label: 'Antonio (PT-BR) — Masculina natural e grave' },
-                  { id: 'pt-BR-NicolauNeural', label: 'Nicolau (PT-BR) — Masculina grave e firme' },
-                  { id: 'pt-BR-ValerioNeural', label: 'Valerio (PT-BR) — Masculina profunda' },
-                  { id: 'pt-BR-HumbertoNeural', label: 'Humberto (PT-BR) — Masculina séria e direta' },
-                  { id: 'pt-BR-FabioNeural', label: 'Fabio (PT-BR) — Masculina jovem e clara' },
-                  { id: 'pt-BR-JulioNeural', label: 'Julio (PT-BR) — Masculina calma e natural' },
-                  { id: 'pt-PT-DuarteNeural', label: 'Duarte (PT-PT) — Masculina clássica e elegante' },
-                  { id: 'pt-BR-FranciscaNeural', label: 'Francisca (PT-BR) — Feminina super natural' },
-                  { id: 'pt-BR-ThalitaMultilingualNeural', label: 'Thalita (PT-BR) — Feminina moderna conversacional' },
-                  { id: 'en-US-AvaMultilingualNeural', label: 'Ava (Multilíngue PT-BR) — Feminina expressiva' },
-                  { id: 'en-US-EmmaMultilingualNeural', label: 'Emma (Multilíngue PT-BR) — Feminina suave e clara' }
-                ].map(ev => `<option value="${ev.id}" ${(cfg.edgeVoice || 'pt-BR-AntonioNeural') === ev.id ? 'selected' : ''}>${ev.label}</option>`).join('')}
+        { id: 'de-DE-FlorianMultilingualNeural', label: 'Florian (Multilíngue PT-BR) — Grave, sóbria e elegante (Estilo Jarvis)' },
+        { id: 'fr-FR-RemyMultilingualNeural', label: 'Remy (Multilíngue PT-BR) — Polida, calma e executiva (Estilo Jarvis)' },
+        { id: 'en-US-BrianMultilingualNeural', label: 'Brian (Multilíngue PT-BR) — Masculina firme e executiva' },
+        { id: 'en-US-RyanMultilingualNeural', label: 'Ryan (Multilíngue PT-BR) — Masculina moderna e tecnológica' },
+        { id: 'en-US-AndrewMultilingualNeural', label: 'Andrew (Multilíngue PT-BR) — Masculina calorosa e fluida' },
+        { id: 'it-IT-GiuseppeMultilingualNeural', label: 'Giuseppe (Multilíngue PT-BR) — Masculina madura e grave' },
+        { id: 'pt-BR-AntonioNeural', label: 'Antonio (PT-BR) — Masculina natural e grave' },
+        { id: 'pt-BR-NicolauNeural', label: 'Nicolau (PT-BR) — Masculina grave e firme' },
+        { id: 'pt-BR-ValerioNeural', label: 'Valerio (PT-BR) — Masculina profunda' },
+        { id: 'pt-BR-HumbertoNeural', label: 'Humberto (PT-BR) — Masculina séria e direta' },
+        { id: 'pt-BR-FabioNeural', label: 'Fabio (PT-BR) — Masculina jovem e clara' },
+        { id: 'pt-BR-JulioNeural', label: 'Julio (PT-BR) — Masculina calma e natural' },
+        { id: 'pt-PT-DuarteNeural', label: 'Duarte (PT-PT) — Masculina clássica e elegante' },
+        { id: 'pt-BR-FranciscaNeural', label: 'Francisca (PT-BR) — Feminina super natural' },
+        { id: 'pt-BR-ThalitaMultilingualNeural', label: 'Thalita (PT-BR) — Feminina moderna conversacional' },
+        { id: 'en-US-AvaMultilingualNeural', label: 'Ava (Multilíngue PT-BR) — Feminina expressiva' },
+        { id: 'en-US-EmmaMultilingualNeural', label: 'Emma (Multilíngue PT-BR) — Feminina suave e clara' }
+      ].map(ev => `<option value="${ev.id}" ${(cfg.edgeVoice || 'pt-BR-AntonioNeural') === ev.id ? 'selected' : ''}>${ev.label}</option>`).join('')}
               </select>
             </div>
             <div class="kh-studio-hint">Voz neural humana rodando direto no seu Cloudflare Worker — sem cartão, sem créditos e sem limite.</div>
@@ -4052,17 +4097,17 @@ const Haven = {
               <label class="form-label">Voz OpenAI (PT-BR)</label>
               <select class="form-select" id="haven-voice-openai-voice">
                 ${[
-                  { id: 'ash', label: 'Ash — Masculina natural e clara (Recomendada)' },
-                  { id: 'onyx', label: 'Onyx — Masculina grave e firme' },
-                  { id: 'echo', label: 'Echo — Masculina leve e jovem' },
-                  { id: 'verse', label: 'Verse — Masculina expressiva' },
-                  { id: 'ballad', label: 'Ballad — Calorosa e fluida' },
-                  { id: 'nova', label: 'Nova — Feminina natural e amigável' },
-                  { id: 'coral', label: 'Coral — Feminina moderna e clara' },
-                  { id: 'sage', label: 'Sage — Neutra calma e equilibrada' },
-                  { id: 'shimmer', label: 'Shimmer — Feminina suave' },
-                  { id: 'alloy', label: 'Alloy — Neutra clássica' }
-                ].map(ov => `<option value="${ov.id}" ${(cfg.openaiVoice || 'ash') === ov.id ? 'selected' : ''}>${ov.label}</option>`).join('')}
+        { id: 'ash', label: 'Ash — Masculina natural e clara (Recomendada)' },
+        { id: 'onyx', label: 'Onyx — Masculina grave e firme' },
+        { id: 'echo', label: 'Echo — Masculina leve e jovem' },
+        { id: 'verse', label: 'Verse — Masculina expressiva' },
+        { id: 'ballad', label: 'Ballad — Calorosa e fluida' },
+        { id: 'nova', label: 'Nova — Feminina natural e amigável' },
+        { id: 'coral', label: 'Coral — Feminina moderna e clara' },
+        { id: 'sage', label: 'Sage — Neutra calma e equilibrada' },
+        { id: 'shimmer', label: 'Shimmer — Feminina suave' },
+        { id: 'alloy', label: 'Alloy — Neutra clássica' }
+      ].map(ov => `<option value="${ov.id}" ${(cfg.openaiVoice || 'ash') === ov.id ? 'selected' : ''}>${ov.label}</option>`).join('')}
               </select>
             </div>
             <div class="kh-studio-hint">Voz de estúdio em PT-BR (~15x mais barata que ElevenLabs). Criptografada na sua conta.</div>
@@ -4093,9 +4138,9 @@ const Haven = {
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <div id="haven-eleven-credits" class="kh-studio-hint">
                 ${(() => {
-                  const lc = localStorage.getItem('haven_eleven_last_cost');
-                  return lc ? `Última fala: ~${lc} crédito(s)` : 'Modelo PT-BR rápido (~0,5 crédito/letra)';
-                })()}
+        const lc = localStorage.getItem('haven_eleven_last_cost');
+        return lc ? `Última fala: ~${lc} crédito(s)` : 'Modelo PT-BR rápido (~0,5 crédito/letra)';
+      })()}
               </div>
               <a href="https://elevenlabs.io/app/voice-library?language=pt" target="_blank" rel="noopener noreferrer" class="kh-studio-link">
                 <span>Biblioteca PT-BR</span>${extIco}
@@ -4197,9 +4242,9 @@ const Haven = {
           const lc = localStorage.getItem('haven_eleven_last_cost');
           credEl.innerHTML = `Créditos ElevenLabs: <strong>${used.toLocaleString('pt-BR')} / ${limit.toLocaleString('pt-BR')}</strong> usados${lc ? ` · Última fala: ~${lc}` : ''}`;
         })
-        .catch(() => {});
+        .catch(() => { });
       if (!cfg.elevenLabsVoices || cfg.elevenLabsVoices.length === 0) {
-        this.loadElevenLabsVoices(true).catch(() => {});
+        this.loadElevenLabsVoices(true).catch(() => { });
       }
     }
   },
@@ -4291,7 +4336,7 @@ const Haven = {
       localStorage.removeItem('haven_eleven_cooldown_until');
       localStorage.removeItem('haven_tts_cooldown_until');
       localStorage.removeItem('haven_openai_tts_cooldown_until');
-    } catch (e) {}
+    } catch (e) { }
     const cfg = this._readVoiceModalValues();
     this._speakText('Olá! Eu sou o Haven. Agora estou falando de um jeito mais natural e fluido com você.', cfg);
   },
@@ -4303,7 +4348,7 @@ const Haven = {
       localStorage.removeItem('haven_eleven_cooldown_until');
       localStorage.removeItem('haven_tts_cooldown_until');
       localStorage.removeItem('haven_openai_tts_cooldown_until');
-    } catch (e) {}
+    } catch (e) { }
     this.closeVoiceSettings();
     Utils.toast('Configurações de voz salvas!', 'success');
   },
@@ -4596,7 +4641,7 @@ const HavenAI = {
       form.append('model', whisperModel);
       form.append('language', 'pt');
       form.append('temperature', '0');
-      form.append('prompt', 'Haven, Korhaven, Spotify, Strava, Nubank, Inter, PIX, supino reto, halter, agachamento, testosterona, séries, repetições, descanso, hipertrofia, emagrecer, cardio, finanças, metas.');
+      form.append('prompt', 'Haven, Korhaven, Hotmart, Kiwify, Spotify, Strava, Nubank, Inter, PIX, banco, anotação, lembrete, hábito, tarefa, supino reto, halter, agachamento, testosterona, séries, repetições, descanso, hipertrofia, emagrecer, cardio, finanças, metas.');
       form.append('response_format', 'json');
 
       const controller = new AbortController();
@@ -4616,9 +4661,7 @@ const HavenAI = {
           throw err;
         }
         const data = await resp.json();
-        let txt = String(data?.text || '').trim();
-        txt = txt.replace(/^(?:howie|heaven|rave|reven|havin|aven|raven|reive|rêive|kevin|rami|ramy)\b([\s,.:!?]*)/i, 'Haven$1');
-        return txt;
+        return Haven._normalizeVoiceTranscript(data?.text || '');
       } catch (err) {
         clearTimeout(timer);
         throw err;
@@ -5091,7 +5134,7 @@ const HavenAI = {
       if (!foundParam && body.startsWith('{')) {
         try {
           Object.assign(args, JSON.parse(body));
-        } catch (e) {}
+        } catch (e) { }
       }
       calls.push({ name, args });
     }
@@ -5117,23 +5160,26 @@ const HavenAI = {
 
   _selectOpenAITools(userLower, includeMemories) {
     const all = this._toOpenAITools();
-    const low = String(userLower || '');
+    const low = Haven._norm(userLower || '');
     const pick = (names) => all.filter(t => names.includes(t.function.name));
 
-    if (/(spotify|music|músic|toca|tocar|playlist|som |faixa|pausa|pular|proxima|próxima|anterior|cantor|banda)/i.test(low)) {
+    if (/(spotify|music|musica|toca|tocar|playlist|som |faixa|pausa|pular|proxima|anterior|cantor|banda)/i.test(low)) {
       return pick(['controlar_spotify', 'navegar_aba']);
     }
-    if (!includeMemories || /\b(notic|clima|tempo|previs|dolar|dólar|euro|bitcoin|internet|web|quem|o que|quebr|ia |inteligencia)\b/i.test(low)) {
+    if (/\b(anota|anotacao|anotar|lembra|lembrar|lembrete|salva|salvar|guarda|guardar|pendencia|recado|nao me deixa esquecer)\b/i.test(low) && !/\b(notic|clima|previs)\b/i.test(low)) {
+      return pick(['criar_anotacao_diaria', 'salvar_memoria', 'buscar_memorias', 'criar_habito', 'criar_meta', 'navegar_aba']);
+    }
+    if (!includeMemories || /\b(notic|clima|tempo|previs|dolar|euro|bitcoin|internet|web|quem e|o que e|quebr|ia |inteligencia)\b/i.test(low)) {
       const webTools = pick(['pesquisar_web', 'buscar_noticias', 'consultar_clima']);
       if (webTools.length > 0) return webTools;
     }
-    if (/(habito|hábito|rotina|streak)/i.test(low)) {
+    if (/(habito|rotina|streak)/i.test(low)) {
       return pick(['criar_habito', 'concluir_habito', 'editar_ou_excluir_item', 'navegar_aba']);
     }
     if (/(gast|despes|receit|financ|dinheir|pix|cofrinh|divid)/i.test(low)) {
       return pick(['registrar_transacao', 'gerenciar_cofrinho', 'gerenciar_divida', 'editar_ou_excluir_item']);
     }
-    if (/(treino|academia|supino|agachamento|musculacao|musculação|ficha|corrida|corri|km|strava|pace|dieta|caloria|hipertrofia|emagrecer|halter|serie|série|descanso)/i.test(low)) {
+    if (/(treino|academia|supino|agachamento|musculacao|ficha|corrida|corri|km|strava|pace|dieta|caloria|hipertrofia|emagrecer|halter|serie|descanso)/i.test(low)) {
       return pick(['montar_treino_coach', 'registrar_treino', 'registrar_corrida', 'sincronizar_strava', 'navegar_aba']);
     }
     if (/(meta|objetiv|conquist|anotac|lembret|evoluc|cronometr|foco|midia|frase|aba|abrir)/i.test(low)) {
@@ -5204,7 +5250,7 @@ const HavenAI = {
         );
         data = retryNoTools.data;
         model = retryNoTools.model;
-      } catch (e) {}
+      } catch (e) { }
     }
 
     const assistantMsg = data?.choices?.[0]?.message || {};
@@ -5415,6 +5461,7 @@ const HavenAI = {
       `Ferramentas do dashboard Korhaven (use quando o usuário pedir ou o assunto for sobre o dashboard):`,
       `- registrar_transacao, editar_ou_excluir_item, gerenciar_cofrinho, gerenciar_divida, concluir_habito, criar_habito, montar_treino_coach, registrar_treino, registrar_corrida, sincronizar_strava, criar_meta, atualizar_meta, gerenciar_conquista, criar_anotacao_diaria, registrar_foco, controlar_cronometro, controlar_spotify, salvar_midia, salvar_frase, registrar_evolucao, navegar_aba, buscar_memorias, salvar_memoria.`,
       `REGRA ANTI-ALUCINAÇÃO: NUNCA diga "Criei", "Marquei", "Registrei" ou "Salvei" se não tiver chamado e concluído a ferramenta correspondente antes.`,
+      `ANOTAÇÕES E LEMBRETES DO DIA A DIA (OBRIGATÓRIO): Sempre que o usuário pedir para anotar, salvar uma pendência/tarefa ou lembrar de fazer algo (ex: "faz uma anotação", "me lembra que preciso...", "salva pra mim que eu preciso trocar de banco"), CHAME criar_anotacao_diaria (cria nota real na aba Anotações e ativa alarme/push se tiver horário/data). Use salvar_memoria apenas para fatos pessoais/preferências sem tarefa pendente.`,
       `ECONOMIA DE CRÉDITOS E REUSO DO CÉREBRO (OBRIGATÓRIO): Antes de chamar pesquisar_web, buscar_noticias, consultar_clima ou repetir uma tarefa, verifique os blocos CACHE DO CÉREBRO, MEMÓRIAS SALVAS, HÁBITOS HOJE, FINANÇAS e TREINO & CORRIDA abaixo. Se a informação já estiver disponível e atualizada no Cérebro, ou se a tarefa já tiver sido feita hoje (ex: hábito marcado como 'feito hoje'), NÃO pesquise na web nem duplique a tarefa — responda direto usando o que já está no Cérebro.`,
       `REGRA DE MEMÓRIA AUTOMÁTICA (OBRIGATÓRIA): Toda conversa já é salva automaticamente no histórico e na memória do Haven. NUNCA pergunte ao usuário "gostaria que eu salvasse na memória?" ou "quer que eu salve isso?". Se quiser guardar um fato importante separado, chame salvar_memoria silenciosamente.`
     ];
@@ -6209,16 +6256,16 @@ const HavenAI = {
         const tavilyKey = (Store.haven.getAIConfig().tavilyKey || '').trim();
         const tavilyTask = tavilyKey
           ? fetch('https://api.tavily.com/search', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                api_key: tavilyKey,
-                query: consulta,
-                search_depth: 'basic',
-                include_answer: true,
-                max_results: 5
-              })
-            }).then(r => r.ok ? r.json() : null).catch(() => null)
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              api_key: tavilyKey,
+              query: consulta,
+              search_depth: 'basic',
+              include_answer: true,
+              max_results: 5
+            })
+          }).then(r => r.ok ? r.json() : null).catch(() => null)
           : Promise.resolve(null);
 
         const workerUrl = (typeof Store !== 'undefined' && Store.pwa && Store.pwa.getConfig)
@@ -6575,7 +6622,10 @@ const HavenAI = {
       });
       if (targetTime && window.PWA) {
         if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
-        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => { });
+      }
+      if (typeof Notes !== 'undefined' && typeof Notes.render === 'function' && typeof App !== 'undefined' && App.currentTab === 'notes') {
+        Notes.render();
       }
       return {
         result: { ok: true, id: note.id, title: note.title, reminderTime: targetTime || null },
@@ -6672,7 +6722,7 @@ const HavenAI = {
       const already = !!(match.checks && match.checks[today]);
       if (!already) Store.habits.toggleCheck(match.id, today, true);
       if (window.PWA && typeof PWA.syncRemindersToWorker === 'function') {
-        PWA.syncRemindersToWorker().catch(() => {});
+        PWA.syncRemindersToWorker().catch(() => { });
       }
       return {
         result: { ok: true, id: match.id, name: match.name, alreadyDone: already },
@@ -6691,7 +6741,7 @@ const HavenAI = {
       });
       if (hora && window.PWA) {
         if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
-        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => {});
+        if (typeof PWA.syncRemindersToWorker === 'function') PWA.syncRemindersToWorker().catch(() => { });
       }
       if (typeof App !== 'undefined' && App.currentPage === 'habits') {
         App.renderCurrentPage();
@@ -7234,7 +7284,7 @@ Responda APENAS JSON válido: {"title":"(máx 42 chars com 1 emoji)","body":"(m�
     }
 
     if (typeof PWA !== 'undefined' && typeof PWA.syncRemindersToWorker === 'function') {
-      PWA.syncRemindersToWorker().catch(() => {});
+      PWA.syncRemindersToWorker().catch(() => { });
     }
 
     const lines = [`<strong>Verificação de Horários (${nowTimeStr})</strong>`];
@@ -7300,19 +7350,19 @@ const HavenOrb = {
   _sparks: [],
 
   _ribbons: [
-    { tiltX: 0.35, tiltZ: 0.15, speed:  0.85, phase: 0.0, width: 2.2, color: 'rgba(192, 132, 252, 0.90)' },
+    { tiltX: 0.35, tiltZ: 0.15, speed: 0.85, phase: 0.0, width: 2.2, color: 'rgba(192, 132, 252, 0.90)' },
     { tiltX: -0.55, tiltZ: 0.85, speed: -1.05, phase: 1.3, width: 2.0, color: 'rgba(168, 85, 247, 0.88)' },
-    { tiltX: 0.85, tiltZ: -0.45, speed:  1.15, phase: 2.6, width: 1.8, color: 'rgba(232, 121, 249, 0.82)' },
+    { tiltX: 0.85, tiltZ: -0.45, speed: 1.15, phase: 2.6, width: 1.8, color: 'rgba(232, 121, 249, 0.82)' },
     { tiltX: -0.25, tiltZ: -0.90, speed: -0.75, phase: 3.9, width: 1.6, color: 'rgba(129, 140, 248, 0.86)' },
-    { tiltX: 0.55, tiltZ: 0.60, speed:  1.30, phase: 5.1, width: 1.4, color: 'rgba(243, 232, 255, 0.72)' }
+    { tiltX: 0.55, tiltZ: 0.60, speed: 1.30, phase: 5.1, width: 1.4, color: 'rgba(243, 232, 255, 0.72)' }
   ],
 
   _waves: [
-    { amp: 20, freq: 2.1, speed:  1.8, phase: 0.0, color: 'rgba(168, 85, 247, 0.75)',  fill: 'rgba(124, 58, 237, 0.14)',  width: 2.2 },
-    { amp: 15, freq: 3.0, speed: -2.2, phase: 1.4, color: 'rgba(192, 132, 252, 0.85)',  fill: 'rgba(168, 85, 247, 0.12)', width: 1.8 },
-    { amp: 24, freq: 1.6, speed:  1.3, phase: 2.7, color: 'rgba(147, 197, 253, 0.90)', fill: 'rgba(147, 51, 234, 0.10)', width: 2.0 },
-    { amp: 12, freq: 4.2, speed:  2.7, phase: 4.1, color: 'rgba(216, 180, 254, 0.95)', fill: null,                      width: 1.4 },
-    { amp: 18, freq: 2.6, speed: -1.5, phase: 5.0, color: 'rgba(243, 232, 255, 0.90)', fill: null,                      width: 1.2 }
+    { amp: 20, freq: 2.1, speed: 1.8, phase: 0.0, color: 'rgba(168, 85, 247, 0.75)', fill: 'rgba(124, 58, 237, 0.14)', width: 2.2 },
+    { amp: 15, freq: 3.0, speed: -2.2, phase: 1.4, color: 'rgba(192, 132, 252, 0.85)', fill: 'rgba(168, 85, 247, 0.12)', width: 1.8 },
+    { amp: 24, freq: 1.6, speed: 1.3, phase: 2.7, color: 'rgba(147, 197, 253, 0.90)', fill: 'rgba(147, 51, 234, 0.10)', width: 2.0 },
+    { amp: 12, freq: 4.2, speed: 2.7, phase: 4.1, color: 'rgba(216, 180, 254, 0.95)', fill: null, width: 1.4 },
+    { amp: 18, freq: 2.6, speed: -1.5, phase: 5.0, color: 'rgba(243, 232, 255, 0.90)', fill: null, width: 1.2 }
   ],
 
   init(orbCanvasId, waveCanvasId) {
@@ -7327,7 +7377,7 @@ const HavenOrb = {
       vid.muted = true;
       vid.defaultMuted = true;
       vid.playsInline = true;
-      vid.play().catch(() => {});
+      vid.play().catch(() => { });
     }
     this.setState(this._state);
   },
@@ -7336,7 +7386,7 @@ const HavenOrb = {
 
   _initOrbVideo() {
     const vid = document.getElementById('haven-orb-video');
-    if (vid && vid.paused) vid.play().catch(() => {});
+    if (vid && vid.paused) vid.play().catch(() => { });
   },
 
   setState(state) {
@@ -7358,8 +7408,8 @@ const HavenOrb = {
     const vid = document.getElementById('haven-orb-video');
     if (vid) {
       const targetRate = this._state === 'speaking' ? 1.75 : this._state === 'thinking' ? 1.45 : this._state === 'listening' ? 1.3 : 0.85;
-      try { vid.playbackRate = targetRate; } catch (e) {}
-      if (vid.paused && !document.hidden) vid.play().catch(() => {});
+      try { vid.playbackRate = targetRate; } catch (e) { }
+      if (vid.paused && !document.hidden) vid.play().catch(() => { });
     }
   },
 
@@ -7397,7 +7447,7 @@ const HavenOrb = {
       if (Math.abs(vid.playbackRate - targetRate) > 0.05) {
         vid.playbackRate = targetRate;
       }
-      if (vid.paused) vid.play().catch(() => {});
+      if (vid.paused) vid.play().catch(() => { });
     }
 
     const cx = size / 2;
@@ -7529,12 +7579,12 @@ const HavenBrain = {
   _overallRatio: 0,
   _regionMaturity: [0.08, 0.08, 0.08, 0.08, 0.08, 0.08],
   _regionCenters: [
-    { label: 'Finanças', tx: -0.45, ty: -0.22, tz:  0.55 }, // Frontal Esquerdo
-    { label: 'Hábitos',  tx:  0.45, ty: -0.22, tz:  0.55 }, // Frontal Direito
-    { label: 'Metas',    tx:  0.00, ty: -0.54, tz:  0.05 }, // Córtex Superior
-    { label: 'Notas',    tx: -0.58, ty:  0.14, tz: -0.12 }, // Temporal Esquerdo
-    { label: 'Memórias', tx:  0.58, ty:  0.14, tz: -0.12 }, // Temporal Direito
-    { label: 'IA',       tx:  0.00, ty:  0.08, tz: -0.68 }  // Occipital / Cerebelo
+    { label: 'Finanças', tx: -0.45, ty: -0.22, tz: 0.55 }, // Frontal Esquerdo
+    { label: 'Hábitos', tx: 0.45, ty: -0.22, tz: 0.55 }, // Frontal Direito
+    { label: 'Metas', tx: 0.00, ty: -0.54, tz: 0.05 }, // Córtex Superior
+    { label: 'Notas', tx: -0.58, ty: 0.14, tz: -0.12 }, // Temporal Esquerdo
+    { label: 'Memórias', tx: 0.58, ty: 0.14, tz: -0.12 }, // Temporal Direito
+    { label: 'IA', tx: 0.00, ty: 0.08, tz: -0.68 }  // Occipital / Cerebelo
   ],
 
   init(canvasId, stats) {
@@ -7575,7 +7625,7 @@ const HavenBrain = {
     if (!this._canvasId || !document.getElementById(this._canvasId)) return;
     if (this._brainVideo) {
       this._brainVideo.playbackRate = 0.65;
-      this._brainVideo.play().catch(() => {});
+      this._brainVideo.play().catch(() => { });
     }
     this._startLoop();
   },
@@ -7606,7 +7656,7 @@ const HavenBrain = {
       }
     }
     this._brainVideo.playbackRate = 0.65;
-    this._brainVideo.play().catch(() => {});
+    this._brainVideo.play().catch(() => { });
   },
 
   _bindPointer(canvasId) {
@@ -7634,10 +7684,10 @@ const HavenBrain = {
       this._spinVel = 0;
       canvas.style.cursor = 'grabbing';
       if (canvas.setPointerCapture) {
-        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
       }
       if (this._brainVideo && this._brainVideo.paused) {
-        this._brainVideo.play().catch(() => {});
+        this._brainVideo.play().catch(() => { });
       }
     }, { passive: true });
 
@@ -8555,7 +8605,7 @@ const HavenBrain = {
     if (this._brainVideo && this._brainVideo.readyState >= 2 && this._brainVideo.videoWidth > 0) {
       const vid = this._brainVideo;
       if (vid.paused && !this._isDragging) {
-        vid.play().catch(() => {});
+        vid.play().catch(() => { });
       }
       const vw = vid.videoWidth;
       const vh = vid.videoHeight;

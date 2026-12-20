@@ -242,8 +242,12 @@
   <div class="app-layout">
 
     <!-- Topbar (formerly Sidebar) -->
-    <button type="button" class="sidebar-reopen-btn" id="sidebar-reopen-btn" onclick="App.toggleSidebar()" title="Mostrar menu lateral" aria-label="Mostrar menu lateral">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    <button type="button" class="sidebar-reopen-btn" id="sidebar-reopen-btn" onclick="App.toggleSidebar()"
+      title="Mostrar menu lateral" aria-label="Mostrar menu lateral">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6" />
+      </svg>
     </button>
     <aside class="sidebar" id="sidebar">
       <!-- Logo -->
@@ -265,8 +269,12 @@
               Dashboard</div>
           </div>
         </div>
-        <button type="button" class="sidebar-collapse-btn" onclick="App.toggleSidebar()" title="Ocultar menu lateral" aria-label="Ocultar menu lateral">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        <button type="button" class="sidebar-collapse-btn" onclick="App.toggleSidebar()" title="Ocultar menu lateral"
+          aria-label="Ocultar menu lateral">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
         </button>
       </div>
 
@@ -470,7 +478,7 @@
             <div class="kh-prof-meta">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <h3 class="kh-prof-name" id="kh-prof-display-name">Usuário</h3>
-                <span id="korhaven-version-badge" class="kh-studio-badge">v7.30</span>
+                <span id="korhaven-version-badge" class="kh-studio-badge">v7.31</span>
               </div>
               <div class="kh-prof-sub" id="kh-prof-display-sub">Membro Korhaven</div>
               <button type="button" class="kh-prof-remove-photo" id="profile-avatar-remove" onclick="App.removeAvatar()"
@@ -531,10 +539,12 @@
               </div>
               <div style="display:flex;align-items:center;gap:8px;">
                 <span class="kh-studio-badge" id="kh-prof-awards-count">0/10</span>
-                <button type="button" class="kh-mini-action-btn" onclick="App.closeProfile(); Achievements.openMedalsTab();">Ver todas →</button>
+                <button type="button" class="kh-mini-action-btn"
+                  onclick="App.closeProfile(); Achievements.openMedalsTab();">Ver todas →</button>
               </div>
             </div>
-            <div class="kh-studio-hint" style="margin-top: -4px;">Exibindo somente as medalhas e prêmios já conquistados por você.</div>
+            <div class="kh-studio-hint" style="margin-top: -4px;">Exibindo somente as medalhas e prêmios já conquistados
+              por você.</div>
             <div class="kh-awards-grid" id="kh-prof-awards-grid"></div>
           </div>
         </div>
@@ -558,16 +568,24 @@
             </div>
           </div>
 
-          <div class="kh-studio-card kh-studio-stack" id="kh-prof-admin-card" style="margin-top: 12px; border-color: rgba(168, 85, 247, 0.32);">
+          <div class="kh-studio-card kh-studio-stack" id="kh-prof-admin-card"
+            style="margin-top: 12px; border-color: rgba(168, 85, 247, 0.32);">
             <div class="kh-studio-section-head">
               <span>Modo Administrador (Dono)</span>
               <span class="kh-studio-badge" id="kh-admin-badge">Padrão</span>
             </div>
-            <div class="kh-studio-hint" style="margin-top: -4px;">Conta vinculada: <strong id="kh-admin-email" style="color:#fff;">—</strong>. Ative para acessar e testar todas as medalhas, cenas de prêmio e recursos do app.</div>
-            <button type="button" id="kh-admin-toggle-btn" class="btn btn-secondary sm" onclick="App.toggleAdminMode()" style="width:100%;justify-content:center;">Ativar Modo Administrador (Dono)</button>
+            <div class="kh-studio-hint" style="margin-top: -4px;">Conta vinculada: <strong id="kh-admin-email"
+                style="color:#fff;">—</strong>. Ative para acessar e testar todas as medalhas, cenas de prêmio e
+              recursos do app.</div>
+            <button type="button" id="kh-admin-toggle-btn" class="btn btn-secondary sm" onclick="App.toggleAdminMode()"
+              style="width:100%;justify-content:center;">Ativar Modo Administrador (Dono)</button>
             <div id="kh-admin-tools" style="display:none;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-secondary sm" style="flex:1;justify-content:center;" onclick="App.closeProfile(); if(typeof TimerAwards!=='undefined') TimerAwards.showCelebration(1000, 'Administrador');">Testar Cena 1000h</button>
-              <button type="button" class="btn btn-secondary sm" style="flex:1;justify-content:center;" onclick="if(window.PWA){ localStorage.removeItem(PWA._AI_COPY_KEY); PWA.syncRemindersToWorker(null, true); }">Renovar Push IA</button>
+              <button type="button" class="btn btn-secondary sm" style="flex:1;justify-content:center;"
+                onclick="App.closeProfile(); if(typeof TimerAwards!=='undefined') TimerAwards.showCelebration(1000, 'Administrador');">Testar
+                Cena 1000h</button>
+              <button type="button" class="btn btn-secondary sm" style="flex:1;justify-content:center;"
+                onclick="if(window.PWA){ localStorage.removeItem(PWA._AI_COPY_KEY); PWA.syncRemindersToWorker(null, true); }">Renovar
+                Push IA</button>
             </div>
           </div>
 
