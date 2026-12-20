@@ -11278,6 +11278,7 @@ body.haven-is-fullscreen .haven-shell {
   height: 110px;
   border-radius: 8px;
   object-fit: cover;
+  object-position: center 20%;
   background: rgba(30, 41, 59, 0.7);
 }
 .haven-lc-news-title {
@@ -11341,6 +11342,7 @@ body.haven-is-fullscreen .haven-shell {
   width: 100%;
   height: 110px;
   object-fit: cover;
+  object-position: center 20%;
   border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.2);
   background: rgba(15, 23, 42, 0.8);
