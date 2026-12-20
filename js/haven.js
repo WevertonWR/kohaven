@@ -66,6 +66,16 @@ const Haven = {
                   <small>Idioma, microfone e timbre</small>
                 </span>
               </button>
+              <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); Haven.toggleWakeWord()">
+                <span class="haven-menu-ico">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M5 3L3 5"/><path d="M19 3l2 2"/></svg>
+                </span>
+                <span class="haven-menu-text">
+                  <strong>Microfone Nativo Contínuo</strong>
+                  <small>Escuta sempre e responde ao chamar "Haven"</small>
+                </span>
+                <span class="haven-menu-pill ${this.isWakeWordEnabled() ? 'on' : ''}" id="haven-menu-wake-pill">${this.isWakeWordEnabled() ? 'Ativo' : 'Off'}</span>
+              </button>
               <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); if (typeof SpotifyBridge !== 'undefined') SpotifyBridge.openModal();">
                 <span class="haven-menu-ico" style="color:#1DB954;">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 9.5c3.5-1 7.5-.7 11 .8"/><path d="M7.5 13c2.8-.8 6-.5 8.8.7"/><path d="M8.5 16.5c2.2-.5 4.7-.3 6.8.6"/></svg>
@@ -393,6 +403,9 @@ const Haven = {
       this._addBotMessage(html, source, aiLabel);
       this._isProcessing = false;
       this._refreshAIStatus();
+      if (typeof App !== 'undefined' && App.currentPage && App.currentPage !== 'haven') {
+        this._showGlobalReply(html);
+      }
       const voiceCfg = Store.haven.getVoiceConfig();
       if (fromVoice && voiceCfg.autoSpeak !== false && 'speechSynthesis' in window) {
         this.speak(this._chatHistory.length - 1);
@@ -2539,6 +2552,7 @@ const Haven = {
   },
 
   startVoice() {
+    this._stopWakeWordLoop();
     const hasGroqWhisper = HavenAI.hasGroqKey();
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -2881,6 +2895,217 @@ const Haven = {
     if (orb) orb.classList.remove('is-listening');
 
     if (typeof HavenOrb !== 'undefined' && !this._isProcessing) HavenOrb.setState('idle');
+  },
+
+  // ============================================
+  // MICROFONE NATIVO CONTÍNUO (WAKE-WORD) & DOCK GLOBAL
+  // ============================================
+  WAKE_STORAGE_KEY: 'korhaven_haven_wakeword_v1',
+  _wakeRec: null,
+  _wakeActive: false,
+  _wakeRestartTimer: null,
+  _wakeCooldownUntil: 0,
+
+  isWakeWordEnabled() {
+    try { return localStorage.getItem(this.WAKE_STORAGE_KEY) === '1'; } catch (e) { return false; }
+  },
+
+  toggleWakeWord(forceState) {
+    const next = typeof forceState === 'boolean' ? forceState : !this.isWakeWordEnabled();
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (next && !SpeechRecognition) {
+      Utils.toast('Microfone nativo contínuo não é suportado neste navegador.', 'warning');
+      return;
+    }
+    try { localStorage.setItem(this.WAKE_STORAGE_KEY, next ? '1' : '0'); } catch (e) { }
+    if (next) {
+      this._startWakeWordLoop();
+      Utils.toast('Escuta contínua ativada! Diga "Haven..." em qualquer tela.', 'success');
+    } else {
+      this._stopWakeWordLoop();
+      Utils.toast('Escuta contínua desativada.', 'info');
+    }
+    this.syncGlobalDock();
+    const pill = document.getElementById('haven-menu-wake-pill');
+    if (pill) {
+      pill.classList.toggle('on', next);
+      pill.textContent = next ? 'Ativo' : 'Off';
+    }
+  },
+
+  _playWakeChime() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const now = ctx.currentTime;
+      [660, 880].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+        gain.gain.setValueAtTime(0.06, now + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.15);
+      });
+      setTimeout(() => { try { ctx.close(); } catch (e) { } }, 400);
+    } catch (e) { }
+  },
+
+  _startWakeWordLoop() {
+    if (!this.isWakeWordEnabled() || this._wakeActive || this._isListening || this._isProcessing) return;
+    if (typeof HavenOrb !== 'undefined' && HavenOrb._state === 'speaking') return;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+
+    try {
+      const rec = new SpeechRecognition();
+      rec.lang = 'pt-BR';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      this._wakeRec = rec;
+      this._wakeActive = true;
+
+      rec.onresult = (event) => {
+        if (Date.now() < this._wakeCooldownUntil || this._isListening || this._isProcessing) return;
+        let transcript = '';
+        let isFinal = false;
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript + ' ';
+          if (event.results[i].isFinal) isFinal = true;
+        }
+        const raw = transcript.trim();
+        if (!raw) return;
+
+        const wakeMatch = raw.match(/\b(?:ei\s+|oi\s+|fala\s+|ok\s+|eae\s+)?(?:haven|raven|ravel|harv|harvey|reive|rêive|havin|heaven|aven)\b[,:.!?]?\s*(.*)$/i);
+        if (!wakeMatch) return;
+
+        const cmdAfterWake = (wakeMatch[1] || '').trim();
+        if (cmdAfterWake.length >= 4 && isFinal) {
+          this._wakeCooldownUntil = Date.now() + 2500;
+          this._stopWakeWordLoop();
+          this._playWakeChime();
+          const cleanCmd = this._normalizeVoiceTranscript(cmdAfterWake);
+          this._addUserMessage(cleanCmd);
+          this._processMessage(cleanCmd, true);
+        } else if (!cmdAfterWake && isFinal) {
+          this._wakeCooldownUntil = Date.now() + 2500;
+          this._stopWakeWordLoop();
+          this._playWakeChime();
+          this.startVoice();
+        }
+      };
+
+      rec.onerror = (e) => {
+        if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+          try { localStorage.setItem(this.WAKE_STORAGE_KEY, '0'); } catch (err) { }
+          this._stopWakeWordLoop();
+          this.syncGlobalDock();
+          Utils.toast('Microfone bloqueado pelo navegador para escuta contínua.', 'error');
+        }
+      };
+
+      rec.onend = () => {
+        this._wakeRec = null;
+        this._wakeActive = false;
+        if (this.isWakeWordEnabled() && !this._isListening && !this._isProcessing && (!HavenOrb || HavenOrb._state !== 'speaking')) {
+          clearTimeout(this._wakeRestartTimer);
+          this._wakeRestartTimer = setTimeout(() => this._startWakeWordLoop(), 420);
+        }
+      };
+
+      rec.start();
+      this.syncGlobalDock();
+    } catch (e) {
+      this._wakeActive = false;
+      this._wakeRec = null;
+    }
+  },
+
+  _stopWakeWordLoop() {
+    clearTimeout(this._wakeRestartTimer);
+    this._wakeRestartTimer = null;
+    this._wakeActive = false;
+    if (this._wakeRec) {
+      const r = this._wakeRec;
+      this._wakeRec = null;
+      r.onresult = null;
+      r.onerror = null;
+      r.onend = null;
+      try { r.stop(); } catch (e) { }
+    }
+  },
+
+  mountGlobalDock() {
+    if (document.getElementById('haven-global-dock')) {
+      this.syncGlobalDock();
+      return;
+    }
+    const dock = document.createElement('div');
+    dock.id = 'haven-global-dock';
+    dock.className = 'haven-global-dock';
+    dock.setAttribute('data-state', 'idle');
+    dock.innerHTML = `
+      <div class="haven-gd-reply" id="haven-gd-reply" style="display:none;"></div>
+      <div class="haven-gd-bar">
+        <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Falar com o Haven em qualquer tela"></button>
+        <button type="button" class="haven-gd-wake" id="haven-gd-wake" onclick="Haven.toggleWakeWord()" title="Ativar/desativar escuta contínua (diga 'Haven')">
+          <span>🎙️</span>
+          <span id="haven-gd-wake-label">Escuta</span>
+        </button>
+      </div>
+    `;
+    document.body.appendChild(dock);
+    this.syncGlobalDock();
+    if (this.isWakeWordEnabled()) {
+      setTimeout(() => this._startWakeWordLoop(), 600);
+    }
+  },
+
+  syncGlobalDock(currentPage = (typeof App !== 'undefined' ? App.currentPage : '')) {
+    const dock = document.getElementById('haven-global-dock');
+    if (!dock) return;
+    dock.classList.toggle('is-hidden', currentPage === 'haven');
+    const wakeOn = this.isWakeWordEnabled();
+    dock.setAttribute('data-wake', wakeOn ? 'on' : 'off');
+    const wakeBtn = document.getElementById('haven-gd-wake');
+    const wakeLbl = document.getElementById('haven-gd-wake-label');
+    if (wakeBtn) wakeBtn.classList.toggle('is-on', wakeOn);
+    if (wakeLbl) wakeLbl.textContent = wakeOn ? 'Ouvindo "Haven"' : 'Escuta';
+  },
+
+  _showGlobalReply(html) {
+    const box = document.getElementById('haven-gd-reply');
+    if (!box) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(html || '');
+    tmp.querySelectorAll('button, .haven-ai-notice').forEach(el => el.remove());
+    const cleanTxt = (tmp.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 260);
+    if (!cleanTxt) return;
+    box.innerHTML = `
+      <div class="haven-gd-reply-head">
+        <span>Haven</span>
+        <div class="haven-gd-reply-actions">
+          <button type="button" class="haven-gd-reply-btn" onclick="Haven.dismissGlobalReply(); if (typeof App !== 'undefined') App.navigate('haven');">Abrir</button>
+          <button type="button" class="haven-gd-reply-btn" onclick="Haven.dismissGlobalReply()">×</button>
+        </div>
+      </div>
+      <div>${this._escapeHtml(cleanTxt)}${cleanTxt.length >= 260 ? '...' : ''}</div>
+    `;
+    box.style.display = 'block';
+    clearTimeout(this._globalReplyTimer);
+    this._globalReplyTimer = setTimeout(() => {
+      if (!HavenOrb || HavenOrb._state !== 'speaking') this.dismissGlobalReply();
+    }, 11000);
+  },
+
+  dismissGlobalReply() {
+    const box = document.getElementById('haven-gd-reply');
+    if (box) box.style.display = 'none';
   },
 
   // ============================================
@@ -7395,6 +7620,15 @@ const HavenOrb = {
     const stateEl = document.getElementById('haven-orb-state');
     const textEl = document.getElementById('haven-orb-state-text');
     if (stage) stage.setAttribute('data-state', this._state);
+    const globalDock = document.getElementById('haven-global-dock');
+    if (globalDock) globalDock.setAttribute('data-state', this._state);
+    if (this._state === 'speaking' || this._state === 'listening') {
+      if (typeof Haven !== 'undefined' && Haven._stopWakeWordLoop) Haven._stopWakeWordLoop();
+    } else if (this._state === 'idle') {
+      if (typeof Haven !== 'undefined' && Haven.isWakeWordEnabled && Haven.isWakeWordEnabled() && !Haven._isListening && !Haven._isProcessing) {
+        setTimeout(() => Haven._startWakeWordLoop(), 450);
+      }
+    }
     if (stateEl) stateEl.className = `haven-orb-state is-${this._state}`;
     if (textEl) {
       const labels = {

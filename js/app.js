@@ -47,6 +47,11 @@ const App = {
     // Load User Profile
     this.updateProfileUI();
 
+    // Mount Global Floating Haven Dock (available across all screens)
+    if (typeof Haven !== 'undefined' && typeof Haven.mountGlobalDock === 'function') {
+      Haven.mountGlobalDock();
+    }
+
     // Route based on hash
     const hash = window.location.hash.replace('#', '') || 'dashboard';
     this.navigate(hash, false);
@@ -431,6 +436,9 @@ const App = {
     }
 
     // Scroll to top on page switch (instant on mobile for snappy feel)
+    if (typeof Haven !== 'undefined' && typeof Haven.syncGlobalDock === 'function') {
+      Haven.syncGlobalDock(cleanPage);
+    }
     if (window.innerWidth <= 900) {
       window.scrollTo(0, 0);
     } else {
