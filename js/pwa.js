@@ -330,6 +330,143 @@ const PWA = {
     }
   },
 
+  _AI_COPY_KEY: 'korhaven_ai_notif_copy_v1',
+
+  _readAINotifCache() {
+    try {
+      const raw = localStorage.getItem(this._AI_COPY_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  },
+
+  _writeAINotifCache(cache) {
+    try { localStorage.setItem(this._AI_COPY_KEY, JSON.stringify(cache || {})); } catch (e) {}
+  },
+
+  _getCachedAINotifCopy(kind, id, label) {
+    const cache = this._readAINotifCache();
+    const key = `${kind}_${id}`;
+    const entry = cache[key];
+    if (!entry || entry.label !== String(label || '').trim()) return null;
+    // Renova a cada 3 dias para nunca ficar repetitivo
+    if (Date.now() - (entry.ts || 0) > 3 * 24 * 60 * 60 * 1000) return null;
+    return entry;
+  },
+
+  async _ensureAINotificationCopies() {
+    if (typeof Store === 'undefined' || !Store.haven?.getAIConfig) return;
+    const cfg = Store.haven.getAIConfig();
+    const keys = cfg?.apiKeys || {};
+    const groqKey = String(keys.groq || (cfg?.provider === 'groq' ? cfg?.apiKey : '') || '').trim();
+    const orKey = String(keys.openrouter || (cfg?.provider === 'openrouter' ? cfg?.apiKey : '') || '').trim();
+    const geminiKey = String(keys.gemini || (cfg?.provider === 'gemini' ? cfg?.apiKey : '') || '').trim();
+    if (groqKey.length <= 10 && orKey.length <= 10 && geminiKey.length <= 10) return;
+
+    const habits = (Store.habits?.getAll?.() || []).filter(h => h?.reminder?.enabled && h?.reminder?.time);
+    const notes = (Store.notes?.getAll?.() || []).filter(n => n?.reminder?.enabled && n?.reminder?.time);
+
+    const missingHabits = habits.filter(h => !this._getCachedAINotifCopy('habit', h.id, h.name));
+    const missingNotes = notes.filter(n => !this._getCachedAINotifCopy('note', n.id, n.title || n.notifyMessage));
+    if (!missingHabits.length && !missingNotes.length) return;
+
+    const itemsPrompt = [
+      ...missingHabits.slice(0, 8).map(h => ({ key: `habit_${h.id}`, tipo: 'habito', tarefa: String(h.name || ''), horario: h.reminder?.time || '', label: String(h.name || '').trim() })),
+      ...missingNotes.slice(0, 8).map(n => ({ key: `note_${n.id}`, tipo: 'lembrete', tarefa: String(n.title || n.notifyMessage || ''), horario: n.reminder?.time || '', label: String(n.title || n.notifyMessage || '').trim() }))
+    ];
+    if (!itemsPrompt.length) return;
+
+    const sysPrompt = `Você é o Haven, parceiro inteligente do usuário no estilo Jarvis humano e criativo.
+Crie mensagens de NOTIFICAÇÃO PUSH para celular que NÃO pareçam robóticas, chatas ou genéricas.
+Regras:
+- Cada notificação deve combinar diretamente com o tema da tarefa (ex: treino, jiu-jitsu, estudo, água, leitura, financeiro, remédio, trabalho).
+- Tom: amigo inteligente, direto, espirituoso e motivador em português do Brasil. NUNCA escreva "Hora do hábito:" nem "Lembrete:" genérico.
+- Para cada item com tipo "habito": gere 4 variações em "variants": [{ "title": "máx 36 chars", "body": "máx 105 chars" }].
+- Para cada item com tipo "lembrete": gere { "title": "máx 36 chars", "body": "máx 105 chars" }.
+Responda EXCLUSIVAMENTE um JSON válido:
+{
+  "items": {
+    "CHAVE_DO_ITEM": { "title": "...", "body": "...", "variants": [{ "title": "...", "body": "..." }] }
+  }
+}`;
+
+    const userMsg = JSON.stringify(itemsPrompt.map(({ key, tipo, tarefa, horario }) => ({ key, tipo, tarefa, horario })));
+    const parseJson = (raw) => {
+      try {
+        const cleaned = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```json|```/gi, '').trim();
+        const m = cleaned.match(/\{[\s\S]*\}/);
+        if (!m) return null;
+        const obj = JSON.parse(m[0]);
+        return (obj && obj.items && typeof obj.items === 'object') ? obj.items : null;
+      } catch (e) { return null; }
+    };
+
+    const callWithTimeout = async (url, opts) => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 6500);
+      try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
+      finally { clearTimeout(t); }
+    };
+
+    let generatedItems = null;
+    if (!generatedItems && groqKey.length > 10) {
+      for (const gm of ['llama-3.1-8b-instant', 'llama-3.3-70b-versatile']) {
+        try {
+          const r = await callWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+            body: JSON.stringify({ model: gm, temperature: 0.85, max_tokens: 1400, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userMsg }] })
+          });
+          if (r.ok) {
+            const d = await r.json();
+            generatedItems = parseJson(d?.choices?.[0]?.message?.content);
+            if (generatedItems) break;
+          }
+        } catch (e) {}
+      }
+    }
+    if (!generatedItems && geminiKey.length > 10) {
+      try {
+        const r = await callWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: `${sysPrompt}\n\nItens:\n${userMsg}` }] }], generationConfig: { temperature: 0.85, maxOutputTokens: 1600, responseMimeType: 'application/json' } })
+        });
+        if (r.ok) {
+          const d = await r.json();
+          generatedItems = parseJson((d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n'));
+        }
+      } catch (e) {}
+    }
+    if (!generatedItems && orKey.length > 10) {
+      for (const om of ['google/gemma-4-31b-it:free', 'meta-llama/llama-3.3-70b-instruct:free']) {
+        try {
+          const r = await callWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${orKey}`, 'HTTP-Referer': location.origin || 'https://korhaven.app', 'X-Title': 'Korhaven Push' },
+            body: JSON.stringify({ model: om, temperature: 0.85, max_tokens: 1400, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userMsg }] })
+          });
+          if (r.ok) {
+            const d = await r.json();
+            generatedItems = parseJson(d?.choices?.[0]?.message?.content);
+            if (generatedItems) break;
+          }
+        } catch (e) {}
+      }
+    }
+
+    if (generatedItems) {
+      const cache = this._readAINotifCache();
+      const now = Date.now();
+      itemsPrompt.forEach(it => {
+        const res = generatedItems[it.key];
+        if (res && (res.title || (Array.isArray(res.variants) && res.variants.length))) {
+          cache[it.key] = { ...res, label: it.label, ts: now };
+        }
+      });
+      this._writeAINotifCache(cache);
+    }
+  },
+
   _buildHabitNotificationVariants(h) {
     const rawName = String(h.name || 'seu hábito').trim();
     if (h.reminder && Array.isArray(h.reminder.customVariants) && h.reminder.customVariants.length >= 2) {
@@ -338,6 +475,15 @@ const PWA = {
         .map(v => ({
           title: String(v.title || `🔥 ${rawName}`).slice(0, 70),
           body: String(v.body || `Bora executar ${rawName} agora!`).slice(0, 160)
+        }));
+    }
+    const aiCached = this._getCachedAINotifCopy('habit', h.id, rawName);
+    if (aiCached && Array.isArray(aiCached.variants) && aiCached.variants.length > 0) {
+      return aiCached.variants
+        .filter(v => v && (v.title || v.body))
+        .map(v => ({
+          title: String(v.title || rawName).slice(0, 70),
+          body: String(v.body || rawName).slice(0, 160)
         }));
     }
 
@@ -462,6 +608,13 @@ const PWA = {
 
   _buildNoteNotification(n) {
     const rem = n.reminder || {};
+    const aiCached = this._getCachedAINotifCopy('note', n.id, n.title || n.notifyMessage);
+    if (aiCached && (aiCached.title || aiCached.body)) {
+      return {
+        title: String(aiCached.title || n.title || 'Haven').slice(0, 70),
+        body: String(aiCached.body || n.notifyMessage || rem.message || n.title || '').slice(0, 160)
+      };
+    }
     if (n.type === 'diaria') {
       if (n.importance === 'super') {
         return {
@@ -751,6 +904,7 @@ const PWA = {
     try {
       const cfg = this.getPushConfig();
       const baseUrl = (cfg.workerUrl || '').trim().replace(/\/+$/, '');
+      await this._ensureAINotificationCopies().catch(() => {});
       const reminders = this._collectRemindersPayload();
       const tz = -new Date().getTimezoneOffset();
       const nowIso = new Date().toISOString();
