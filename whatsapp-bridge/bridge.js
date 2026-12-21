@@ -170,6 +170,9 @@ async function startBridge() {
   const groupNameCache = new Map();
   const processedIds = new Set();
   const sentByBridgeIds = new Set();
+  const pendingImagesByGroup = new Map();
+  const INBOX_DIR = path.join(__dirname, 'inbox');
+  if (!fs.existsSync(INBOX_DIR)) fs.mkdirSync(INBOX_DIR, { recursive: true });
 
   const sendReply = async (jid, content, quoted) => {
     const res = await sock.sendMessage(jid, content, quoted ? { quoted } : undefined);
@@ -177,23 +180,59 @@ async function startBridge() {
     return res;
   };
 
+  const unwrapMessage = (m) => {
+    if (!m) return null;
+    return (
+      m.ephemeralMessage?.message ||
+      m.viewOnceMessage?.message ||
+      m.viewOnceMessageV2?.message ||
+      m.documentWithCaptionMessage?.message ||
+      m
+    );
+  };
+
+  const consumePendingImages = (jid) => {
+    const list = pendingImagesByGroup.get(jid) || [];
+    const fresh = list.filter((item) => Date.now() - item.ts < 120000);
+    if (fresh.length > 0) pendingImagesByGroup.delete(jid);
+    return fresh;
+  };
+
+  const runCommandWithImages = async (remoteJid, commandText, quotedMsg, explicitImages = []) => {
+    const attached = [...explicitImages, ...consumePendingImages(remoteJid)];
+    let finalPrompt = String(commandText || '').trim();
+    if (attached.length > 0) {
+      const imgList = attached.map((img, i) => `Imagem ${i + 1}: ${img.path}`).join('\n');
+      finalPrompt = `${imgList}\n\nPedido do usuário: ${finalPrompt || 'Analise a(s) imagem(ns) enviada(s) e execute o que for necessário.'}`;
+    }
+    if (!finalPrompt) return;
+    const reply = await dispatchToAntigravity(finalPrompt, cfg);
+    await sendReply(remoteJid, { text: `✅ ${reply}` }, quotedMsg);
+  };
+
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
+    if (type !== 'notify' && type !== 'append') return;
     for (const msg of messages) {
       try {
-        if (!msg?.message) continue;
+        const inner = unwrapMessage(msg?.message);
+        if (!inner) continue;
         const msgId = msg.key?.id;
         if (!msgId || processedIds.has(msgId) || sentByBridgeIds.has(msgId)) continue;
+
+        // Evita reprocessar histórico antigo em eventos 'append' de sincronização
+        const tsSec = Number(msg.messageTimestamp || 0);
+        if (type === 'append' && tsSec > 0 && (Date.now() / 1000 - tsSec) > 120) continue;
+
         processedIds.add(msgId);
 
         const remoteJid = msg.key?.remoteJid || '';
         if (!remoteJid.endsWith('@g.us')) continue; // Apenas grupos
 
         // Confere se é o grupo configurado
+        let gName = groupNameCache.get(remoteJid) || '';
         if (cfg.groupJid) {
           if (remoteJid !== cfg.groupJid) continue;
         } else if (cfg.groupName) {
-          let gName = groupNameCache.get(remoteJid);
           if (!gName) {
             const meta = await sock.groupMetadata(remoteJid).catch(() => null);
             gName = meta?.subject || '';
@@ -210,18 +249,47 @@ async function startBridge() {
           if (!cfg.allowedSenders.includes(senderNum)) continue;
         }
 
+        const msgKeys = Object.keys(inner).join(',');
+        console.log(`[Bridge] Mensagem no grupo "${gName || cfg.groupName}" (type=${type}, fromMe=${Boolean(msg.key?.fromMe)}, keys=${msgKeys})`);
+
         let commandText =
-          msg.message.conversation ||
-          msg.message.extendedTextMessage?.text ||
+          inner.conversation ||
+          inner.extendedTextMessage?.text ||
+          inner.imageMessage?.caption ||
           '';
 
         // Ignora mensagens de status enviadas pela própria ponte
-        if (/^(⚙️|🎙️|📝|✅|❌)\s/.test(commandText.trim())) continue;
+        if (/^(⚙️|🎙️|📝|✅|❌|🖼️)\s/.test(commandText.trim())) continue;
 
-        console.log(`[Bridge] Comando no grupo "${cfg.groupName}": ${commandText || '[áudio]'}`);
+        // Suporte a imagem enviada no grupo (com ou sem legenda)
+        if (inner.imageMessage) {
+          const imgBuf = await downloadMediaMessage(msg, 'buffer', {});
+          const imgPath = path.join(INBOX_DIR, `img-${Date.now()}.jpg`);
+          fs.writeFileSync(imgPath, imgBuf);
+          console.log(`[Bridge] Imagem salva em: ${imgPath}`);
+
+          if (commandText.trim()) {
+            await sendReply(remoteJid, { text: '🖼️ Recebi a imagem e o texto! Executando no Antigravity...' }, msg);
+            await runCommandWithImages(remoteJid, commandText, msg, [{ path: imgPath, ts: Date.now() }]);
+          } else {
+            const list = pendingImagesByGroup.get(remoteJid) || [];
+            list.push({ path: imgPath, ts: Date.now() });
+            pendingImagesByGroup.set(remoteJid, list);
+            await sendReply(remoteJid, { text: '🖼️ Imagem recebida! Aguardando áudio/texto (ou executando em instantes)...' }, msg);
+            setTimeout(() => {
+              const stillPending = pendingImagesByGroup.get(remoteJid);
+              if (stillPending && stillPending.some((x) => x.path === imgPath)) {
+                runCommandWithImages(remoteJid, '', msg).catch((err) => {
+                  console.error('[Bridge] Erro ao executar imagem pendente:', err);
+                });
+              }
+            }, 8000);
+          }
+          continue;
+        }
 
         // Suporte a áudio do WhatsApp (.ogg)
-        if (!commandText && msg.message.audioMessage) {
+        if (!commandText && inner.audioMessage) {
           await sendReply(remoteJid, { text: '🎙️ Ouvindo áudio...' }, msg);
           const audioBuf = await downloadMediaMessage(msg, 'buffer', {});
           commandText = await transcribeAudioWithGroq(audioBuf, cfg.groqApiKey);
@@ -235,8 +303,7 @@ async function startBridge() {
         commandText = String(commandText || '').trim();
         if (!commandText) continue;
 
-        const reply = await dispatchToAntigravity(commandText, cfg);
-        await sendReply(remoteJid, { text: `✅ ${reply}` }, msg);
+        await runCommandWithImages(remoteJid, commandText, msg);
       } catch (err) {
         console.error('[Bridge] Erro ao processar mensagem:', err);
         const remoteJid = msg?.key?.remoteJid;
