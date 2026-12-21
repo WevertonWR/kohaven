@@ -11375,6 +11375,32 @@ body.haven-is-fullscreen .haven-shell {
 .haven-global-dock.is-hidden {
   display: none !important;
 }
+.haven-edge-trigger {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 945;
+  width: 8px;
+  height: 52px;
+  border: none;
+  padding: 0;
+  border-radius: 999px 0 0 999px;
+  background: linear-gradient(180deg, #c084fc 0%, #8b5cf6 55%, #6d28d9 100%);
+  box-shadow: -2px 0 16px rgba(168, 85, 247, 0.75);
+  cursor: pointer;
+  opacity: 0.72;
+  transition: width 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+}
+.haven-edge-trigger:hover,
+.haven-edge-trigger:active {
+  width: 14px;
+  opacity: 1;
+  box-shadow: -3px 0 22px rgba(192, 132, 252, 0.95);
+}
+.haven-edge-trigger.is-hidden {
+  display: none !important;
+}
 .haven-global-dock > * {
   pointer-events: auto;
 }

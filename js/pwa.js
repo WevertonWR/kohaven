@@ -9,6 +9,16 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.47',
+      date: '20 Dez 2026',
+      title: 'Alça Violeta Instantânea & Escuta iOS',
+      badge: 'Novo',
+      highlights: [
+        { ico: '🟣', title: 'Alça lateral discreta em todas as telas', desc: 'Uma barrinha roxa luminosa na borda direita permite chamar o Haven com 1 toque em qualquer aba (ideal no iPhone quando o iOS bloqueia microfone em segundo plano).' },
+        { ico: '📱', title: 'Rearme síncrono no toque', desc: 'O reconhecimento contínuo agora rearma dentro do evento touchstart para respeitar a segurança do Safari iOS.' }
+      ]
+    },
+    {
       version: 'v7.46',
       date: '20 Dez 2026',
       title: 'Voz Alta e Clara no Alto-Falante (iPhone)',

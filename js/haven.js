@@ -3147,28 +3147,29 @@ const Haven = {
       rec.onerror = (e) => {
         this._wakeHadError = true;
         if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
-          try { localStorage.setItem(this.WAKE_STORAGE_KEY, '0'); } catch (err) { }
+          this._wakeNeedsGesture = true;
           this._stopWakeWordLoop();
           this.syncGlobalDock();
-          Utils.toast('Microfone bloqueado pelo navegador para escuta contínua.', 'error');
         }
       };
 
       rec.onend = () => {
         this._wakeRec = null;
         this._wakeActive = false;
-        if (this.isWakeWordEnabled() && !this._isListening && !this._isProcessing && (!HavenOrb || HavenOrb._state !== 'speaking')) {
+        if (this.isWakeWordEnabled() && !this._wakeNeedsGesture && !this._isListening && !this._isProcessing && (!HavenOrb || HavenOrb._state !== 'speaking')) {
           clearTimeout(this._wakeRestartTimer);
           const delay = this._wakeHadError ? 900 : 220;
           this._wakeRestartTimer = setTimeout(() => this._startWakeWordLoop(), delay);
         }
       };
 
+      this._wakeNeedsGesture = false;
       rec.start();
       this.syncGlobalDock();
     } catch (e) {
       this._wakeActive = false;
       this._wakeRec = null;
+      this._wakeNeedsGesture = true;
     }
   },
 
@@ -3204,6 +3205,20 @@ const Haven = {
       <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Toque para falar com o Haven"></button>
     `;
     document.body.appendChild(dock);
+    if (!document.getElementById('haven-edge-trigger')) {
+      const edge = document.createElement('button');
+      edge.id = 'haven-edge-trigger';
+      edge.type = 'button';
+      edge.className = 'haven-edge-trigger';
+      edge.title = 'Chamar o Haven';
+      edge.setAttribute('aria-label', 'Chamar o Haven');
+      edge.onclick = () => {
+        this._globalDockVisible = true;
+        this.syncGlobalDock();
+        this.startVoice();
+      };
+      document.body.appendChild(edge);
+    }
     this.syncGlobalDock();
     if (this.isWakeWordEnabled()) {
       setTimeout(() => this._startWakeWordLoop(), 600);
@@ -3211,9 +3226,11 @@ const Haven = {
         this._wakeGestureBound = true;
         const arm = () => {
           if (this.isWakeWordEnabled() && !this._wakeActive && !this._isListening && !this._isProcessing) {
+            // Chamada síncrona dentro do toque para satisfazer o Safari/iOS WebKit
             this._startWakeWordLoop();
           }
         };
+        document.addEventListener('touchstart', arm, { passive: true });
         document.addEventListener('pointerdown', arm, { passive: true });
         document.addEventListener('keydown', arm, { passive: true });
       }
@@ -3222,12 +3239,15 @@ const Haven = {
 
   syncGlobalDock(currentPage = (typeof App !== 'undefined' ? App.currentPage : '')) {
     const dock = document.getElementById('haven-global-dock');
-    if (!dock) return;
+    const edge = document.getElementById('haven-edge-trigger');
     const activeState = typeof HavenOrb !== 'undefined' && HavenOrb._state && HavenOrb._state !== 'idle';
     const shouldShow = currentPage !== 'haven' && (this._globalDockVisible || activeState || this._isListening || this._isProcessing);
-    dock.classList.toggle('is-hidden', !shouldShow);
-    const vid = dock.querySelector('video');
-    if (vid && shouldShow && vid.paused) vid.play().catch(() => { });
+    if (dock) {
+      dock.classList.toggle('is-hidden', !shouldShow);
+    }
+    if (edge) {
+      edge.classList.toggle('is-hidden', currentPage === 'haven' || shouldShow);
+    }
   },
 
   _showGlobalReply(html) {
