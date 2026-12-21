@@ -7,293 +7,53 @@ const PWA = {
   LAST_SEEN_VERSION_KEY: 'korhaven_last_seen_version',
   _pendingSwWorker: null,
 
-  RELEASE_NOTES: [
-    {
-      version: 'v7.65',
-      date: '21 Dez 2026',
-      title: 'Jornada do Dia Expansível (Cronômetro mais limpo)',
-      badge: 'Design',
-      highlights: [
-        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>', title: 'Abre manualmente com expansão suave', desc: 'A Jornada do Dia agora inicia recolhida para deixar o Cronômetro limpo e leve; toque em qualquer ponto do cabeçalho para expandir a escala completa para baixo.' },
-        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#34d399" stroke-width="2"><rect x="3" y="10" width="18" height="4" rx="2"/></svg>', title: 'Resumo rápido e mini barra mesmo fechada', desc: 'Mostra foco líquido, pausas, janela do dia, selo Ao vivo/Pausado e uma prévia proporcional da jornada em 5px sem ocupar a tela.' },
-        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7dd3fc" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>', title: 'Acessibilidade e grafia polida', desc: 'Painel recolhido usa inert para não prender o foco do teclado, respeita prefers-reduced-motion, mantém contraste AA em dark/light e corrige a capitalização da data ("21 de dez").' }
-      ]
-    },
-    {
-      version: 'v7.64',
-      date: '21 Dez 2026',
-      title: 'Jornada do Dia e Escala de Horas no Cronômetro',
-      badge: 'Novo',
-      highlights: [
-        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#c084fc" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>', title: 'Escala horária interativa (Jornada e 24h)', desc: 'Visualize em linha do tempo todos os blocos de foco, pausas (com textura diagonal e âmbar), intervalos entre sessões e a hora atual ao vivo.' },
-        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fbbf24" stroke-width="2"><line x1="9" y1="6" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="18"/></svg>', title: 'Registro real de pausas e retomadas', desc: 'Cada clique em Pausar e Continuar agora grava o horário exato na sessão (sincronizado na nuvem) e monta a linha do tempo cronológica da jornada.' },
-        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7dd3fc" stroke-width="2"><rect x="4" y="10" width="4" height="10"/><rect x="10" y="6" width="4" height="14"/><rect x="16" y="13" width="4" height="7"/></svg>', title: 'Ritmo por hora e Haven IA conectado', desc: 'Gráfico empilhado de minutos de foco vs. pausa por hora, pico de produtividade, maior bloco contínuo e resumo completo acessível pelo Haven IA.' }
-      ]
-    },
-    {
-      version: 'v7.63',
-      date: '21 Dez 2026',
-      title: 'Novo Orbe Celestial do Haven',
-      badge: 'Design',
-      highlights: [
-        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#c084fc" stroke-width="2"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-24 12 12)"/></svg>', title: 'Orbe 100% em código (SVG + GPU)', desc: 'Substituído o vídeo antigo por uma esfera iridescente com fitas de seda harmônicas inspiradas na sua referência — nítida em qualquer tela e sem imagem colada.' },
-        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7dd3fc" stroke-width="2"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="4"/></svg>', title: 'Zero sombras e zero interrupções', desc: 'Removidos os anéis tracejados, bordas e sombras externas em todo o app (palco principal, dock flutuante, Coach de Treino e modal de novidades).' },
-        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#a5b4fc" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>', title: 'Leve no iPhone e reativo aos estados', desc: 'Animação 100% por transform/opacity na GPU (0% CPU JS), acelerando com suavidade nos estados ouvindo, pensando e falando, respeitando prefers-reduced-motion.' }
-      ]
-    },
-    {
-      version: 'v7.62',
-      date: '21 Dez 2026',
-      title: 'Tempo Médio Diário no Cronômetro',
-      badge: 'Novo',
-      highlights: [
-        { ico: '📊', title: 'Média por período (7d, 30d, Mês e Tudo)', desc: 'Novo painel no Cronômetro que divide automaticamente suas horas pelo total de dias do período — ex.: 314h ÷ 30 dias = 10h 28m/dia — com seletor para navegar entre meses anteriores.' },
-        { ico: '🎯', title: 'Todos os dias vs. Dias ativos', desc: 'Alterne em 1 toque entre a média por dias corridos e a média apenas nos dias em que houve sessão registrada, além do ritmo até hoje no mês atual.' },
-        { ico: '🧠', title: 'Integrado ao Haven IA', desc: 'Corrigida a leitura de horas do Cronômetro no Haven (antes dividia milissegundos por 3.600) e conectadas todas as médias diárias ao Cérebro da IA.' }
-      ]
-    },
-    {
-      version: 'v7.61',
-      date: '21 Dez 2026',
-      title: 'Fix Hoje (12h 24m às 09:59) & Status do Cronômetro',
-      badge: 'Correção',
-      highlights: [
-        { ico: '⏱️', title: 'Fim das horas sintéticas em Hoje', desc: 'A redistribuição Admin agora preenche até ontem (preservando sessões reais de hoje e a sessão ativa no timer), sem gerar 12h 24m antes mesmo das 10h da manhã.' },
-        { ico: '●', title: 'Badge de status ao vivo corrigido', desc: 'Corrigido o ID do indicador de estado (#timer-label) para alternar corretamente entre Gravando sessão, Pausado e Pronto para focar.' },
-        { ico: '📊', title: 'Gráfico de 14 dias em horário local', desc: 'Eliminado o uso de toISOString() (UTC) no gráfico de barras para não deslocar o dia de hoje após as 21h no Brasil.' }
-      ]
-    },
-    {
-      version: 'v7.60',
-      date: '21 Dez 2026',
-      title: 'Notícias & Imagens Reais no Haven',
-      badge: 'Correção',
-      highlights: [
-        { ico: '📰', title: 'Fim das imagens aleatórias da Wikipedia', desc: 'Os cards de notícias agora usam apenas miniaturas reais da própria matéria (via Bing News RSS no Worker) ou ficam limpos em tipografia quando não há foto oficial.' },
-        { ico: '🎯', title: 'Resumo real enviado para a IA', desc: 'O Haven recebe título, resumo, fonte e link direto de cada matéria, evitando contradições e alucinações sobre o conteúdo das notícias.' },
-        { ico: '🛡️', title: 'Filtro estrito na pesquisa web', desc: 'As buscas na Wikipedia e Wikimedia Commons agora exigem correspondência real no título/arquivo, bloqueando retratos e artigos sem relação.' }
-      ]
-    },
-    {
-      version: 'v7.59',
-      date: '21 Dez 2026',
-      title: 'Fix Semana (Últimos 7 dias) & Foco em 2 Meses',
-      badge: 'Correção',
-      highlights: [
-        { ico: '📊', title: 'Semana (Últimos 7 dias) corrigida', desc: 'Corrigido o bug de fuso/horário que deixava o card "Semana" em 0h mesmo com sessões registradas.' },
-        { ico: '⏱️', title: 'Concentração na semana atual (Admin)', desc: 'As 314h ficam distribuídas em até 2 meses com o pico concentrado nesta semana (respeitando teto de 14h/dia).' }
-      ]
-    },
-    {
-      version: 'v7.58',
-      date: '20 Dez 2026',
-      title: 'Regra 8–9h Normal & Teto 14h/Dia (Admin)',
-      badge: 'Admin',
-      highlights: [
-        { ico: '⏱️', title: 'Distribuição realista das horas', desc: 'Dias normais entre 8h e 9h, dias de pico até o teto máximo de 14h/dia e partidas separadas.' }
-      ]
-    },
-    {
-      version: 'v7.57',
-      date: '20 Dez 2026',
-      title: 'HUD Holográfico J.A.R.V.I.S. (Bento Grid + Reator Arc)',
-      badge: 'Visual Novo',
-      highlights: [
-        { ico: '⚛️', title: 'Painel Holográfico estilo J.A.R.V.I.S.', desc: 'A projeção ao vivo agora ocupa toda a área tática com 3 módulos ao redor do Reator Arc: Síntese, Galeria de Imagens e Radar de Notícias em tempo real.' }
-      ]
-    },
-    {
-      version: 'v7.56',
-      date: '20 Dez 2026',
-      title: 'Distribuição Orgânica de Horas (Admin)',
-      badge: 'Admin',
-      highlights: [
-        { ico: '📊', title: '314h distribuídas com naturalidade', desc: 'Na conta Administrador, sessões acumuladas em um único dia são divididas em partidas variadas ao longo dos dias, preservando o total e as categorias.' }
-      ]
-    },
-    {
-      version: 'v7.54',
-      date: '20 Dez 2026',
-      title: 'Fix Definitivo do Cronômetro ao Parar e Recarregar',
-      badge: 'Correção',
-      highlights: [
-        { ico: '⏱️', title: 'Cronômetro não volta mais após parar', desc: 'Corrigido o bug onde parar o cronômetro gravava null e era sobrescrito pelo estado antigo da nuvem ao recarregar a página.' }
-      ]
-    },
-    {
-      version: 'v7.53',
-      date: '20 Dez 2026',
-      title: 'Pesquisa de Mercado & Correção de Roteamento',
-      badge: 'Correção',
-      highlights: [
-        { ico: '🌐', title: 'Perguntas de mercado (Meta Ads, infoprodutos, etc.)', desc: 'Corrigido o bug que confundia "Meta Ads" com "Metas" e salvava em Mídias; agora busca na web e traz artigos reais.' }
-      ]
-    },
-    {
-      version: 'v7.51',
-      date: '20 Dez 2026',
-      title: 'Fix Definitivo do Wake-Word ("Ei, Raven" / "Ok, Raven")',
-      badge: 'Correção',
-      highlights: [
-        { ico: '🎯', title: 'Fim da interrupção interna do Wake-Word', desc: 'Corrigido o bug em que HavenOrb.setState("listening") desligava o próprio microfone contínuo no meio da frase ao ouvir "Ei, Raven".' }
-      ]
-    },
-    {
-      version: 'v7.50',
-      date: '20 Dez 2026',
-      title: 'Banco de Logs Completo (App, Voz & Erros)',
-      badge: 'Melhoria',
-      highlights: [
-        { ico: '📋', title: 'Captura global automática de erros', desc: 'Todos os erros de console, promessas e eventos do WakeWord/Voz agora ficam gravados no Banco de Logs com botão "Copiar" em 1 toque.' }
-      ]
-    },
-    {
-      version: 'v7.49',
-      date: '20 Dez 2026',
-      title: 'Atalho Ctrl+Shift+H & Status Real do Microfone',
-      badge: 'Correção',
-      highlights: [
-        { ico: '⌨️', title: 'Atalho Ctrl + Shift + H no Desktop', desc: 'Substitui o Alt+Espaço (que o Windows intercepta) mantendo o "Ei, Raven" / "Ok, Raven" ativo.' },
-        { ico: '🔎', title: 'Status real no menu ☰', desc: 'Mostra exatamente se a escuta contínua está ativa, aguardando toque ou bloqueada pela rede do navegador.' }
-      ]
-    },
-    {
-      version: 'v7.48',
-      date: '20 Dez 2026',
-      title: 'Atalho Alt+Espaço & Diagnóstico de Voz Global',
-      badge: 'Melhoria',
-      highlights: [
-        { ico: '⌨️', title: 'Atalho Alt + Espaço no Desktop', desc: 'Chame ou dispense o Haven instantaneamente em qualquer aba pressionando Alt + Espaço (além da alça roxa na borda direita).' },
-        { ico: '🎙️', title: 'Diagnóstico e proteção contra erro de rede', desc: 'Evita loop silencioso quando o navegador bloqueia a API nativa de voz e amplia as variações fonéticas.' }
-      ]
-    },
-    {
-      version: 'v7.47',
-      date: '20 Dez 2026',
-      title: 'Alça Violeta Instantânea & Escuta iOS',
-      badge: 'Novo',
-      highlights: [
-        { ico: '🟣', title: 'Alça lateral discreta em todas as telas', desc: 'Uma barrinha roxa luminosa na borda direita permite chamar o Haven com 1 toque em qualquer aba (ideal no iPhone quando o iOS bloqueia microfone em segundo plano).' },
-        { ico: '📱', title: 'Rearme síncrono no toque', desc: 'O reconhecimento contínuo agora rearma dentro do evento touchstart para respeitar a segurança do Safari iOS.' }
-      ]
-    },
-    {
-      version: 'v7.46',
-      date: '20 Dez 2026',
-      title: 'Voz Alta e Clara no Alto-Falante (iPhone)',
-      badge: 'Correção',
-      highlights: [
-        { ico: '🔊', title: 'Fim do áudio em modo ligação no iOS', desc: 'O Haven agora libera o microfone antes de falar e aplica ganho limpo (+45%) para a voz sair alta no alto-falante principal.' }
-      ]
-    },
-    {
-      version: 'v7.44',
-      date: '20 Dez 2026',
-      title: 'Wake-Word iOS Aprimorado ("Ei, Raven" / "Ok, Raven")',
-      badge: 'Correção',
-      highlights: [
-        { ico: '📱', title: 'Loop contínuo compatível com iPhone', desc: 'Ajustado o modo de reconhecimento contínuo no Safari iOS e ampliada a detecção fonética sem acentos ("Ei, Raven", "Ok, Raven", "Ravem", "Reiven").' }
-      ]
-    },
-    {
-      version: 'v7.43',
-      date: '20 Dez 2026',
-      title: 'Escuta Global Instantânea & Sem Interrupções',
-      badge: 'Correção',
-      highlights: [
-        { ico: '🎙️', title: 'Aparece em todas as telas ao chamar', desc: 'A escuta contínua agora é ativada automaticamente no primeiro toque em qualquer tela para o Haven sempre responder ao "Ei, Haven".' },
-        { ico: '⏳', title: 'Espera você terminar de falar', desc: 'Tempo de pausa calibrado (1,75s no wake-word e 2,4s no microfone) para nunca te cortar no meio da frase.' }
-      ]
-    },
-    {
-      version: 'v7.42',
-      date: '20 Dez 2026',
-      title: 'Orb Violeta Pura, Troca de Assunto & Saída por Voz',
-      badge: 'Melhoria',
-      highlights: [
-        { ico: '🟣', title: 'Orb flutuante 100% limpa', desc: 'Esfera roxa luminosa em CSS puro (sem contorno preto e sem botão × ao lado).' },
-        { ico: '🗣️', title: 'Dispensar falando "dispensar" ou "pode sair"', desc: 'Basta falar "dispensar", "pode sair" ou "tchau" para o Haven sumir da tela.' },
-        { ico: '🔄', title: 'Mudança natural de assunto', desc: 'Ao mudar de tema na conversa, o Haven acompanha o novo assunto sem ficar preso ao anterior.' }
-      ]
-    },
-    {
-      version: 'v7.41',
-      date: '20 Dez 2026',
-      title: 'Haven Conselheiro, Regras no Cérebro & Visual Violet',
-      badge: 'Grande Update',
-      highlights: [
-        { ico: '🧠', title: 'Regras Permanentes & 0 Tokens', desc: 'Diga como quer ser chamado (ex: "me chama de Chefe") ou defina regras: o Haven salva no Cérebro e segue sem gastar créditos.' },
-        { ico: '⚖️', title: 'Conselheiro Sincero', desc: 'Não concorda mais com tudo no automático: questiona, investiga seus traços reais e aprofunda a conversa.' },
-        { ico: '🟣', title: 'Orb Siri limpa & saída por voz', desc: 'Bolinha flutuante sem borda preta, botão ✕ e comando de voz ("pode sair", "dispensar", "tchau") para fechar na hora.' },
-        { ico: '✨', title: 'Tela de Novidades Korhaven', desc: 'Visual renovado com a identidade roxa do Korhaven.' }
-      ]
-    },
-    {
-      version: 'v7.40',
-      date: '20 Dez 2026',
-      title: 'Notificações com IA Ativas e Confiáveis',
-      badge: 'Correção',
-      highlights: [
-        { ico: '🔔', title: 'Mensagens criativas por IA funcionando', desc: 'Corrigido o timeout/limite de tokens que impedia a IA de gerar variações únicas para suas notificações de hábitos e lembretes.' },
-        { ico: '⚡', title: 'Sincronização automática', desc: 'As notificações por IA agora são geradas automaticamente ao abrir o app e enviadas para o Push em segundo plano.' }
-      ]
-    },
-    {
-      version: 'v7.39',
-      date: '20 Dez 2026',
-      title: 'Haven mais humano, curioso e estratégico',
-      badge: 'Novo',
-      highlights: [
-        { ico: '🧠', title: 'Conversa profunda estilo ChatGPT', desc: 'O Haven agora pensa junto com você, conecta suas metas e faz perguntas inteligentes para te conhecer melhor e lembrar no futuro.' },
-        { ico: '🚀', title: 'Tela de Novidades ao atualizar', desc: 'Sempre que o Korhaven atualizar, você vê aqui tudo o que chegou de novo.' }
-      ]
-    },
-    {
-      version: 'v7.38',
-      date: '20 Dez 2026',
-      title: 'Tela de Novidades e Atualizações',
-      badge: 'Novo',
-      highlights: [
-        { ico: '🚀', title: 'Novidades ao atualizar', desc: 'Sempre que o Korhaven atualizar para uma nova versão, esta tela abre mostrando tudo o que chegou de novo.' },
-        { ico: '🏷️', title: 'Histórico acessível', desc: 'Toque no selo da versão no seu Perfil a qualquer momento para rever as atualizações recentes.' }
-      ]
-    },
-    {
-      version: 'v7.37',
-      date: '20 Dez 2026',
-      title: 'Haven Flutuante Limpo & Resposta Rápida',
-      badge: 'Melhoria',
-      highlights: [
-        { ico: '🟣', title: 'Orb estilo Siri sem borda escura', desc: 'A bolinha do Haven aparece só quando você chama ("Ei, Haven") e fica limpa com brilho roxo.' },
-        { ico: '⚡', title: 'Resposta mais ágil por voz', desc: 'Reconhecimento do chamado com envio rápido em ~950ms sem travar no iPhone.' },
-        { ico: '🎙️', title: 'Pronúncias inteligentes', desc: 'Entende variações como "Raven", "Javi", "Havi" e "Ravel" como Haven, sem salvar cumprimentos na memória.' }
-      ]
-    },
-    {
-      version: 'v7.35',
-      date: '20 Dez 2026',
-      title: 'Finanças Reais no Cérebro do Haven',
-      badge: 'Correção',
-      highlights: [
-        { ico: '💰', title: 'Saldo, Investimentos e Caixinhas', desc: 'O Haven agora lê o saldo real das suas contas, patrimônio dos investimentos/caixinhas e valores pendentes das dívidas.' },
-        { ico: '📝', title: 'Anotações e Lembretes por voz', desc: 'Pedidos como "anota que preciso..." criam notas reais na aba Anotações.' }
-      ]
-    },
-    {
-      version: 'v7.30',
-      date: '20 Dez 2026',
-      title: 'Notícias com Imagens & Economia de Créditos',
-      badge: 'Novo',
-      highlights: [
-        { ico: '📰', title: 'Notícias diretas no chat (Mobile)', desc: 'No celular, clima, pesquisas e notícias aparecem direto no chat com imagens por tema e galeria ao clicar.' },
-        { ico: '🧠', title: 'Cérebro Econômico', desc: 'Cache local de respostas e pesquisas recentes para economizar créditos de IA.' }
-      ]
-    }
-  ],
+  _wnEscHandler: null,
+  _wnLastFocus: null,
+
+  // Mantém apenas a atualização mais recente para não inflar o pacote nem consumir dados com versões antigas.
+  // O histórico completo fica registrado fora do app (Obsidian / Git).
+  LATEST_RELEASE: {
+    version: 'v7.66',
+    date: '21 de dez de 2026',
+    title: 'Tela de atualização única e mais detalhada',
+    summary: 'Esta tela agora carrega e exibe apenas a versão mais recente, com visual focado, menos consumo de dados e mais clareza sobre o que mudou.',
+    badge: 'Design & Performance',
+    stats: [
+      { label: 'Exibição', value: 'Só a atual' },
+      { label: 'Removidas', value: '28 antigas' },
+      { label: 'Mais leve', value: '-10,6 KB' }
+    ],
+    highlights: [
+      {
+        tag: 'Performance',
+        tone: 'emerald',
+        ico: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+        title: 'Somente a nova atualização no app',
+        desc: 'As 28 versões anteriores (v7.30 a v7.65) saíram do pacote principal para não consumir banda, memória nem poluir a rolagem.',
+        detail: 'Antes: 28 versões carregadas · Agora: apenas 1'
+      },
+      {
+        tag: 'Visual',
+        tone: 'violet',
+        ico: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>',
+        title: 'Quadro visual focado nos detalhes',
+        desc: 'Cabeçalho reorganizado sem título repetido, selo de categoria, métricas reais e cartões individuais com ícones SVG para leitura rápida.',
+        detail: 'Tema escuro e claro (contraste AA)'
+      },
+      {
+        tag: 'Correção',
+        tone: 'sky',
+        ico: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>',
+        title: 'Botões livres de avisos sobrepostos',
+        desc: 'O modal agora aparece acima das notificações rápidas, evita o aviso duplicado de nova versão e trava a rolagem do fundo no celular.',
+        detail: 'Suporte a Escape, retorno de foco e área segura iOS'
+      }
+    ]
+  },
 
   getCurrentVersion() {
     const el = document.getElementById('korhaven-version-badge');
-    return (el ? el.textContent.trim() : '') || (this.RELEASE_NOTES[0] && this.RELEASE_NOTES[0].version) || 'v7.38';
+    return (el ? el.textContent.trim() : '') || (this.LATEST_RELEASE && this.LATEST_RELEASE.version) || 'v7.66';
   },
 
   _checkWhatsNewOnBoot() {
@@ -301,16 +61,68 @@ const PWA = {
     let lastSeen = '';
     try { lastSeen = localStorage.getItem(this.LAST_SEEN_VERSION_KEY) || ''; } catch (e) { }
     if (current && lastSeen !== current) {
-      setTimeout(() => this.openWhatsNewModal({ autoDetected: true }), 650);
+      setTimeout(() => {
+        if (this._pendingSwWorker || document.getElementById('korhaven-whatsnew-overlay')) return;
+        this.openWhatsNewModal({ autoDetected: true });
+      }, 650);
     }
   },
 
   openWhatsNewModal({ autoDetected = false, hasWaitingUpdate = false } = {}) {
+    const prevFocus = document.activeElement;
     this.closeWhatsNewModal(false);
+    this._wnLastFocus = prevFocus;
+
     const current = this.getCurrentVersion();
+    const rel = this.LATEST_RELEASE || { version: current, title: 'Atualização do sistema', highlights: [] };
     const esc = (s) => (typeof Utils !== 'undefined' && Utils.escapeHtml)
       ? Utils.escapeHtml(String(s || ''))
       : String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    const sparkleIco = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>';
+    const calIco = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+    const closeIco = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    const infoIco = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+    const refreshIco = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+    const checkIco = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
+    const statsHtml = Array.isArray(rel.stats) && rel.stats.length ? `
+      <div class="kh-wn-stats" role="list" aria-label="Resumo da atualização">
+        ${rel.stats.map(st => `
+          <div class="kh-wn-stat" role="listitem">
+            <span class="kh-wn-stat-val">${esc(st.value)}</span>
+            <span class="kh-wn-stat-lbl">${esc(st.label)}</span>
+          </div>
+        `).join('')}
+      </div>
+    ` : '';
+
+    const highlightsHtml = (rel.highlights || []).map(h => {
+      const tone = ['emerald', 'violet', 'sky', 'amber'].includes(h.tone) ? h.tone : 'violet';
+      return `
+        <li class="kh-wn-item is-${tone}">
+          <span class="kh-wn-item-ico">${h.ico || ''}</span>
+          <div class="kh-wn-item-copy">
+            ${h.tag ? `<span class="kh-wn-item-tag">${esc(h.tag)}</span>` : ''}
+            <h4 class="kh-wn-item-title">${esc(h.title)}</h4>
+            <p class="kh-wn-item-desc">${esc(h.desc)}</p>
+            ${h.detail ? `<span class="kh-wn-item-detail">${esc(h.detail)}</span>` : ''}
+          </div>
+        </li>
+      `;
+    }).join('');
+
+    const pendingBanner = hasWaitingUpdate ? `
+      <div class="kh-wn-pending" role="status">
+        ${infoIco}
+        <span>Uma versão mais nova já foi baixada. Os detalhes abaixo são da versão atual (<strong>${esc(current)}</strong>) — toque em <strong>Atualizar agora</strong> para carregar a nova versão.</span>
+      </div>
+    ` : '';
+
+    const kickerLabel = hasWaitingUpdate
+      ? 'Nova atualização pronta'
+      : (autoDetected ? 'Korhaven atualizado' : 'Versão atual');
+    const heroVersion = hasWaitingUpdate ? current : (rel.version || current);
 
     const overlay = document.createElement('div');
     overlay.id = 'korhaven-whatsnew-overlay';
@@ -319,56 +131,80 @@ const PWA = {
       if (e.target === overlay) this.closeWhatsNewModal(true);
     };
 
-    const releasesHtml = this.RELEASE_NOTES.map((rel, idx) => `
-      <div class="kh-wn-release ${idx === 0 ? 'is-latest' : ''}">
-        <div class="kh-wn-rel-head">
-          <div class="kh-wn-ver">
-            <span>${esc(rel.version)} · ${esc(rel.title)}</span>
-            ${rel.badge ? `<span class="kh-wn-badge">${esc(rel.badge)}</span>` : ''}
-          </div>
-          <span class="kh-wn-date">${esc(rel.date)}</span>
-        </div>
-        <ul class="kh-wn-list">
-          ${rel.highlights.map(h => `
-            <li class="kh-wn-item">
-              <span class="kh-wn-item-ico">${h.ico}</span>
-              <span><strong>${esc(h.title)}:</strong> ${esc(h.desc)}</span>
-            </li>
-          `).join('')}
-        </ul>
-      </div>
-    `).join('');
-
     overlay.innerHTML = `
-      <div class="kh-whatsnew-modal" role="dialog" aria-modal="true" aria-label="Novidades do Korhaven">
+      <div class="kh-whatsnew-modal" role="dialog" aria-modal="true" aria-labelledby="kh-wn-title" aria-describedby="kh-wn-summary" tabindex="-1">
         <div class="kh-wn-hero">
           <div class="kh-wn-hero-left">
-            <div class="kh-wn-orb-mini">
+            <div class="kh-wn-orb-mini" aria-hidden="true">
               ${typeof HavenOrb !== 'undefined' ? HavenOrb.renderMarkup('wn-orb', 'mini') : ''}
             </div>
-            <div>
-              <div class="kh-wn-kicker">✦ ${hasWaitingUpdate ? 'ATUALIZAÇÃO DISPONÍVEL' : (autoDetected ? 'KORHAVEN ATUALIZADO' : 'NOVIDADES DO KORHAVEN')}</div>
-              <h2 class="kh-wn-title">Korhaven ${esc(current)}</h2>
-              <p class="kh-wn-sub">Novas funções e melhorias no seu sistema.</p>
+            <div class="kh-wn-hero-meta">
+              <div class="kh-wn-kicker">${sparkleIco}<span>${esc(kickerLabel)}</span></div>
+              <h2 class="kh-wn-title" id="kh-wn-title">Korhaven ${esc(heroVersion)}</h2>
+              <div class="kh-wn-meta-row">
+                ${rel.badge ? `<span class="kh-wn-badge">${esc(rel.badge)}</span>` : ''}
+                ${rel.date ? `<span class="kh-wn-date">${calIco}<span>${esc(rel.date)}</span></span>` : ''}
+              </div>
             </div>
           </div>
-          <button type="button" class="kh-wn-close" onclick="PWA.closeWhatsNewModal(true)" title="Fechar">×</button>
+          <button type="button" class="kh-wn-close" onclick="PWA.closeWhatsNewModal(true)" aria-label="Fechar novidades" title="Fechar">${closeIco}</button>
         </div>
-        <div class="kh-wn-body">${releasesHtml}</div>
+
+        <div class="kh-wn-body">
+          ${pendingBanner}
+          <section class="kh-wn-spotlight" aria-label="Detalhes da versão ${esc(rel.version || current)}">
+            <div class="kh-wn-spot-head">
+              <h3 class="kh-wn-spot-title">${esc(rel.title)}</h3>
+              ${rel.summary ? `<p class="kh-wn-spot-summary" id="kh-wn-summary">${esc(rel.summary)}</p>` : ''}
+            </div>
+            ${statsHtml}
+            <ul class="kh-wn-list">
+              ${highlightsHtml}
+            </ul>
+          </section>
+          <p class="kh-wn-archive-note">${infoIco}<span>Apenas a versão atual é carregada — versões antigas ficam fora do app.</span></p>
+        </div>
+
         <div class="kh-wn-foot">
-          ${hasWaitingUpdate ? `<button type="button" class="kh-wn-btn-primary" onclick="PWA.applyWaitingUpdate()">Atualizar agora</button>` : ''}
-          <button type="button" class="${hasWaitingUpdate ? 'kh-wn-btn-secondary' : 'kh-wn-btn-primary'}" onclick="PWA.closeWhatsNewModal(true)">Entendi, continuar</button>
+          ${hasWaitingUpdate
+            ? `<button type="button" class="kh-wn-btn-secondary" onclick="PWA.closeWhatsNewModal(true)">Depois</button>
+               <button type="button" class="kh-wn-btn-primary" onclick="PWA.applyWaitingUpdate()">${refreshIco}<span>Atualizar agora</span></button>`
+            : `<button type="button" class="kh-wn-btn-primary" onclick="PWA.closeWhatsNewModal(true)">${checkIco}<span>Entendi, continuar</span></button>`}
         </div>
       </div>
     `;
+
     document.body.appendChild(overlay);
+    document.body.classList.add('kh-wn-open');
+
+    this._wnEscHandler = (e) => {
+      if (e.key === 'Escape') this.closeWhatsNewModal(true);
+    };
+    document.addEventListener('keydown', this._wnEscHandler);
+
+    const dialog = overlay.querySelector('.kh-whatsnew-modal');
+    if (dialog) {
+      requestAnimationFrame(() => {
+        try { dialog.focus({ preventScroll: true }); } catch (e) { }
+      });
+    }
   },
 
   closeWhatsNewModal(markSeen = true) {
     const el = document.getElementById('korhaven-whatsnew-overlay');
     if (el) el.remove();
+    document.body.classList.remove('kh-wn-open');
+    if (this._wnEscHandler) {
+      document.removeEventListener('keydown', this._wnEscHandler);
+      this._wnEscHandler = null;
+    }
     if (markSeen) {
       try { localStorage.setItem(this.LAST_SEEN_VERSION_KEY, this.getCurrentVersion()); } catch (e) { }
+    }
+    const restore = this._wnLastFocus;
+    this._wnLastFocus = null;
+    if (restore && document.contains(restore) && typeof restore.focus === 'function') {
+      try { restore.focus({ preventScroll: true }); } catch (e) { }
     }
   },
 
@@ -394,9 +230,6 @@ const PWA = {
               nw.addEventListener('statechange', () => {
                 if (nw.state === 'installed' && navigator.serviceWorker.controller) {
                   this._pendingSwWorker = nw;
-                  if (typeof Utils !== 'undefined' && Utils.toast) {
-                    Utils.toast('Nova versão do Korhaven disponível! Veja as novidades.', 'info');
-                  }
                   this.openWhatsNewModal({ hasWaitingUpdate: true });
                 }
               });
