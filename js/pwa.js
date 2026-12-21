@@ -9,6 +9,15 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.44',
+      date: '20 Dez 2026',
+      title: 'Wake-Word iOS Aprimorado ("Ei, Raven" / "Ok, Raven")',
+      badge: 'Correção',
+      highlights: [
+        { ico: '📱', title: 'Loop contínuo compatível com iPhone', desc: 'Ajustado o modo de reconhecimento contínuo no Safari iOS e ampliada a detecção fonética sem acentos ("Ei, Raven", "Ok, Raven", "Ravem", "Reiven").' }
+      ]
+    },
+    {
       version: 'v7.43',
       date: '20 Dez 2026',
       title: 'Escuta Global Instantânea & Sem Interrupções',

@@ -3054,13 +3054,15 @@ const Haven = {
     if (!SpeechRecognition) return;
 
     try {
+      const isIOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
       const rec = new SpeechRecognition();
       rec.lang = 'pt-BR';
-      rec.continuous = true;
+      rec.continuous = !isIOS;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
       this._wakeRec = rec;
       this._wakeActive = true;
+      this._wakeHadError = false;
 
       rec.onresult = (event) => {
         if (Date.now() < this._wakeCooldownUntil || this._isListening || this._isProcessing) return;
@@ -3072,15 +3074,16 @@ const Haven = {
         }
         const raw = transcript.trim();
         if (!raw) return;
+        const normRaw = this._norm(raw);
 
         // Se o Haven já está aberto em outra tela, aceita "dispensar" / "pode sair" / "tchau" direto sem precisar repetir o nome
-        if (this._globalDockVisible && /\b(pode sair|sai dai|sair|dispensar|dispensa|tchau|fechar|encerrar)\b/i.test(this._norm(raw))) {
+        if (this._globalDockVisible && /\b(pode sair|sai dai|sair|dispensar|dispensa|tchau|fechar|encerrar)\b/i.test(normRaw)) {
           this._wakeCooldownUntil = Date.now() + 2000;
           this.dismissGlobalReply();
           return;
         }
 
-        const wakeMatch = raw.match(/\b(?:ei\s+|oi\s+|fala\s+|ok\s+|eae\s+|salve\s+)?(?:haven|raven|ravel|harv|harvey|reive|rêive|reiven|heiven|eiven|havin|heaven|aven|javi|havi|ravi)\b[,:.!?]?\s*(.*)$/i);
+        const wakeMatch = normRaw.match(/\b(?:ei\s+|oi\s+|ok\s+|hey\s+|fala\s+|eae\s+|salve\s+)?(?:haven|raven|ravem|revem|reven|reiven|raiven|haiven|heiven|eiven|havin|heaven|aven|ravel|harv|harvey|javi|havi|ravi|reive|rave|kevin)\b[,:.!?]?\s*(.*)$/i);
         if (!wakeMatch) return;
 
         // Mostra a bolinha imediatamente ao reconhecer o chamado
@@ -3116,6 +3119,7 @@ const Haven = {
       };
 
       rec.onerror = (e) => {
+        this._wakeHadError = true;
         if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
           try { localStorage.setItem(this.WAKE_STORAGE_KEY, '0'); } catch (err) { }
           this._stopWakeWordLoop();
@@ -3129,7 +3133,8 @@ const Haven = {
         this._wakeActive = false;
         if (this.isWakeWordEnabled() && !this._isListening && !this._isProcessing && (!HavenOrb || HavenOrb._state !== 'speaking')) {
           clearTimeout(this._wakeRestartTimer);
-          this._wakeRestartTimer = setTimeout(() => this._startWakeWordLoop(), 420);
+          const delay = this._wakeHadError ? 900 : 220;
+          this._wakeRestartTimer = setTimeout(() => this._startWakeWordLoop(), delay);
         }
       };
 
