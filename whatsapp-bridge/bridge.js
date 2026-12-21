@@ -204,15 +204,45 @@ function getRecentGitCommits(limit = 4) {
   }
 }
 
+const CHAT_HISTORY_PATH = path.join(__dirname, 'chat-history.json');
+
+function loadChatHistory() {
+  try {
+    if (!fs.existsSync(CHAT_HISTORY_PATH)) return [];
+    const arr = JSON.parse(fs.readFileSync(CHAT_HISTORY_PATH, 'utf8'));
+    return Array.isArray(arr) ? arr.slice(-6) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveChatTurn(userMsg, assistantMsg) {
+  try {
+    const history = loadChatHistory();
+    history.push({
+      ts: new Date().toISOString(),
+      user: String(userMsg || '').slice(0, 500),
+      assistant: String(assistantMsg || '').slice(0, 700)
+    });
+    fs.writeFileSync(CHAT_HISTORY_PATH, JSON.stringify(history.slice(-6), null, 2));
+  } catch (e) {}
+}
+
 async function handleSlashCommand(rawText, cfg) {
   const norm = String(rawText || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const cmd = norm.split(/\s+/)[0];
+
+  if (cmd === '/novo' || cmd === '/limpar') {
+    try { if (fs.existsSync(CHAT_HISTORY_PATH)) fs.unlinkSync(CHAT_HISTORY_PATH); } catch (e) {}
+    return '🧹 Memória recente do chat no WhatsApp limpa! Pode mandar o novo assunto.';
+  }
 
   if (cmd === '/ajuda' || cmd === '/comandos' || cmd === '/help') {
     return (
       'ℹ️ *Comandos disponíveis no WhatsApp:*\n\n' +
       '• */progresso* (ou `/status`) — Mostra se a tarefa atual está rodando ou concluída, foco atual, etapas e arquivos alterados.\n' +
       '• */atualizacao* (ou `/atualizacoes`) — Mostra o resumo do que foi atualizado na última tarefa, arquivos alterados e commits recentes.\n' +
+      '• */novo* (ou `/limpar`) — Limpa o histórico recente da conversa no WhatsApp para começar um assunto do zero.\n' +
       '• */ajuda* — Lista os comandos disponíveis.'
     );
   }
@@ -272,11 +302,19 @@ async function handleSlashCommand(rawText, cfg) {
 }
 
 async function dispatchToAntigravity(promptText, cfg, onProgress) {
+  const history = loadChatHistory();
+  const contextBlock = history.length > 0
+    ? `[Contexto recente da conversa no WhatsApp — use para manter continuidade quando o usuário fizer perguntas de acompanhamento]\n` +
+      history.map((h, i) => `(${i + 1}) Usuário: ${h.user}\nAntigravity: ${h.assistant}`).join('\n\n') +
+      `\n\n[Mensagem atual do usuário via WhatsApp]\n`
+    : '';
+  const fullPrompt = `${contextBlock}${promptText}`;
+
   const payload = {
     title: `WhatsApp: ${promptText.slice(0, 40)}`,
     model: cfg.model || 'pro',
     tags: ['whatsapp-bridge'],
-    prompt: [{ text: promptText }]
+    prompt: [{ text: fullPrompt }]
   };
   if (cfg.projectId) payload.projectId = cfg.projectId;
 
@@ -313,6 +351,7 @@ async function dispatchToAntigravity(promptText, cfg, onProgress) {
 
     if (runState === 'RUN_STATE_IDLE') {
       const reply = readLatestAssistantReply(convId) || conv?.state?.summary || 'Tarefa concluída no Antigravity.';
+      saveChatTurn(promptText, reply);
       const filesFooter = editedFiles.size > 0 ? `\n\n📁 *Arquivos alterados:* ${[...editedFiles].join(', ')}` : '';
       return `${reply}${filesFooter}`.slice(0, 3800);
     }
