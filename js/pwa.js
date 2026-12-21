@@ -9,6 +9,16 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.48',
+      date: '20 Dez 2026',
+      title: 'Atalho Alt+Espaço & Diagnóstico de Voz Global',
+      badge: 'Melhoria',
+      highlights: [
+        { ico: '⌨️', title: 'Atalho Alt + Espaço no Desktop', desc: 'Chame ou dispense o Haven instantaneamente em qualquer aba pressionando Alt + Espaço (além da alça roxa na borda direita).' },
+        { ico: '🎙️', title: 'Diagnóstico e proteção contra erro de rede', desc: 'Evita loop silencioso quando o navegador bloqueia a API nativa de voz e amplia as variações fonéticas.' }
+      ]
+    },
+    {
       version: 'v7.47',
       date: '20 Dez 2026',
       title: 'Alça Violeta Instantânea & Escuta iOS',

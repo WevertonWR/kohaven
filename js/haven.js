@@ -3109,7 +3109,7 @@ const Haven = {
           return;
         }
 
-        const wakeMatch = normRaw.match(/\b(?:ei\s+|oi\s+|ok\s+|hey\s+|fala\s+|eae\s+|salve\s+)?(?:haven|raven|ravem|revem|reven|reiven|raiven|haiven|heiven|eiven|havin|heaven|aven|ravel|harv|harvey|javi|havi|ravi|reive|rave|kevin)\b[,:.!?]?\s*(.*)$/i);
+        const wakeMatch = normRaw.match(/\b(?:ei\s+|oi\s+|ok\s+|okay\s+|hey\s+|fala\s+|eae\s+|salve\s+)?(?:haven|raven|ravem|revem|reven|reiven|reivem|raiven|raivem|haiven|heiven|eiven|havin|heaven|aven|ravel|harv|harvey|javi|havi|ravi|reive|rave|kevin|even|evem)\b[,:.!?]?\s*(.*)$/i);
         if (!wakeMatch) return;
 
         // Mostra a bolinha imediatamente ao reconhecer o chamado
@@ -3144,10 +3144,21 @@ const Haven = {
         this._wakeDebounceTimer = setTimeout(dispatchWake, waitMs);
       };
 
+      rec.onstart = () => {
+        this._wakeHadError = false;
+        this._wakeNetworkBlocked = false;
+        if (typeof KorhavenLogs !== 'undefined') KorhavenLogs.info('haven', '[WakeWord] Escuta contínua iniciada');
+      };
+
       rec.onerror = (e) => {
         this._wakeHadError = true;
+        if (typeof KorhavenLogs !== 'undefined') KorhavenLogs.warn('haven', `[WakeWord] Erro: ${e?.error || 'desconhecido'}`);
         if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
           this._wakeNeedsGesture = true;
+          this._stopWakeWordLoop();
+          this.syncGlobalDock();
+        } else if (e?.error === 'network') {
+          this._wakeNetworkBlocked = true;
           this._stopWakeWordLoop();
           this.syncGlobalDock();
         }
@@ -3156,7 +3167,7 @@ const Haven = {
       rec.onend = () => {
         this._wakeRec = null;
         this._wakeActive = false;
-        if (this.isWakeWordEnabled() && !this._wakeNeedsGesture && !this._isListening && !this._isProcessing && (!HavenOrb || HavenOrb._state !== 'speaking')) {
+        if (this.isWakeWordEnabled() && !this._wakeNeedsGesture && !this._wakeNetworkBlocked && !this._isListening && !this._isProcessing && (!HavenOrb || HavenOrb._state !== 'speaking')) {
           clearTimeout(this._wakeRestartTimer);
           const delay = this._wakeHadError ? 900 : 220;
           this._wakeRestartTimer = setTimeout(() => this._startWakeWordLoop(), delay);
@@ -3225,14 +3236,32 @@ const Haven = {
       if (!this._wakeGestureBound) {
         this._wakeGestureBound = true;
         const arm = () => {
-          if (this.isWakeWordEnabled() && !this._wakeActive && !this._isListening && !this._isProcessing) {
+          if (this.isWakeWordEnabled() && !this._wakeActive && !this._wakeNetworkBlocked && !this._isListening && !this._isProcessing) {
             // Chamada síncrona dentro do toque para satisfazer o Safari/iOS WebKit
             this._startWakeWordLoop();
           }
         };
         document.addEventListener('touchstart', arm, { passive: true });
         document.addEventListener('pointerdown', arm, { passive: true });
-        document.addEventListener('keydown', arm, { passive: true });
+        document.addEventListener('keydown', (ev) => {
+          // Atalho universal no Desktop: Alt + Espaço para chamar/dispensar o Haven em qualquer tela
+          if (ev && ev.altKey && ev.code === 'Space') {
+            ev.preventDefault();
+            if (typeof App !== 'undefined' && App.currentPage !== 'haven') {
+              if (this._globalDockVisible && !this._isListening) {
+                this.dismissGlobalReply();
+              } else {
+                this._globalDockVisible = true;
+                this.syncGlobalDock();
+                this.toggleVoice();
+              }
+            } else {
+              this.toggleVoice();
+            }
+            return;
+          }
+          arm();
+        });
       }
     }
   },
