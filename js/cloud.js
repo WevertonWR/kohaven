@@ -576,6 +576,14 @@ const Cloud = {
               ...payload[key],
               clientId: payload[key].clientId || localCfg.clientId || ''
             });
+          } else if (key === 'timer_active_state') {
+            const localTimer = Store._get('timer_active_state');
+            const cloudTimer = payload[key];
+            if (localTimer && localTimer.state === 'stopped' && Number(localTimer.stoppedAt || 0) > Number(cloudTimer?.startTime || 0)) {
+              // Mantém o cronômetro parado se foi encerrado depois do startTime da nuvem
+            } else {
+              Store._set(key, cloudTimer);
+            }
           } else if (preserveDirty && dirtyKeys.has(key) && this.MERGEABLE_ARRAY_KEYS.includes(key) && Array.isArray(payload[key])) {
             // Mescla sem perda e sem ressuscitar itens excluídos (respeita tombstones!)
             const localArr = Store._get(key);

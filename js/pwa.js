@@ -9,6 +9,15 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.54',
+      date: '20 Dez 2026',
+      title: 'Fix Definitivo do Cronômetro ao Parar e Recarregar',
+      badge: 'Correção',
+      highlights: [
+        { ico: '⏱️', title: 'Cronômetro não volta mais após parar', desc: 'Corrigido o bug onde parar o cronômetro gravava null e era sobrescrito pelo estado antigo da nuvem ao recarregar a página.' }
+      ]
+    },
+    {
       version: 'v7.53',
       date: '20 Dez 2026',
       title: 'Pesquisa de Mercado & Correção de Roteamento',

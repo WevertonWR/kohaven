@@ -19,7 +19,10 @@ const Timer = {
   _persistActiveState(pushImmediate = false) {
     if (typeof Store === 'undefined' || !Store._set) return;
     if (this._state === 'stopped') {
-      Store._set('timer_active_state', null);
+      Store._set('timer_active_state', {
+        state: 'stopped',
+        stoppedAt: Date.now()
+      });
     } else {
       Store._set('timer_active_state', {
         state: this._state,
@@ -35,7 +38,7 @@ const Timer = {
       });
     }
     if (pushImmediate && typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && typeof Cloud.pushNow === 'function') {
-      Cloud.pushNow().catch(() => {});
+      Cloud.pushNow({ skipPreCheck: this._state === 'stopped' }).catch(() => {});
     }
   },
 
@@ -383,6 +386,7 @@ const Timer = {
     // Ignore sessions shorter than 1 second
     if (duration < 1000) {
       this._resetState();
+      this._persistActiveState(true);
       App.renderCurrentPage();
       return;
     }
