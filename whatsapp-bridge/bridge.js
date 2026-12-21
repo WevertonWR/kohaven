@@ -527,6 +527,21 @@ async function startBridge() {
   const pendingQueueByGroup = loadPendingQueueMap();
   const executionQueue = [];
   let activeTaskRunning = false;
+  let activeTaskInfo = null;
+
+  const summarizeBatch = (items) => {
+    if (!Array.isArray(items) || items.length === 0) return 'Tarefa vazia';
+    const imgs = items.filter((x) => x.kind === 'image').length;
+    const auds = items.filter((x) => x.kind === 'audio').length;
+    const txts = items.filter((x) => x.kind === 'text').length;
+    const counts = [];
+    if (imgs) counts.push(`${imgs} ${imgs === 1 ? 'imagem' : 'imagens'}`);
+    if (auds) counts.push(`${auds} ${auds === 1 ? 'áudio' : 'áudios'}`);
+    if (txts) counts.push(`${txts} ${txts === 1 ? 'texto' : 'textos'}`);
+    const firstHint = items.find((x) => x.transcript || x.text);
+    const preview = firstHint ? ` — "${String(firstHint.transcript || firstHint.text).slice(0, 70)}"` : '';
+    return `${counts.join(' + ')}${preview}`;
+  };
   const INBOX_DIR = path.join(__dirname, 'inbox');
   if (!fs.existsSync(INBOX_DIR)) fs.mkdirSync(INBOX_DIR, { recursive: true });
 
@@ -558,6 +573,10 @@ async function startBridge() {
   const runBatch = async (batch) => {
     const { remoteJid, quotedMsg, itemsToRun, fromAutoQueue } = batch;
     activeTaskRunning = true;
+    activeTaskInfo = {
+      summary: summarizeBatch(itemsToRun),
+      startedAt: Date.now()
+    };
     try {
       const audioCount = itemsToRun.filter((x) => x.kind === 'audio').length;
       const itemLabel = itemsToRun.length === 1 ? '1 item' : `${itemsToRun.length} itens`;
@@ -589,6 +608,7 @@ async function startBridge() {
       }
 
       if (audioLines.length > 0) {
+        if (activeTaskInfo) activeTaskInfo.summary = summarizeBatch(itemsToRun);
         await sendReply(remoteJid, { text: `📝 *Áudio(s) interpretado(s):*\n${audioLines.join('\n')}`.slice(0, 3500) });
       }
 
@@ -632,6 +652,7 @@ async function startBridge() {
       await sendReply(remoteJid, { text: `❌ Erro na tarefa: ${err?.message || err}` }, quotedMsg).catch(() => {});
     } finally {
       activeTaskRunning = false;
+      activeTaskInfo = null;
       if (executionQueue.length > 0) {
         const nextBatch = executionQueue.shift();
         setTimeout(() => {
@@ -812,10 +833,29 @@ async function startBridge() {
           }
           if (parsedCmd.cmd === '/fila') {
             const list = pendingQueueByGroup.get(remoteJid) || [];
-            const header = list.length === 0 ? '📭 *Fila de rascunho vazia*' : `📌 *Itens aguardando /executar (${list.length}):*`;
-            const runningNote = activeTaskRunning ? '\n\n🔄 *1 tarefa em execução no momento.*' : '';
-            const autoNote = executionQueue.length > 0 ? `\n⏳ *Na fila automática (iniciam sozinhas ao terminar):* ${executionQueue.length}` : '';
-            await sendReply(remoteJid, { text: `${header}\n\n${formatQueueSummary(list)}${runningNote}${autoNote}` }, msg);
+            const sections = [];
+
+            if (activeTaskRunning && activeTaskInfo) {
+              const secElapsed = Math.max(1, Math.floor((Date.now() - activeTaskInfo.startedAt) / 1000));
+              const progress = lastBridgeConvId ? inspectTranscriptProgress(lastBridgeConvId) : null;
+              const focusLine = progress?.latestFocus ? `\n   Foco: _${progress.latestFocus}_` : '';
+              sections.push(`🔄 *Em execução agora (${formatDuration(secElapsed)}):*\n• ${activeTaskInfo.summary}${focusLine}`);
+            } else {
+              sections.push(`🔄 *Em execução agora:* Nenhuma tarefa rodando.`);
+            }
+
+            if (executionQueue.length > 0) {
+              const qLines = executionQueue.map((b, idx) => `${idx + 1}. ${summarizeBatch(b.itemsToRun)}`);
+              sections.push(`⏳ *Na fila automática (${executionQueue.length} aguardando início):*\n${qLines.join('\n')}`);
+            }
+
+            if (list.length > 0) {
+              sections.push(`📌 *Rascunho aguardando /executar (${list.length}):*\n${formatQueueSummary(list)}`);
+            } else if (!activeTaskRunning && executionQueue.length === 0) {
+              sections.push(`📭 *Rascunho:* vazio.`);
+            }
+
+            await sendReply(remoteJid, { text: sections.join('\n\n').slice(0, 3500) }, msg);
             continue;
           }
           if (parsedCmd.cmd === '/cancelar' || parsedCmd.cmd === '/limparfila' || parsedCmd.cmd === '/descartar') {
