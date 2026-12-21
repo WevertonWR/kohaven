@@ -9,6 +9,15 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.50',
+      date: '20 Dez 2026',
+      title: 'Banco de Logs Completo (App, Voz & Erros)',
+      badge: 'Melhoria',
+      highlights: [
+        { ico: '📋', title: 'Captura global automática de erros', desc: 'Todos os erros de console, promessas e eventos do WakeWord/Voz agora ficam gravados no Banco de Logs com botão "Copiar" em 1 toque.' }
+      ]
+    },
+    {
       version: 'v7.49',
       date: '20 Dez 2026',
       title: 'Atalho Ctrl+Shift+H & Status Real do Microfone',

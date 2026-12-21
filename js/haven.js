@@ -3148,12 +3148,12 @@ const Haven = {
       rec.onstart = () => {
         this._wakeHadError = false;
         this._wakeNetworkBlocked = false;
-        if (typeof KorhavenLogs !== 'undefined') KorhavenLogs.info('haven', '[WakeWord] Escuta contínua iniciada');
+        if (typeof KorhavenLogs !== 'undefined') KorhavenLogs.info('ai', `[WakeWord] Escuta contínua ativa (continuous=${rec.continuous})`);
       };
 
       rec.onerror = (e) => {
         this._wakeHadError = true;
-        if (typeof KorhavenLogs !== 'undefined') KorhavenLogs.warn('haven', `[WakeWord] Erro: ${e?.error || 'desconhecido'}`);
+        if (typeof KorhavenLogs !== 'undefined') KorhavenLogs.error('ai', `[WakeWord] Erro: ${e?.error || 'desconhecido'}`, { message: e?.message || '' });
         if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
           this._wakeNeedsGesture = true;
           this._stopWakeWordLoop();
@@ -3182,6 +3182,7 @@ const Haven = {
       this._wakeActive = false;
       this._wakeRec = null;
       this._wakeNeedsGesture = true;
+      if (typeof KorhavenLogs !== 'undefined') KorhavenLogs.warn('ai', `[WakeWord] Falha ao iniciar: ${e?.message || e}`);
     }
   },
 

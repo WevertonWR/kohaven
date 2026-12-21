@@ -23,6 +23,35 @@ const KorhavenLogs = {
       this.error('system', (reason && reason.message) ? reason.message : String(reason || 'Promise rejeitada'));
     });
 
+    // Captura automática de console.error e console.warn do app inteiro
+    if (!console._khHooked) {
+      console._khHooked = true;
+      const origErr = console.error.bind(console);
+      const origWarn = console.warn.bind(console);
+      console.error = (...args) => {
+        origErr(...args);
+        if (!this._inConsoleHook) {
+          this._inConsoleHook = true;
+          try {
+            this.error('system', args.map(a => (a && a.message) ? a.message : (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ').slice(0, 260));
+          } catch (e) {}
+          this._inConsoleHook = false;
+        }
+      };
+      console.warn = (...args) => {
+        origWarn(...args);
+        if (!this._inConsoleHook) {
+          this._inConsoleHook = true;
+          try {
+            const msg = args.map(a => (a && a.message) ? a.message : (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ').slice(0, 260);
+            const cat = /haven|wakeword|voice|tts|whisper|ia/i.test(msg) ? 'ai' : (/push|worker|sync/i.test(msg) ? 'push' : 'system');
+            this.warn(cat, msg);
+          } catch (e) {}
+          this._inConsoleHook = false;
+        }
+      };
+    }
+
     this.info('system', 'Korhaven iniciado', {
       ua: navigator.userAgent.slice(0, 80),
       online: navigator.onLine
@@ -73,6 +102,20 @@ const KorhavenLogs = {
   clear() {
     localStorage.removeItem(this.STORAGE_KEY);
     this.info('system', 'Logs locais limpos pelo usuário');
+  },
+
+  copyLogs() {
+    const entries = this.getAll(this._activeFilter || 'all').slice(0, 80);
+    const text = entries.map(l => `[${this._fmtTime(l.ts)}] [${l.level.toUpperCase()}] [${l.category}] ${l.message}${l.detail ? ' | ' + JSON.stringify(l.detail) : ''}`).join('\n');
+    if (!text) {
+      if (typeof Utils !== 'undefined') Utils.toast('Nenhum log para copiar.', 'warning');
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        if (typeof Utils !== 'undefined') Utils.toast('Logs copiados! Cole aqui no chat.', 'success');
+      }).catch(() => {});
+    }
   },
 
   exportLogs() {
@@ -152,6 +195,7 @@ const KorhavenLogs = {
         <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
           <div style="display: flex; gap: 6px;">
             <button type="button" class="btn btn-secondary sm" onclick="KorhavenLogs.refresh()">🔄 Atualizar</button>
+            <button type="button" class="btn btn-secondary sm" onclick="KorhavenLogs.copyLogs()">📋 Copiar</button>
             <button type="button" class="btn btn-secondary sm" onclick="KorhavenLogs.exportLogs()">📥 Baixar</button>
           </div>
           <div style="display: flex; gap: 6px;">
