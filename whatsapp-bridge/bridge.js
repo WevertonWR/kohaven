@@ -81,26 +81,72 @@ async function callAntigravity(method, body, cfg) {
   return resp.json();
 }
 
-function readLatestAssistantReply(conversationId) {
+function readTranscriptEntries(conversationId, full = false) {
   try {
-    const transcriptPath = path.join(BRAIN_ROOT, conversationId, '.system_generated', 'logs', 'transcript.jsonl');
-    if (!fs.existsSync(transcriptPath)) return '';
-    const lines = fs.readFileSync(transcriptPath, 'utf8').trim().split('\n');
-    for (let i = lines.length - 1; i >= 0; i--) {
-      try {
-        const entry = JSON.parse(lines[i]);
-        const role = entry?.role || entry?.author || '';
-        const txt = entry?.text || entry?.content || entry?.message || '';
-        if (/model|assistant/i.test(String(role)) && String(txt).trim()) {
-          return String(txt).trim();
-        }
-      } catch (e) {}
+    const file = full ? 'transcript_full.jsonl' : 'transcript.jsonl';
+    const transcriptPath = path.join(BRAIN_ROOT, conversationId, '.system_generated', 'logs', file);
+    if (!fs.existsSync(transcriptPath)) return [];
+    const lines = fs.readFileSync(transcriptPath, 'utf8').trim().split('\n').filter(Boolean);
+    const out = [];
+    for (const l of lines) {
+      try { out.push(JSON.parse(l)); } catch (e) {}
     }
-  } catch (e) {}
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
+function readLatestAssistantReply(conversationId) {
+  const entries = readTranscriptEntries(conversationId, false);
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i];
+    const role = entry?.source || entry?.role || entry?.author || '';
+    if (!/model|assistant/i.test(String(role))) continue;
+    if (entry?.type && entry.type !== 'PLANNER_RESPONSE') continue;
+    let txt = entry?.content || entry?.text || entry?.message || '';
+    if (Array.isArray(entry?.truncated_fields) && entry.truncated_fields.includes('content')) {
+      const fullEntries = readTranscriptEntries(conversationId, true);
+      const match = fullEntries.find((f) => f.step_index === entry.step_index);
+      if (match?.content) txt = match.content;
+    }
+    if (String(txt).trim()) return String(txt).trim();
+  }
   return '';
 }
 
-async function dispatchToAntigravity(promptText, cfg) {
+function formatProgressUpdates(entries, afterStep, editedFiles) {
+  const milestones = [];
+  let maxStep = afterStep;
+  for (const entry of entries) {
+    const idx = Number(entry?.step_index || 0);
+    if (idx <= afterStep) continue;
+    if (idx > maxStep) maxStep = idx;
+
+    if (entry?.type !== 'PLANNER_RESPONSE') continue;
+    const calls = Array.isArray(entry?.tool_calls) ? entry.tool_calls : [];
+    for (const tc of calls) {
+      const name = tc?.name || '';
+      const args = tc?.args || {};
+      if (name === 'update_steps' && Array.isArray(args.steps)) {
+        const icon = { done: '✅', in_progress: '🔄', pending: '⏳', skipped: '⏭️', failed: '❌' };
+        const lines = args.steps.map((s) => `${icon[s.status] || '•'} ${s.title}`);
+        milestones.push(`📋 *Etapas:*\n${lines.join('\n')}`);
+      } else if (name === 'update_focus' && args.focus) {
+        milestones.push(`🔄 ${args.focus}`);
+      } else if ((name === 'edit_file' || name === 'write_file') && args.Path) {
+        const base = path.basename(String(args.Path));
+        editedFiles.add(base);
+        milestones.push(`✏️ Alterando \`${base}\``);
+      } else if (name === 'run_command' && args.toolSummary) {
+        milestones.push(`🛠️ ${args.toolSummary}`);
+      }
+    }
+  }
+  return { maxStep, milestones };
+}
+
+async function dispatchToAntigravity(promptText, cfg, onProgress) {
   const payload = {
     title: `WhatsApp: ${promptText.slice(0, 40)}`,
     model: cfg.model || 'pro',
@@ -110,17 +156,39 @@ async function dispatchToAntigravity(promptText, cfg) {
   if (cfg.projectId) payload.projectId = cfg.projectId;
 
   const created = await callAntigravity('CreateConversation', payload, cfg);
-  const convId = created?.conversation?.id;
+  const convId = created?.conversation?.id || created?.id;
   if (!convId) throw new Error('Falha ao criar conversa no Antigravity.');
+
+  let lastStep = -1;
+  let lastNotifyAt = 0;
+  let pendingNotes = [];
+  const editedFiles = new Set();
 
   const deadline = Date.now() + 10 * 60 * 1000; // até 10 min por tarefa
   while (Date.now() < deadline) {
     await new Promise(r => setTimeout(r, 3000));
     const cur = await callAntigravity('GetConversation', { conversationId: convId }, cfg);
-    const runState = cur?.conversation?.state?.runState || '';
+    const conv = cur?.conversation || cur;
+    const runState = conv?.state?.runState || '';
+
+    const entries = readTranscriptEntries(convId, false);
+    const { maxStep, milestones } = formatProgressUpdates(entries, lastStep, editedFiles);
+    lastStep = maxStep;
+    if (milestones.length > 0) pendingNotes.push(...milestones);
+
+    if (onProgress && pendingNotes.length > 0 && (Date.now() - lastNotifyAt >= 12000 || runState === 'RUN_STATE_IDLE')) {
+      const unique = [...new Set(pendingNotes)].slice(-6);
+      pendingNotes = [];
+      lastNotifyAt = Date.now();
+      if (runState !== 'RUN_STATE_IDLE') {
+        await onProgress(unique.join('\n')).catch(() => {});
+      }
+    }
+
     if (runState === 'RUN_STATE_IDLE') {
-      const reply = readLatestAssistantReply(convId) || cur?.conversation?.state?.summary || 'Tarefa concluída no Antigravity.';
-      return reply.slice(0, 3500);
+      const reply = readLatestAssistantReply(convId) || conv?.state?.summary || 'Tarefa concluída no Antigravity.';
+      const filesFooter = editedFiles.size > 0 ? `\n\n📁 *Arquivos alterados:* ${[...editedFiles].join(', ')}` : '';
+      return `${reply}${filesFooter}`.slice(0, 3800);
     }
   }
   return 'A tarefa ainda está em execução no Antigravity (tempo limite de espera no WhatsApp atingido).';
@@ -224,7 +292,9 @@ async function startBridge() {
       finalPrompt = `${imgList}\n\nPedido do usuário: ${finalPrompt || 'Analise a(s) imagem(ns) enviada(s) e execute o que for necessário.'}`;
     }
     if (!finalPrompt) return;
-    const reply = await dispatchToAntigravity(finalPrompt, cfg);
+    const reply = await dispatchToAntigravity(finalPrompt, cfg, async (progressText) => {
+      await sendReply(remoteJid, { text: progressText });
+    });
     await sendReply(remoteJid, { text: `✅ ${reply}` }, quotedMsg);
   };
 
@@ -277,7 +347,7 @@ async function startBridge() {
           '';
 
         // Ignora mensagens de status enviadas pela própria ponte
-        if (/^(⚙️|🎙️|📝|✅|❌|🖼️)\s/.test(commandText.trim())) continue;
+        if (/^(⚙️|🎙️|📝|✅|❌|🖼️|📋|🔄|✏️|🛠️)\s/.test(commandText.trim())) continue;
 
         // Suporte a imagem enviada no grupo (com ou sem legenda)
         if (inner.imageMessage) {
