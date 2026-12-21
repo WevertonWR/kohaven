@@ -2616,6 +2616,7 @@ const Haven = {
     const totalMs = sessions.reduce((s, t) => s + (t.duration || 0), 0);
     const avgMonth = Store.timer.getDailyAverage ? Store.timer.getDailyAverage('month') : null;
     const avg30 = Store.timer.getDailyAverage ? Store.timer.getDailyAverage('30d') : null;
+    const journeyToday = Store.timer.getDayJourney ? Store.timer.getDayJourney(today) : null;
 
     return `
       <strong>⏱️ Produtividade e Foco:</strong><br><br>
@@ -2630,6 +2631,12 @@ const Haven = {
           <div style="font-size: 1.2rem; font-weight: 800; color: var(--text-primary);">${Utils.formatDurationShort(totalMs) || '0m'}</div>
           <div style="font-size: 0.7rem; color: var(--text-muted);">${sessions.length} sessão(ões)</div>
         </div>
+        ${journeyToday && journeyToday.sessionCount > 0 ? `
+        <div style="grid-column: 1 / -1; background: rgba(168,85,247,0.08); border: 1px solid rgba(168,85,247,0.22); border-radius: 8px; padding: 10px 12px;">
+          <div style="font-size: 0.68rem; color: #d8b4fe; font-weight: 700; margin-bottom: 3px;">JORNADA DE HOJE (${journeyToday.firstStartLabel} — ${journeyToday.lastEndLabel})</div>
+          <div style="font-size: 0.8rem; color: var(--text-primary);">Foco: <strong>${Utils.formatHours(journeyToday.focusMs)}</strong> · Pausas: <strong>${journeyToday.pauseCount}</strong> (${Utils.formatDurationShort(journeyToday.pauseMs)})${journeyToday.gapCount > 0 ? ` · Intervalos: <strong>${journeyToday.gapCount}</strong> (${Utils.formatDurationShort(journeyToday.gapMs)})` : ''}${journeyToday.peakHour ? ` · Pico: <strong>${journeyToday.peakHour.rangeLabel}</strong>` : ''}</div>
+        </div>
+        ` : ''}
         ${avgMonth ? `
         <div style="background: rgba(0,0,0,0.2); border-radius: 8px; padding: 12px; text-align: center;">
           <div style="font-size: 0.7rem; color: #c084fc; font-weight: 700;">MÉDIA ${avgMonth.label.toUpperCase()}</div>
@@ -6165,7 +6172,15 @@ const HavenAI = {
         const avgAll = Store.timer.getDailyAverage('all');
         avgInfo = ` | Média ${avgM.label}: ${Utils.formatHours(avgM.avgCalendarMs)}/dia (${Utils.formatHours(avgM.totalMs)}÷${avgM.calendarDays}d; até hoje ${avgM.elapsedDays}d: ${Utils.formatHours(avgM.avgElapsedMs)}/dia; ${avgM.activeDays}d ativos) | 30d: ${Utils.formatHours(avg30.avgCalendarMs)}/dia (${Utils.formatHours(avg30.totalMs)}÷30d) | 7d: ${Utils.formatHours(avg7.avgCalendarMs)}/dia | Geral: ${Utils.formatHours(avgAll.avgCalendarMs)}/dia (${avgAll.calendarDays}d) ou ${Utils.formatHours(avgAll.avgActiveMs)}/dia ativo (${avgAll.activeDays}d) | Base 30d total: ${Utils.formatHours(avgAll.avgFixed30Ms)}/dia`;
       }
-      lines.push(`CRONÔMETRO & MEDALHAS (100h a 1000h): Total ${totalHrs.toFixed(1)}h (${unlockedTimerMedals}/10 medalhas) | Hoje ${(todayMs / 3600000).toFixed(1)}h${avgInfo} | Categorias: ${topTCats.join(', ')}`);
+      let journeyInfo = '';
+      if (Store.timer.getDayJourney) {
+        const j = Store.timer.getDayJourney(todayIso);
+        if (j && j.sessionCount > 0) {
+          const pauseEvents = j.events.filter(e => e.type === 'pause' || e.type === 'resume' || e.type === 'gap').slice(-8).map(e => `${e.timeLabel}${e.endLabel ? '–' + e.endLabel : ''} ${e.title}`).join(', ');
+          journeyInfo = ` | Jornada Hoje: ${j.firstStartLabel}–${j.lastEndLabel}, foco ${Utils.formatHours(j.focusMs)}, ${j.pauseCount} pausa(s) (${Utils.formatDurationShort(j.pauseMs)}), ${j.gapCount} intervalo(s) (${Utils.formatDurationShort(j.gapMs)}), maior bloco ${Utils.formatDurationShort(j.longestFocusMs)}, aproveitamento ${j.efficiencyPct}%${j.peakHour ? `, pico ${j.peakHour.rangeLabel}` : ''}${pauseEvents ? ` [${pauseEvents}]` : ''}`;
+        }
+      }
+      lines.push(`CRONÔMETRO & MEDALHAS (100h a 1000h): Total ${totalHrs.toFixed(1)}h (${unlockedTimerMedals}/10 medalhas) | Hoje ${(todayMs / 3600000).toFixed(1)}h${avgInfo}${journeyInfo} | Categorias: ${topTCats.join(', ')}`);
     }
 
     // 7) Metas
@@ -7482,11 +7497,17 @@ const HavenAI = {
     if (name === 'registrar_foco' && Store.timer) {
       const mins = Math.max(1, Math.min(720, parseFloat(args.minutos) || 25));
       const cat = String(args.categoria || 'Estudo').trim();
+      const durMs = Math.round(mins * 60000);
+      const endMs = Date.now();
+      const startMs = endMs - durMs;
       const session = Store.timer.saveSession({
         name: String(args.nome || `Foco ${cat} (Haven)`).trim(),
         category: cat,
-        duration: Math.round(mins * 60000),
-        date: Utils.today()
+        duration: durMs,
+        date: Utils.today(),
+        startTime: Utils.formatTime(new Date(startMs).toISOString()),
+        endTime: Utils.formatTime(new Date(endMs).toISOString()),
+        segments: [{ type: 'focus', start: startMs, end: endMs }]
       });
       return {
         result: { ok: true, id: session.id, minutes: mins, category: cat },

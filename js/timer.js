@@ -15,10 +15,516 @@ const Timer = {
   _startIso: null,
   _presetMinutes: 0,
   _totalPaused: 0,
+  _segments: [],
   _avgPeriod: 'month',
   _avgMode: 'calendar',
   _avgMonthKey: null,
   _avgPrefsLoaded: false,
+  _journeyDate: null,
+  _journeyMode: 'window',
+  _journeySelected: null,
+  _journeyShowAll: false,
+  _journeyPrefsLoaded: false,
+  _journeyLastTick: 0,
+
+  _esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  },
+
+  _loadJourneyPrefs() {
+    if (this._journeyPrefsLoaded) return;
+    this._journeyPrefsLoaded = true;
+    try {
+      const raw = localStorage.getItem('korhaven_timer_journey_prefs');
+      if (!raw) return;
+      const prefs = JSON.parse(raw);
+      if (prefs && ['window', '24h'].includes(prefs.mode)) this._journeyMode = prefs.mode;
+    } catch (e) {}
+  },
+
+  _saveJourneyPrefs() {
+    try {
+      localStorage.setItem('korhaven_timer_journey_prefs', JSON.stringify({
+        mode: this._journeyMode
+      }));
+    } catch (e) {}
+  },
+
+  _getLiveActiveState() {
+    if (this._state === 'stopped' || !this._startTime) return null;
+    return {
+      state: this._state,
+      startTime: this._startTime,
+      startIso: this._startIso,
+      elapsed: this._elapsed,
+      pausedAt: this._pausedAt,
+      totalPaused: this._totalPaused || 0,
+      sessionName: this._sessionName || '',
+      sessionCategory: this._sessionCategory || '',
+      segments: Array.isArray(this._segments) ? this._segments : []
+    };
+  },
+
+  setJourneyMode(mode) {
+    if (!['window', '24h'].includes(mode)) return;
+    this._journeyMode = mode;
+    this._saveJourneyPrefs();
+    this._refreshJourneyCard(true);
+  },
+
+  shiftJourneyDate(delta) {
+    const todayIso = Utils.today();
+    const cur = this._journeyDate || todayIso;
+    const d = new Date(Number(cur.slice(0, 4)), Number(cur.slice(5, 7)) - 1, Number(cur.slice(8, 10)), 12, 0, 0);
+    d.setDate(d.getDate() + delta);
+    const nextIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (nextIso > todayIso) return;
+    this._journeyDate = nextIso;
+    this._journeySelected = null;
+    this._journeyShowAll = false;
+    this._refreshJourneyCard(true);
+  },
+
+  jumpJourneyDate(dateIso) {
+    const todayIso = Utils.today();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateIso || '')) || dateIso > todayIso) return;
+    this._journeyDate = dateIso;
+    this._journeySelected = null;
+    this._journeyShowAll = false;
+    this._refreshJourneyCard(true);
+  },
+
+  selectJourneyBlock(blockId) {
+    this._journeySelected = blockId ? { kind: 'block', id: blockId } : null;
+    this._updateJourneyInspector();
+    document.querySelectorAll('.kh-j-block').forEach(el => {
+      el.classList.toggle('is-selected', Boolean(blockId && el.dataset.blockId === blockId));
+      el.setAttribute('aria-pressed', blockId && el.dataset.blockId === blockId ? 'true' : 'false');
+    });
+    document.querySelectorAll('.kh-j-bar-btn').forEach(el => {
+      el.classList.remove('is-selected');
+      el.setAttribute('aria-pressed', 'false');
+    });
+  },
+
+  selectJourneyHour(hour) {
+    this._journeySelected = { kind: 'hour', hour: Number(hour) };
+    this._updateJourneyInspector();
+    document.querySelectorAll('.kh-j-bar-btn').forEach(el => {
+      const active = Number(el.dataset.hour) === Number(hour);
+      el.classList.toggle('is-selected', active);
+      el.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('.kh-j-block').forEach(el => {
+      el.classList.remove('is-selected');
+      el.setAttribute('aria-pressed', 'false');
+    });
+  },
+
+  toggleJourneyEvents() {
+    this._journeyShowAll = !this._journeyShowAll;
+    this._refreshJourneyCard(false);
+  },
+
+  _refreshJourneyCard(autoCenter = false) {
+    const el = document.getElementById('kh-timer-journey-card');
+    if (!el) return;
+    const prevScroller = el.querySelector('.kh-j-scroll');
+    const prevScrollLeft = prevScroller ? prevScroller.scrollLeft : 0;
+    const prevBarScroller = el.querySelector('.kh-j-bars-scroll');
+    const prevBarScrollLeft = prevBarScroller ? prevBarScroller.scrollLeft : 0;
+    el.innerHTML = this._renderJourneyCardInner();
+    if (autoCenter) {
+      this._autoScrollJourneyTrack();
+    } else {
+      const nextScroller = el.querySelector('.kh-j-scroll');
+      if (nextScroller && prevScrollLeft > 0) nextScroller.scrollLeft = prevScrollLeft;
+      const nextBarScroller = el.querySelector('.kh-j-bars-scroll');
+      if (nextBarScroller && prevBarScrollLeft > 0) nextBarScroller.scrollLeft = prevBarScrollLeft;
+    }
+  },
+
+  _autoScrollJourneyTrack() {
+    const scroller = document.querySelector('#kh-timer-journey-card .kh-j-scroll');
+    if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 4) return;
+    const anchor = scroller.querySelector('.kh-j-now-line') || scroller.querySelector('.kh-j-block');
+    if (!anchor) return;
+    const leftPct = parseFloat(anchor.style.left) || 0;
+    const targetX = (leftPct / 100) * scroller.scrollWidth - scroller.clientWidth * 0.35;
+    scroller.scrollLeft = Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth, targetX));
+  },
+
+  _fmtJourneyDur(ms) {
+    const safe = Math.max(0, Math.round(ms || 0));
+    if (safe < 60000) return `${Math.max(1, Math.round(safe / 1000))}s`;
+    return Utils.formatDurationShort(safe);
+  },
+
+  _fmtJourneyDateLabel(dateIso, todayIso) {
+    const dt = new Date(Number(dateIso.slice(0, 4)), Number(dateIso.slice(5, 7)) - 1, Number(dateIso.slice(8, 10)), 12, 0, 0);
+    const shortFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).format(dt).replace(/\./g, '');
+    if (dateIso === todayIso) return `Hoje · ${shortFmt}`;
+    const ydt = new Date();
+    ydt.setHours(12, 0, 0, 0);
+    ydt.setDate(ydt.getDate() - 1);
+    const yIso = `${ydt.getFullYear()}-${String(ydt.getMonth() + 1).padStart(2, '0')}-${String(ydt.getDate()).padStart(2, '0')}`;
+    if (dateIso === yIso) return `Ontem · ${shortFmt}`;
+    return shortFmt;
+  },
+
+  _buildInspectorHtml(journey) {
+    if (!journey || journey.sessionCount === 0) {
+      return `<span class="kh-j-inspector-muted">Inicie uma sessão ou navegue até um dia com registros para ver os horários de foco, pausas e retomadas.</span>`;
+    }
+
+    if (this._journeySelected && this._journeySelected.kind === 'block') {
+      const b = journey.blocks.find(x => x.id === this._journeySelected.id);
+      if (b) {
+        const typeLabel = b.type === 'focus'
+          ? (b.isLive ? 'Foco ao vivo' : 'Foco')
+          : b.type === 'pause'
+            ? (b.isLive ? 'Pausa em andamento' : 'Pausa')
+            : 'Intervalo entre sessões';
+        const dotCls = `is-${b.type}`;
+        const legacyNote = b.untrackedPauseMs > 0
+          ? ` · <span class="kh-j-inspector-warn">inclui ~${this._fmtJourneyDur(b.untrackedPauseMs)} em pausa s/ horário exato</span>`
+          : '';
+        return `
+          <span class="kh-j-ins-badge ${dotCls}">${typeLabel}</span>
+          <strong class="kh-j-ins-time">${b.startLabel} — ${b.endLabel}</strong>
+          <span class="kh-j-ins-dur">${this._fmtJourneyDur(b.durationMs)}</span>
+          <span class="kh-j-ins-sep">·</span>
+          <span class="kh-j-ins-desc">${this._esc(b.sessionName)}${b.category && b.type !== 'gap' ? ` (${this._esc(b.category)})` : ''}${legacyNote}</span>
+        `;
+      }
+    }
+
+    if (this._journeySelected && this._journeySelected.kind === 'hour') {
+      const h = journey.hourly[this._journeySelected.hour];
+      if (h) {
+        const range = `${String(h.hour).padStart(2, '0')}:00 — ${String((h.hour + 1) % 24).padStart(2, '0')}:00`;
+        const parts = [];
+        if (h.focusMs > 0) parts.push(`${this._fmtJourneyDur(h.focusMs)} foco`);
+        if (h.pauseMs > 0) parts.push(`${this._fmtJourneyDur(h.pauseMs)} pausa`);
+        if (h.gapMs > 0 && h.focusMs === 0 && h.pauseMs === 0) parts.push(`${this._fmtJourneyDur(h.gapMs)} intervalo`);
+        const detail = parts.length ? parts.join(' · ') : 'Sem atividade registrada nesta hora';
+        return `
+          <span class="kh-j-ins-badge is-hour">Hora</span>
+          <strong class="kh-j-ins-time">${range}</strong>
+          <span class="kh-j-ins-sep">·</span>
+          <span class="kh-j-ins-desc">${detail}</span>
+        `;
+      }
+    }
+
+    // Default contextual summary
+    if (journey.hasLiveSession) {
+      const liveText = journey.liveState === 'paused' ? 'Cronômetro pausado agora' : 'Cronômetro ativo agora';
+      const dotCls = journey.liveState === 'paused' ? 'is-pause' : 'is-focus';
+      return `
+        <span class="kh-j-ins-badge ${dotCls}">${liveText}</span>
+        <span class="kh-j-ins-desc">Toque em qualquer bloco da escala ou barra de hora para inspecionar o intervalo exato.</span>
+      `;
+    }
+
+    const peakText = journey.peakHour
+      ? `Pico de foco em <strong>${journey.peakHour.rangeLabel}</strong> (${this._fmtJourneyDur(journey.peakHour.focusMs)})`
+      : '';
+    return `
+      <span class="kh-j-ins-badge is-hour">Resumo</span>
+      <span class="kh-j-ins-desc">Aproveitamento da janela: <strong>${journey.efficiencyPct}%</strong>${peakText ? ` · ${peakText}` : ''} · Toque num bloco para ver detalhes.</span>
+    `;
+  },
+
+  _updateJourneyInspector() {
+    const ins = document.getElementById('kh-j-inspector');
+    if (!ins) return;
+    const journey = Store.timer.getDayJourney(this._journeyDate || Utils.today(), { activeState: this._getLiveActiveState() });
+    ins.innerHTML = this._buildInspectorHtml(journey);
+  },
+
+  _renderJourneyCardInner() {
+    this._loadJourneyPrefs();
+    const todayIso = Utils.today();
+    if (!this._journeyDate || this._journeyDate > todayIso) this._journeyDate = todayIso;
+    const journey = Store.timer.getDayJourney(this._journeyDate, { activeState: this._getLiveActiveState() });
+
+    const isWindow = this._journeyMode === 'window';
+    const scaleStartH = isWindow ? journey.windowStartHour : 0;
+    const scaleEndH = isWindow ? journey.windowEndHour : 24;
+    const scaleHours = Math.max(1, scaleEndH - scaleStartH);
+    const scaleStartMs = journey.dayStartMs + scaleStartH * 3600000;
+    const scaleSpanMs = scaleHours * 3600000;
+
+    // Tick interval chosen for zero overlap
+    const tickStep = scaleHours <= 10 ? 1 : (scaleHours <= 16 ? 2 : 3);
+    const ticks = [];
+    for (let h = scaleStartH; h <= scaleEndH; h++) {
+      if ((h - scaleStartH) % tickStep === 0 || h === scaleEndH) {
+        const pct = ((h - scaleStartH) / scaleHours) * 100;
+        const align = h === scaleStartH ? 'is-start' : (h === scaleEndH ? 'is-end' : '');
+        ticks.push(`<span class="kh-j-tick ${align}" style="left:${pct.toFixed(3)}%;">${String(h === 24 ? 24 : h).padStart(2, '0')}h</span>`);
+      }
+    }
+
+    // Subtle hourly grid lines
+    const gridLines = [];
+    for (let h = scaleStartH; h <= scaleEndH; h++) {
+      const pct = ((h - scaleStartH) / scaleHours) * 100;
+      gridLines.push(`<span class="kh-j-gridline ${h % 2 === 0 ? 'is-major' : ''}" style="left:${pct.toFixed(3)}%;"></span>`);
+    }
+
+    // Blocks mapped onto [scaleStartMs, scaleStartMs + scaleSpanMs]
+    const trackBlocksHtml = journey.blocks.map((b) => {
+      const clippedStart = Math.max(scaleStartMs, b.startMs);
+      const clippedEnd = Math.min(scaleStartMs + scaleSpanMs, b.endMs);
+      if (clippedEnd <= clippedStart) return '';
+      const leftPct = ((clippedStart - scaleStartMs) / scaleSpanMs) * 100;
+      const widthPct = Math.max(0.45, ((clippedEnd - clippedStart) / scaleSpanMs) * 100);
+      const isSelected = this._journeySelected && this._journeySelected.kind === 'block' && this._journeySelected.id === b.id;
+      const labelType = b.type === 'focus' ? 'Foco' : (b.type === 'pause' ? 'Pausa' : 'Intervalo');
+      const ariaLabel = `${labelType}: ${b.startLabel} até ${b.endLabel}, ${this._fmtJourneyDur(b.durationMs)}${b.sessionName ? ', ' + b.sessionName : ''}`;
+      const showInlineLabel = b.type === 'focus' && widthPct >= 14;
+
+      return `
+        <button type="button"
+                class="kh-j-block is-${b.type}${b.isLive ? ' is-live' : ''}${isSelected ? ' is-selected' : ''}"
+                data-block-id="${this._esc(b.id)}"
+                style="left:${leftPct.toFixed(3)}%;width:${widthPct.toFixed(3)}%;"
+                aria-label="${this._esc(ariaLabel)}"
+                aria-pressed="${isSelected ? 'true' : 'false'}"
+                title="${this._esc(ariaLabel)}"
+                onclick="Timer.selectJourneyBlock('${this._esc(b.id)}')">
+          ${showInlineLabel ? `<span class="kh-j-block-label">${this._esc(this._fmtJourneyDur(b.durationMs))}</span>` : ''}
+        </button>
+      `;
+    }).join('');
+
+    // Now line (only when viewing today and now falls inside the selected scale)
+    let nowLineHtml = '';
+    if (journey.isToday && journey.nowMs >= scaleStartMs && journey.nowMs <= scaleStartMs + scaleSpanMs) {
+      const nowPct = ((journey.nowMs - scaleStartMs) / scaleSpanMs) * 100;
+      const edgeCls = nowPct < 8 ? ' is-near-start' : (nowPct > 92 ? ' is-near-end' : '');
+      nowLineHtml = `
+        <div class="kh-j-now-line${edgeCls}" id="kh-j-now-line" style="left:${nowPct.toFixed(3)}%;" aria-hidden="true">
+          <span class="kh-j-now-tag">${journey.nowLabel}</span>
+        </div>
+      `;
+    }
+
+    // Hourly rhythm stacked bars (focus vs pause per hour)
+    const barHours = [];
+    for (let h = scaleStartH; h < scaleEndH; h++) barHours.push(journey.hourly[h]);
+    const barMaxMs = Math.max(3600000, ...barHours.map(x => x.focusMs + x.pauseMs));
+    const barsMinWidth = barHours.length > 14 ? `style="--bar-count:${barHours.length};min-width:${Math.max(440, barHours.length * 22)}px;"` : `style="--bar-count:${barHours.length};"`;
+    const barsHtml = barHours.map((h) => {
+      const focusH = h.focusMs > 0 ? Math.max(4, Math.min(100, (h.focusMs / barMaxMs) * 100)) : 0;
+      const pauseH = h.pauseMs > 0 ? Math.max(4, Math.min(100 - focusH, (h.pauseMs / barMaxMs) * 100)) : 0;
+      const isPeak = journey.peakHour && journey.peakHour.hour === h.hour;
+      const isSelected = this._journeySelected && this._journeySelected.kind === 'hour' && this._journeySelected.hour === h.hour;
+      const totalActive = h.focusMs + h.pauseMs;
+      const aria = `${String(h.hour).padStart(2, '0')}h: ${h.focusMs > 0 ? this._fmtJourneyDur(h.focusMs) + ' foco' : 'sem foco'}${h.pauseMs > 0 ? ', ' + this._fmtJourneyDur(h.pauseMs) + ' pausa' : ''}`;
+      const showLabel = scaleHours <= 12 || (h.hour - scaleStartH) % (scaleHours <= 16 ? 2 : 3) === 0;
+      return `
+        <button type="button"
+                class="kh-j-bar-btn${isPeak ? ' is-peak' : ''}${isSelected ? ' is-selected' : ''}${totalActive === 0 ? ' is-empty' : ''}"
+                data-hour="${h.hour}"
+                aria-label="${this._esc(aria)}"
+                aria-pressed="${isSelected ? 'true' : 'false'}"
+                title="${this._esc(aria)}"
+                onclick="Timer.selectJourneyHour(${h.hour})">
+          <span class="kh-j-bar-track">
+            ${pauseH > 0 ? `<span class="kh-j-bar-seg is-pause" style="height:${pauseH.toFixed(2)}%;"></span>` : ''}
+            ${focusH > 0 ? `<span class="kh-j-bar-seg is-focus" style="height:${focusH.toFixed(2)}%;"></span>` : ''}
+          </span>
+          <span class="kh-j-bar-lbl">${showLabel ? String(h.hour).padStart(2, '0') : '&nbsp;'}</span>
+        </button>
+      `;
+    }).join('');
+
+    // Chronological event log (start, pause, resume, gap, end)
+    const eventCap = 8;
+    const allEvents = journey.events;
+    const visibleEvents = this._journeyShowAll ? allEvents : allEvents.slice(0, eventCap);
+    const hasMoreEvents = allEvents.length > eventCap;
+
+    const eventsHtml = visibleEvents.map((ev) => {
+      const iconSvg = ev.type === 'pause'
+        ? `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="9" y1="6" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="18"/></svg>`
+        : ev.type === 'gap'
+          ? `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>`
+          : ev.type === 'end'
+            ? `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>`
+            : `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><polygon points="8 6 19 12 8 18 8 6"/></svg>`;
+      return `
+        <li class="kh-j-ev is-${ev.type}${ev.isLive ? ' is-live' : ''}">
+          <span class="kh-j-ev-time">${ev.timeLabel}${ev.endLabel && ev.type !== 'end' ? `<small>${ev.endLabel}</small>` : ''}</span>
+          <span class="kh-j-ev-node" aria-hidden="true">${iconSvg}</span>
+          <div class="kh-j-ev-body">
+            <div class="kh-j-ev-title">${this._esc(ev.title)}${ev.isLive ? '<span class="kh-j-live-pill">Ao vivo</span>' : ''}</div>
+            <div class="kh-j-ev-detail">${this._esc(ev.detail)}</div>
+          </div>
+          ${ev.durationMs > 0 ? `<span class="kh-j-ev-dur">${this._fmtJourneyDur(ev.durationMs)}</span>` : ''}
+        </li>
+      `;
+    }).join('');
+
+    const canNextDay = this._journeyDate < todayIso;
+    const totalRestCount = journey.pauseCount + journey.gapCount;
+    const restSub = (() => {
+      const bits = [];
+      if (journey.pauseCount > 0) bits.push(`${journey.pauseCount} ${journey.pauseCount === 1 ? 'pausa' : 'pausas'}`);
+      if (journey.gapCount > 0) bits.push(`${journey.gapCount} ${journey.gapCount === 1 ? 'intervalo' : 'intervalos'}`);
+      if (journey.untrackedPauseMs > 0) bits.push(`~${this._fmtJourneyDur(journey.untrackedPauseMs)} s/ hora exata`);
+      return bits.length ? bits.join(' · ') : (journey.sessionCount > 0 ? 'Sem pausas registradas' : 'Sem registros');
+    })();
+
+    const minTrackWidth = !isWindow ? 680 : (scaleHours > 9 ? 580 : 0);
+    const trackStyle = minTrackWidth ? `style="min-width:${minTrackWidth}px;"` : '';
+
+    return `
+      <div class="kh-j-head">
+        <div class="kh-j-title-group">
+          <div class="kh-j-title-row">
+            <span class="kh-j-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+            </span>
+            <h3 class="kh-j-title">Jornada do Dia</h3>
+          </div>
+          <p class="kh-j-sub">Escala horária com blocos de foco, pausas e retomadas</p>
+        </div>
+
+        <div class="kh-j-controls">
+          <div class="kh-j-date-nav" role="group" aria-label="Selecionar dia da jornada">
+            <button type="button" class="kh-j-nav-btn" onclick="Timer.shiftJourneyDate(-1)" aria-label="Dia anterior">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span class="kh-j-date-label">${this._fmtJourneyDateLabel(journey.dateIso, todayIso)}</span>
+            <button type="button" class="kh-j-nav-btn" onclick="Timer.shiftJourneyDate(1)" ${canNextDay ? '' : 'disabled'} aria-label="Próximo dia">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+
+          ${!journey.isToday ? `
+            <button type="button" class="kh-j-today-btn" onclick="Timer.jumpJourneyDate('${todayIso}')">Hoje</button>
+          ` : ''}
+
+          <div class="kh-j-mode-switch" role="group" aria-label="Escala de horas">
+            <button type="button" class="kh-j-mode-btn${isWindow ? ' active' : ''}" aria-pressed="${isWindow ? 'true' : 'false'}" onclick="Timer.setJourneyMode('window')">Jornada</button>
+            <button type="button" class="kh-j-mode-btn${!isWindow ? ' active' : ''}" aria-pressed="${!isWindow ? 'true' : 'false'}" onclick="Timer.setJourneyMode('24h')">24h</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Summary Strip -->
+      <div class="kh-j-kpis">
+        <div class="kh-j-kpi">
+          <span class="kh-j-kpi-label">Foco líquido</span>
+          <strong class="kh-j-kpi-val">${journey.sessionCount > 0 ? this._fmtJourneyDur(journey.focusMs) : '0m'}</strong>
+          <span class="kh-j-kpi-sub">${journey.sessionCount > 0 ? `${journey.efficiencyPct}% da janela` : 'Nenhuma sessão'}</span>
+        </div>
+        <div class="kh-j-kpi">
+          <span class="kh-j-kpi-label">Pausas e intervalos</span>
+          <strong class="kh-j-kpi-val">${totalRestCount > 0 || journey.untrackedPauseMs > 0 ? this._fmtJourneyDur(journey.totalRestMs) : '0m'}</strong>
+          <span class="kh-j-kpi-sub">${restSub}</span>
+        </div>
+        <div class="kh-j-kpi">
+          <span class="kh-j-kpi-label">Janela do dia</span>
+          <strong class="kh-j-kpi-val kh-j-kpi-range">${journey.firstStartLabel} — ${journey.lastEndLabel}</strong>
+          <span class="kh-j-kpi-sub">${journey.spanMs > 0 ? `${this._fmtJourneyDur(journey.spanMs)} de amplitude` : 'Aguardando início'}</span>
+        </div>
+        <div class="kh-j-kpi">
+          <span class="kh-j-kpi-label">Maior bloco contínuo</span>
+          <strong class="kh-j-kpi-val">${journey.longestFocusMs > 0 ? this._fmtJourneyDur(journey.longestFocusMs) : '--'}</strong>
+          <span class="kh-j-kpi-sub">${journey.longestFocusMeta ? `${journey.longestFocusMeta.startLabel}–${journey.longestFocusMeta.endLabel}` : 'Sem foco contínuo'}</span>
+        </div>
+      </div>
+
+      ${journey.sessionCount > 0 ? `
+        <!-- Escala de Horas (Gantt / Timeline) -->
+        <div class="kh-j-timeline-section">
+          <div class="kh-j-section-bar">
+            <span class="kh-j-section-title">Escala de horas (${String(scaleStartH).padStart(2, '0')}h — ${String(scaleEndH).padStart(2, '0')}h)</span>
+            <div class="kh-j-legend" aria-label="Legenda da escala">
+              <span class="kh-j-leg-item"><i class="kh-j-swatch is-focus" aria-hidden="true"></i>Foco</span>
+              <span class="kh-j-leg-item"><i class="kh-j-swatch is-pause" aria-hidden="true"></i>Pausa</span>
+              <span class="kh-j-leg-item"><i class="kh-j-swatch is-gap" aria-hidden="true"></i>Intervalo</span>
+            </div>
+          </div>
+
+          <div class="kh-j-scroll-wrap">
+            <div class="kh-j-scroll">
+              <div class="kh-j-track-inner" ${trackStyle}>
+                <div class="kh-j-ruler" aria-hidden="true">${ticks.join('')}</div>
+                <div class="kh-j-lane" role="region" aria-label="Linha do tempo horária do dia">
+                  <div class="kh-j-grid" aria-hidden="true">${gridLines.join('')}</div>
+                  ${trackBlocksHtml}
+                  ${nowLineHtml}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kh-j-inspector" id="kh-j-inspector" aria-live="polite">
+            ${this._buildInspectorHtml(journey)}
+          </div>
+        </div>
+
+        <!-- Analytics Grid: Ritmo por Hora + Linha do Tempo de Eventos -->
+        <div class="kh-j-lower-grid">
+          <div class="kh-j-panel">
+            <div class="kh-j-panel-head">
+              <span class="kh-j-section-title">Ritmo por hora</span>
+              ${journey.peakHour ? `<span class="kh-j-peak-tag">Pico: ${journey.peakHour.rangeLabel}</span>` : ''}
+            </div>
+            <div class="kh-j-bars-wrap">
+              <div class="kh-j-bars-axis" aria-hidden="true">
+                <span>${Math.round(barMaxMs / 60000)}m</span>
+                <span>${Math.round(barMaxMs / 120000)}m</span>
+                <span>0</span>
+              </div>
+              <div class="kh-j-bars-scroll">
+                <div class="kh-j-bars" ${barsMinWidth} role="group" aria-label="Minutos de foco e pausa por hora">
+                  ${barsHtml}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kh-j-panel">
+            <div class="kh-j-panel-head">
+              <span class="kh-j-section-title">Linha do tempo (${allEvents.length})</span>
+              ${hasMoreEvents ? `
+                <button type="button" class="kh-j-link-btn" onclick="Timer.toggleJourneyEvents()">
+                  ${this._journeyShowAll ? 'Mostrar menos' : `Ver todos (${allEvents.length})`}
+                </button>
+              ` : ''}
+            </div>
+            <ol class="kh-j-events">
+              ${eventsHtml}
+            </ol>
+          </div>
+        </div>
+      ` : `
+        <div class="kh-j-empty">
+          <div class="kh-j-empty-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+          </div>
+          <div class="kh-j-empty-title">Sem sessões registradas neste dia</div>
+          <p class="kh-j-empty-text">Ao iniciar, pausar e retomar o cronômetro, sua jornada horária e os intervalos aparecem aqui automaticamente.</p>
+          ${journey.latestDateWithData && journey.latestDateWithData !== journey.dateIso ? `
+            <button type="button" class="btn btn-secondary sm" onclick="Timer.jumpJourneyDate('${journey.latestDateWithData}')">
+              Ver último dia com registro (${Utils.formatDate(journey.latestDateWithData)})
+            </button>
+          ` : ''}
+        </div>
+      `}
+    `;
+  },
+
+  renderJourneyCard() {
+    return `<section id="kh-timer-journey-card" class="card card-degrade-escuro kh-journey-card" aria-label="Jornada do dia no cronômetro">${this._renderJourneyCardInner()}</section>`;
+  },
 
   _loadAvgPrefs() {
     if (this._avgPrefsLoaded) return;
@@ -213,7 +719,8 @@ const Timer = {
         sessionName: this._sessionName || '',
         sessionCategory: this._sessionCategory || '',
         sessionHabitId: this._sessionHabitId || null,
-        presetMinutes: this._presetMinutes || 0
+        presetMinutes: this._presetMinutes || 0,
+        segments: Array.isArray(this._segments) ? this._segments : []
       });
     }
     if (pushImmediate && typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && typeof Cloud.pushNow === 'function') {
@@ -234,6 +741,21 @@ const Timer = {
     this._sessionCategory = saved.sessionCategory || '';
     this._sessionHabitId = saved.sessionHabitId || null;
     this._presetMinutes = Number(saved.presetMinutes) || 0;
+    if (Array.isArray(saved.segments) && saved.segments.length > 0) {
+      this._segments = saved.segments.map(seg => ({
+        type: seg.type === 'pause' ? 'pause' : 'focus',
+        start: Number(seg.start) || this._startTime,
+        end: seg.end ? Number(seg.end) : null
+      }));
+    } else if (this._state === 'paused' && this._pausedAt > this._startTime) {
+      const fEnd = Math.max(this._startTime, this._pausedAt);
+      this._segments = [
+        { type: 'focus', start: this._startTime, end: fEnd },
+        { type: 'pause', start: this._pausedAt, end: null }
+      ];
+    } else {
+      this._segments = [{ type: 'focus', start: this._startTime, end: null }];
+    }
 
     if (this._state === 'running') {
       this._elapsed = Math.max(0, Date.now() - this._startTime - this._totalPaused);
@@ -386,6 +908,9 @@ const Timer = {
         <!-- Tempo Médio Diário (seletor Mês / 30d / 7d / Tudo) -->
         ${this.renderDailyAvgCard()}
 
+        <!-- Jornada do Dia — Escala de Horas, Pausas e Ritmo Horário -->
+        ${this.renderJourneyCard()}
+
         <!-- Banner Compacto de Medalhas (abre aba dedicada em Conquistas -> Medalhas) -->
         ${typeof TimerAwards !== 'undefined' ? TimerAwards.renderCompactBanner() : ''}
 
@@ -485,6 +1010,7 @@ const Timer = {
   afterRender() {
     this._renderWeeklyChart();
     this._renderCategoryChart();
+    this._autoScrollJourneyTrack();
     // Resume the tick loop if timer is running (e.g. after navigating away and back)
     if (this._state === 'running') {
       this._stopLoop();   // Cancel any orphaned loop first
@@ -527,6 +1053,7 @@ const Timer = {
     this._elapsed = 0;
     this._pausedAt = 0;
     this._totalPaused = 0;
+    this._segments = [{ type: 'focus', start: this._startTime, end: null }];
     this._state = 'running';
     this._persistActiveState(true);
     this._startLoop();
@@ -536,18 +1063,29 @@ const Timer = {
   pause() {
     // Capture current input values before re-render
     this._captureInputs();
+    const now = Date.now();
     this._state = 'paused';
-    this._pausedAt = Date.now();
+    this._pausedAt = now;
+    if (!Array.isArray(this._segments)) this._segments = [];
+    const lastSeg = this._segments[this._segments.length - 1];
+    if (lastSeg && lastSeg.type === 'focus' && !lastSeg.end) lastSeg.end = now;
+    else if (!lastSeg) this._segments.push({ type: 'focus', start: this._startTime || now, end: now });
+    this._segments.push({ type: 'pause', start: now, end: null });
     // Freeze elapsed at the exact pause moment
-    this._elapsed = Date.now() - this._startTime - this._totalPaused;
+    this._elapsed = now - this._startTime - this._totalPaused;
     this._persistActiveState(true);
     this._stopLoop();
     this._updateUI();
   },
 
   resume() {
+    const now = Date.now();
     // Accumulate how long we were paused
-    this._totalPaused += Date.now() - this._pausedAt;
+    this._totalPaused += now - this._pausedAt;
+    if (!Array.isArray(this._segments)) this._segments = [];
+    const lastSeg = this._segments[this._segments.length - 1];
+    if (lastSeg && lastSeg.type === 'pause' && !lastSeg.end) lastSeg.end = now;
+    this._segments.push({ type: 'focus', start: now, end: null });
     this._pausedAt = 0;
     this._state = 'running';
     this._persistActiveState(true);
@@ -559,12 +1097,13 @@ const Timer = {
     this._captureInputs();
     this._stopLoop();
 
+    const nowMs = Date.now();
     // Calculate final elapsed: if paused, use the frozen value; if running, compute now
     let duration;
     if (this._state === 'paused') {
       duration = this._elapsed; // Already frozen at pause time
     } else {
-      duration = Date.now() - this._startTime - this._totalPaused;
+      duration = nowMs - this._startTime - this._totalPaused;
     }
 
     // Ignore sessions shorter than 1 second
@@ -575,7 +1114,20 @@ const Timer = {
       return;
     }
 
-    const now = new Date();
+    const finalizedSegments = (Array.isArray(this._segments) ? this._segments : [])
+      .map(seg => ({
+        type: seg.type === 'pause' ? 'pause' : 'focus',
+        start: Number(seg.start) || this._startTime,
+        end: seg.end ? Number(seg.end) : nowMs
+      }))
+      .filter(seg => seg.end > seg.start && (seg.end - seg.start) >= 1000);
+    if (!finalizedSegments.length) {
+      finalizedSegments.push({ type: 'focus', start: this._startTime, end: nowMs });
+    }
+    const pauseSegs = finalizedSegments.filter(s => s.type === 'pause');
+    const pausedMs = pauseSegs.reduce((sum, s) => sum + (s.end - s.start), 0);
+
+    const now = new Date(nowMs);
 
     const session = {
       date: Utils.today(),
@@ -583,7 +1135,10 @@ const Timer = {
       endTime: Utils.formatTime(now.toISOString()),
       duration: duration,
       name: this._sessionName || '',
-      category: this._sessionCategory || ''
+      category: this._sessionCategory || '',
+      segments: finalizedSegments,
+      pauseCount: pauseSegs.length,
+      pausedMs: pausedMs
     };
     Store.timer.saveSession(session);
     const savedDuration = duration;
@@ -816,7 +1371,10 @@ const Timer = {
         endTime: Utils.formatTime(now.toISOString()),
         duration: durationMs,
         name: this._sessionName,
-        category: this._sessionCategory || 'Outro'
+        category: this._sessionCategory || 'Outro',
+        segments: [{ type: 'focus', start: past.getTime(), end: now.getTime() }],
+        pauseCount: 0,
+        pausedMs: 0
       };
       
       Store.timer.saveSession(session);
@@ -860,12 +1418,18 @@ const Timer = {
   // ===========================================
   _startLoop() {
     this._stopLoop(); // Always clean up first
+    this._journeyLastTick = Date.now();
     const tick = () => {
       if (this._state !== 'running') return;
-      this._elapsed = Date.now() - this._startTime - this._totalPaused;
+      const nowMs = Date.now();
+      this._elapsed = nowMs - this._startTime - this._totalPaused;
       const clockEl = document.getElementById('timer-clock');
       if (clockEl) {
         clockEl.textContent = Utils.formatDuration(this._elapsed);
+      }
+      if (nowMs - this._journeyLastTick >= 15000 && (!this._journeyDate || this._journeyDate === Utils.today())) {
+        this._journeyLastTick = nowMs;
+        this._refreshJourneyCard(false);
       }
       this._rafId = requestAnimationFrame(tick);
     };
@@ -886,6 +1450,7 @@ const Timer = {
     this._startIso = null;
     this._pausedAt = 0;
     this._totalPaused = 0;
+    this._segments = [];
     this._sessionName = '';
     this._sessionCategory = '';
     this._sessionHabitId = null;
@@ -948,6 +1513,7 @@ const Timer = {
     if (manualContainer) {
       manualContainer.style.display = this._state === 'stopped' ? 'block' : 'none';
     }
+    this._refreshJourneyCard(false);
   },
 
   // ===========================================

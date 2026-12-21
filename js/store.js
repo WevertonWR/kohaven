@@ -326,6 +326,457 @@ const Store = {
         avgMonthCalendar: avgMonth.avgCalendarMs,
         avgMonthElapsed: avgMonth.avgElapsedMs
       };
+    },
+
+    getDayJourney(dateIso, options = {}) {
+      const nowMs = Number(options.nowMs) || Date.now();
+      const now = new Date(nowMs);
+      const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const todayIso = (typeof Utils !== 'undefined' && Utils.today) ? Utils.today() : toIso(now);
+      const targetIso = /^\d{4}-\d{2}-\d{2}$/.test(String(dateIso || '')) ? String(dateIso) : todayIso;
+
+      const y = Number(targetIso.slice(0, 4));
+      const m = Number(targetIso.slice(5, 7));
+      const d = Number(targetIso.slice(8, 10));
+      const dayStartMs = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+      const dayEndMs = new Date(y, m - 1, d + 1, 0, 0, 0, 0).getTime();
+      const isToday = targetIso === todayIso;
+
+      const fmtClock = (ms, withSec = false) => {
+        const dt = new Date(ms);
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        if (!withSec) return `${hh}:${mm}`;
+        return `${hh}:${mm}:${String(dt.getSeconds()).padStart(2, '0')}`;
+      };
+
+      const parseClockOnDate = (iso, clockStr) => {
+        if (!clockStr || typeof clockStr !== 'string') return null;
+        const match = clockStr.trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+        if (!match) return null;
+        const sy = Number(iso.slice(0, 4));
+        const sm = Number(iso.slice(5, 7));
+        const sd = Number(iso.slice(8, 10));
+        const hh = Number(match[1]);
+        const mm = Number(match[2]);
+        const ss = Number(match[3] || 0);
+        if (hh > 23 || mm > 59 || ss > 59) return null;
+        return new Date(sy, sm - 1, sd, hh, mm, ss, 0).getTime();
+      };
+
+      const sessions = this.getSessions();
+      const sessionRecords = [];
+
+      // Collect completed sessions that could touch targetIso (prev day overnight, target day, next day unlikely)
+      const prevDateIso = toIso(new Date(y, m - 1, d - 1, 12, 0, 0));
+      sessions.forEach((s) => {
+        if (!s) return;
+        const sDate = String(s.date || '').slice(0, 10);
+        const sDuration = Math.max(0, Number(s.duration) || 0);
+        const sName = String(s.name || '').trim() || 'Sessão sem nome';
+        const sCategory = String(s.category || '').trim() || 'Geral';
+
+        // 1) Rich exact segments (v7.64+)
+        if (Array.isArray(s.segments) && s.segments.length > 0) {
+          const validSegs = s.segments
+            .filter(seg => seg && (seg.type === 'focus' || seg.type === 'pause') && Number(seg.start) > 0 && Number(seg.end) > Number(seg.start))
+            .map(seg => ({ type: seg.type, start: Number(seg.start), end: Number(seg.end) }))
+            .sort((a, b) => a.start - b.start);
+          const clipped = validSegs
+            .map(seg => ({
+              type: seg.type,
+              start: Math.max(dayStartMs, seg.start),
+              end: Math.min(dayEndMs, seg.end)
+            }))
+            .filter(seg => seg.end > seg.start);
+          if (clipped.length > 0) {
+            sessionRecords.push({
+              id: s.id || '',
+              name: sName,
+              category: sCategory,
+              isLive: false,
+              liveState: null,
+              hasExactSegments: true,
+              untrackedPauseMs: 0,
+              startMs: clipped[0].start,
+              endMs: clipped[clipped.length - 1].end,
+              segments: clipped
+            });
+          }
+          return;
+        }
+
+        // 2) Legacy sessions (startTime / endTime / duration)
+        if (sDate !== targetIso && sDate !== prevDateIso) return;
+        let startMs = parseClockOnDate(sDate, s.startTime);
+        let endMs = parseClockOnDate(sDate, s.endTime);
+
+        if (startMs !== null && endMs !== null) {
+          if (endMs <= startMs) {
+            // Overnight wrap if plausible, else anchor by duration
+            if (sDuration > 0 && sDuration <= 18 * 3600000 && (endMs + 86400000 - startMs) <= 24 * 3600000) {
+              endMs += 86400000;
+            } else {
+              endMs = startMs + Math.max(60000, sDuration);
+            }
+          }
+        } else if (sDate === targetIso && s.createdAt && sDuration > 0) {
+          const createdMs = new Date(s.createdAt).getTime();
+          if (Number.isFinite(createdMs)) {
+            endMs = createdMs;
+            startMs = endMs - sDuration;
+          }
+        }
+
+        if (startMs === null || endMs === null || endMs <= startMs) return;
+        const cStart = Math.max(dayStartMs, startMs);
+        const cEnd = Math.min(dayEndMs, endMs);
+        if (cEnd <= cStart) return;
+
+        const spanMs = endMs - startMs;
+        const untrackedPauseMs = (sDate === targetIso && sDuration > 0 && spanMs - sDuration > 60000)
+          ? (spanMs - sDuration)
+          : 0;
+
+        sessionRecords.push({
+          id: s.id || '',
+          name: sName,
+          category: sCategory,
+          isLive: false,
+          liveState: null,
+          hasExactSegments: false,
+          untrackedPauseMs,
+          startMs: cStart,
+          endMs: cEnd,
+          recordedFocusMs: sDate === targetIso && sDuration > 0 ? Math.min(cEnd - cStart, sDuration) : (cEnd - cStart),
+          segments: [{ type: 'focus', start: cStart, end: cEnd, untrackedPauseMs }]
+        });
+      });
+
+      // 3) Include active live session (running or paused)
+      const activeRaw = options.activeState || Store._get('timer_active_state');
+      if (activeRaw && (activeRaw.state === 'running' || activeRaw.state === 'paused') && Number(activeRaw.startTime) > 0) {
+        const aStart = Number(activeRaw.startTime);
+        const aName = String(activeRaw.sessionName || '').trim() || 'Sessão em andamento';
+        const aCat = String(activeRaw.sessionCategory || '').trim() || 'Geral';
+        let rawSegs = [];
+
+        if (Array.isArray(activeRaw.segments) && activeRaw.segments.length > 0) {
+          rawSegs = activeRaw.segments
+            .filter(seg => seg && (seg.type === 'focus' || seg.type === 'pause') && Number(seg.start) > 0)
+            .map(seg => ({
+              type: seg.type,
+              start: Number(seg.start),
+              end: seg.end ? Number(seg.end) : nowMs
+            }))
+            .filter(seg => seg.end > seg.start);
+        } else {
+          // Synthesize fallback for an active session started before v7.64
+          const aElapsed = Math.max(0, Number(activeRaw.elapsed) || 0);
+          const aPausedAt = Number(activeRaw.pausedAt) || 0;
+          const aTotalPaused = Math.max(0, Number(activeRaw.totalPaused) || 0);
+          if (activeRaw.state === 'paused' && aPausedAt > aStart) {
+            const focusEnd = Math.min(aPausedAt, aStart + aElapsed + aTotalPaused);
+            rawSegs.push({ type: 'focus', start: aStart, end: Math.max(aStart + 1000, focusEnd) });
+            if (nowMs > aPausedAt) rawSegs.push({ type: 'pause', start: aPausedAt, end: nowMs });
+          } else {
+            rawSegs.push({ type: 'focus', start: aStart, end: Math.max(aStart + 1000, nowMs) });
+          }
+        }
+
+        const clippedLive = rawSegs
+          .map(seg => ({
+            type: seg.type,
+            start: Math.max(dayStartMs, seg.start),
+            end: Math.min(dayEndMs, seg.end)
+          }))
+          .filter(seg => seg.end > seg.start)
+          .sort((a, b) => a.start - b.start);
+
+        if (clippedLive.length > 0) {
+          sessionRecords.push({
+            id: '__live__',
+            name: aName,
+            category: aCat,
+            isLive: true,
+            liveState: activeRaw.state,
+            hasExactSegments: Array.isArray(activeRaw.segments) && activeRaw.segments.length > 0,
+            untrackedPauseMs: 0,
+            startMs: clippedLive[0].start,
+            endMs: clippedLive[clippedLive.length - 1].end,
+            segments: clippedLive
+          });
+        }
+      }
+
+      // Sort chronologically
+      sessionRecords.sort((a, b) => a.startMs - b.startMs);
+
+      const blocks = [];
+      const events = [];
+      const hourly = Array.from({ length: 24 }, (_, hour) => ({
+        hour,
+        label: `${String(hour).padStart(2, '0')}h`,
+        focusMs: 0,
+        pauseMs: 0,
+        gapMs: 0
+      }));
+
+      let focusMs = 0;
+      let pauseMs = 0;
+      let untrackedPauseMs = 0;
+      let gapMs = 0;
+      let pauseCount = 0;
+      let gapCount = 0;
+      let longestFocusMs = 0;
+      let longestFocusMeta = null;
+      let prevSessionEnd = null;
+      let prevSessionName = '';
+
+      const addToHourly = (type, segStart, segEnd) => {
+        for (let h = 0; h < 24; h++) {
+          const hs = dayStartMs + h * 3600000;
+          const he = hs + 3600000;
+          const os = Math.max(segStart, hs);
+          const oe = Math.min(segEnd, he);
+          if (oe > os) {
+            if (type === 'focus') hourly[h].focusMs += (oe - os);
+            else if (type === 'pause') hourly[h].pauseMs += (oe - os);
+            else if (type === 'gap') hourly[h].gapMs += (oe - os);
+          }
+        }
+      };
+
+      sessionRecords.forEach((rec, sIdx) => {
+        // Detect inter-session interval (Intervalo)
+        if (prevSessionEnd !== null && rec.startMs - prevSessionEnd >= 60000) {
+          const gDur = rec.startMs - prevSessionEnd;
+          gapMs += gDur;
+          gapCount++;
+          const gapBlock = {
+            id: `gap_${sIdx}`,
+            type: 'gap',
+            startMs: prevSessionEnd,
+            endMs: rec.startMs,
+            durationMs: gDur,
+            startLabel: fmtClock(prevSessionEnd),
+            endLabel: fmtClock(rec.startMs),
+            sessionName: `Entre "${prevSessionName}" e "${rec.name}"`,
+            category: 'Intervalo',
+            isLive: false,
+            untrackedPauseMs: 0
+          };
+          blocks.push(gapBlock);
+          addToHourly('gap', prevSessionEnd, rec.startMs);
+          events.push({
+            id: `ev_gap_${sIdx}`,
+            type: 'gap',
+            timeMs: prevSessionEnd,
+            endMs: rec.startMs,
+            timeLabel: fmtClock(prevSessionEnd),
+            endLabel: fmtClock(rec.startMs),
+            durationMs: gDur,
+            title: 'Intervalo entre sessões',
+            detail: `Retomou às ${fmtClock(rec.startMs)} · ${rec.name}`,
+            category: rec.category,
+            isLive: false
+          });
+        }
+
+        let sawPauseInSession = false;
+        rec.segments.forEach((seg, segIdx) => {
+          const dur = seg.end - seg.start;
+          if (dur < 1000) return;
+
+          if (seg.type === 'focus') {
+            const effectiveFocus = (!rec.hasExactSegments && rec.untrackedPauseMs > 0 && rec.recordedFocusMs)
+              ? rec.recordedFocusMs
+              : dur;
+            focusMs += effectiveFocus;
+            if (effectiveFocus > longestFocusMs) {
+              longestFocusMs = effectiveFocus;
+              longestFocusMeta = {
+                sessionName: rec.name,
+                category: rec.category,
+                startLabel: fmtClock(seg.start),
+                endLabel: fmtClock(seg.end)
+              };
+            }
+            if (!rec.hasExactSegments && rec.untrackedPauseMs > 0) {
+              untrackedPauseMs += rec.untrackedPauseMs;
+            }
+            const focusScale = (dur > 0 && effectiveFocus !== dur) ? (effectiveFocus / dur) : 1;
+            for (let h = 0; h < 24; h++) {
+              const hs = dayStartMs + h * 3600000;
+              const he = hs + 3600000;
+              const os = Math.max(seg.start, hs);
+              const oe = Math.min(seg.end, he);
+              if (oe > os) hourly[h].focusMs += (oe - os) * focusScale;
+            }
+            const isOpenLive = rec.isLive && rec.liveState === 'running' && segIdx === rec.segments.length - 1;
+            blocks.push({
+              id: `f_${sIdx}_${segIdx}`,
+              type: 'focus',
+              startMs: seg.start,
+              endMs: seg.end,
+              durationMs: effectiveFocus,
+              spanMs: dur,
+              startLabel: fmtClock(seg.start),
+              endLabel: isOpenLive ? 'Agora' : fmtClock(seg.end),
+              sessionName: rec.name,
+              category: rec.category,
+              isLive: isOpenLive,
+              untrackedPauseMs: seg.untrackedPauseMs || 0
+            });
+            events.push({
+              id: `ev_f_${sIdx}_${segIdx}`,
+              type: sawPauseInSession ? 'resume' : 'start',
+              timeMs: seg.start,
+              endMs: seg.end,
+              timeLabel: fmtClock(seg.start),
+              endLabel: isOpenLive ? 'Agora' : fmtClock(seg.end),
+              durationMs: effectiveFocus,
+              title: sawPauseInSession ? 'Retomada do foco' : (sIdx === 0 && segIdx === 0 ? 'Início da jornada' : 'Início de sessão'),
+              detail: rec.untrackedPauseMs > 0
+                ? `${rec.name} (contém ~${Math.round(rec.untrackedPauseMs / 60000)}m em pausa s/ horário exato)`
+                : rec.name,
+              category: rec.category,
+              isLive: isOpenLive
+            });
+          } else {
+            sawPauseInSession = true;
+            pauseMs += dur;
+            pauseCount++;
+            addToHourly('pause', seg.start, seg.end);
+            const isOpenPause = rec.isLive && rec.liveState === 'paused' && segIdx === rec.segments.length - 1;
+            blocks.push({
+              id: `p_${sIdx}_${segIdx}`,
+              type: 'pause',
+              startMs: seg.start,
+              endMs: seg.end,
+              durationMs: dur,
+              startLabel: fmtClock(seg.start),
+              endLabel: isOpenPause ? 'Agora' : fmtClock(seg.end),
+              sessionName: rec.name,
+              category: rec.category,
+              isLive: isOpenPause,
+              untrackedPauseMs: 0
+            });
+            events.push({
+              id: `ev_p_${sIdx}_${segIdx}`,
+              type: 'pause',
+              timeMs: seg.start,
+              endMs: seg.end,
+              timeLabel: fmtClock(seg.start, dur < 60000),
+              endLabel: isOpenPause ? 'Agora' : fmtClock(seg.end, dur < 60000),
+              durationMs: dur,
+              title: isOpenPause ? 'Pausado agora' : 'Pausa na sessão',
+              detail: rec.name,
+              category: rec.category,
+              isLive: isOpenPause
+            });
+          }
+        });
+
+        // Session stop event (when not live)
+        if (!rec.isLive) {
+          events.push({
+            id: `ev_end_${sIdx}`,
+            type: 'end',
+            timeMs: rec.endMs,
+            endMs: rec.endMs,
+            timeLabel: fmtClock(rec.endMs),
+            endLabel: '',
+            durationMs: 0,
+            title: 'Sessão encerrada',
+            detail: rec.name,
+            category: rec.category,
+            isLive: false
+          });
+        }
+
+        if (prevSessionEnd === null || rec.endMs > prevSessionEnd) {
+          prevSessionEnd = rec.endMs;
+          prevSessionName = rec.name;
+        }
+      });
+
+      const firstStartMs = sessionRecords.length ? sessionRecords[0].startMs : null;
+      const lastEndMs = sessionRecords.length ? Math.max(...sessionRecords.map(r => r.endMs)) : null;
+      const spanMs = (firstStartMs !== null && lastEndMs !== null && lastEndMs > firstStartMs)
+        ? (lastEndMs - firstStartMs)
+        : 0;
+      const totalRestMs = pauseMs + untrackedPauseMs + gapMs;
+      const efficiencyPct = spanMs > 0 ? Math.min(100, Math.round((focusMs / spanMs) * 100)) : 0;
+
+      let peakHour = null;
+      hourly.forEach((h) => {
+        if (h.focusMs > 0 && (!peakHour || h.focusMs > peakHour.focusMs)) {
+          peakHour = { hour: h.hour, label: h.label, rangeLabel: `${String(h.hour).padStart(2, '0')}:00–${String((h.hour + 1) % 24).padStart(2, '0')}:00`, focusMs: h.focusMs };
+        }
+      });
+
+      // Compute available dates that have sessions (for quick jump)
+      const availableDates = [...new Set(sessions.map(s => String(s && s.date || '').slice(0, 10)).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)))].sort();
+      const latestDateWithData = availableDates.length ? availableDates[availableDates.length - 1] : null;
+      const earliestDate = availableDates.length ? availableDates[0] : todayIso;
+
+      // Auto-window bounds for "Jornada" view (rounded to whole hours)
+      let windowStartHour = 8;
+      let windowEndHour = 18;
+      if (firstStartMs !== null && lastEndMs !== null) {
+        const fsH = new Date(firstStartMs).getHours();
+        const leDate = new Date(lastEndMs);
+        const leH = leDate.getHours() + (leDate.getMinutes() > 0 || leDate.getSeconds() > 0 ? 1 : 0);
+        windowStartHour = Math.max(0, fsH - 1);
+        windowEndHour = Math.min(24, Math.max(windowStartHour + 6, leH + 1));
+        if (isToday) {
+          const curH = now.getHours() + 1;
+          windowEndHour = Math.min(24, Math.max(windowEndHour, curH));
+        }
+        if (windowEndHour - windowStartHour < 6) {
+          windowStartHour = Math.max(0, windowEndHour - 6);
+        }
+      }
+
+      const nowFraction = isToday ? Math.min(1, Math.max(0, (nowMs - dayStartMs) / 86400000)) : null;
+
+      return {
+        dateIso: targetIso,
+        todayIso,
+        isToday,
+        dayStartMs,
+        dayEndMs,
+        nowMs,
+        nowFraction,
+        nowLabel: fmtClock(nowMs),
+        hasLiveSession: sessionRecords.some(r => r.isLive),
+        liveState: (sessionRecords.find(r => r.isLive) || {}).liveState || null,
+        sessionCount: sessionRecords.length,
+        focusMs,
+        pauseMs,
+        untrackedPauseMs,
+        gapMs,
+        totalRestMs,
+        pauseCount,
+        gapCount,
+        firstStartMs,
+        lastEndMs,
+        firstStartLabel: firstStartMs !== null ? fmtClock(firstStartMs) : '--:--',
+        lastEndLabel: lastEndMs !== null ? (sessionRecords.some(r => r.isLive) ? 'Agora' : fmtClock(lastEndMs)) : '--:--',
+        spanMs,
+        efficiencyPct,
+        longestFocusMs,
+        longestFocusMeta,
+        peakHour,
+        windowStartHour,
+        windowEndHour,
+        latestDateWithData,
+        earliestDate,
+        blocks,
+        events,
+        hourly
+      };
     }
   },
 

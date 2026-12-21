@@ -9,6 +9,17 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.64',
+      date: '21 Dez 2026',
+      title: 'Jornada do Dia e Escala de Horas no Cronômetro',
+      badge: 'Novo',
+      highlights: [
+        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#c084fc" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>', title: 'Escala horária interativa (Jornada e 24h)', desc: 'Visualize em linha do tempo todos os blocos de foco, pausas (com textura diagonal e âmbar), intervalos entre sessões e a hora atual ao vivo.' },
+        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fbbf24" stroke-width="2"><line x1="9" y1="6" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="18"/></svg>', title: 'Registro real de pausas e retomadas', desc: 'Cada clique em Pausar e Continuar agora grava o horário exato na sessão (sincronizado na nuvem) e monta a linha do tempo cronológica da jornada.' },
+        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7dd3fc" stroke-width="2"><rect x="4" y="10" width="4" height="10"/><rect x="10" y="6" width="4" height="14"/><rect x="16" y="13" width="4" height="7"/></svg>', title: 'Ritmo por hora e Haven IA conectado', desc: 'Gráfico empilhado de minutos de foco vs. pausa por hora, pico de produtividade, maior bloco contínuo e resumo completo acessível pelo Haven IA.' }
+      ]
+    },
+    {
       version: 'v7.63',
       date: '21 Dez 2026',
       title: 'Novo Orbe Celestial do Haven',
