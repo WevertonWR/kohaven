@@ -24,12 +24,12 @@ Conecta seu WhatsApp pessoal via **QR Code** (Baileys) a um grupo específico pa
 
 Nenhuma mensagem (texto, imagem ou áudio) inicia tarefa sozinha — tudo entra na fila aguardando **`/executar`**:
 
-- `/executar` (ou `/executar instrução extra`) — Interpreta os áudios da fila (Groq Whisper), junta imagens, áudios e textos em sequência e dispara a tarefa no Antigravity.
+- `/executar` (ou `/executar instrução extra`) — Interpreta os áudios da fila (Groq Whisper), junta imagens, áudios e textos em sequência e dispara a tarefa no Antigravity. Também pode ser usado **marcando/respondendo** qualquer mensagem anterior (inclusive enviada durante `antigravity sair`) para executar só ela, preservando o rascunho atual em `/fila`.
 - `/reverter` — Marque a mensagem de uma alteração (áudio/texto/foto ou resposta do bot) e envie `/reverter` para desfazer os commits e arquivos daquela tarefa (com backup e suporte a refazer). Também aceita reversão parcial (`/reverter só o CSS`) e atalhos (`/reverter ultimo`, `/reverter lista`, `/reverter #1`, `/reverter <hash>`).
 - `/fila` — Lista o que está aguardando `/executar`.
 - `/cancelar` — Descarta os itens da fila atual.
 - `/progresso` (ou `/status`) — Status da tarefa em execução/concluída.
 - `/atualizacao` — Resumo da última entrega e commits recentes.
 - `/novo` — Limpa o histórico recente da conversa no WhatsApp.
-- `antigravity sair` (ou `/sair`) / `antigravity entrar` (ou `/entrar`) — Pausa ou reativa a escuta no grupo para usar como conversa normal (persiste em `bridge-state.json`). Use `/antigravity` para ver o status.
+- `antigravity sair` (ou `/sair`) / `antigravity entrar` (ou `/entrar`) — Pausa ou reativa a escuta no grupo para usar como conversa normal (persiste em `bridge-state.json`). Enquanto pausado, nada é respondido/baixado/transcrito, mas as mensagens ficam indexadas em `message-archive.json` para você poder marcá-las depois com `/executar`. Use `/antigravity` para ver o status.
 - `/ajuda` — Lista todos os comandos.

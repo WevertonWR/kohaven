@@ -15,7 +15,8 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   downloadMediaMessage,
-  fetchLatestBaileysVersion
+  fetchLatestBaileysVersion,
+  BufferJSON
 } = require('@whiskeysockets/baileys');
 const { execFileSync } = require('child_process');
 
@@ -23,6 +24,8 @@ const CONFIG_PATH = path.join(__dirname, 'config.json');
 const AUTH_DIR = path.join(__dirname, 'auth_info');
 const QUEUE_PATH = path.join(__dirname, 'pending-queue.json');
 const STATE_PATH = path.join(__dirname, 'bridge-state.json');
+const MESSAGE_ARCHIVE_PATH = path.join(__dirname, 'message-archive.json');
+const MAX_ARCHIVED_MESSAGES = 300;
 const CHECKPOINTS_PATH = path.join(__dirname, 'task-checkpoints.json');
 const REVERT_BACKUPS_DIR = path.join(__dirname, 'revert-backups');
 const PID_PATH = path.join(__dirname, 'bridge.pid');
@@ -832,6 +835,177 @@ function savePausedGroups(pausedSet) {
   }
 }
 
+function unwrapMessageContent(m) {
+  if (!m) return null;
+  return (
+    m.ephemeralMessage?.message ||
+    m.viewOnceMessage?.message ||
+    m.viewOnceMessageV2?.message ||
+    m.documentWithCaptionMessage?.message ||
+    m
+  );
+}
+
+function getContextInfo(inner) {
+  if (!inner) return null;
+  return (
+    inner.extendedTextMessage?.contextInfo ||
+    inner.imageMessage?.contextInfo ||
+    inner.audioMessage?.contextInfo ||
+    inner.videoMessage?.contextInfo ||
+    inner.documentMessage?.contextInfo ||
+    null
+  );
+}
+
+function getMessageText(inner) {
+  if (!inner) return '';
+  return String(
+    inner.conversation ||
+    inner.extendedTextMessage?.text ||
+    inner.imageMessage?.caption ||
+    inner.videoMessage?.caption ||
+    inner.documentMessage?.caption ||
+    ''
+  ).trim();
+}
+
+function stripHeavyMediaFields(inner) {
+  if (!inner || typeof inner !== 'object') return null;
+  const out = {};
+  for (const key of ['imageMessage', 'audioMessage', 'videoMessage', 'documentMessage']) {
+    if (!inner[key] || typeof inner[key] !== 'object') continue;
+    const copy = { ...inner[key] };
+    delete copy.jpegThumbnail;
+    delete copy.contextInfo;
+    out[key] = copy;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+function loadMessageArchive() {
+  try {
+    if (!fs.existsSync(MESSAGE_ARCHIVE_PATH)) return [];
+    const arr = JSON.parse(fs.readFileSync(MESSAGE_ARCHIVE_PATH, 'utf8'), BufferJSON.reviver);
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveMessageArchive(list) {
+  try {
+    const trimmed = Array.isArray(list) ? list.slice(-MAX_ARCHIVED_MESSAGES) : [];
+    fs.writeFileSync(MESSAGE_ARCHIVE_PATH, JSON.stringify(trimmed, BufferJSON.replacer));
+  } catch (e) {
+    console.warn('[Bridge] Falha ao salvar arquivo passivo de mensagens:', e?.message || e);
+  }
+}
+
+function buildArchivedMessageEntry(msg, inner, remoteJid, commandText, tsSec = 0, localPath = '') {
+  const msgId = msg?.key?.id || '';
+  if (!msgId || !remoteJid || !inner) return null;
+  let kind = 'other';
+  let seconds = 0;
+  let mimeType = '';
+  if (inner.imageMessage) {
+    kind = 'image';
+    mimeType = String(inner.imageMessage.mimetype || 'image/jpeg');
+  } else if (inner.audioMessage) {
+    kind = 'audio';
+    seconds = Number(inner.audioMessage.seconds || 0);
+    mimeType = getAudioExtAndMime(inner.audioMessage).mimeType;
+  } else if (inner.videoMessage) {
+    kind = 'video';
+    seconds = Number(inner.videoMessage.seconds || 0);
+    mimeType = String(inner.videoMessage.mimetype || 'video/mp4');
+  } else if (inner.documentMessage) {
+    kind = 'document';
+    mimeType = String(inner.documentMessage.mimetype || '');
+  } else if (commandText) {
+    kind = 'text';
+  } else {
+    return null;
+  }
+
+  const trimmedMedia = (kind === 'image' || kind === 'audio') ? stripHeavyMediaFields(inner) : null;
+  return {
+    id: msgId,
+    groupJid: remoteJid,
+    ts: tsSec > 0 ? new Date(tsSec * 1000).toISOString() : new Date().toISOString(),
+    fromMe: Boolean(msg.key?.fromMe),
+    participant: String(msg.key?.participant || ''),
+    kind,
+    text: String(commandText || '').trim().slice(0, 4000),
+    seconds,
+    mimeType,
+    localPath: localPath || '',
+    rawMsg: trimmedMedia
+      ? {
+          key: {
+            remoteJid: msg.key?.remoteJid || remoteJid,
+            fromMe: Boolean(msg.key?.fromMe),
+            id: msgId,
+            ...(msg.key?.participant ? { participant: msg.key.participant } : {})
+          },
+          message: trimmedMedia
+        }
+      : null
+  };
+}
+
+function recordArchivedMessage(entry) {
+  if (!entry?.id || !entry?.groupJid) return;
+  const list = loadMessageArchive();
+  const idx = list.findIndex((x) => x.id === entry.id && x.groupJid === entry.groupJid);
+  if (idx >= 0) {
+    const prev = list[idx];
+    list[idx] = {
+      ...prev,
+      ...entry,
+      localPath: entry.localPath || prev.localPath || '',
+      rawMsg: entry.rawMsg || prev.rawMsg || null
+    };
+  } else {
+    list.push(entry);
+  }
+  saveMessageArchive(list);
+}
+
+function attachArchiveLocalPath(msgId, groupJid, localPath) {
+  if (!msgId || !groupJid || !localPath) return;
+  const list = loadMessageArchive();
+  const idx = list.findIndex((x) => x.id === msgId && x.groupJid === groupJid);
+  if (idx < 0) return;
+  list[idx].localPath = localPath;
+  saveMessageArchive(list);
+}
+
+function findArchivedMessage(msgId, groupJid = '') {
+  if (!msgId) return null;
+  const list = loadMessageArchive();
+  for (let i = list.length - 1; i >= 0; i--) {
+    const entry = list[i];
+    if (entry.id === msgId && (!groupJid || entry.groupJid === groupJid)) return entry;
+  }
+  return null;
+}
+
+function formatShortTimestamp(isoTs) {
+  const d = new Date(isoTs);
+  if (isNaN(d.getTime())) return '';
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${dd}/${mm} ${hh}:${min}`;
+}
+
+function isQuotedItemInDraft(draftItems, quotedMsgId) {
+  if (!quotedMsgId || !Array.isArray(draftItems)) return false;
+  return draftItems.some((item) => item?.id === quotedMsgId);
+}
+
 function parsePresenceCommand(rawText) {
   const trimmed = String(rawText || '').trim();
   if (!trimmed) return null;
@@ -877,7 +1051,7 @@ async function handleSlashCommand(cmd, cfg) {
   if (cmd === '/ajuda' || cmd === '/comandos' || cmd === '/help') {
     return (
       'ℹ️ *Comandos disponíveis no WhatsApp:*\n\n' +
-      '• */executar* — Começa a tarefa juntando tudo o que está na fila (textos, imagens e áudios interpretados na hora). Aceita texto extra: `/executar foco no mobile`.\n' +
+      '• */executar* — Começa a tarefa juntando tudo o que está na fila (textos, imagens e áudios interpretados na hora). Aceita texto extra: `/executar foco no mobile`. Também pode ser usado *marcando/respondendo* qualquer mensagem antiga (inclusive enviada durante `antigravity sair`) para executar só ela.\n' +
       '• */reverter* — Marque a mensagem de uma alteração e envie `/reverter` para desfazer os commits/arquivos dela. Aceita reversão parcial (`/reverter só o CSS`) e atalhos (`/reverter ultimo`, `/reverter lista`, `/reverter #1`).\n' +
       '• */fila* — Mostra os itens salvos aguardando `/executar`.\n' +
       '• */cancelar* (ou `/limparfila`, `/descartar`) — Descarta a fila atual para começar de novo.\n' +
@@ -1020,11 +1194,12 @@ async function startBridge() {
   const cfg = loadConfig();
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const { version } = await fetchLatestBaileysVersion();
+  const bridgeLogger = pino({ level: 'warn' });
 
   const sock = makeWASocket({
     version,
     auth: state,
-    logger: pino({ level: 'warn' }),
+    logger: bridgeLogger,
     printQRInTerminal: false,
     syncFullHistory: false
   });
@@ -1108,15 +1283,153 @@ async function startBridge() {
     return res;
   };
 
-  const unwrapMessage = (m) => {
-    if (!m) return null;
-    return (
-      m.ephemeralMessage?.message ||
-      m.viewOnceMessage?.message ||
-      m.viewOnceMessageV2?.message ||
-      m.documentWithCaptionMessage?.message ||
-      m
-    );
+  const unwrapMessage = unwrapMessageContent;
+
+  const resolveQuotedTargetItem = async (ctxInfo, remoteJid) => {
+    const quotedMsgId = ctxInfo?.stanzaId || '';
+    if (!quotedMsgId) return { ok: false, error: 'Não encontrei o ID da mensagem marcada.' };
+
+    const quotedInner = unwrapMessage(ctxInfo?.quotedMessage);
+    const archived = findArchivedMessage(quotedMsgId, remoteJid);
+    const qShortId = String(quotedMsgId).slice(-6).replace(/[^a-zA-Z0-9]/g, '') || 'q';
+    const ts = archived?.ts || '';
+
+    const hasImage = Boolean(quotedInner?.imageMessage || archived?.kind === 'image');
+    const hasAudio = Boolean(quotedInner?.audioMessage || archived?.kind === 'audio');
+    const captionOrText = getMessageText(quotedInner) || String(archived?.text || '').trim();
+
+    if (hasImage) {
+      if (archived?.localPath && fs.existsSync(archived.localPath)) {
+        return {
+          ok: true,
+          item: { id: quotedMsgId, kind: 'image', ts, path: archived.localPath, text: captionOrText, fromQuoted: true }
+        };
+      }
+      const targetMsg = archived?.rawMsg || (quotedInner?.imageMessage
+        ? {
+            key: {
+              remoteJid,
+              id: quotedMsgId,
+              participant: ctxInfo?.participant || undefined,
+              fromMe: !ctxInfo?.participant
+            },
+            message: quotedInner
+          }
+        : null);
+      if (targetMsg) {
+        try {
+          const imgBuf = await downloadMediaMessage(
+            targetMsg,
+            'buffer',
+            {},
+            { reuploadRequest: sock.updateMediaMessage, logger: bridgeLogger }
+          );
+          const imgPath = path.join(INBOX_DIR, `img-${Date.now()}-${qShortId}.jpg`);
+          fs.writeFileSync(imgPath, imgBuf);
+          attachArchiveLocalPath(quotedMsgId, remoteJid, imgPath);
+          return {
+            ok: true,
+            item: { id: quotedMsgId, kind: 'image', ts, path: imgPath, text: captionOrText, fromQuoted: true }
+          };
+        } catch (err) {
+          console.warn('[Bridge] Falha ao baixar imagem marcada:', err?.message || err);
+          if (captionOrText) {
+            return {
+              ok: true,
+              warning: 'Não consegui baixar a imagem antiga do WhatsApp (talvez tenha expirado), então usei a legenda dela.',
+              item: { id: quotedMsgId, kind: 'text', ts, text: `${captionOrText}\n[Nota: a imagem original não pôde ser baixada novamente do WhatsApp.]`, fromQuoted: true }
+            };
+          }
+          return {
+            ok: false,
+            error: '⚠️ Não consegui baixar a imagem marcada (ela pode ter expirado no WhatsApp ou ser anterior ao arquivamento). Reenvie a foto ou descreva o pedido e mande */executar*.'
+          };
+        }
+      }
+      if (captionOrText) {
+        return {
+          ok: true,
+          warning: 'A imagem antiga não estava disponível para download; usei a legenda dela.',
+          item: { id: quotedMsgId, kind: 'text', ts, text: captionOrText, fromQuoted: true }
+        };
+      }
+      return {
+        ok: false,
+        error: '⚠️ Essa imagem marcada não tem mídia acessível para download. Reenvie a foto e use */executar*.'
+      };
+    }
+
+    if (hasAudio) {
+      const audioMeta = quotedInner?.audioMessage || archived?.rawMsg?.message?.audioMessage || {};
+      const inferred = getAudioExtAndMime(audioMeta);
+      const mimeType = archived?.mimeType || inferred.mimeType;
+      const ext = inferred.ext;
+      const seconds = Number(audioMeta?.seconds || archived?.seconds || 0);
+
+      if (archived?.localPath && fs.existsSync(archived.localPath)) {
+        return {
+          ok: true,
+          item: { id: quotedMsgId, kind: 'audio', ts, path: archived.localPath, mimeType, seconds, fromQuoted: true }
+        };
+      }
+      const targetMsg = archived?.rawMsg || (quotedInner?.audioMessage
+        ? {
+            key: {
+              remoteJid,
+              id: quotedMsgId,
+              participant: ctxInfo?.participant || undefined,
+              fromMe: !ctxInfo?.participant
+            },
+            message: quotedInner
+          }
+        : null);
+      if (targetMsg) {
+        try {
+          const audioBuf = await downloadMediaMessage(
+            targetMsg,
+            'buffer',
+            {},
+            { reuploadRequest: sock.updateMediaMessage, logger: bridgeLogger }
+          );
+          const audioPath = path.join(INBOX_DIR, `audio-${Date.now()}-${qShortId}${ext}`);
+          fs.writeFileSync(audioPath, audioBuf);
+          attachArchiveLocalPath(quotedMsgId, remoteJid, audioPath);
+          return {
+            ok: true,
+            item: { id: quotedMsgId, kind: 'audio', ts, path: audioPath, mimeType, seconds, fromQuoted: true }
+          };
+        } catch (err) {
+          console.warn('[Bridge] Falha ao baixar áudio marcado:', err?.message || err);
+          return {
+            ok: false,
+            error: '⚠️ Não consegui baixar o áudio marcado (ele pode ter expirado no WhatsApp ou ser anterior ao arquivamento). Reenvie o áudio e use */executar*.'
+          };
+        }
+      }
+      return {
+        ok: false,
+        error: '⚠️ Esse áudio marcado não tem mídia acessível para download. Reenvie o áudio e use */executar*.'
+      };
+    }
+
+    if (captionOrText) {
+      return {
+        ok: true,
+        item: { id: quotedMsgId, kind: 'text', ts, text: captionOrText, fromQuoted: true }
+      };
+    }
+
+    if (quotedInner?.videoMessage || archived?.kind === 'video') {
+      return { ok: false, error: '⚠️ Ainda não executo vídeos marcados sem legenda. Descreva o que quer ou envie como texto/áudio/print.' };
+    }
+    if (quotedInner?.documentMessage || archived?.kind === 'document') {
+      return { ok: false, error: '⚠️ Ainda não executo documentos marcados sem legenda. Envie a instrução em texto/áudio junto ou use `/executar <instrução>`.' };
+    }
+
+    return {
+      ok: false,
+      error: '⚠️ Não consegui ler o conteúdo dessa mensagem marcada (ela pode ser anterior ao arquivamento local ou de um tipo não suportado). Reenvie ou copie o texto e mande */executar*.'
+    };
   };
 
   const enqueueItem = (jid, item) => {
@@ -1128,7 +1441,7 @@ async function startBridge() {
   };
 
   const runBatch = async (batch) => {
-    const { remoteJid, quotedMsg, itemsToRun, fromAutoQueue, customPrompt, customTitle } = batch;
+    const { remoteJid, quotedMsg, itemsToRun, fromAutoQueue, fromQuoted, preservedDraftCount, extraWarning, customPrompt, customTitle } = batch;
     const linkedMsgIds = new Set();
     for (const item of itemsToRun) {
       if (item?.id && !item.ephemeral) linkedMsgIds.add(item.id);
@@ -1151,9 +1464,15 @@ async function startBridge() {
       const audioCount = itemsToRun.filter((x) => x.kind === 'audio').length;
       const itemLabel = itemsToRun.length === 1 ? '1 item' : `${itemsToRun.length} itens`;
       const audioHint = audioCount > 0 ? ` Interpretando ${audioCount} áudio${audioCount > 1 ? 's' : ''}...` : '';
-      const prefix = fromAutoQueue ? '🚀 Tarefa anterior finalizada! Iniciando agora a próxima da fila' : '🚀 Executando tarefa';
-      const startLabel = customTitle ? `${prefix}: ${customTitle}` : `${prefix} (${itemLabel}).${audioHint}`;
-      await trackReply({ text: startLabel }, quotedMsg);
+      const prefix = fromAutoQueue
+        ? '🚀 Tarefa anterior finalizada! Iniciando agora a próxima da fila'
+        : (fromQuoted ? '🚀 Executando mensagem marcada' : '🚀 Executando tarefa');
+      const startParts = [customTitle ? `${prefix}: ${customTitle}` : `${prefix} (${itemLabel}).${audioHint}`];
+      if (extraWarning) startParts.push(`⚠️ ${extraWarning}`);
+      if (preservedDraftCount > 0) {
+        startParts.push(`📌 ${preservedDraftCount === 1 ? 'Seu 1 item no rascunho continua salvo' : `Seus ${preservedDraftCount} itens no rascunho continuam salvos`} em */fila*.`);
+      }
+      await trackReply({ text: startParts.join('\n') }, quotedMsg);
 
       const audioLines = [];
       let audioIndex = 0;
@@ -1187,24 +1506,28 @@ async function startBridge() {
       let titleHint = customTitle || '';
       if (!finalPrompt) {
         const promptLines = [
-          '[Itens enviados em sequência antes de /executar — trate TUDO como uma única tarefa coesa. Quando houver prints/imagens acima de áudios ou textos explicativos, analise todas as imagens em conjunto e ligue cada ponto explicado nos áudios/textos aos prints correspondentes, como no chat do Antigravity.]'
+          fromQuoted
+            ? '[Mensagem marcada (respondida) diretamente pelo usuário com /executar — mesmo que enviada antes ou durante pausa (antigravity sair). Trate a mensagem marcada (e qualquer instrução extra abaixo) como uma única tarefa coesa.]'
+            : '[Itens enviados em sequência antes de /executar — trate TUDO como uma única tarefa coesa. Quando houver prints/imagens acima de áudios ou textos explicativos, analise todas as imagens em conjunto e ligue cada ponto explicado nos áudios/textos aos prints correspondentes, como no chat do Antigravity.]'
         ];
         itemsToRun.forEach((item, idx) => {
           const n = idx + 1;
+          const when = item.fromQuoted && item.ts ? ` [enviada em ${formatShortTimestamp(item.ts)}]` : '';
           if (item.kind === 'image') {
             const cap = item.text ? ` | Legenda: ${item.text}` : '';
-            promptLines.push(`[${n}] Imagem: ${item.path}${cap}`);
+            promptLines.push(`[${n}] Imagem${when}: ${item.path}${cap}`);
             if (!titleHint && item.text) titleHint = item.text;
           } else if (item.kind === 'audio') {
             const dur = item.seconds ? ` (${formatDuration(item.seconds)})` : '';
             if (item.transcript) {
-              promptLines.push(`[${n}] Áudio${dur} — transcrição: "${item.transcript}" (arquivo original para conferir se necessário: ${item.path})`);
+              promptLines.push(`[${n}] Áudio${dur}${when} — transcrição: "${item.transcript}" (arquivo original para conferir se necessário: ${item.path})`);
               if (!titleHint) titleHint = item.transcript;
             } else {
-              promptLines.push(`[${n}] Áudio${dur} — leia/ouça diretamente o arquivo: ${item.path}${item.transcriptError ? ` (erro na transcrição automática: ${item.transcriptError})` : ''}`);
+              promptLines.push(`[${n}] Áudio${dur}${when} — leia/ouça diretamente o arquivo: ${item.path}${item.transcriptError ? ` (erro na transcrição automática: ${item.transcriptError})` : ''}`);
             }
           } else {
-            promptLines.push(`[${n}] Texto: ${item.text}`);
+            const label = item.fromQuoted ? `Mensagem marcada${when}` : 'Texto';
+            promptLines.push(`[${n}] ${label}: ${item.text}`);
             if (!titleHint && item.text) titleHint = item.text;
           }
         });
@@ -1260,9 +1583,52 @@ async function startBridge() {
     }
   };
 
-  const executeQueuedTask = async (remoteJid, quotedMsg, extraText = '') => {
+  const executeQueuedTask = async (remoteJid, quotedMsg, extraText = '', ctxInfo = null) => {
     const queued = [...(pendingQueueByGroup.get(remoteJid) || [])];
     const extraClean = String(extraText || '').trim();
+    const quotedMsgId = ctxInfo?.stanzaId || '';
+
+    // Se o usuário marcou uma mensagem que NÃO está no rascunho atual (ex.: enviada em "antigravity sair" ou mais antiga),
+    // executa exatamente a mensagem marcada (preservando o rascunho intacto em /fila).
+    if (quotedMsgId && !isQuotedItemInDraft(queued, quotedMsgId)) {
+      const resolved = await resolveQuotedTargetItem(ctxInfo, remoteJid);
+      if (!resolved.ok) {
+        await sendReply(remoteJid, { text: resolved.error }, quotedMsg);
+        return;
+      }
+      const itemsToRun = [resolved.item];
+      if (extraClean) {
+        itemsToRun.push({
+          id: `exec-extra-${Date.now()}`,
+          kind: 'text',
+          ts: new Date().toISOString(),
+          text: extraClean,
+          ephemeral: true
+        });
+      }
+      const batch = {
+        remoteJid,
+        quotedMsg,
+        itemsToRun,
+        fromQuoted: true,
+        preservedDraftCount: queued.length,
+        extraWarning: resolved.warning || ''
+      };
+      if (activeTaskRunning) {
+        executionQueue.push(batch);
+        const pos = executionQueue.length;
+        const draftNote = queued.length > 0 ? `\n📌 ${queued.length === 1 ? 'Seu 1 item no rascunho continua salvo' : `Seus ${queued.length} itens no rascunho continuam salvos`} em */fila*.` : '';
+        await sendReply(
+          remoteJid,
+          { text: `⏳ Já há uma tarefa rodando agora.\nColoquei a *mensagem marcada* na fila automática (posição #${pos}).\nAssim que a atual terminar, ela inicia sozinha e eu te aviso aqui!${draftNote}` },
+          quotedMsg
+        );
+        return;
+      }
+      await runBatch({ ...batch, fromAutoQueue: false });
+      return;
+    }
+
     const itemsToRun = [...queued];
     if (extraClean) {
       itemsToRun.push({
@@ -1277,7 +1643,7 @@ async function startBridge() {
     if (itemsToRun.length === 0) {
       await sendReply(
         remoteJid,
-        { text: '📭 A fila está vazia. Envie texto, imagem ou áudio primeiro e depois mande */executar*.' },
+        { text: '📭 A fila está vazia. Envie texto, imagem ou áudio primeiro (ou marque uma mensagem anterior) e mande */executar*.' },
         quotedMsg
       );
       return;
@@ -1383,7 +1749,7 @@ async function startBridge() {
               if (activeTaskRunning) {
                 notes.push('⏳ A tarefa já em execução vai terminar normalmente.');
               }
-              notes.push('Para voltar a usar o Antigravity, envie *antigravity entrar* (ou */entrar*).');
+              notes.push('Para voltar a usar o Antigravity, envie *antigravity entrar* (ou */entrar*). Depois, se quiser transformar alguma mensagem daqui em tarefa, é só marcá-la e enviar */executar*.');
               await sendReply(remoteJid, { text: notes.join('\n\n') }, msg);
             }
             continue;
@@ -1418,18 +1784,31 @@ async function startBridge() {
           }
         }
 
+        // Arquiva passivamente (sem baixar mídia, sem gastar Groq Whisper e sem responder) para permitir marcar qualquer mensagem antiga com /executar
+        const shouldArchive = Boolean(
+          inner.imageMessage ||
+          inner.audioMessage ||
+          (!parseSlashCommand(commandText) && commandText.trim())
+        );
+        if (shouldArchive) {
+          const archiveEntry = buildArchivedMessageEntry(msg, inner, remoteJid, commandText, tsSec);
+          if (archiveEntry) recordArchivedMessage(archiveEntry);
+        }
+
         // Enquanto pausado, ignora tudo em silêncio (sem baixar mídias, sem transcrever áudio e sem responder)
         if (pausedGroups.has(remoteJid)) {
           continue;
         }
 
         const shortId = String(msgId).slice(-6).replace(/[^a-zA-Z0-9]/g, '') || 'x';
+        const ctxInfo = getContextInfo(inner);
 
         // Suporte a imagem enviada no grupo (sempre entra na fila; só executa se legenda começar com /executar)
         if (inner.imageMessage) {
           const imgBuf = await downloadMediaMessage(msg, 'buffer', {});
           const imgPath = path.join(INBOX_DIR, `img-${Date.now()}-${shortId}.jpg`);
           fs.writeFileSync(imgPath, imgBuf);
+          attachArchiveLocalPath(msgId, remoteJid, imgPath);
           console.log(`[Bridge] Imagem salva na fila: ${imgPath}`);
 
           const parsedCaption = parseSlashCommand(commandText);
@@ -1469,6 +1848,7 @@ async function startBridge() {
           const audioBuf = await downloadMediaMessage(msg, 'buffer', {});
           const audioPath = path.join(INBOX_DIR, `audio-${Date.now()}-${shortId}${ext}`);
           fs.writeFileSync(audioPath, audioBuf);
+          attachArchiveLocalPath(msgId, remoteJid, audioPath);
           const seconds = Number(inner.audioMessage.seconds || 0);
           console.log(`[Bridge] Áudio salvo na fila: ${audioPath} (${seconds}s, ${mimeType})`);
 
@@ -1493,7 +1873,7 @@ async function startBridge() {
         const parsedCmd = parseSlashCommand(commandText);
         if (parsedCmd) {
           if (parsedCmd.cmd === '/executar') {
-            executeQueuedTask(remoteJid, msg, parsedCmd.rest).catch((err) => {
+            executeQueuedTask(remoteJid, msg, parsedCmd.rest, ctxInfo).catch((err) => {
               console.error('[Bridge] Erro ao disparar tarefa via /executar:', err);
             });
             continue;
@@ -1701,8 +2081,9 @@ async function startBridge() {
         if (!commandText) continue;
 
         const normText = commandText.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        if ((pendingQueueByGroup.get(remoteJid) || []).length > 0 && /^(pode\s+)?execut(ar|e)(\s+a\s+tarefa)?[.!]?$/.test(normText)) {
-          executeQueuedTask(remoteJid, msg, '').catch((err) => {
+        const hasQuotedMsg = Boolean(ctxInfo?.stanzaId);
+        if (((pendingQueueByGroup.get(remoteJid) || []).length > 0 || hasQuotedMsg) && /^(pode\s+)?execut(ar|e)(\s+a\s+tarefa)?[.!]?$/.test(normText)) {
+          executeQueuedTask(remoteJid, msg, '', ctxInfo).catch((err) => {
             console.error('[Bridge] Erro ao disparar tarefa via texto:', err);
           });
           continue;

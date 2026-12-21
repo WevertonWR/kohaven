@@ -18,3 +18,4 @@ whatsapp-bridge/bridge.log
 whatsapp-bridge/task-checkpoints.json
 whatsapp-bridge/revert-backups/
 whatsapp-bridge/bridge-state.json
+whatsapp-bridge/message-archive.json
