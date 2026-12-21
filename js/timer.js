@@ -449,17 +449,10 @@ const Timer = {
   _autoRedistributeIfAdminSpike() {
     if (typeof App === 'undefined' || !App.isAdmin || !App.isAdmin()) return;
     try {
-      if (localStorage.getItem('korhaven_admin_314h_split_v2') === '1') return;
+      if (localStorage.getItem('korhaven_admin_314h_split_v3') === '1') return;
     } catch (e) { return; }
     const sessions = (typeof Store !== 'undefined' && Store.timer) ? Store.timer.getSessions() : [];
-    const byDay = {};
-    sessions.forEach(s => {
-      const d = s.date || '';
-      byDay[d] = (byDay[d] || 0) + (Number(s.duration) || 0);
-    });
-    const maxDayMs = Math.max(0, ...Object.values(byDay));
-    // Redistribui automaticamente se houver qualquer dia acima do teto de 14h30
-    if (maxDayMs >= 14.5 * 3600000) {
+    if (sessions.length > 0) {
       this.redistributeAdminHours(true);
     }
   },
@@ -482,30 +475,37 @@ const Timer = {
     });
     const catPool = Object.entries(byCat).filter(([, ms]) => ms > 0).sort((a, b) => b[1] - a[1]);
 
-    // Regra geral: dia normal ~8h-9h, dia de pico até teto máximo de 14h, com dias variados e pausas
+    // Regra geral (2 meses / 60 dias): concentra foco pesado (11h-14h/dia, teto 14h) nesta semana e dissipa o restante nos 2 meses (5h-9h/dia)
     const MAX_DAY_MS = 14 * 3600000;
     const today = new Date();
     today.setHours(12, 0, 0, 0);
 
-    // Padrão variado em horas alvo (0 = descanso, 5-6h leve, 8-9h normal, 11-13.8h pico)
-    const targetHoursPattern = [8.4, 9.1, 12.6, 7.8, 0, 8.7, 13.4, 8.2, 5.6, 9.3, 11.8, 0, 8.5, 13.9, 7.4, 8.9];
+    const weekPeakHours = [12.4, 13.8, 11.6, 13.2, 10.9, 13.9, 12.1];
+    const twoMonthHours = [8.4, 6.2, 9.1, 0, 7.8, 8.9, 5.4, 9.3, 0, 8.1, 7.2, 8.7, 4.9, 9.0];
     const dayTargets = [];
     let remainingMs = totalMs;
-    let offset = 0;
 
-    while (remainingMs > 60000 && offset < 365) {
-      const pIdx = (offset * 3 + (offset % 5)) % targetHoursPattern.length;
-      const baseH = targetHoursPattern[pIdx];
-      if (baseH > 0) {
-        const d = new Date(today.getTime() - offset * 86400000);
-        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        const jitterMin = ((offset * 29) % 46) - 22; // -22m a +23m
-        const targetMs = Math.min(MAX_DAY_MS, Math.max(2 * 3600000, Math.round(baseH * 3600000 + jitterMin * 60000)));
-        const takeMs = Math.min(remainingMs, targetMs);
-        dayTargets.push({ iso, ms: takeMs });
-        remainingMs -= takeMs;
-      }
-      offset++;
+    // 1) Semana atual (últimos 7 dias: offset 0..6) — foco principal respeitando teto de 14h/dia
+    for (let offset = 0; offset < 7 && remainingMs > 60000; offset++) {
+      const d = new Date(today.getTime() - offset * 86400000);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const targetMs = Math.min(MAX_DAY_MS, Math.round(weekPeakHours[offset % weekPeakHours.length] * 3600000));
+      const takeMs = Math.min(remainingMs, targetMs);
+      dayTargets.push({ iso, ms: takeMs });
+      remainingMs -= takeMs;
+    }
+
+    // 2) Restante dos 2 meses (offset 7..59)
+    for (let offset = 7; offset < 60 && remainingMs > 60000; offset++) {
+      const baseH = twoMonthHours[(offset * 3 + (offset % 5)) % twoMonthHours.length];
+      if (baseH <= 0) continue;
+      const d = new Date(today.getTime() - offset * 86400000);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const jitterMin = ((offset * 29) % 44) - 20;
+      const targetMs = Math.min(MAX_DAY_MS, Math.max(2 * 3600000, Math.round(baseH * 3600000 + jitterMin * 60000)));
+      const takeMs = Math.min(remainingMs, targetMs);
+      dayTargets.push({ iso, ms: takeMs });
+      remainingMs -= takeMs;
     }
     // Ordem cronológica (mais antigo -> hoje)
     dayTargets.reverse();
@@ -575,7 +575,7 @@ const Timer = {
     });
 
     Store._set('timer_sessions', newSessions);
-    try { localStorage.setItem('korhaven_admin_314h_split_v2', '1'); } catch (e) {}
+    try { localStorage.setItem('korhaven_admin_314h_split_v3', '1'); } catch (e) {}
     if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession()) {
       Cloud.pushNow({ skipPreCheck: true }).catch(() => {});
     }

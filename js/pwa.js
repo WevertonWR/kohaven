@@ -9,6 +9,16 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.59',
+      date: '21 Dez 2026',
+      title: 'Fix Semana (Últimos 7 dias) & Foco em 2 Meses',
+      badge: 'Correção',
+      highlights: [
+        { ico: '📊', title: 'Semana (Últimos 7 dias) corrigida', desc: 'Corrigido o bug de fuso/horário que deixava o card "Semana" em 0h mesmo com sessões registradas.' },
+        { ico: '⏱️', title: 'Concentração na semana atual (Admin)', desc: 'As 314h ficam distribuídas em até 2 meses com o pico concentrado nesta semana (respeitando teto de 14h/dia).' }
+      ]
+    },
+    {
       version: 'v7.58',
       date: '20 Dez 2026',
       title: 'Regra 8–9h Normal & Teto 14h/Dia (Admin)',

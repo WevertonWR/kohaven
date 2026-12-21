@@ -173,14 +173,15 @@ const Store = {
     getStats() {
       const sessions = this.getSessions();
       const now = new Date();
+      const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       const today = Utils.today();
-      const weekStart = new Date(now);
-      weekStart.setDate(now.getDate() - now.getDay());
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+      const weekStartStr = toIso(sevenDaysAgo);
+      const monthStartStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
 
       const todaySessions = sessions.filter(s => s.date === today);
-      const weekSessions = sessions.filter(s => new Date(s.date) >= weekStart);
-      const monthSessions = sessions.filter(s => new Date(s.date) >= monthStart);
+      const weekSessions = sessions.filter(s => s.date >= weekStartStr && s.date <= today);
+      const monthSessions = sessions.filter(s => s.date >= monthStartStr && s.date <= today);
 
       const totalMs = (arr) => arr.reduce((sum, s) => sum + (s.duration || 0), 0);
 
