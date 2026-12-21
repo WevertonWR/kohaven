@@ -9,6 +9,16 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.39',
+      date: '20 Dez 2026',
+      title: 'Haven mais humano, curioso e estratégico',
+      badge: 'Novo',
+      highlights: [
+        { ico: '🧠', title: 'Conversa profunda estilo ChatGPT', desc: 'O Haven agora pensa junto com você, conecta suas metas e faz perguntas inteligentes para te conhecer melhor e lembrar no futuro.' },
+        { ico: '🚀', title: 'Tela de Novidades ao atualizar', desc: 'Sempre que o Korhaven atualizar, você vê aqui tudo o que chegou de novo.' }
+      ]
+    },
+    {
       version: 'v7.38',
       date: '20 Dez 2026',
       title: 'Tela de Novidades e Atualizações',
