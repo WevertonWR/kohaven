@@ -22,6 +22,7 @@ const Timer = {
   _avgPrefsLoaded: false,
   _journeyDate: null,
   _journeyMode: 'window',
+  _journeyOpen: false,
   _journeySelected: null,
   _journeyShowAll: false,
   _journeyPrefsLoaded: false,
@@ -126,20 +127,136 @@ const Timer = {
     this._refreshJourneyCard(false);
   },
 
+  _getJourneyContext() {
+    this._loadJourneyPrefs();
+    const todayIso = Utils.today();
+    if (!this._journeyDate || this._journeyDate > todayIso) this._journeyDate = todayIso;
+    const journey = Store.timer.getDayJourney(this._journeyDate, { activeState: this._getLiveActiveState() });
+    return { todayIso, journey };
+  },
+
+  _getJourneyScaleBounds(journey) {
+    const isWindow = this._journeyMode === 'window';
+    const scaleStartH = isWindow ? journey.windowStartHour : 0;
+    const scaleEndH = isWindow ? journey.windowEndHour : 24;
+    const scaleHours = Math.max(1, scaleEndH - scaleStartH);
+    const scaleStartMs = journey.dayStartMs + scaleStartH * 3600000;
+    const scaleSpanMs = scaleHours * 3600000;
+    return { isWindow, scaleStartH, scaleEndH, scaleHours, scaleStartMs, scaleSpanMs };
+  },
+
+  _buildJourneyLiveChipHtml(journey) {
+    if (!journey || !journey.hasLiveSession) return '';
+    const isPaused = journey.liveState === 'paused';
+    const cls = isPaused ? 'is-paused' : 'is-running';
+    const txt = isPaused ? 'Pausado' : 'Ao vivo';
+    return `<span class="kh-j-live-chip ${cls}"><span class="kh-j-live-dot" aria-hidden="true"></span>${txt}</span>`;
+  },
+
+  _buildJourneySummaryHtml(journey, todayIso) {
+    if (!journey) return 'Toque para abrir a escala horária';
+    const parts = [];
+    if (!journey.isToday) {
+      parts.push(`<span class="kh-j-sum-date">${this._esc(this._fmtJourneyDateLabel(journey.dateIso, todayIso))}</span>`);
+    }
+    if (journey.sessionCount === 0) {
+      parts.push(journey.isToday ? 'Sem sessões hoje · toque para explorar' : 'Sem sessões registradas');
+      return parts.join('<span class="kh-j-sum-dot" aria-hidden="true">·</span>');
+    }
+    parts.push(`<strong class="kh-j-sum-focus">${this._esc(this._fmtJourneyDur(journey.focusMs))} foco</strong>`);
+    if (journey.totalRestMs > 0) {
+      parts.push(`${this._esc(this._fmtJourneyDur(journey.totalRestMs))} pausa`);
+    }
+    if (journey.firstStartLabel && journey.lastEndLabel) {
+      parts.push(`<span class="kh-j-sum-range">${this._esc(journey.firstStartLabel)} — ${this._esc(journey.lastEndLabel)}</span>`);
+    }
+    return parts.join('<span class="kh-j-sum-dot" aria-hidden="true">·</span>');
+  },
+
+  _buildJourneyPreviewBarHtml(journey) {
+    if (!journey || journey.sessionCount === 0) {
+      return '<span class="kh-j-preview-track is-empty"></span>';
+    }
+    const { scaleStartMs, scaleSpanMs } = this._getJourneyScaleBounds(journey);
+    const segs = journey.blocks.map((b) => {
+      const clippedStart = Math.max(scaleStartMs, b.startMs);
+      const clippedEnd = Math.min(scaleStartMs + scaleSpanMs, b.endMs);
+      if (clippedEnd <= clippedStart) return '';
+      const leftPct = ((clippedStart - scaleStartMs) / scaleSpanMs) * 100;
+      const widthPct = Math.max(0.8, ((clippedEnd - clippedStart) / scaleSpanMs) * 100);
+      return `<span class="kh-j-preview-seg is-${b.type}${b.isLive ? ' is-live' : ''}" style="left:${leftPct.toFixed(3)}%;width:${widthPct.toFixed(3)}%;"></span>`;
+    }).join('');
+
+    let nowTick = '';
+    if (journey.isToday && journey.nowMs >= scaleStartMs && journey.nowMs <= scaleStartMs + scaleSpanMs) {
+      const nowPct = ((journey.nowMs - scaleStartMs) / scaleSpanMs) * 100;
+      nowTick = `<span class="kh-j-preview-now" style="left:${nowPct.toFixed(3)}%;"></span>`;
+    }
+    return `<span class="kh-j-preview-track">${segs}${nowTick}</span>`;
+  },
+
+  _updateJourneyHeaderSlots(journey, todayIso) {
+    const chipSlot = document.getElementById('kh-j-live-chip-slot');
+    if (chipSlot) chipSlot.innerHTML = this._buildJourneyLiveChipHtml(journey);
+    const sumSlot = document.getElementById('kh-j-toggle-summary');
+    if (sumSlot) sumSlot.innerHTML = this._buildJourneySummaryHtml(journey, todayIso);
+    const previewSlot = document.getElementById('kh-j-preview-bar');
+    if (previewSlot) previewSlot.innerHTML = this._buildJourneyPreviewBarHtml(journey);
+  },
+
+  toggleJourneyOpen() {
+    const card = document.getElementById('kh-timer-journey-card');
+    const btn = document.getElementById('kh-j-toggle');
+    const collapse = document.getElementById('kh-j-collapse');
+    const bodyInner = document.getElementById('kh-j-body-inner');
+    const cue = document.getElementById('kh-j-toggle-cue');
+    if (!card || !btn || !collapse || !bodyInner) {
+      this._journeyOpen = !this._journeyOpen;
+      return;
+    }
+
+    const nextOpen = !this._journeyOpen;
+    this._journeyOpen = nextOpen;
+
+    if (nextOpen) {
+      const ctx = this._getJourneyContext();
+      // Populate panel before toggling .is-open so CSS grid animates smoothly to exact height
+      bodyInner.innerHTML = this._renderJourneyBodyInner(ctx.journey, ctx.todayIso);
+      this._updateJourneyHeaderSlots(ctx.journey, ctx.todayIso);
+      collapse.removeAttribute('inert');
+      void collapse.offsetHeight;
+      card.classList.add('is-open');
+      btn.setAttribute('aria-expanded', 'true');
+      if (cue) cue.textContent = 'Recolher';
+      requestAnimationFrame(() => this._autoScrollJourneyTrack());
+    } else {
+      card.classList.remove('is-open');
+      btn.setAttribute('aria-expanded', 'false');
+      collapse.setAttribute('inert', '');
+      if (cue) cue.textContent = 'Expandir';
+    }
+  },
+
   _refreshJourneyCard(autoCenter = false) {
     const el = document.getElementById('kh-timer-journey-card');
     if (!el) return;
-    const prevScroller = el.querySelector('.kh-j-scroll');
+    const ctx = this._getJourneyContext();
+    this._updateJourneyHeaderSlots(ctx.journey, ctx.todayIso);
+    if (!this._journeyOpen) return;
+
+    const bodyInner = document.getElementById('kh-j-body-inner');
+    if (!bodyInner) return;
+    const prevScroller = bodyInner.querySelector('.kh-j-scroll');
     const prevScrollLeft = prevScroller ? prevScroller.scrollLeft : 0;
-    const prevBarScroller = el.querySelector('.kh-j-bars-scroll');
+    const prevBarScroller = bodyInner.querySelector('.kh-j-bars-scroll');
     const prevBarScrollLeft = prevBarScroller ? prevBarScroller.scrollLeft : 0;
-    el.innerHTML = this._renderJourneyCardInner();
+    bodyInner.innerHTML = this._renderJourneyBodyInner(ctx.journey, ctx.todayIso);
     if (autoCenter) {
       this._autoScrollJourneyTrack();
     } else {
-      const nextScroller = el.querySelector('.kh-j-scroll');
+      const nextScroller = bodyInner.querySelector('.kh-j-scroll');
       if (nextScroller && prevScrollLeft > 0) nextScroller.scrollLeft = prevScrollLeft;
-      const nextBarScroller = el.querySelector('.kh-j-bars-scroll');
+      const nextBarScroller = bodyInner.querySelector('.kh-j-bars-scroll');
       if (nextBarScroller && prevBarScrollLeft > 0) nextBarScroller.scrollLeft = prevBarScrollLeft;
     }
   },
@@ -162,7 +279,8 @@ const Timer = {
 
   _fmtJourneyDateLabel(dateIso, todayIso) {
     const dt = new Date(Number(dateIso.slice(0, 4)), Number(dateIso.slice(5, 7)) - 1, Number(dateIso.slice(8, 10)), 12, 0, 0);
-    const shortFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).format(dt).replace(/\./g, '');
+    const rawFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' }).format(dt).replace(/\./g, '');
+    const shortFmt = rawFmt ? rawFmt.charAt(0).toUpperCase() + rawFmt.slice(1) : rawFmt;
     if (dateIso === todayIso) return `Hoje · ${shortFmt}`;
     const ydt = new Date();
     ydt.setHours(12, 0, 0, 0);
@@ -243,18 +361,8 @@ const Timer = {
     ins.innerHTML = this._buildInspectorHtml(journey);
   },
 
-  _renderJourneyCardInner() {
-    this._loadJourneyPrefs();
-    const todayIso = Utils.today();
-    if (!this._journeyDate || this._journeyDate > todayIso) this._journeyDate = todayIso;
-    const journey = Store.timer.getDayJourney(this._journeyDate, { activeState: this._getLiveActiveState() });
-
-    const isWindow = this._journeyMode === 'window';
-    const scaleStartH = isWindow ? journey.windowStartHour : 0;
-    const scaleEndH = isWindow ? journey.windowEndHour : 24;
-    const scaleHours = Math.max(1, scaleEndH - scaleStartH);
-    const scaleStartMs = journey.dayStartMs + scaleStartH * 3600000;
-    const scaleSpanMs = scaleHours * 3600000;
+  _renderJourneyBodyInner(journey, todayIso) {
+    const { isWindow, scaleStartH, scaleEndH, scaleHours, scaleStartMs, scaleSpanMs } = this._getJourneyScaleBounds(journey);
 
     // Tick interval chosen for zero overlap
     const tickStep = scaleHours <= 10 ? 1 : (scaleHours <= 16 ? 2 : 3);
@@ -383,16 +491,8 @@ const Timer = {
     const trackStyle = minTrackWidth ? `style="min-width:${minTrackWidth}px;"` : '';
 
     return `
-      <div class="kh-j-head">
-        <div class="kh-j-title-group">
-          <div class="kh-j-title-row">
-            <span class="kh-j-ico" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-            </span>
-            <h3 class="kh-j-title">Jornada do Dia</h3>
-          </div>
-          <p class="kh-j-sub">Escala horária com blocos de foco, pausas e retomadas</p>
-        </div>
+      <div class="kh-j-toolbar">
+        <p class="kh-j-sub">Escala horária com blocos de foco, pausas e retomadas</p>
 
         <div class="kh-j-controls">
           <div class="kh-j-date-nav" role="group" aria-label="Selecionar dia da jornada">
@@ -523,7 +623,53 @@ const Timer = {
   },
 
   renderJourneyCard() {
-    return `<section id="kh-timer-journey-card" class="card card-degrade-escuro kh-journey-card" aria-label="Jornada do dia no cronômetro">${this._renderJourneyCardInner()}</section>`;
+    const ctx = this._getJourneyContext();
+    const open = Boolean(this._journeyOpen);
+    return `
+      <section id="kh-timer-journey-card" class="card card-degrade-escuro kh-journey-card${open ? ' is-open' : ''}" aria-label="Jornada do dia no cronômetro">
+        <h3 class="kh-j-heading-wrap">
+          <button type="button"
+                  id="kh-j-toggle"
+                  class="kh-j-toggle"
+                  aria-expanded="${open ? 'true' : 'false'}"
+                  aria-controls="kh-j-collapse"
+                  onclick="Timer.toggleJourneyOpen()">
+            <span class="kh-j-toggle-row">
+              <span class="kh-j-toggle-left">
+                <span class="kh-j-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                </span>
+                <span class="kh-j-toggle-copy">
+                  <span class="kh-j-toggle-title-line">
+                    <span class="kh-j-title">Jornada do Dia</span>
+                    <span id="kh-j-live-chip-slot">${this._buildJourneyLiveChipHtml(ctx.journey)}</span>
+                  </span>
+                  <span class="kh-j-toggle-summary" id="kh-j-toggle-summary">${this._buildJourneySummaryHtml(ctx.journey, ctx.todayIso)}</span>
+                </span>
+              </span>
+              <span class="kh-j-toggle-right" aria-hidden="true">
+                <span class="kh-j-toggle-cue" id="kh-j-toggle-cue">${open ? 'Recolher' : 'Expandir'}</span>
+                <span class="kh-j-chevron-pill">
+                  <svg class="kh-j-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
+              </span>
+            </span>
+            <span class="kh-j-preview-wrap" id="kh-j-preview-wrap" aria-hidden="true">
+              <span class="kh-j-preview-inner" id="kh-j-preview-bar">${this._buildJourneyPreviewBarHtml(ctx.journey)}</span>
+            </span>
+          </button>
+        </h3>
+        <div id="kh-j-collapse"
+             class="kh-j-collapse"
+             role="region"
+             aria-labelledby="kh-j-toggle"
+             ${open ? '' : 'inert'}>
+          <div class="kh-j-collapse-clip">
+            <div class="kh-j-collapse-inner" id="kh-j-body-inner">${open ? this._renderJourneyBodyInner(ctx.journey, ctx.todayIso) : ''}</div>
+          </div>
+        </div>
+      </section>
+    `;
   },
 
   _loadAvgPrefs() {
@@ -1010,7 +1156,7 @@ const Timer = {
   afterRender() {
     this._renderWeeklyChart();
     this._renderCategoryChart();
-    this._autoScrollJourneyTrack();
+    if (this._journeyOpen) this._autoScrollJourneyTrack();
     // Resume the tick loop if timer is running (e.g. after navigating away and back)
     if (this._state === 'running') {
       this._stopLoop();   // Cancel any orphaned loop first

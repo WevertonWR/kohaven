@@ -9,6 +9,17 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.65',
+      date: '21 Dez 2026',
+      title: 'Jornada do Dia Expansível (Cronômetro mais limpo)',
+      badge: 'Design',
+      highlights: [
+        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>', title: 'Abre manualmente com expansão suave', desc: 'A Jornada do Dia agora inicia recolhida para deixar o Cronômetro limpo e leve; toque em qualquer ponto do cabeçalho para expandir a escala completa para baixo.' },
+        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#34d399" stroke-width="2"><rect x="3" y="10" width="18" height="4" rx="2"/></svg>', title: 'Resumo rápido e mini barra mesmo fechada', desc: 'Mostra foco líquido, pausas, janela do dia, selo Ao vivo/Pausado e uma prévia proporcional da jornada em 5px sem ocupar a tela.' },
+        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7dd3fc" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>', title: 'Acessibilidade e grafia polida', desc: 'Painel recolhido usa inert para não prender o foco do teclado, respeita prefers-reduced-motion, mantém contraste AA em dark/light e corrige a capitalização da data ("21 de dez").' }
+      ]
+    },
+    {
       version: 'v7.64',
       date: '21 Dez 2026',
       title: 'Jornada do Dia e Escala de Horas no Cronômetro',
