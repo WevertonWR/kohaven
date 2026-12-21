@@ -2615,8 +2615,9 @@ const Haven = {
     const today = Utils.today();
     const todaySessions = sessions.filter(s => s.date === today || (s.startTime && s.startTime.startsWith(today)));
     const todayMs = todaySessions.reduce((s, t) => s + (t.duration || 0), 0);
-
     const totalMs = sessions.reduce((s, t) => s + (t.duration || 0), 0);
+    const avgMonth = Store.timer.getDailyAverage ? Store.timer.getDailyAverage('month') : null;
+    const avg30 = Store.timer.getDailyAverage ? Store.timer.getDailyAverage('30d') : null;
 
     return `
       <strong>⏱️ Produtividade e Foco:</strong><br><br>
@@ -2631,6 +2632,20 @@ const Haven = {
           <div style="font-size: 1.2rem; font-weight: 800; color: var(--text-primary);">${Utils.formatDurationShort(totalMs) || '0m'}</div>
           <div style="font-size: 0.7rem; color: var(--text-muted);">${sessions.length} sessão(ões)</div>
         </div>
+        ${avgMonth ? `
+        <div style="background: rgba(0,0,0,0.2); border-radius: 8px; padding: 12px; text-align: center;">
+          <div style="font-size: 0.7rem; color: #c084fc; font-weight: 700;">MÉDIA ${avgMonth.label.toUpperCase()}</div>
+          <div style="font-size: 1.1rem; font-weight: 800; color: var(--text-primary);">${Utils.formatHours(avgMonth.avgCalendarMs)}/dia</div>
+          <div style="font-size: 0.68rem; color: var(--text-muted);">${Utils.formatHours(avgMonth.totalMs)} ÷ ${avgMonth.calendarDays}d</div>
+        </div>
+        ` : ''}
+        ${avg30 ? `
+        <div style="background: rgba(0,0,0,0.2); border-radius: 8px; padding: 12px; text-align: center;">
+          <div style="font-size: 0.7rem; color: #38bdf8; font-weight: 700;">MÉDIA 30 DIAS</div>
+          <div style="font-size: 1.1rem; font-weight: 800; color: var(--text-primary);">${Utils.formatHours(avg30.avgCalendarMs)}/dia</div>
+          <div style="font-size: 0.68rem; color: var(--text-muted);">${Utils.formatHours(avg30.totalMs)} ÷ 30d</div>
+        </div>
+        ` : ''}
       </div>
     `;
   },
@@ -6131,20 +6146,28 @@ const HavenAI = {
       lines.push(`CONQUISTAS & MEDALHAS (180d a 5 anos): ${achSummary.join('; ')}`);
     }
 
-    // 6) Cronômetro & Medalhas 100h -> 1000h
+    // 6) Cronômetro & Medalhas 100h -> 1000h (duration em milissegundos)
     const timerSessions = (Store.timer && Store.timer.getSessions) ? Store.timer.getSessions() : [];
     if (timerSessions.length > 0) {
-      const totalSec = timerSessions.reduce((s, x) => s + (Number(x.duration) || 0), 0);
-      const todaySec = timerSessions.filter(x => String(x.date || '').slice(0, 10) === todayIso).reduce((s, x) => s + (Number(x.duration) || 0), 0);
-      const totalHrs = totalSec / 3600;
+      const totalMs = timerSessions.reduce((s, x) => s + (Number(x.duration) || 0), 0);
+      const todayMs = timerSessions.filter(x => String(x.date || '').slice(0, 10) === todayIso).reduce((s, x) => s + (Number(x.duration) || 0), 0);
+      const totalHrs = totalMs / 3600000;
       const byTCat = {};
       timerSessions.forEach(x => {
         const c = x.category || 'Geral';
-        byTCat[c] = (byTCat[c] || 0) + (Number(x.duration) || 0) / 3600;
+        byTCat[c] = (byTCat[c] || 0) + (Number(x.duration) || 0) / 3600000;
       });
       const topTCats = Object.entries(byTCat).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, h]) => `${c}: ${h.toFixed(1)}h`);
       const unlockedTimerMedals = Math.min(10, Math.floor(totalHrs / 100));
-      lines.push(`CRONÔMETRO & MEDALHAS (100h a 1000h): Total ${totalHrs.toFixed(1)}h (${unlockedTimerMedals}/10 medalhas) | Hoje ${(todaySec / 3600).toFixed(1)}h | Categorias: ${topTCats.join(', ')}`);
+      let avgInfo = '';
+      if (Store.timer.getDailyAverage) {
+        const avgM = Store.timer.getDailyAverage('month');
+        const avg30 = Store.timer.getDailyAverage('30d');
+        const avg7 = Store.timer.getDailyAverage('7d');
+        const avgAll = Store.timer.getDailyAverage('all');
+        avgInfo = ` | Média ${avgM.label}: ${Utils.formatHours(avgM.avgCalendarMs)}/dia (${Utils.formatHours(avgM.totalMs)}÷${avgM.calendarDays}d; até hoje ${avgM.elapsedDays}d: ${Utils.formatHours(avgM.avgElapsedMs)}/dia; ${avgM.activeDays}d ativos) | 30d: ${Utils.formatHours(avg30.avgCalendarMs)}/dia (${Utils.formatHours(avg30.totalMs)}÷30d) | 7d: ${Utils.formatHours(avg7.avgCalendarMs)}/dia | Geral: ${Utils.formatHours(avgAll.avgCalendarMs)}/dia (${avgAll.calendarDays}d) ou ${Utils.formatHours(avgAll.avgActiveMs)}/dia ativo (${avgAll.activeDays}d) | Base 30d total: ${Utils.formatHours(avgAll.avgFixed30Ms)}/dia`;
+      }
+      lines.push(`CRONÔMETRO & MEDALHAS (100h a 1000h): Total ${totalHrs.toFixed(1)}h (${unlockedTimerMedals}/10 medalhas) | Hoje ${(todayMs / 3600000).toFixed(1)}h${avgInfo} | Categorias: ${topTCats.join(', ')}`);
     }
 
     // 7) Metas

@@ -170,6 +170,110 @@ const Store = {
       Store._set('timer_categories', categories);
     },
 
+    getDailyAverage(period = 'month', options = {}) {
+      const sessions = this.getSessions();
+      const now = new Date();
+      const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const parseLocal = (iso) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)), 12, 0, 0);
+      const todayStr = (typeof Utils !== 'undefined' && Utils.today) ? Utils.today() : toIso(now);
+      const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const monthNames = (typeof Utils !== 'undefined' && Array.isArray(Utils.monthsFull))
+        ? Utils.monthsFull
+        : ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+      const validSessions = sessions
+        .map(s => ({ ...s, _iso: String(s && s.date || '').slice(0, 10), _dur: Math.max(0, Number(s && s.duration) || 0) }))
+        .filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s._iso));
+
+      const sortedDates = validSessions.map(s => s._iso).sort();
+      const minDate = sortedDates[0] || todayStr;
+      const maxDateInData = sortedDates[sortedDates.length - 1] || todayStr;
+      const minMonthKey = minDate.slice(0, 7);
+
+      let resolvedPeriod = period;
+      if (!['7d', '30d', 'month', 'all'].includes(resolvedPeriod)) resolvedPeriod = 'month';
+
+      let startStr = todayStr;
+      let endStr = todayStr;
+      let calendarDays = 30;
+      let elapsedDays = 30;
+      let label = 'Últimos 30 dias';
+      let monthKey = currentMonthKey;
+      let isCurrentMonth = false;
+
+      if (resolvedPeriod === '7d') {
+        startStr = toIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
+        endStr = todayStr;
+        calendarDays = 7;
+        elapsedDays = 7;
+        label = 'Últimos 7 dias';
+      } else if (resolvedPeriod === '30d') {
+        startStr = toIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29));
+        endStr = todayStr;
+        calendarDays = 30;
+        elapsedDays = 30;
+        label = 'Últimos 30 dias';
+      } else if (resolvedPeriod === 'month') {
+        const reqKey = String(options && options.monthKey || '');
+        monthKey = /^\d{4}-(0[1-9]|1[0-2])$/.test(reqKey) ? reqKey : currentMonthKey;
+        const year = Number(monthKey.slice(0, 4));
+        const month = Number(monthKey.slice(5, 7));
+        const daysInMonth = new Date(year, month, 0).getDate();
+        startStr = `${monthKey}-01`;
+        endStr = `${monthKey}-${String(daysInMonth).padStart(2, '0')}`;
+        isCurrentMonth = (monthKey === currentMonthKey);
+        const isFutureMonth = monthKey > currentMonthKey;
+        calendarDays = daysInMonth;
+        elapsedDays = isCurrentMonth ? now.getDate() : (isFutureMonth ? 0 : daysInMonth);
+        label = `${monthNames[month - 1]} ${year}`;
+      } else {
+        startStr = minDate;
+        endStr = maxDateInData > todayStr ? maxDateInData : todayStr;
+        calendarDays = validSessions.length > 0
+          ? Math.max(1, Math.round((parseLocal(endStr) - parseLocal(startStr)) / 86400000) + 1)
+          : 1;
+        elapsedDays = calendarDays;
+        label = 'Todo o período';
+      }
+
+      const filtered = resolvedPeriod === 'all'
+        ? validSessions
+        : validSessions.filter(s => s._iso >= startStr && s._iso <= endStr);
+
+      let totalMs = 0;
+      const dayTotals = {};
+      filtered.forEach(s => {
+        totalMs += s._dur;
+        if (s._dur > 0) {
+          dayTotals[s._iso] = (dayTotals[s._iso] || 0) + s._dur;
+        }
+      });
+
+      const activeDays = Object.keys(dayTotals).length;
+      const bestEntry = Object.entries(dayTotals).sort((a, b) => b[1] - a[1])[0] || null;
+
+      return {
+        period: resolvedPeriod,
+        monthKey,
+        currentMonthKey,
+        minMonthKey,
+        isCurrentMonth,
+        label,
+        startStr,
+        endStr,
+        totalMs,
+        sessionCount: filtered.length,
+        calendarDays,
+        elapsedDays,
+        activeDays,
+        avgCalendarMs: totalMs / Math.max(1, calendarDays),
+        avgElapsedMs: elapsedDays > 0 ? totalMs / elapsedDays : 0,
+        avgActiveMs: activeDays > 0 ? totalMs / activeDays : 0,
+        avgFixed30Ms: totalMs / 30,
+        bestDay: bestEntry ? { date: bestEntry[0], duration: bestEntry[1] } : null
+      };
+    },
+
     getStats() {
       const sessions = this.getSessions();
       const now = new Date();
@@ -202,6 +306,10 @@ const Store = {
         categoryTotals[cat] = (categoryTotals[cat] || 0) + (s.duration || 0);
       });
 
+      const avg30 = this.getDailyAverage('30d');
+      const avgMonth = this.getDailyAverage('month');
+      const activeDays = Object.keys(dayTotals).length;
+
       return {
         today: totalMs(todaySessions),
         week: totalMs(weekSessions),
@@ -211,7 +319,12 @@ const Store = {
         bestDay: bestDay ? { date: bestDay[0], duration: bestDay[1] } : null,
         longestSession,
         categoryTotals,
-        avgDay: sessions.length > 0 ? totalMs(sessions) / Math.max(Object.keys(dayTotals).length, 1) : 0
+        activeDays,
+        monthDays: avgMonth.calendarDays,
+        avgDay: sessions.length > 0 ? totalMs(sessions) / Math.max(activeDays, 1) : 0,
+        avgDay30: avg30.avgCalendarMs,
+        avgMonthCalendar: avgMonth.avgCalendarMs,
+        avgMonthElapsed: avgMonth.avgElapsedMs
       };
     }
   },
