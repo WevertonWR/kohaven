@@ -9,6 +9,17 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.42',
+      date: '20 Dez 2026',
+      title: 'Orb Violeta Pura, Troca de Assunto & Saída por Voz',
+      badge: 'Melhoria',
+      highlights: [
+        { ico: '🟣', title: 'Orb flutuante 100% limpa', desc: 'Esfera roxa luminosa em CSS puro (sem contorno preto e sem botão × ao lado).' },
+        { ico: '🗣️', title: 'Dispensar falando "dispensar" ou "pode sair"', desc: 'Basta falar "dispensar", "pode sair" ou "tchau" para o Haven sumir da tela.' },
+        { ico: '🔄', title: 'Mudança natural de assunto', desc: 'Ao mudar de tema na conversa, o Haven acompanha o novo assunto sem ficar preso ao anterior.' }
+      ]
+    },
+    {
       version: 'v7.41',
       date: '20 Dez 2026',
       title: 'Haven Conselheiro, Regras no Cérebro & Visual Violet',

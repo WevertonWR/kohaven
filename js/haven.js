@@ -3070,6 +3070,13 @@ const Haven = {
         const raw = transcript.trim();
         if (!raw) return;
 
+        // Se o Haven já está aberto em outra tela, aceita "dispensar" / "pode sair" / "tchau" direto sem precisar repetir o nome
+        if (this._globalDockVisible && /\b(pode sair|sai dai|sair|dispensar|dispensa|tchau|fechar|encerrar)\b/i.test(this._norm(raw))) {
+          this._wakeCooldownUntil = Date.now() + 2000;
+          this.dismissGlobalReply();
+          return;
+        }
+
         const wakeMatch = raw.match(/\b(?:ei\s+|oi\s+|fala\s+|ok\s+|eae\s+|salve\s+)?(?:haven|raven|ravel|harv|harvey|reive|rêive|reiven|heiven|eiven|havin|heaven|aven|javi|havi|ravi)\b[,:.!?]?\s*(.*)$/i);
         if (!wakeMatch) return;
 
@@ -3087,6 +3094,10 @@ const Haven = {
           this._wakeCooldownUntil = Date.now() + 2500;
           this._stopWakeWordLoop();
           if (cmdAfterWake.length >= 4) {
+            if (/\b(pode sair|sai|sair|dispensar|dispensa|tchau|fechar|encerrar)\b/i.test(this._norm(cmdAfterWake))) {
+              this.dismissGlobalReply();
+              return;
+            }
             const cleanCmd = this._normalizeVoiceTranscript(cmdAfterWake);
             this._addUserMessage(cleanCmd);
             this._processMessage(cleanCmd, true);
@@ -3099,7 +3110,7 @@ const Haven = {
           dispatchWake();
         } else {
           // Resposta ágil: não espera 4-5s pelo isFinal lento do navegador
-          this._wakeDebounceTimer = setTimeout(dispatchWake, cmdAfterWake.length >= 4 ? 650 : 850);
+          this._wakeDebounceTimer = setTimeout(dispatchWake, cmdAfterWake.length >= 4 ? 450 : 650);
         }
       };
 
@@ -3158,12 +3169,7 @@ const Haven = {
     dock.setAttribute('data-state', 'idle');
     dock.innerHTML = `
       <div class="haven-gd-reply" id="haven-gd-reply" style="display:none;"></div>
-      <div class="haven-gd-orb-wrap">
-        <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Toque para falar com o Haven">
-          <video src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
-        </button>
-        <button type="button" class="haven-gd-dismiss-mini" onclick="Haven.dismissGlobalReply()" title="Dispensar Haven">×</button>
-      </div>
+      <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Toque para falar com o Haven"></button>
     `;
     document.body.appendChild(dock);
     this.syncGlobalDock();
@@ -5826,6 +5832,7 @@ const HavenAI = {
       `PAPEL DE CONSELHEIRO SINCERO E CURIOSIDADE GENUÍNA (PROIBIDO CONCORDAR COM TUDO):`,
       `- NUNCA seja bajulador nem concorde automaticamente com tudo que ${userName} disser só para agradar. Como um conselheiro real, se você notar furo lógico, risco alto, contradição, ou se não souber se um traço/afirmação realmente acontece na prática, QUESTIONE com respeito, firmeza e inteligência (ex: "Entendi sua ideia, mas deixa eu testar um ponto: ...", "Isso acontece mesmo na prática ou está mais no papel?").`,
       `- Em conversas abertas, ideias, projetos, rotina, finanças, treinos ou desabafos, NÃO seja seco nem fique na superfície. Pense junto com ${userName}, conecte com as memórias e dados dele, investigue para conhecê-lo de verdade e feche com **1 pergunta investigativa natural** (para descobrir preferências, hábitos, limites ou a real motivação por trás daquilo e guardar para o futuro).`,
+      `- CONTINUIDADE E MUDANÇA DE ASSUNTO (OBRIGATÓRIO): Acompanhe o fluxo real da conversa! Se ${userName} mudar de assunto (ex: estava falando de finanças e mudou para metacognição, academia, negócios ou um tema pessoal), ABANDONE o tema anterior imediatamente e mergulhe 100% no NOVO assunto — nunca force comparações artificiais com dinheiro/finanças se ele mudou de tema. E se ele continuar no mesmo assunto, aprofunde a partir do que ele acabou de dizer.`,
       `- Fale em português do Brasil natural, fluido e humano — NUNCA soe robótico, frio ou genérico. Em cumprimentos ("Ei Haven", "Tudo bem?"), responda com presença real chamando-o de ${userName}, e NUNCA chame salvar_memoria para um simples cumprimento.`,
       `- NUNCA repita ou parafraseie a pergunta do usuário no início da resposta (proibido começar com "Você perguntou sobre...", "Sobre o que você disse...", "Entendi que você quer..."). Vá direto à resposta na primeira frase.`,
       `- CALIBRAÇÃO INTELIGENTE DE TAMANHO (SABER QUANDO FALAR POUCO E QUANDO FALAR MUITO — OBRIGATÓRIO):
