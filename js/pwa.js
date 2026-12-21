@@ -9,6 +9,16 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.40',
+      date: '20 Dez 2026',
+      title: 'Notificações com IA Ativas e Confiáveis',
+      badge: 'Correção',
+      highlights: [
+        { ico: '🔔', title: 'Mensagens criativas por IA funcionando', desc: 'Corrigido o timeout/limite de tokens que impedia a IA de gerar variações únicas para suas notificações de hábitos e lembretes.' },
+        { ico: '⚡', title: 'Sincronização automática', desc: 'As notificações por IA agora são geradas automaticamente ao abrir o app e enviadas para o Push em segundo plano.' }
+      ]
+    },
+    {
       version: 'v7.39',
       date: '20 Dez 2026',
       title: 'Haven mais humano, curioso e estratégico',
@@ -175,6 +185,7 @@ const PWA = {
 
     // Mostrar tela de novidades automaticamente ao abrir em uma nova versão
     this._checkWhatsNewOnBoot();
+    setTimeout(() => this._ensureAINotificationCopies().catch(() => {}), 2500);
 
     // 2. Capture install prompt (Chrome / Android / Edge)
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -539,8 +550,8 @@ Regras:
 - Cada notificação deve combinar diretamente com o tema da tarefa (ex: treino, jiu-jitsu, estudo, água, leitura, financeiro, remédio, trabalho).
 - Tom: amigo inteligente, direto, espirituoso e motivador em português do Brasil. NUNCA escreva "Hora do hábito:" nem "Lembrete:" genérico.
 - REGRA DE ORIGINALIDADE TOTAL: cada variação precisa ter ângulo, abertura e vocabulário completamente diferentes das outras (proibido repetir fórmulas).
-- Para cada item com tipo "habito": gere 8 variações bem distintas em "variants": [{ "title": "máx 36 chars", "body": "máx 105 chars" }].
-- Para cada item com tipo "lembrete": gere 3 variações bem distintas em "variants" + "title" e "body" principais.
+- Para cada item com tipo "habito": gere 4 variações bem distintas em "variants": [{ "title": "máx 36 chars", "body": "máx 105 chars" }].
+- Para cada item com tipo "lembrete": gere 2 variações bem distintas em "variants" + "title" e "body" principais.
 Responda EXCLUSIVAMENTE um JSON válido:
 {
   "items": {
@@ -548,7 +559,6 @@ Responda EXCLUSIVAMENTE um JSON válido:
   }
 }`;
 
-    const userMsg = JSON.stringify(itemsPrompt.map(({ key, tipo, tarefa, horario }) => ({ key, tipo, tarefa, horario })));
     const parseJson = (raw) => {
       try {
         const cleaned = String(raw || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```json|```/gi, '').trim();
@@ -561,59 +571,73 @@ Responda EXCLUSIVAMENTE um JSON válido:
 
     const callWithTimeout = async (url, opts) => {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 6500);
+      const t = setTimeout(() => ctrl.abort(), 14000);
       try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
       finally { clearTimeout(t); }
     };
 
-    let generatedItems = null;
-    if (!generatedItems && groqKey.length > 10) {
-      for (const gm of ['llama-3.1-8b-instant', 'llama-3.3-70b-versatile']) {
-        try {
-          const r = await callWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
-            body: JSON.stringify({ model: gm, temperature: 0.85, max_tokens: 1400, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userMsg }] })
-          });
-          if (r.ok) {
-            const d = await r.json();
-            generatedItems = parseJson(d?.choices?.[0]?.message?.content);
-            if (generatedItems) break;
-          }
-        } catch (e) {}
-      }
-    }
-    if (!generatedItems && geminiKey.length > 10) {
-      try {
-        const r = await callWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: `${sysPrompt}\n\nItens:\n${userMsg}` }] }], generationConfig: { temperature: 0.85, maxOutputTokens: 1600, responseMimeType: 'application/json' } })
-        });
-        if (r.ok) {
-          const d = await r.json();
-          generatedItems = parseJson((d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n'));
+    const configuredOrModel = String(cfg?.modelsByProvider?.openrouter || (cfg?.provider === 'openrouter' ? cfg?.model : '') || '').trim();
+    const orModels = [configuredOrModel, 'meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-4-31b-it:free'].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+
+    const requestBatch = async (batch) => {
+      const userMsg = JSON.stringify(batch.map(({ key, tipo, tarefa, horario }) => ({ key, tipo, tarefa, horario })));
+      let generated = null;
+      if (!generated && groqKey.length > 10) {
+        for (const gm of ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']) {
+          try {
+            const r = await callWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+              body: JSON.stringify({ model: gm, temperature: 0.85, max_tokens: 2200, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userMsg }] })
+            });
+            if (r.ok) {
+              const d = await r.json();
+              generated = parseJson(d?.choices?.[0]?.message?.content);
+              if (generated) break;
+            }
+          } catch (e) {}
         }
-      } catch (e) {}
-    }
-    if (!generatedItems && orKey.length > 10) {
-      for (const om of ['google/gemma-4-31b-it:free', 'meta-llama/llama-3.3-70b-instruct:free']) {
+      }
+      if (!generated && geminiKey.length > 10) {
         try {
-          const r = await callWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+          const r = await callWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${orKey}`, 'HTTP-Referer': location.origin || 'https://korhaven.app', 'X-Title': 'Korhaven Push' },
-            body: JSON.stringify({ model: om, temperature: 0.85, max_tokens: 1400, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userMsg }] })
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: `${sysPrompt}\n\nItens:\n${userMsg}` }] }], generationConfig: { temperature: 0.85, maxOutputTokens: 2200, responseMimeType: 'application/json' } })
           });
           if (r.ok) {
             const d = await r.json();
-            generatedItems = parseJson(d?.choices?.[0]?.message?.content);
-            if (generatedItems) break;
+            generated = parseJson((d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n'));
           }
         } catch (e) {}
       }
+      if (!generated && orKey.length > 10) {
+        for (const om of orModels) {
+          try {
+            const r = await callWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${orKey}`, 'HTTP-Referer': location.origin || 'https://korhaven.app', 'X-Title': 'Korhaven Push' },
+              body: JSON.stringify({ model: om, temperature: 0.85, max_tokens: 2200, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userMsg }] })
+            });
+            if (r.ok) {
+              const d = await r.json();
+              generated = parseJson(d?.choices?.[0]?.message?.content);
+              if (generated) break;
+            }
+          } catch (e) {}
+        }
+      }
+      return generated;
+    };
+
+    const generatedItems = {};
+    for (let i = 0; i < itemsPrompt.length; i += 4) {
+      const batch = itemsPrompt.slice(i, i + 4);
+      const res = await requestBatch(batch);
+      if (res) Object.assign(generatedItems, res);
     }
 
-    if (generatedItems) {
+    if (Object.keys(generatedItems).length > 0) {
       const cache = this._readAINotifCache();
       const now = Date.now();
       const todayIso = (typeof Utils !== 'undefined' && Utils.today) ? Utils.today() : new Date().toISOString().slice(0, 10);
@@ -624,6 +648,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
         }
       });
       this._writeAINotifCache(cache);
+      console.log(`[PWA AI Notif] ${Object.keys(generatedItems).length} notificações criativas geradas por IA.`);
     }
   },
 
