@@ -63,7 +63,7 @@ async function transcribeAudioWithGroq(buffer, groqApiKey, mimeType = 'audio/ogg
   form.append('file', new Blob([buffer], { type: mimeType }), filename);
   form.append('model', 'whisper-large-v3');
   form.append('language', 'pt');
-  form.append('prompt', 'Korhaven, Haven, Raven, Finanças, Hábitos, Treino, Obsidian, GitHub, Cloudflare.');
+  form.append('prompt', 'Korhaven, Haven, Raven, Antigravity, Groq, Whisper, WhatsApp, Cronômetro, Finanças, Hábitos, Treino, Medalhas, Obsidian, GitHub, Cloudflare, /executar, /fila, /cancelar, print, prints, iPhone.');
 
   const resp = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
     method: 'POST',
@@ -528,6 +528,7 @@ async function startBridge() {
   const executionQueue = [];
   let activeTaskRunning = false;
   let activeTaskInfo = null;
+  let upsertChain = Promise.resolve();
 
   const summarizeBatch = (items) => {
     if (!Array.isArray(items) || items.length === 0) return 'Tarefa vazia';
@@ -613,7 +614,7 @@ async function startBridge() {
       }
 
       const promptLines = [
-        '[Itens enviados em sequência antes de /executar — trate como uma única tarefa]'
+        '[Itens enviados em sequência antes de /executar — trate TUDO como uma única tarefa coesa. Quando houver prints/imagens acima de áudios ou textos explicativos, analise todas as imagens em conjunto e ligue cada ponto explicado nos áudios/textos aos prints correspondentes, como no chat do Antigravity.]'
       ];
       let titleHint = '';
       itemsToRun.forEach((item, idx) => {
@@ -709,9 +710,10 @@ async function startBridge() {
     await runBatch({ remoteJid, quotedMsg, itemsToRun, fromAutoQueue: false });
   };
 
-  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+  sock.ev.on('messages.upsert', ({ messages, type }) => {
     if (type !== 'notify' && type !== 'append') return;
-    for (const msg of messages) {
+    upsertChain = upsertChain.then(async () => {
+      for (const msg of messages) {
       try {
         const inner = unwrapMessage(msg?.message);
         if (!inner) continue;
@@ -778,7 +780,9 @@ async function startBridge() {
               path: imgPath,
               text: parsedCaption.rest
             });
-            await executeQueuedTask(remoteJid, msg);
+            executeQueuedTask(remoteJid, msg).catch((err) => {
+              console.error('[Bridge] Erro ao disparar tarefa via imagem:', err);
+            });
             continue;
           }
 
@@ -828,7 +832,9 @@ async function startBridge() {
         const parsedCmd = parseSlashCommand(commandText);
         if (parsedCmd) {
           if (parsedCmd.cmd === '/executar') {
-            await executeQueuedTask(remoteJid, msg, parsedCmd.rest);
+            executeQueuedTask(remoteJid, msg, parsedCmd.rest).catch((err) => {
+              console.error('[Bridge] Erro ao disparar tarefa via /executar:', err);
+            });
             continue;
           }
           if (parsedCmd.cmd === '/fila') {
@@ -887,7 +893,9 @@ async function startBridge() {
 
         const normText = commandText.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if ((pendingQueueByGroup.get(remoteJid) || []).length > 0 && /^(pode\s+)?execut(ar|e)(\s+a\s+tarefa)?[.!]?$/.test(normText)) {
-          await executeQueuedTask(remoteJid, msg, '');
+          executeQueuedTask(remoteJid, msg, '').catch((err) => {
+            console.error('[Bridge] Erro ao disparar tarefa via texto:', err);
+          });
           continue;
         }
 
@@ -909,7 +917,10 @@ async function startBridge() {
           await sendReply(remoteJid, { text: `❌ Erro: ${err?.message || err}` }, msg).catch(() => {});
         }
       }
-    }
+      }
+    }).catch((err) => {
+      console.error('[Bridge] Erro na fila de entrada de mensagens:', err);
+    });
   });
 }
 
