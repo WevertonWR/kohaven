@@ -15,6 +15,185 @@ const Timer = {
   _startIso: null,
   _presetMinutes: 0,
   _totalPaused: 0,
+  _avgPeriod: 'month',
+  _avgMode: 'calendar',
+  _avgMonthKey: null,
+  _avgPrefsLoaded: false,
+
+  _loadAvgPrefs() {
+    if (this._avgPrefsLoaded) return;
+    this._avgPrefsLoaded = true;
+    try {
+      const raw = localStorage.getItem('korhaven_timer_avg_prefs');
+      if (!raw) return;
+      const prefs = JSON.parse(raw);
+      if (prefs && ['7d', '30d', 'month', 'all'].includes(prefs.period)) this._avgPeriod = prefs.period;
+      if (prefs && ['calendar', 'active'].includes(prefs.mode)) this._avgMode = prefs.mode;
+    } catch (e) {}
+  },
+
+  _saveAvgPrefs() {
+    try {
+      localStorage.setItem('korhaven_timer_avg_prefs', JSON.stringify({
+        period: this._avgPeriod,
+        mode: this._avgMode
+      }));
+    } catch (e) {}
+  },
+
+  setAvgPeriod(period) {
+    if (!['7d', '30d', 'month', 'all'].includes(period)) return;
+    this._avgPeriod = period;
+    if (period === 'month' && !this._avgMonthKey) {
+      const now = new Date();
+      this._avgMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+    this._saveAvgPrefs();
+    this._refreshAvgCard();
+  },
+
+  setAvgMode(mode) {
+    if (!['calendar', 'active'].includes(mode)) return;
+    this._avgMode = mode;
+    this._saveAvgPrefs();
+    this._refreshAvgCard();
+  },
+
+  shiftAvgMonth(delta) {
+    const avg = Store.timer.getDailyAverage('month', { monthKey: this._avgMonthKey });
+    const y = Number(avg.monthKey.slice(0, 4));
+    const m = Number(avg.monthKey.slice(5, 7));
+    const next = new Date(y, m - 1 + delta, 1);
+    const nextKey = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`;
+    if (nextKey > avg.currentMonthKey || nextKey < avg.minMonthKey) return;
+    this._avgMonthKey = nextKey;
+    this._avgPeriod = 'month';
+    this._refreshAvgCard();
+  },
+
+  _refreshAvgCard() {
+    const el = document.getElementById('kh-timer-avg-card');
+    if (el) el.innerHTML = this._renderDailyAvgCardInner();
+  },
+
+  _renderDailyAvgCardInner() {
+    this._loadAvgPrefs();
+    const avg = Store.timer.getDailyAverage(this._avgPeriod, { monthKey: this._avgMonthKey });
+    this._avgMonthKey = avg.monthKey;
+
+    const isCalendar = this._avgMode === 'calendar';
+    const mainMs = isCalendar ? avg.avgCalendarMs : avg.avgActiveMs;
+    const divisor = isCalendar ? avg.calendarDays : Math.max(0, avg.activeDays);
+    const totalLabel = Utils.formatHours(avg.totalMs);
+    const mainLabel = Utils.formatHours(mainMs);
+    const divisorWord = divisor === 1 ? 'dia' : 'dias';
+    const formulaText = divisor > 0
+      ? `${totalLabel} ÷ ${divisor} ${divisorWord}`
+      : 'Sem dias com foco neste período';
+
+    const eyebrowMap = {
+      '7d': isCalendar ? 'MÉDIA DIÁRIA · ÚLTIMOS 7 DIAS' : 'MÉDIA P/ DIA ATIVO · 7 DIAS',
+      '30d': isCalendar ? 'MÉDIA DIÁRIA · ÚLTIMOS 30 DIAS' : 'MÉDIA P/ DIA ATIVO · 30 DIAS',
+      'month': isCalendar ? `MÉDIA NO MÊS · ${avg.label.toUpperCase()}` : `MÉDIA P/ DIA ATIVO · ${avg.label.toUpperCase()}`,
+      'all': isCalendar ? 'MÉDIA NO PERÍODO COMPLETO' : 'MÉDIA P/ DIA ATIVO · GERAL'
+    };
+
+    const noteParts = [];
+    if (avg.period === 'month' && avg.isCurrentMonth && avg.elapsedDays > 0 && avg.elapsedDays < avg.calendarDays) {
+      noteParts.push(`Até hoje (${avg.elapsedDays}d): <strong>${Utils.formatHours(avg.avgElapsedMs)}/dia</strong>`);
+    }
+    if (avg.period === 'all' && avg.calendarDays !== 30 && avg.totalMs > 0) {
+      noteParts.push(`Base 30d (${totalLabel} ÷ 30): <strong>${Utils.formatHours(avg.avgFixed30Ms)}/dia</strong>`);
+    }
+    const extraNote = noteParts.length
+      ? `<div class="kh-avg-note">${noteParts.join(' · ')}</div>`
+      : '';
+
+    const canPrev = avg.monthKey > avg.minMonthKey;
+    const canNext = avg.monthKey < avg.currentMonthKey;
+
+    const periods = [
+      { key: '7d', label: '7 dias' },
+      { key: '30d', label: '30 dias' },
+      { key: 'month', label: 'Mês' },
+      { key: 'all', label: 'Tudo' }
+    ];
+
+    const altLabel = isCalendar ? 'Dias ativos' : 'Dias do período';
+    const altVal = isCalendar
+      ? `${avg.activeDays} ${avg.activeDays === 1 ? 'dia' : 'dias'}`
+      : `${avg.calendarDays} ${avg.calendarDays === 1 ? 'dia' : 'dias'}`;
+    const altSub = isCalendar
+      ? (avg.activeDays > 0 ? `Média: ${Utils.formatHours(avg.avgActiveMs)}/d` : 'Sem registros')
+      : `Média: ${Utils.formatHours(avg.avgCalendarMs)}/d`;
+
+    return `
+      <div class="kh-avg-daily-head">
+        <div class="kh-avg-title-wrap">
+          <div class="kh-avg-title-row">
+            <span class="kh-avg-ico">${Utils.icons.calendar}</span>
+            <h3 class="card-title" style="margin:0;">Tempo Médio Diário</h3>
+          </div>
+          <p class="kh-avg-sub">Total de horas do período dividido pelos dias</p>
+        </div>
+        <div class="kh-pill-group kh-avg-period-pills" role="tablist" aria-label="Período do tempo médio">
+          ${periods.map(p => `
+            <button type="button" class="kh-pill-btn ${this._avgPeriod === p.key ? 'active' : ''}"
+                    onclick="Timer.setAvgPeriod('${p.key}')">${p.label}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      ${this._avgPeriod === 'month' ? `
+        <div class="kh-avg-month-nav">
+          <button type="button" class="kh-avg-nav-btn" onclick="Timer.shiftAvgMonth(-1)" ${canPrev ? '' : 'disabled'} aria-label="Mês anterior">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <span class="kh-avg-month-label">${avg.label} · <strong>${avg.calendarDays} dias</strong></span>
+          <button type="button" class="kh-avg-nav-btn" onclick="Timer.shiftAvgMonth(1)" ${canNext ? '' : 'disabled'} aria-label="Próximo mês">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      ` : ''}
+
+      <div class="kh-avg-daily-body">
+        <div class="kh-avg-hero">
+          <div class="kh-avg-eyebrow">${eyebrowMap[avg.period]}</div>
+          <div class="kh-avg-main-val">${mainLabel}<span class="kh-avg-unit">/ dia</span></div>
+          <div class="kh-avg-formula">${formulaText}</div>
+          ${extraNote}
+        </div>
+
+        <div class="kh-avg-side">
+          <div class="kh-avg-mode-switch" role="group" aria-label="Base de cálculo">
+            <button type="button" class="kh-avg-mode-btn ${isCalendar ? 'active' : ''}" onclick="Timer.setAvgMode('calendar')">Todos os dias</button>
+            <button type="button" class="kh-avg-mode-btn ${!isCalendar ? 'active' : ''}" onclick="Timer.setAvgMode('active')">Dias ativos</button>
+          </div>
+          <div class="kh-avg-mini-grid">
+            <div class="kh-avg-mini-cell">
+              <div class="kh-avg-mini-label">Total no período</div>
+              <div class="kh-avg-mini-val">${totalLabel}</div>
+              <div class="kh-avg-mini-sub">${avg.sessionCount} ${avg.sessionCount === 1 ? 'sessão' : 'sessões'}</div>
+            </div>
+            <div class="kh-avg-mini-cell">
+              <div class="kh-avg-mini-label">Base da divisão</div>
+              <div class="kh-avg-mini-val">${divisor} ${divisorWord}</div>
+              <div class="kh-avg-mini-sub">${isCalendar ? 'Dias corridos' : 'Dias com foco'}</div>
+            </div>
+            <div class="kh-avg-mini-cell">
+              <div class="kh-avg-mini-label">${altLabel}</div>
+              <div class="kh-avg-mini-val">${altVal}</div>
+              <div class="kh-avg-mini-sub">${altSub}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  renderDailyAvgCard() {
+    return `<div id="kh-timer-avg-card" class="card card-degrade-escuro kh-avg-daily-card">${this._renderDailyAvgCardInner()}</div>`;
+  },
 
   _persistActiveState(pushImmediate = false) {
     if (typeof Store === 'undefined' || !Store._set) return;
@@ -195,7 +374,7 @@ const Timer = {
           <div class="kh-telemetry-cell">
             <div class="kh-telemetry-label"><span>Mês</span>${Utils.icon('trendUp')}</div>
             <div class="kh-telemetry-val">${Utils.formatHours(stats.month)}</div>
-            <div class="kh-telemetry-sub">Acumulado mensal</div>
+            <div class="kh-telemetry-sub">Média: ${Utils.formatHours(stats.avgMonthCalendar)}/dia (${stats.monthDays}d)</div>
           </div>
           <div class="kh-telemetry-cell">
             <div class="kh-telemetry-label"><span>Total Geral</span>${Utils.icon('zap')}</div>
@@ -203,6 +382,9 @@ const Timer = {
             <div class="kh-telemetry-sub">${stats.totalSessions} sessões concluídas</div>
           </div>
         </div>
+
+        <!-- Tempo Médio Diário (seletor Mês / 30d / 7d / Tudo) -->
+        ${this.renderDailyAvgCard()}
 
         <!-- Banner Compacto de Medalhas (abre aba dedicada em Conquistas -> Medalhas) -->
         ${typeof TimerAwards !== 'undefined' ? TimerAwards.renderCompactBanner() : ''}
@@ -286,8 +468,9 @@ const Timer = {
                 ${stats.bestDay ? `<div style="font-size:var(--font-xs);color:var(--text-muted);margin-top:4px;">${Utils.formatDate(stats.bestDay.date)}</div>` : ''}
               </div>
               <div class="achievement-stat" style="padding:var(--space-4);">
-                <div class="achievement-stat-label">Média Diária</div>
+                <div class="achievement-stat-label">Média p/ Dia Ativo</div>
                 <div class="achievement-stat-value">${Utils.formatHours(stats.avgDay)}</div>
+                <div style="font-size:var(--font-xs);color:var(--text-muted);margin-top:4px;">30d corridos: ${Utils.formatHours(stats.avgDay30)}/dia</div>
               </div>
               <div class="achievement-stat" style="padding:var(--space-4);">
                 <div class="achievement-stat-label">Total de Sessões</div>
@@ -448,11 +631,15 @@ const Timer = {
 
   _autoRedistributeIfAdminSpike() {
     if (typeof App === 'undefined' || !App.isAdmin || !App.isAdmin()) return;
-    try {
-      if (localStorage.getItem('korhaven_admin_314h_split_v3') === '1') return;
-    } catch (e) { return; }
     const sessions = (typeof Store !== 'undefined' && Store.timer) ? Store.timer.getSessions() : [];
-    if (sessions.length > 0) {
+    if (!sessions.length) return;
+    const todayIso = (typeof Utils !== 'undefined' && Utils.today) ? Utils.today() : '';
+    const hasSyntheticToday = Boolean(todayIso && sessions.some(s => String(s.id || '').startsWith('adm_') && s.date === todayIso));
+    let alreadySplitV4 = false;
+    try {
+      alreadySplitV4 = localStorage.getItem('korhaven_admin_314h_split_v4') === '1';
+    } catch (e) { return; }
+    if (!alreadySplitV4 || hasSyntheticToday) {
       this.redistributeAdminHours(true);
     }
   },
@@ -465,38 +652,53 @@ const Timer = {
     const sessions = (typeof Store !== 'undefined' && Store.timer) ? Store.timer.getSessions() : [];
     if (!sessions.length) return false;
 
-    const totalMs = sessions.reduce((acc, s) => acc + Math.max(0, Number(s.duration) || 0), 0);
-    if (totalMs < 3600000) return false;
+    const now = new Date();
+    const todayIso = (typeof Utils !== 'undefined' && Utils.today)
+      ? Utils.today()
+      : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    // Preserva sessões reais registradas hoje; apenas redistribui sessões antigas ou sintéticas (adm_)
+    const isRealToday = (s) => s.date === todayIso && !String(s.id || '').startsWith('adm_');
+    const realTodaySessions = sessions.filter(isRealToday);
+    const poolSessions = sessions.filter(s => !isRealToday(s));
+
+    const totalMs = poolSessions.reduce((acc, s) => acc + Math.max(0, Number(s.duration) || 0), 0);
+    if (totalMs < 60000) {
+      try { localStorage.setItem('korhaven_admin_314h_split_v4', '1'); } catch (e) {}
+      return false;
+    }
 
     const byCat = {};
-    sessions.forEach(s => {
+    poolSessions.forEach(s => {
       const c = s.category || 'Trabalho';
       byCat[c] = (byCat[c] || 0) + Math.max(0, Number(s.duration) || 0);
     });
     const catPool = Object.entries(byCat).filter(([, ms]) => ms > 0).sort((a, b) => b[1] - a[1]);
+    if (!catPool.length) return false;
 
-    // Regra geral (2 meses / 60 dias): concentra foco pesado (11h-14h/dia, teto 14h) nesta semana e dissipa o restante nos 2 meses (5h-9h/dia)
+    // Regra geral (2 meses / 60 dias): concentra foco pesado (11h-14h/dia, teto 14h) nos últimos 6 dias fechados
+    // (a partir de ontem — nunca injeta horas sintéticas/futuras no dia de hoje) e dissipa o restante nos 2 meses (5h-9h/dia)
     const MAX_DAY_MS = 14 * 3600000;
     const today = new Date();
     today.setHours(12, 0, 0, 0);
 
-    const weekPeakHours = [12.4, 13.8, 11.6, 13.2, 10.9, 13.9, 12.1];
+    const weekPeakHours = [13.8, 11.6, 13.2, 10.9, 13.9, 12.1];
     const twoMonthHours = [8.4, 6.2, 9.1, 0, 7.8, 8.9, 5.4, 9.3, 0, 8.1, 7.2, 8.7, 4.9, 9.0];
     const dayTargets = [];
     let remainingMs = totalMs;
 
-    // 1) Semana atual (últimos 7 dias: offset 0..6) — foco principal respeitando teto de 14h/dia
-    for (let offset = 0; offset < 7 && remainingMs > 60000; offset++) {
+    // 1) Últimos 6 dias fechados (offset 1..6) — foco principal respeitando teto de 14h/dia
+    for (let offset = 1; offset <= 6 && remainingMs > 60000; offset++) {
       const d = new Date(today.getTime() - offset * 86400000);
       const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const targetMs = Math.min(MAX_DAY_MS, Math.round(weekPeakHours[offset % weekPeakHours.length] * 3600000));
+      const targetMs = Math.min(MAX_DAY_MS, Math.round(weekPeakHours[(offset - 1) % weekPeakHours.length] * 3600000));
       const takeMs = Math.min(remainingMs, targetMs);
       dayTargets.push({ iso, ms: takeMs });
       remainingMs -= takeMs;
     }
 
-    // 2) Restante dos 2 meses (offset 7..59)
-    for (let offset = 7; offset < 60 && remainingMs > 60000; offset++) {
+    // 2) Restante dos 2 meses (offset 7..60), continuando para trás se ainda restar saldo
+    for (let offset = 7; offset < 365 && remainingMs > 60000; offset++) {
       const baseH = twoMonthHours[(offset * 3 + (offset % 5)) % twoMonthHours.length];
       if (baseH <= 0) continue;
       const d = new Date(today.getTime() - offset * 86400000);
@@ -507,7 +709,7 @@ const Timer = {
       dayTargets.push({ iso, ms: takeMs });
       remainingMs -= takeMs;
     }
-    // Ordem cronológica (mais antigo -> hoje)
+    // Ordem cronológica (mais antigo -> ontem)
     dayTargets.reverse();
 
     const newSessions = [];
@@ -574,13 +776,14 @@ const Timer = {
       });
     });
 
-    Store._set('timer_sessions', newSessions);
-    try { localStorage.setItem('korhaven_admin_314h_split_v3', '1'); } catch (e) {}
+    const finalSessions = [...newSessions, ...realTodaySessions];
+    Store._set('timer_sessions', finalSessions);
+    try { localStorage.setItem('korhaven_admin_314h_split_v4', '1'); } catch (e) {}
     if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession()) {
       Cloud.pushNow({ skipPreCheck: true }).catch(() => {});
     }
     if (!silent) {
-      if (typeof Utils !== 'undefined') Utils.toast(`Total de ${(totalMs / 3600000).toFixed(1)}h distribuído (8–9h normal / teto 14h) em ${dayTargets.length} dias!`, 'success');
+      if (typeof Utils !== 'undefined') Utils.toast(`Total de ${(totalMs / 3600000).toFixed(1)}h distribuído até ontem (teto 14h/dia) em ${dayTargets.length} dias!`, 'success');
       if (typeof App !== 'undefined' && App.renderCurrentPage) App.renderCurrentPage();
     }
     return true;
@@ -695,7 +898,7 @@ const Timer = {
 
   _updateUI() {
     const clockEl = document.getElementById('timer-clock');
-    const labelEl = document.getElementById('timer-state-label');
+    const labelEl = document.getElementById('timer-label') || document.getElementById('timer-state-label');
     const controlsEl = document.querySelector('.timer-controls');
 
     if (clockEl) {
@@ -703,10 +906,19 @@ const Timer = {
       clockEl.textContent = Utils.formatDuration(this._elapsed);
     }
     if (labelEl) {
-      labelEl.textContent =
-        this._state === 'running' ? '● Gravando sessão' :
-        this._state === 'paused'  ? '⏸ Pausado' :
-                                    'Pronto para começar';
+      if (this._state === 'running') {
+        labelEl.textContent = '● Gravando sessão';
+        labelEl.style.background = 'rgba(52, 211, 153, 0.14)';
+        labelEl.style.color = '#34d399';
+      } else if (this._state === 'paused') {
+        labelEl.textContent = '● Pausado';
+        labelEl.style.background = 'rgba(251, 191, 36, 0.14)';
+        labelEl.style.color = '#fbbf24';
+      } else {
+        labelEl.textContent = '● Pronto para focar';
+        labelEl.style.background = 'rgba(147, 51, 234, 0.14)';
+        labelEl.style.color = '#d8b4fe';
+      }
     }
     if (controlsEl) {
       controlsEl.innerHTML = this._state === 'stopped' ? `
@@ -749,8 +961,9 @@ const Timer = {
     const days = [];
     for (let i = 13; i >= 0; i--) {
       const d = new Date();
+      d.setHours(12, 0, 0, 0);
       d.setDate(d.getDate() - i);
-      days.push(d.toISOString().split('T')[0]);
+      days.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
     }
 
     const data = days.map(date => {

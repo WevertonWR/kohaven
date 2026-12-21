@@ -9,6 +9,28 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.62',
+      date: '21 Dez 2026',
+      title: 'Tempo Médio Diário no Cronômetro',
+      badge: 'Novo',
+      highlights: [
+        { ico: '📊', title: 'Média por período (7d, 30d, Mês e Tudo)', desc: 'Novo painel no Cronômetro que divide automaticamente suas horas pelo total de dias do período — ex.: 314h ÷ 30 dias = 10h 28m/dia — com seletor para navegar entre meses anteriores.' },
+        { ico: '🎯', title: 'Todos os dias vs. Dias ativos', desc: 'Alterne em 1 toque entre a média por dias corridos e a média apenas nos dias em que houve sessão registrada, além do ritmo até hoje no mês atual.' },
+        { ico: '🧠', title: 'Integrado ao Haven IA', desc: 'Corrigida a leitura de horas do Cronômetro no Haven (antes dividia milissegundos por 3.600) e conectadas todas as médias diárias ao Cérebro da IA.' }
+      ]
+    },
+    {
+      version: 'v7.61',
+      date: '21 Dez 2026',
+      title: 'Fix Hoje (12h 24m às 09:59) & Status do Cronômetro',
+      badge: 'Correção',
+      highlights: [
+        { ico: '⏱️', title: 'Fim das horas sintéticas em Hoje', desc: 'A redistribuição Admin agora preenche até ontem (preservando sessões reais de hoje e a sessão ativa no timer), sem gerar 12h 24m antes mesmo das 10h da manhã.' },
+        { ico: '●', title: 'Badge de status ao vivo corrigido', desc: 'Corrigido o ID do indicador de estado (#timer-label) para alternar corretamente entre Gravando sessão, Pausado e Pronto para focar.' },
+        { ico: '📊', title: 'Gráfico de 14 dias em horário local', desc: 'Eliminado o uso de toISOString() (UTC) no gráfico de barras para não deslocar o dia de hoje após as 21h no Brasil.' }
+      ]
+    },
+    {
       version: 'v7.60',
       date: '21 Dez 2026',
       title: 'Notícias & Imagens Reais no Haven',
