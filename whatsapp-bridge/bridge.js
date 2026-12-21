@@ -22,6 +22,7 @@ const { execFileSync } = require('child_process');
 const CONFIG_PATH = path.join(__dirname, 'config.json');
 const AUTH_DIR = path.join(__dirname, 'auth_info');
 const QUEUE_PATH = path.join(__dirname, 'pending-queue.json');
+const STATE_PATH = path.join(__dirname, 'bridge-state.json');
 const CHECKPOINTS_PATH = path.join(__dirname, 'task-checkpoints.json');
 const REVERT_BACKUPS_DIR = path.join(__dirname, 'revert-backups');
 const PID_PATH = path.join(__dirname, 'bridge.pid');
@@ -68,7 +69,7 @@ async function transcribeAudioWithGroq(buffer, groqApiKey, mimeType = 'audio/ogg
   form.append('file', new Blob([buffer], { type: mimeType }), filename);
   form.append('model', 'whisper-large-v3');
   form.append('language', 'pt');
-  form.append('prompt', 'Korhaven, Haven, Raven, Antigravity, Groq, Whisper, WhatsApp, Cronômetro, Finanças, Hábitos, Treino, Medalhas, Obsidian, GitHub, Cloudflare, /executar, /fila, /cancelar, print, prints, iPhone.');
+  form.append('prompt', 'Korhaven, Haven, Raven, Antigravity, antigravity entrar, antigravity sair, Groq, Whisper, WhatsApp, Cronômetro, Finanças, Hábitos, Treino, Medalhas, Obsidian, GitHub, Cloudflare, /executar, /reverter, /fila, /cancelar, /entrar, /sair, print, prints, iPhone.');
 
   const resp = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
     method: 'POST',
@@ -812,6 +813,51 @@ function formatQueueSummary(items) {
   }).join('\n');
 }
 
+function loadPausedGroups() {
+  try {
+    if (!fs.existsSync(STATE_PATH)) return new Set();
+    const obj = JSON.parse(fs.readFileSync(STATE_PATH, 'utf8'));
+    const list = Array.isArray(obj?.pausedGroups) ? obj.pausedGroups : [];
+    return new Set(list.map((s) => String(s || '').trim()).filter(Boolean));
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function savePausedGroups(pausedSet) {
+  try {
+    fs.writeFileSync(STATE_PATH, JSON.stringify({ pausedGroups: [...pausedSet] }, null, 2));
+  } catch (e) {
+    console.warn('[Bridge] Falha ao salvar estado de pausa:', e?.message || e);
+  }
+}
+
+function parsePresenceCommand(rawText) {
+  const trimmed = String(rawText || '').trim();
+  if (!trimmed) return null;
+  const norm = trimmed
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+
+  if (/^\/sair$/.test(norm)) return 'leave';
+  if (/^\/entrar$/.test(norm)) return 'enter';
+
+  const slashNamed = norm.match(/^\/(?:anti[\s-]?gravit[yi]?|anti[\s-]?graft)(?:\s+([\s\S]*))?$/);
+  if (slashNamed) {
+    const arg = String(slashNamed[1] || '').replace(/[.!?]+$/g, '').trim();
+    if (!arg || arg === 'status') return 'status';
+    if (arg === 'sair') return 'leave';
+    if (arg === 'entrar') return 'enter';
+    return null;
+  }
+
+  if (/^(?:anti[\s-]?gravit[yi]?|anti[\s-]?graft)[\s,:-]+sair[.!?]*$/.test(norm)) return 'leave';
+  if (/^(?:anti[\s-]?gravit[yi]?|anti[\s-]?graft)[\s,:-]+entrar[.!?]*$/.test(norm)) return 'enter';
+  return null;
+}
+
 function parseSlashCommand(rawText) {
   const trimmed = String(rawText || '').trim();
   if (!trimmed.startsWith('/')) return null;
@@ -838,6 +884,7 @@ async function handleSlashCommand(cmd, cfg) {
       '• */progresso* (ou `/status`) — Mostra se a tarefa atual está rodando ou concluída, foco atual, etapas e arquivos alterados.\n' +
       '• */atualizacao* (ou `/atualizacoes`) — Mostra o resumo do que foi atualizado na última tarefa, arquivos alterados e commits recentes.\n' +
       '• */novo* (ou `/limpar`) — Limpa o histórico recente da conversa no WhatsApp para começar um assunto do zero.\n' +
+      '• *antigravity sair* (ou `/sair`) / *antigravity entrar* (ou `/entrar`) — Pausa ou reativa a escuta no grupo para usar como conversa normal (ignora mensagens, imagens e áudios enquanto pausado). Use `/antigravity` para ver o status.\n' +
       '• */ajuda* — Lista os comandos disponíveis.'
     );
   }
@@ -1013,7 +1060,8 @@ async function startBridge() {
           ? entries.find(g => g.id === cfg.groupJid)
           : entries.find(g => g.subject?.toLowerCase() === cfg.groupName.toLowerCase());
         if (matched) {
-          console.log(`[Bridge] Grupo alvo confirmado: "${matched.subject}" (${matched.id})`);
+          const pausedNote = pausedGroups.has(matched.id) ? ' [pausado — conversa normal]' : '';
+          console.log(`[Bridge] Grupo alvo confirmado: "${matched.subject}" (${matched.id})${pausedNote}`);
         } else {
           console.warn(`[Bridge] Grupo "${cfg.groupJid || cfg.groupName}" não encontrado! Grupos disponíveis:`, entries.map(g => `${g.subject} [${g.id}]`).join(' | '));
         }
@@ -1032,6 +1080,7 @@ async function startBridge() {
   const processedIds = new Set();
   const sentByBridgeIds = new Set();
   const pendingQueueByGroup = loadPendingQueueMap();
+  const pausedGroups = loadPausedGroups();
   const executionQueue = [];
   let activeTaskRunning = false;
   let activeTaskInfo = null;
@@ -1306,7 +1355,73 @@ async function startBridge() {
           '';
 
         // Ignora mensagens de status enviadas pela própria ponte
-        if (/^(⚙️|🎙️|📝|✅|❌|🖼️|📋|🔄|✏️|🛠️|📊|📦|ℹ️|💬|📖|🌐|🤖|⏳|📥|📭|🗑️|🚀|📌|❓|🧹|↩️|🔁|⚠️)\s/.test(commandText.trim())) continue;
+        if (/^(⚙️|🎙️|📝|✅|❌|🖼️|📋|🔄|✏️|🛠️|📊|📦|ℹ️|💬|📖|🌐|🤖|⏳|📥|📭|🗑️|🚀|📌|❓|🧹|↩️|🔁|⚠️|😴|👋)\s/.test(commandText.trim())) continue;
+
+        // Modo conversa normal / pausa ("antigravity sair" / "antigravity entrar")
+        // Verificado antes de baixar mídias ou enfileirar qualquer item.
+        const presenceCmd = inner.imageMessage ? null : parsePresenceCommand(commandText);
+        if (presenceCmd) {
+          const isPaused = pausedGroups.has(remoteJid);
+          const draftCount = (pendingQueueByGroup.get(remoteJid) || []).length;
+          if (presenceCmd === 'leave') {
+            if (isPaused) {
+              await sendReply(
+                remoteJid,
+                { text: 'ℹ️ Já estou fora deste grupo (modo *conversa normal*). Envie *antigravity entrar* (ou */entrar*) quando quiser me ativar.' },
+                msg
+              );
+            } else {
+              pausedGroups.add(remoteJid);
+              savePausedGroups(pausedGroups);
+              const notes = [
+                '😴 *Antigravity saiu da escuta neste grupo.*',
+                'O grupo agora está em *conversa normal*: vou ignorar mensagens, imagens e áudios (nada entra na fila e nada será interpretado como tarefa).'
+              ];
+              if (draftCount > 0) {
+                notes.push(`📌 Mantive ${draftCount} ${draftCount === 1 ? 'item salvo' : 'itens salvos'} no rascunho para quando eu voltar.`);
+              }
+              if (activeTaskRunning) {
+                notes.push('⏳ A tarefa já em execução vai terminar normalmente.');
+              }
+              notes.push('Para voltar a usar o Antigravity, envie *antigravity entrar* (ou */entrar*).');
+              await sendReply(remoteJid, { text: notes.join('\n\n') }, msg);
+            }
+            continue;
+          }
+          if (presenceCmd === 'enter') {
+            if (!isPaused) {
+              await sendReply(
+                remoteJid,
+                { text: '✅ Já estou ativo neste grupo! Mande suas mensagens normalmente e use */executar* para iniciar.' },
+                msg
+              );
+            } else {
+              pausedGroups.delete(remoteJid);
+              savePausedGroups(pausedGroups);
+              const notes = [
+                '👋 *Antigravity entrou de volta neste grupo!*',
+                'Voltei a escutar normalmente (tudo entra na fila e só começa com */executar*).'
+              ];
+              if (draftCount > 0) {
+                notes.push(`📌 Há ${draftCount} ${draftCount === 1 ? 'item aguardando' : 'itens aguardando'} no rascunho — envie */fila* para ver ou */executar* para rodar.`);
+              }
+              await sendReply(remoteJid, { text: notes.join('\n\n') }, msg);
+            }
+            continue;
+          }
+          if (presenceCmd === 'status') {
+            const statusText = isPaused
+              ? '😴 *Status:* Pausado (modo *conversa normal*).\nEnvie *antigravity entrar* (ou */entrar*) para voltar a escutar.'
+              : '✅ *Status:* Ativo (escutando e salvando itens na fila para */executar*).\nEnvie *antigravity sair* (ou */sair*) para pausar.';
+            await sendReply(remoteJid, { text: statusText }, msg);
+            continue;
+          }
+        }
+
+        // Enquanto pausado, ignora tudo em silêncio (sem baixar mídias, sem transcrever áudio e sem responder)
+        if (pausedGroups.has(remoteJid)) {
+          continue;
+        }
 
         const shortId = String(msgId).slice(-6).replace(/[^a-zA-Z0-9]/g, '') || 'x';
 

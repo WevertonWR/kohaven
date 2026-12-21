@@ -31,4 +31,5 @@ Nenhuma mensagem (texto, imagem ou áudio) inicia tarefa sozinha — tudo entra 
 - `/progresso` (ou `/status`) — Status da tarefa em execução/concluída.
 - `/atualizacao` — Resumo da última entrega e commits recentes.
 - `/novo` — Limpa o histórico recente da conversa no WhatsApp.
+- `antigravity sair` (ou `/sair`) / `antigravity entrar` (ou `/entrar`) — Pausa ou reativa a escuta no grupo para usar como conversa normal (persiste em `bridge-state.json`). Use `/antigravity` para ver o status.
 - `/ajuda` — Lista todos os comandos.
