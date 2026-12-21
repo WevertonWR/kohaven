@@ -1201,13 +1201,47 @@ async function startBridge() {
     auth: state,
     logger: bridgeLogger,
     printQRInTerminal: false,
-    syncFullHistory: false
+    syncFullHistory: false,
+    markOnlineOnConnect: false
   });
+
+  // Mantém a sessão marcada como offline/ausente (sendActiveReceipts=false) para não suprimir notificações push no celular
+  let socketOpen = false;
+  let offlineTimer = null;
+  let lastOfflineSentAt = 0;
+
+  const markOfflinePresence = async (reason = '', force = false) => {
+    if (!socketOpen) return;
+    const now = Date.now();
+    if (!force && now - lastOfflineSentAt < 2000) return;
+    lastOfflineSentAt = now;
+    try {
+      await sock.sendPresenceUpdate('unavailable');
+      if (reason === 'open') {
+        console.log('[Bridge] Presença definida como offline (unavailable) para manter notificações no celular.');
+      }
+    } catch (e) {
+      if (reason === 'open') {
+        console.warn('[Bridge] Não foi possível definir presença offline:', e?.message || e);
+      }
+    }
+  };
+
+  const scheduleOfflinePresence = (delayMs = 1500) => {
+    if (offlineTimer) clearTimeout(offlineTimer);
+    offlineTimer = setTimeout(() => {
+      offlineTimer = null;
+      markOfflinePresence('post-send').catch(() => {});
+    }, delayMs);
+  };
 
   sock.ev.on('creds.update', saveCreds);
 
   sock.ev.on('connection.update', async (update) => {
-    const { connection, lastDisconnect, qr } = update;
+    const { connection, lastDisconnect, qr, isOnline } = update;
+    if (isOnline === true && socketOpen) {
+      markOfflinePresence('isOnline-guard', true).catch(() => {});
+    }
     if (qr) {
       const localPng = path.join(__dirname, 'qr.png');
       const artifactPng = path.join(BRAIN_ROOT, '7aa9f538-6e30-47c5-90fd-5f589fc99618', 'whatsapp-qr.png');
@@ -1224,6 +1258,8 @@ async function startBridge() {
       qrcode.generate(qr, { small: true });
     }
     if (connection === 'open') {
+      socketOpen = true;
+      await markOfflinePresence('open', true);
       console.log('[Bridge] WhatsApp conectado! Escutando grupo:', cfg.groupJid || cfg.groupName || '(defina no config.json)');
       try {
         const groups = await sock.groupFetchAllParticipating();
@@ -1244,6 +1280,11 @@ async function startBridge() {
         console.warn('[Bridge] Erro ao listar grupos:', e?.message || e);
       }
     } else if (connection === 'close') {
+      socketOpen = false;
+      if (offlineTimer) {
+        clearTimeout(offlineTimer);
+        offlineTimer = null;
+      }
       const code = lastDisconnect?.error?.output?.statusCode;
       const shouldReconnect = code !== DisconnectReason.loggedOut;
       console.warn(`[Bridge] Conexão encerrada (código ${code}). Reconectando: ${shouldReconnect}`);
@@ -1280,6 +1321,7 @@ async function startBridge() {
   const sendReply = async (jid, content, quoted) => {
     const res = await sock.sendMessage(jid, content, quoted ? { quoted } : undefined);
     if (res?.key?.id) sentByBridgeIds.add(res.key.id);
+    scheduleOfflinePresence(1500);
     return res;
   };
 
