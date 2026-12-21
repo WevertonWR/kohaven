@@ -9,6 +9,15 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.56',
+      date: '20 Dez 2026',
+      title: 'Distribuição Orgânica de Horas (Admin)',
+      badge: 'Admin',
+      highlights: [
+        { ico: '📊', title: '314h distribuídas com naturalidade', desc: 'Na conta Administrador, sessões acumuladas em um único dia são divididas em partidas variadas ao longo dos dias, preservando o total e as categorias.' }
+      ]
+    },
+    {
       version: 'v7.54',
       date: '20 Dez 2026',
       title: 'Fix Definitivo do Cronômetro ao Parar e Recarregar',
@@ -307,7 +316,7 @@ const PWA = {
 
     // Mostrar tela de novidades automaticamente ao abrir em uma nova versão
     this._checkWhatsNewOnBoot();
-    setTimeout(() => this._ensureAINotificationCopies().catch(() => {}), 2500);
+    setTimeout(() => this._ensureAINotificationCopies().catch(() => { }), 2500);
 
     // 2. Capture install prompt (Chrome / Android / Edge)
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -492,7 +501,7 @@ const PWA = {
       const pcfg = this.getPushConfig ? this.getPushConfig() : {};
       const pushActive = !!(pcfg && pcfg.workerUrl && pcfg.lastSync && (Date.now() - Number(pcfg.lastSync)) < 3 * 86400000);
       if (pushActive && tag && /^(habit_|note_)/.test(String(tag))) return;
-    } catch (e) {}
+    } catch (e) { }
 
     const options = {
       body: body || 'Lembrete do seu Dashboard Korhaven',
@@ -585,7 +594,7 @@ const PWA = {
     // No celular, ao voltar para o app / desbloquear tela, verificar lembretes e gerenciar vídeos
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        document.querySelectorAll('video').forEach(v => { try { v.pause(); } catch (e) {} });
+        document.querySelectorAll('video').forEach(v => { try { v.pause(); } catch (e) { } });
       } else {
         this.checkReminders();
         if (this._pendingPushSync) this.syncRemindersToWorker().catch(() => { });
@@ -629,7 +638,7 @@ const PWA = {
   },
 
   _writeAINotifCache(cache) {
-    try { localStorage.setItem(this._AI_COPY_KEY, JSON.stringify(cache || {})); } catch (e) {}
+    try { localStorage.setItem(this._AI_COPY_KEY, JSON.stringify(cache || {})); } catch (e) { }
   },
 
   _getCachedAINotifCopy(kind, id, label) {
@@ -717,7 +726,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
               generated = parseJson(d?.choices?.[0]?.message?.content);
               if (generated) break;
             }
-          } catch (e) {}
+          } catch (e) { }
         }
       }
       if (!generated && geminiKey.length > 10) {
@@ -731,7 +740,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
             const d = await r.json();
             generated = parseJson((d?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n'));
           }
-        } catch (e) {}
+        } catch (e) { }
       }
       if (!generated && orKey.length > 10) {
         for (const om of orModels) {
@@ -746,7 +755,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
               generated = parseJson(d?.choices?.[0]?.message?.content);
               if (generated) break;
             }
-          } catch (e) {}
+          } catch (e) { }
         }
       }
       return generated;
@@ -901,10 +910,10 @@ Responda EXCLUSIVAMENTE um JSON válido:
         const tag = String(n.tag || '');
         const body = String(n.body || '');
         if ((idStr && tag.includes(idStr)) || (codeStr && (tag.includes(codeStr) || body.includes(`[${codeStr}]`)))) {
-          try { n.close(); } catch (e) {}
+          try { n.close(); } catch (e) { }
         }
       });
-    } catch (e) {}
+    } catch (e) { }
   },
 
   _buildHabitNotification(h, slot = 0) {
@@ -1223,7 +1232,7 @@ Responda EXCLUSIVAMENTE um JSON válido:
     try {
       const cfg = this.getPushConfig();
       const baseUrl = (cfg.workerUrl || '').trim().replace(/\/+$/, '');
-      await this._ensureAINotificationCopies().catch(() => {});
+      await this._ensureAINotificationCopies().catch(() => { });
       const reminders = this._collectRemindersPayload();
       const tz = -new Date().getTimezoneOffset();
       const nowIso = new Date().toISOString();
