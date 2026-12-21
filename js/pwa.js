@@ -9,6 +9,16 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.43',
+      date: '20 Dez 2026',
+      title: 'Escuta Global Instantânea & Sem Interrupções',
+      badge: 'Correção',
+      highlights: [
+        { ico: '🎙️', title: 'Aparece em todas as telas ao chamar', desc: 'A escuta contínua agora é ativada automaticamente no primeiro toque em qualquer tela para o Haven sempre responder ao "Ei, Haven".' },
+        { ico: '⏳', title: 'Espera você terminar de falar', desc: 'Tempo de pausa calibrado (1,75s no wake-word e 2,4s no microfone) para nunca te cortar no meio da frase.' }
+      ]
+    },
+    {
       version: 'v7.42',
       date: '20 Dez 2026',
       title: 'Orb Violeta Pura, Troca de Assunto & Saída por Voz',

@@ -2858,7 +2858,7 @@ const Haven = {
               hasSpoken = true;
               lastVoiceTs = now;
             }
-            if ((hasSpoken && now - lastVoiceTs > 1800) || (now - startTs > 30000)) {
+            if ((hasSpoken && now - lastVoiceTs > 2400) || (now - startTs > 30000)) {
               this.stopVoice();
             }
           }, 150);
@@ -2996,7 +2996,10 @@ const Haven = {
   _wakeCooldownUntil: 0,
 
   isWakeWordEnabled() {
-    try { return localStorage.getItem(this.WAKE_STORAGE_KEY) === '1'; } catch (e) { return false; }
+    try {
+      const v = localStorage.getItem(this.WAKE_STORAGE_KEY);
+      return v === null ? true : v === '1';
+    } catch (e) { return true; }
   },
 
   toggleWakeWord(forceState) {
@@ -3085,6 +3088,7 @@ const Haven = {
           this._globalDockVisible = true;
           this.syncGlobalDock();
           this._playWakeChime();
+          if (typeof HavenOrb !== 'undefined') HavenOrb.setState('listening');
         }
 
         const cmdAfterWake = (wakeMatch[1] || '').trim();
@@ -3106,12 +3110,9 @@ const Haven = {
           }
         };
 
-        if (isFinal) {
-          dispatchWake();
-        } else {
-          // Resposta ágil: não espera 4-5s pelo isFinal lento do navegador
-          this._wakeDebounceTimer = setTimeout(dispatchWake, cmdAfterWake.length >= 4 ? 450 : 650);
-        }
+        // Espera o usuário terminar de falar de verdade (sem interromper no meio da frase)
+        const waitMs = isFinal ? 950 : (cmdAfterWake.length >= 4 ? 1750 : 1400);
+        this._wakeDebounceTimer = setTimeout(dispatchWake, waitMs);
       };
 
       rec.onerror = (e) => {
@@ -3175,6 +3176,16 @@ const Haven = {
     this.syncGlobalDock();
     if (this.isWakeWordEnabled()) {
       setTimeout(() => this._startWakeWordLoop(), 600);
+      if (!this._wakeGestureBound) {
+        this._wakeGestureBound = true;
+        const arm = () => {
+          if (this.isWakeWordEnabled() && !this._wakeActive && !this._isListening && !this._isProcessing) {
+            this._startWakeWordLoop();
+          }
+        };
+        document.addEventListener('pointerdown', arm, { passive: true });
+        document.addEventListener('keydown', arm, { passive: true });
+      }
     }
   },
 
