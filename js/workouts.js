@@ -2043,7 +2043,7 @@ const Workouts = {
 
             <div class="kh-lab-orb-arena">
               <div class="haven-orb-shell kh-coach-hero-orb ${this._coachState.isLoading ? 'thinking' : ''} ${this._coachState.isRecording ? 'listening' : ''}" id="wkc-orb" onclick="Workouts._onCoachOrbTap()" title="Toque para falar, parar ou interromper a voz" role="button" tabindex="0">
-                <video class="haven-orb-video" src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+                ${typeof HavenOrb !== 'undefined' ? HavenOrb.renderMarkup('wkc-orb', 'compact') : ''}
               </div>
               <div class="kh-coach-orb-pill" id="wkc-status-txt">
                 ${this._coachState.isRecording ? 'Ouvindo você... toque na esfera para enviar' : (this._coachState.isLoading ? 'Calculando treino, dieta e gasto...' : 'Toque na esfera para falar')}

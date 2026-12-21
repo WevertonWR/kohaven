@@ -6967,95 +6967,190 @@ body.haven-is-fullscreen .haven-shell {
 }
 
 /* ============================================
-   HAVEN ORB — Sem Borda Preta + Luz Roxa de Trás + Anéis Jarvis (v7.23)
+   HAVEN CELESTIAL ORB — Clean Procedural Silk Sphere (v7.63)
+   Zero bordas, zero sombras, zero anéis externos, 100% GPU transform/opacity
    ============================================ */
 .haven-orb-stage-wrap {
   position: relative;
   display: grid;
   place-items: center;
-  width: 290px;
-  height: 290px;
+  width: 286px;
+  height: 286px;
   margin: 0 auto;
+  overflow: visible;
+  background: transparent;
 }
 .haven-jarvis-ring {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.haven-jarvis-ring.r1 {
-  inset: 8px;
-  border: 1px dashed rgba(168, 85, 247, 0.34);
-  animation: khJarvisSpin 24s linear infinite;
-}
-.haven-jarvis-ring.r2 {
-  inset: 22px;
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  border-top-color: rgba(192, 132, 252, 0.72);
-  border-right-color: transparent;
-  animation: khJarvisSpinRev 14s linear infinite;
-}
-@keyframes khJarvisSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-@keyframes khJarvisSpinRev {
-  from { transform: rotate(360deg); }
-  to { transform: rotate(0deg); }
+  display: none !important;
 }
 .haven-orb-shell {
-  width: 210px;
-  height: 210px;
-  border-radius: 50%;
-  overflow: hidden;
+  width: 268px;
+  height: 268px;
+  border-radius: 0;
+  overflow: visible;
   position: relative;
+  display: grid;
+  place-items: center;
   cursor: pointer;
   margin: 0 auto;
   background: transparent;
-  box-shadow: 0 0 65px 12px rgba(139, 92, 246, 0.56), 0 0 130px 30px rgba(168, 85, 247, 0.26);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+  border: none;
+  box-shadow: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
   transform: translateZ(0);
+  -webkit-tap-highlight-color: transparent;
+}
+.haven-orb-shell:hover {
+  transform: scale(1.03) translateZ(0);
 }
 .haven-orb-shell:active {
-  transform: scale(0.95) translateZ(0);
+  transform: scale(0.96) translateZ(0);
 }
-.haven-orb-video {
+.haven-orb-shell:focus-visible {
+  outline: 2px solid rgba(196, 181, 253, 0.72);
+  outline-offset: 6px;
+  border-radius: 50%;
+}
+.kh-celestial-orb {
+  position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  transform: scale(1.78) translateZ(0);
-  mask-image: radial-gradient(circle, #000 47%, transparent 56%);
-  -webkit-mask-image: radial-gradient(circle, #000 47%, transparent 56%);
-  pointer-events: none;
   display: block;
+  overflow: visible;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  pointer-events: none;
 }
-.haven-voice-stage[data-state="listening"] .haven-orb-shell {
-  box-shadow: 0 0 82px 18px rgba(168, 85, 247, 0.78), 0 0 150px 38px rgba(56, 189, 248, 0.34);
-  animation: kh-orb-pulse 1.5s ease-in-out infinite;
+.kh-co-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
 }
-.haven-voice-stage[data-state="listening"] .haven-jarvis-ring.r2 {
-  animation-duration: 5s;
+.kh-co-aura,
+.kh-co-mid,
+.kh-co-inner,
+.kh-co-rim,
+.kh-co-layer {
+  transform-origin: 0px 0px;
+  will-change: transform;
 }
-.haven-voice-stage[data-state="thinking"] .haven-orb-shell {
-  box-shadow: 0 0 78px 16px rgba(139, 92, 246, 0.72), 0 0 140px 32px rgba(99, 102, 241, 0.36);
-  animation: kh-orb-pulse 1.1s ease-in-out infinite;
+.kh-co-aura {
+  animation: khCoSpinCW 24s linear infinite;
 }
-.haven-voice-stage[data-state="thinking"] .haven-jarvis-ring.r1 {
-  animation-duration: 6s;
+.kh-co-mid {
+  animation: khCoSpinCCW 17s linear infinite;
 }
-.haven-voice-stage[data-state="speaking"] .haven-orb-shell {
-  box-shadow: 0 0 90px 20px rgba(168, 85, 247, 0.85), 0 0 160px 40px rgba(56, 189, 248, 0.38);
-  animation: kh-orb-pulse 0.85s ease-in-out infinite;
+.kh-co-inner {
+  animation: khCoSpinCW 11.4s linear infinite;
+}
+.kh-co-rim {
+  animation: khCoSpinCCW 8.4s linear infinite;
+}
+.kh-co-l1 {
+  animation: khCoDriftCCW 19s ease-in-out infinite alternate;
+}
+.kh-co-l2 {
+  animation: khCoSpinCW 14s linear infinite;
+}
+.kh-co-l3 {
+  animation: khCoSpinCCW 12.5s linear infinite;
+}
+.kh-co-l4 {
+  animation: khCoDriftCW 10.6s ease-in-out infinite alternate;
+}
+.kh-co-l5 {
+  animation: khCoSpinCCW 8.8s linear infinite;
+}
+@keyframes khCoSpinCW {
+  from { transform: rotate(0deg) translateZ(0); }
+  to { transform: rotate(360deg) translateZ(0); }
+}
+@keyframes khCoSpinCCW {
+  from { transform: rotate(360deg) translateZ(0); }
+  to { transform: rotate(0deg) translateZ(0); }
+}
+@keyframes khCoDriftCW {
+  0% { transform: rotate(-18deg) scale(1) translateZ(0); }
+  100% { transform: rotate(28deg) scale(1.06) translateZ(0); }
+}
+@keyframes khCoDriftCCW {
+  0% { transform: rotate(22deg) scale(1.02) translateZ(0); }
+  100% { transform: rotate(-24deg) scale(1.08) translateZ(0); }
 }
 @keyframes kh-orb-pulse {
   0%, 100% { transform: scale(1) translateZ(0); }
-  50% { transform: scale(1.04) translateZ(0); }
+  50% { transform: scale(1.045) translateZ(0); }
+}
+/* Estados responsivos (palco principal, dock global e Coach de Treino) */
+.haven-voice-stage[data-state="listening"] .haven-orb-shell,
+.kh-coach-hero-orb.listening {
+  animation: kh-orb-pulse 1.5s ease-in-out infinite;
+}
+.haven-voice-stage[data-state="thinking"] .haven-orb-shell,
+.kh-coach-hero-orb.thinking {
+  animation: kh-orb-pulse 1.1s ease-in-out infinite;
+}
+.haven-voice-stage[data-state="speaking"] .haven-orb-shell,
+.kh-coach-hero-orb.speaking {
+  animation: kh-orb-pulse 0.85s ease-in-out infinite;
+}
+.kh-celestial-orb[data-state="listening"] .kh-co-aura,
+.kh-coach-hero-orb.listening .kh-co-aura { animation-duration: 9s; }
+.kh-celestial-orb[data-state="listening"] .kh-co-mid,
+.kh-coach-hero-orb.listening .kh-co-mid { animation-duration: 6.8s; }
+.kh-celestial-orb[data-state="listening"] .kh-co-inner,
+.kh-coach-hero-orb.listening .kh-co-inner { animation-duration: 5.2s; }
+.kh-celestial-orb[data-state="listening"] .kh-co-rim,
+.kh-coach-hero-orb.listening .kh-co-rim { animation-duration: 4.1s; }
+.kh-celestial-orb[data-state="thinking"] .kh-co-aura,
+.kh-coach-hero-orb.thinking .kh-co-aura { animation-duration: 6.5s; }
+.kh-celestial-orb[data-state="thinking"] .kh-co-mid,
+.kh-coach-hero-orb.thinking .kh-co-mid { animation-duration: 4.6s; }
+.kh-celestial-orb[data-state="thinking"] .kh-co-inner,
+.kh-coach-hero-orb.thinking .kh-co-inner { animation-duration: 3.6s; }
+.kh-celestial-orb[data-state="thinking"] .kh-co-rim,
+.kh-coach-hero-orb.thinking .kh-co-rim { animation-duration: 2.8s; }
+.kh-celestial-orb[data-state="speaking"] .kh-co-aura,
+.kh-coach-hero-orb.speaking .kh-co-aura { animation-duration: 5.2s; }
+.kh-celestial-orb[data-state="speaking"] .kh-co-mid,
+.kh-coach-hero-orb.speaking .kh-co-mid { animation-duration: 3.9s; }
+.kh-celestial-orb[data-state="speaking"] .kh-co-inner,
+.kh-coach-hero-orb.speaking .kh-co-inner { animation-duration: 2.9s; }
+.kh-celestial-orb[data-state="speaking"] .kh-co-rim,
+.kh-coach-hero-orb.speaking .kh-co-rim { animation-duration: 2.3s; }
+.kh-celestial-orb[data-state="speaking"] .kh-co-l2,
+.kh-celestial-orb[data-state="speaking"] .kh-co-l3 { animation-duration: 4.2s; }
+/* Contraste limpo no tema claro caso ativado */
+[data-theme="light"] .kh-co-aura path,
+[data-theme="light"] .kh-co-mid path {
+  stroke: #5b21b6;
+}
+[data-theme="light"] .kh-co-rim path {
+  stroke: #4c1d95;
 }
 @media (max-width: 768px) {
+  .haven-orb-stage-wrap {
+    width: 224px;
+    height: 224px;
+  }
   .haven-orb-shell {
-    width: 168px;
-    height: 168px;
+    width: 214px;
+    height: 214px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kh-co-aura,
+  .kh-co-mid,
+  .kh-co-inner,
+  .kh-co-rim,
+  .kh-co-layer,
+  .haven-orb-shell,
+  .haven-gd-orb,
+  .kh-coach-hero-orb {
+    animation: none !important;
   }
 }
 
@@ -10199,24 +10294,28 @@ body.haven-is-fullscreen .haven-shell {
   padding: 14px 10px 6px;
 }
 .kh-coach-hero-orb {
-  width: 136px !important;
-  height: 136px !important;
-  min-width: 136px !important;
+  width: 172px !important;
+  height: 172px !important;
+  min-width: 172px !important;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  transition: transform 0.2s ease;
 }
 .kh-coach-hero-orb:hover {
   transform: scale(1.03);
 }
 .kh-coach-hero-orb.speaking {
-  box-shadow: 0 0 36px rgba(56, 189, 248, 0.65), 0 0 18px rgba(168, 85, 247, 0.55) !important;
+  box-shadow: none !important;
 }
 @media (max-width: 640px) {
   .kh-coach-hero-orb {
-    width: 112px !important;
-    height: 112px !important;
-    min-width: 112px !important;
+    width: 146px !important;
+    height: 146px !important;
+    min-width: 146px !important;
   }
 }
 .kh-coach-orb-pill {
@@ -11516,12 +11615,12 @@ body.haven-is-fullscreen .haven-shell {
   transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .haven-shell.has-live-projection .haven-orb-stage-wrap {
-  width: 104px;
-  height: 104px;
+  width: 108px;
+  height: 108px;
 }
 .haven-shell.has-live-projection .haven-orb-shell {
-  width: 78px;
-  height: 78px;
+  width: 104px;
+  height: 104px;
 }
 .haven-shell.has-live-projection .haven-orb-state {
   position: absolute;
@@ -11873,48 +11972,29 @@ body.haven-is-fullscreen .haven-shell {
 }
 .haven-gd-orb {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   border: none;
   cursor: pointer;
   padding: 0;
-  background:
-    radial-gradient(circle at 30% 28%, rgba(233, 213, 255, 0.95) 0%, rgba(192, 132, 252, 0.72) 22%, rgba(139, 92, 246, 0.85) 52%, rgba(76, 29, 149, 0.94) 82%, rgba(46, 16, 101, 0.98) 100%);
-  box-shadow:
-    0 0 26px rgba(168, 85, 247, 0.78),
-    0 0 54px rgba(139, 92, 246, 0.45),
-    inset 0 2px 10px rgba(255, 255, 255, 0.45),
-    inset 0 -8px 18px rgba(46, 16, 101, 0.8);
-  animation: khOrbFloat 3.4s ease-in-out infinite;
-  transition: transform 0.22s ease, box-shadow 0.22s ease;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  display: grid;
+  place-items: center;
+  animation: khOrbFloat 3.8s ease-in-out infinite;
+  transition: transform 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
 }
-.haven-gd-orb::before {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg, rgba(192, 132, 252, 0.55), rgba(56, 189, 248, 0.28), rgba(168, 85, 247, 0.6), rgba(192, 132, 252, 0.55));
-  filter: blur(8px);
-  z-index: -1;
-  animation: khOrbSpin 4.5s linear infinite;
-  pointer-events: none;
-}
+.haven-gd-orb::before,
 .haven-gd-orb::after {
-  content: '';
-  position: absolute;
-  top: 10px;
-  left: 14px;
-  width: 20px;
-  height: 11px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.75) 0%, transparent 75%);
-  transform: rotate(-28deg);
-  pointer-events: none;
+  content: none !important;
+  display: none !important;
 }
 @keyframes khOrbFloat {
   0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-3px) scale(1.03); }
+  50% { transform: translateY(-3px) scale(1.025); }
 }
 @keyframes khOrbSpin {
   from { transform: rotate(0deg); }
@@ -11924,17 +12004,17 @@ body.haven-is-fullscreen .haven-shell {
   transform: scale(1.06);
 }
 .haven-global-dock[data-state="listening"] .haven-gd-orb {
-  animation: khPulseOrb 1.1s ease-in-out infinite;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.85), 0 0 30px rgba(56, 189, 248, 0.8);
+  animation: khPulseOrb 1.2s ease-in-out infinite;
+  box-shadow: none;
 }
 .haven-global-dock[data-state="thinking"] .haven-gd-orb,
 .haven-global-dock[data-state="speaking"] .haven-gd-orb {
   animation: khPulseOrb 0.9s ease-in-out infinite;
-  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.9), 0 0 32px rgba(139, 92, 246, 0.85);
+  box-shadow: none;
 }
 @keyframes khPulseOrb {
   0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.08); }
+  50% { transform: scale(1.07); }
 }
 @media (max-width: 900px) {
   .haven-global-dock {
@@ -11953,8 +12033,8 @@ body.haven-is-fullscreen .haven-shell {
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 28px rgba(139, 92, 246, 0.28);
   }
   .haven-gd-orb {
-    width: 68px;
-    height: 68px;
+    width: 82px;
+    height: 82px;
   }
 }
 
@@ -12003,20 +12083,16 @@ body.haven-is-fullscreen .haven-shell {
   min-width: 0;
 }
 .kh-wn-orb-mini {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
+  width: 62px;
+  height: 62px;
+  border-radius: 0;
   flex-shrink: 0;
-  overflow: hidden;
-  mix-blend-mode: screen;
-  box-shadow: 0 0 24px rgba(168, 85, 247, 0.65);
-}
-.kh-wn-orb-mini video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scale(1.42);
-  clip-path: circle(44% at 50% 50%);
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  display: grid;
+  place-items: center;
 }
 .kh-wn-kicker {
   display: inline-flex;

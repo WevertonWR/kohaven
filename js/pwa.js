@@ -9,6 +9,17 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.63',
+      date: '21 Dez 2026',
+      title: 'Novo Orbe Celestial do Haven',
+      badge: 'Design',
+      highlights: [
+        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#c084fc" stroke-width="2"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-24 12 12)"/></svg>', title: 'Orbe 100% em código (SVG + GPU)', desc: 'Substituído o vídeo antigo por uma esfera iridescente com fitas de seda harmônicas inspiradas na sua referência — nítida em qualquer tela e sem imagem colada.' },
+        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#7dd3fc" stroke-width="2"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="4"/></svg>', title: 'Zero sombras e zero interrupções', desc: 'Removidos os anéis tracejados, bordas e sombras externas em todo o app (palco principal, dock flutuante, Coach de Treino e modal de novidades).' },
+        { ico: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#a5b4fc" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>', title: 'Leve no iPhone e reativo aos estados', desc: 'Animação 100% por transform/opacity na GPU (0% CPU JS), acelerando com suavidade nos estados ouvindo, pensando e falando, respeitando prefers-reduced-motion.' }
+      ]
+    },
+    {
       version: 'v7.62',
       date: '21 Dez 2026',
       title: 'Tempo Médio Diário no Cronômetro',
@@ -311,7 +322,7 @@ const PWA = {
         <div class="kh-wn-hero">
           <div class="kh-wn-hero-left">
             <div class="kh-wn-orb-mini">
-              <video src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+              ${typeof HavenOrb !== 'undefined' ? HavenOrb.renderMarkup('wn-orb', 'mini') : ''}
             </div>
             <div>
               <div class="kh-wn-kicker">✦ ${hasWaitingUpdate ? 'ATUALIZAÇÃO DISPONÍVEL' : (autoDetected ? 'KORHAVEN ATUALIZADO' : 'NOVIDADES DO KORHAVEN')}</div>

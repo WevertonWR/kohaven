@@ -149,14 +149,12 @@ const Haven = {
 
         <!-- Área Principal: Haven Centralizado + Chat à Direita (Desktop) -->
         <div class="haven-workspace">
-          <!-- Palco Central do Agente (Vídeo nativo acelerado por hardware — 0% CPU JS) -->
+          <!-- Palco Central do Agente (Orbe Celestial em SVG/CSS GPU — zero sombras, zero bordas, 0% CPU JS) -->
           <div class="haven-voice-stage" id="haven-voice-stage" data-state="idle">
             <div class="haven-agent-visual">
               <div class="haven-orb-stage-wrap">
-                <div class="haven-jarvis-ring r1"></div>
-                <div class="haven-jarvis-ring r2"></div>
                 <div class="haven-orb-shell" id="haven-orb-shell" onclick="Haven.toggleVoice()" title="Toque na esfera para falar" role="button" tabindex="0" aria-label="Falar com o Haven">
-                  <video id="haven-orb-video" class="haven-orb-video" src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+                  ${HavenOrb.renderMarkup('haven-main', 'hero')}
                 </div>
               </div>
             </div>
@@ -3335,7 +3333,7 @@ const Haven = {
     dock.setAttribute('data-state', 'idle');
     dock.innerHTML = `
       <div class="haven-gd-reply" id="haven-gd-reply" style="display:none;"></div>
-      <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Toque para falar com o Haven"></button>
+      <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Toque para falar com o Haven" aria-label="Falar com o Haven">${HavenOrb.renderMarkup('haven-dock', 'mini')}</button>
     `;
     document.body.appendChild(dock);
     if (!document.getElementById('haven-edge-trigger')) {
@@ -8081,6 +8079,217 @@ const HavenOrb = {
     { amp: 18, freq: 2.6, speed: -1.5, phase: 5.0, color: 'rgba(243, 232, 255, 0.90)', fill: null, width: 1.2 }
   ],
 
+  _silkPathsCache: {},
+
+  _buildHarmonicPath(baseR, harmonics, steps = 56) {
+    const pts = [];
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      let r = baseR;
+      for (let j = 0; j < harmonics.length; j++) {
+        const h = harmonics[j];
+        r += Math.sin(a * h[0] + h[2]) * h[1];
+      }
+      pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+    }
+    const n = pts.length;
+    const f = (v) => v.toFixed(2);
+    let d = `M ${f(pts[0][0])} ${f(pts[0][1])}`;
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n];
+      const p1 = pts[i];
+      const p2 = pts[(i + 1) % n];
+      const p3 = pts[(i + 2) % n];
+      const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+      const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+      const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      d += ` C ${f(c1x)} ${f(c1y)}, ${f(c2x)} ${f(c2y)}, ${f(p2[0])} ${f(p2[1])}`;
+    }
+    return `${d} Z`;
+  },
+
+  _getSilkBundles(variant = 'hero') {
+    if (this._silkPathsCache[variant]) return this._silkPathsCache[variant];
+    const sw = variant === 'mini' ? 1.7 : variant === 'compact' ? 1.28 : 1.0;
+    const isMini = variant === 'mini';
+
+    // Camadas de seda translúcida sob as linhas — reproduzem o brilho elétrico azul-violeta da referência sem usar box-shadow ou blur
+    const wash = [];
+    const washSpecs = isMini
+      ? [
+          { r: 94.5, h: [[2, 5.2, 0.3], [3, 3.6, 1.5]], fill: '#4f46e5', op: 0.22 },
+          { r: 89.2, h: [[2, 4.4, 2.0], [3, 3.0, 0.6]], fill: '#6366f1', op: 0.28 }
+        ]
+      : [
+          { r: 103.5, h: [[2, 6.2, 0.2], [3, 4.4, 1.3], [5, 1.4, 0.6]], fill: '#3730a3', op: 0.16 },
+          { r: 97.0, h: [[2, 5.8, 1.1], [3, 4.2, 2.4]], fill: '#4f46e5', op: 0.22 },
+          { r: 91.5, h: [[2, 4.8, 2.5], [3, 3.6, 0.7]], fill: '#6366f1', op: 0.28 },
+          { r: 87.2, h: [[2, 3.6, 0.8], [3, 2.9, 1.9]], fill: '#818cf8', op: 0.34 }
+        ];
+    for (let i = 0; i < washSpecs.length; i++) {
+      const s = washSpecs[i];
+      const d = this._buildHarmonicPath(s.r, s.h, isMini ? 44 : 60);
+      wash.push(`<path d="${d}" fill="${s.fill}" fill-opacity="${s.op}" stroke="none"/>`);
+    }
+
+    const auraCount = isMini ? 5 : 10;
+    const aura = [];
+    for (let i = 0; i < auraCount; i++) {
+      const t = i / Math.max(1, auraCount - 1);
+      const r = 91.5 + t * (isMini ? 13.5 : 18.5);
+      const d = this._buildHarmonicPath(r, [
+        [2, 4.6 + t * 3.4, 0.25 + i * 0.34],
+        [3, 3.6 + t * 2.5, 1.35 - i * 0.22],
+        [5, 1.1 + t * 0.8, 0.7 + i * 0.48]
+      ], isMini ? 44 : 60);
+      const op = (0.48 - t * 0.30).toFixed(2);
+      const width = (((isMini ? 1.1 : 1.0) + t * 0.55) * (isMini ? 1.15 : 1.0)).toFixed(2);
+      const stroke = i < 4 ? '#6366f1' : i < 7 ? '#4f46e5' : '#4338ca';
+      aura.push(`<path d="${d}" stroke="${stroke}" stroke-width="${width}" stroke-opacity="${op}" fill="none"/>`);
+    }
+
+    const midCount = isMini ? 8 : 14;
+    const mid = [];
+    for (let i = 0; i < midCount; i++) {
+      const t = i / Math.max(1, midCount - 1);
+      const r = 83.4 + t * (isMini ? 10.2 : 12.6);
+      const d = this._buildHarmonicPath(r, [
+        [2, 3.8 + t * 2.9, 0.85 + i * 0.21],
+        [3, 3.1 + t * 2.2, 2.15 + i * 0.14],
+        [4, 1.1 + t * 0.7, 0.35 - i * 0.26]
+      ], isMini ? 44 : 60);
+      const op = (0.72 - t * 0.38).toFixed(2);
+      const width = ((0.78 + (1 - t) * 0.42) * sw).toFixed(2);
+      const stroke = i < 4 ? '#e0e7ff' : i < 8 ? '#a5b4fc' : i < 11 ? '#818cf8' : '#6366f1';
+      mid.push(`<path d="${d}" stroke="${stroke}" stroke-width="${width}" stroke-opacity="${op}" fill="none"/>`);
+    }
+
+    const innerCount = isMini ? 5 : 9;
+    const inner = [];
+    for (let i = 0; i < innerCount; i++) {
+      const t = i / Math.max(1, innerCount - 1);
+      const r = 81.4 + t * 5.8;
+      const d = this._buildHarmonicPath(r, [
+        [2, 2.6 + t * 1.9, 1.5 + i * 0.31],
+        [3, 2.1 + t * 1.4, 0.25 + i * 0.21]
+      ], isMini ? 44 : 60);
+      const op = (0.92 - t * 0.34).toFixed(2);
+      const width = ((0.95 + (1 - t) * 0.55) * sw).toFixed(2);
+      const stroke = i < 3 ? '#ffffff' : i < 6 ? '#e0e7ff' : '#c4b5fd';
+      inner.push(`<path d="${d}" stroke="${stroke}" stroke-width="${width}" stroke-opacity="${op}" fill="none"/>`);
+    }
+
+    const rim = [];
+    const rimSpecs = [
+      { r: 81.8, h: [[2, 2.5, 0.2], [3, 1.8, 1.9]], stroke: '#a5b4fc', w: 3.4, op: 0.42 },
+      { r: 81.5, h: [[2, 2.3, 0.2], [3, 1.8, 1.9]], stroke: '#ffffff', w: 1.95, op: 0.98 },
+      { r: 82.9, h: [[2, 3.0, 1.5], [3, 2.1, 0.4]], stroke: '#f5f3ff', w: 1.35, op: 0.92 },
+      { r: 84.0, h: [[2, 3.2, 2.9], [3, 2.2, 2.2]], stroke: '#bae6fd', w: 1.05, op: 0.80 },
+      { r: 82.1, h: [[2, 2.1, 4.1], [3, 2.4, 3.6]], stroke: '#ffffff', w: 1.15, op: 0.86 }
+    ];
+    for (let i = 0; i < (isMini ? 4 : rimSpecs.length); i++) {
+      const s = rimSpecs[i];
+      const d = this._buildHarmonicPath(s.r, s.h, isMini ? 44 : 60);
+      rim.push(`<path d="${d}" stroke="${s.stroke}" stroke-width="${(s.w * sw).toFixed(2)}" stroke-opacity="${s.op}" fill="none"/>`);
+    }
+
+    const bundles = { wash: wash.join(''), aura: aura.join(''), mid: mid.join(''), inner: inner.join(''), rim: rim.join('') };
+    this._silkPathsCache[variant] = bundles;
+    return bundles;
+  },
+
+  renderMarkup(idPrefix = 'haven-main', variant = 'hero') {
+    const id = `kh-co-${String(idPrefix).replace(/[^a-zA-Z0-9_-]/g, '')}`;
+    const b = this._getSilkBundles(variant);
+    const state = this._state || 'idle';
+    const vb = variant === 'mini' ? '-118 -118 236 236' : '-132 -132 264 264';
+    return `
+      <div class="kh-celestial-orb kh-celestial-orb--${variant}" data-state="${state}" aria-hidden="true">
+        <svg class="kh-co-svg" viewBox="${vb}" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+          <defs>
+            <clipPath id="${id}-clip">
+              <circle cx="0" cy="0" r="81.2"/>
+            </clipPath>
+            <radialGradient id="${id}-base" cx="38%" cy="30%" r="76%">
+              <stop offset="0%" stop-color="#a5b4fc"/>
+              <stop offset="28%" stop-color="#7c3aed"/>
+              <stop offset="64%" stop-color="#5b21b6"/>
+              <stop offset="100%" stop-color="#312e81"/>
+            </radialGradient>
+            <linearGradient id="${id}-orchid" x1="8%" y1="6%" x2="92%" y2="94%">
+              <stop offset="0%" stop-color="#fdf4ff" stop-opacity="0.95"/>
+              <stop offset="28%" stop-color="#f0abfc" stop-opacity="0.90"/>
+              <stop offset="62%" stop-color="#d946ef" stop-opacity="0.82"/>
+              <stop offset="100%" stop-color="#7e22ce" stop-opacity="0.48"/>
+            </linearGradient>
+            <linearGradient id="${id}-violet" x1="15%" y1="88%" x2="86%" y2="12%">
+              <stop offset="0%" stop-color="#4c1d95" stop-opacity="0.86"/>
+              <stop offset="50%" stop-color="#8b5cf6" stop-opacity="0.74"/>
+              <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.34"/>
+            </linearGradient>
+            <linearGradient id="${id}-cyan" x1="10%" y1="12%" x2="90%" y2="86%">
+              <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.95"/>
+              <stop offset="34%" stop-color="#7dd3fc" stop-opacity="0.86"/>
+              <stop offset="72%" stop-color="#818cf8" stop-opacity="0.58"/>
+              <stop offset="100%" stop-color="#4f46e5" stop-opacity="0.10"/>
+            </linearGradient>
+            <linearGradient id="${id}-satin" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.90"/>
+              <stop offset="40%" stop-color="#f5d0fe" stop-opacity="0.56"/>
+              <stop offset="100%" stop-color="#a855f7" stop-opacity="0.02"/>
+            </linearGradient>
+            <linearGradient id="${id}-glass" x1="22%" y1="0%" x2="78%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88"/>
+              <stop offset="42%" stop-color="#c4b5fd" stop-opacity="0.36"/>
+              <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0.64"/>
+            </linearGradient>
+            <radialGradient id="${id}-rim-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="70%" stop-color="#c4b5fd" stop-opacity="0"/>
+              <stop offset="89%" stop-color="#e9d5ff" stop-opacity="0.38"/>
+              <stop offset="97%" stop-color="#ffffff" stop-opacity="0.72"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+
+          <g class="kh-co-aura">${b.wash}${b.aura}</g>
+          <g class="kh-co-mid">${b.mid}</g>
+
+          <g clip-path="url(#${id}-clip)" class="kh-co-core">
+            <circle cx="0" cy="0" r="81.2" fill="url(#${id}-base)"/>
+
+            <g class="kh-co-layer kh-co-l1">
+              <path d="M -98 -18 C -56 -72, 18 -86, 86 -24 C 52 14, 18 -4, -14 36 C -42 70, -78 62, -98 -18 Z" fill="url(#${id}-violet)"/>
+            </g>
+
+            <g class="kh-co-layer kh-co-l2">
+              <path d="M -12 -96 C 48 -84, 96 -28, 76 34 C 58 88, -6 98, -28 54 C -44 22, -6 8, 6 -24 C 16 -52, -28 -68, -12 -96 Z" fill="url(#${id}-orchid)"/>
+            </g>
+
+            <g class="kh-co-layer kh-co-l3">
+              <path d="M -86 -36 C -46 -94, 46 -96, 88 -26 C 64 2, 18 -26, -18 -6 C -52 14, -76 42, -86 -36 Z" fill="url(#${id}-cyan)"/>
+            </g>
+
+            <g class="kh-co-layer kh-co-l4">
+              <path d="M -78 44 C -40 4, 24 -12, 86 22 C 66 78, -6 102, -78 44 Z" fill="url(#${id}-orchid)" fill-opacity="0.58"/>
+              <path d="M -78 44 C -40 4, 24 -12, 86 22" stroke="#f5f3ff" stroke-opacity="0.46" stroke-width="1.3" fill="none"/>
+            </g>
+
+            <g class="kh-co-layer kh-co-l5">
+              <path d="M -68 -48 C -24 -86, 44 -76, 68 -24 C 34 -44, -22 -42, -52 -6 C -66 10, -76 -22, -68 -48 Z" fill="url(#${id}-satin)"/>
+            </g>
+
+            <circle cx="0" cy="0" r="81.2" fill="url(#${id}-rim-glow)"/>
+            <circle cx="0" cy="0" r="80.4" fill="none" stroke="url(#${id}-glass)" stroke-width="1.8"/>
+          </g>
+
+          <g class="kh-co-inner">${b.inner}</g>
+          <g class="kh-co-rim">${b.rim}</g>
+        </svg>
+      </div>
+    `;
+  },
+
   init(orbCanvasId, waveCanvasId) {
     if (this._raf) {
       cancelAnimationFrame(this._raf);
@@ -8088,21 +8297,13 @@ const HavenOrb = {
     }
     this._orbCanvasId = orbCanvasId;
     this._waveCanvasId = waveCanvasId;
-    const vid = document.getElementById('haven-orb-video');
-    if (vid) {
-      vid.muted = true;
-      vid.defaultMuted = true;
-      vid.playsInline = true;
-      vid.play().catch(() => { });
-    }
     this.setState(this._state);
   },
 
   _orbVideo: null,
 
   _initOrbVideo() {
-    const vid = document.getElementById('haven-orb-video');
-    if (vid && vid.paused) vid.play().catch(() => { });
+    // Desativado: orbe agora é SVG/CSS procedural acelerado por GPU (sem vídeo, sem bordas e sem sombras)
   },
 
   setState(state) {
@@ -8113,6 +8314,9 @@ const HavenOrb = {
     if (stage) stage.setAttribute('data-state', this._state);
     const globalDock = document.getElementById('haven-global-dock');
     if (globalDock) globalDock.setAttribute('data-state', this._state);
+    document.querySelectorAll('.kh-celestial-orb').forEach((el) => {
+      if (!el.closest('#wkc-orb')) el.setAttribute('data-state', this._state);
+    });
     if (typeof Haven !== 'undefined' && Haven.syncGlobalDock) Haven.syncGlobalDock();
     if (this._state === 'speaking' || (this._state === 'listening' && typeof Haven !== 'undefined' && Haven._isListening)) {
       if (typeof Haven !== 'undefined' && Haven._stopWakeWordLoop) Haven._stopWakeWordLoop();
@@ -8130,12 +8334,6 @@ const HavenOrb = {
         speaking: 'Falando... toque na esfera para silenciar'
       };
       textEl.textContent = labels[this._state] ?? '';
-    }
-    const vid = document.getElementById('haven-orb-video');
-    if (vid) {
-      const targetRate = this._state === 'speaking' ? 1.75 : this._state === 'thinking' ? 1.45 : this._state === 'listening' ? 1.3 : 0.85;
-      try { vid.playbackRate = targetRate; } catch (e) { }
-      if (vid.paused && !document.hidden) vid.play().catch(() => { });
     }
   },
 

@@ -1,5 +1,5 @@
 // KORHAVEN — Service Worker
-const CACHE_NAME = 'korhaven-v7.62';
+const CACHE_NAME = 'korhaven-v7.63';
 
 const PRECACHE_ASSETS = [
   './',
@@ -31,8 +31,7 @@ const PRECACHE_ASSETS = [
   './assets/logo.png',
   './assets/icon-192.png',
   './assets/icon-512.png',
-  './assets/haven-brain.mp4',
-  './assets/haven-orb.mp4'
+  './assets/haven-brain.mp4'
 ];
 
 // Install: Pre-cache static assets
