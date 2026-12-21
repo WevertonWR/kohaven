@@ -74,7 +74,7 @@ const Haven = {
                   <strong>Microfone Nativo Contínuo</strong>
                   <small>Escuta sempre e responde ao chamar "Haven"</small>
                 </span>
-                <span class="haven-menu-pill ${this.isWakeWordEnabled() ? 'on' : ''}" id="haven-menu-wake-pill">${this.isWakeWordEnabled() ? 'Ativo' : 'Off'}</span>
+                <span class="haven-menu-pill ${(this.isWakeWordEnabled() && !this._wakeNetworkBlocked && !this._wakeNeedsGesture) ? 'on' : ''}" id="haven-menu-wake-pill">${this.getWakeStatusLabel()}</span>
               </button>
               <button type="button" class="haven-menu-item" onclick="Haven.toggleHavenMenu(true); if (typeof SpotifyBridge !== 'undefined') SpotifyBridge.openModal();">
                 <span class="haven-menu-ico" style="color:#1DB954;">
@@ -3022,6 +3022,15 @@ const Haven = {
   _wakeRestartTimer: null,
   _wakeCooldownUntil: 0,
 
+  getWakeStatusLabel() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return 'Sem suporte';
+    if (!this.isWakeWordEnabled()) return 'Off';
+    if (this._wakeNetworkBlocked) return 'Bloqueado (rede)';
+    if (this._wakeNeedsGesture) return 'Toque p/ armar';
+    return this._wakeActive ? 'Ouvindo' : 'Pronto';
+  },
+
   isWakeWordEnabled() {
     try {
       const v = localStorage.getItem(this.WAKE_STORAGE_KEY);
@@ -3049,7 +3058,7 @@ const Haven = {
     if (pill) {
       const isLive = next && !this._wakeNetworkBlocked && !this._wakeNeedsGesture;
       pill.classList.toggle('on', isLive);
-      pill.textContent = !next ? 'Off' : (this._wakeNetworkBlocked ? 'Bloqueado (rede)' : (this._wakeNeedsGesture ? 'Toque p/ armar' : 'Ativo'));
+      pill.textContent = this.getWakeStatusLabel();
     }
   },
 
@@ -3289,6 +3298,12 @@ const Haven = {
     }
     if (edge) {
       edge.classList.toggle('is-hidden', currentPage === 'haven' || shouldShow);
+    }
+    const pill = document.getElementById('haven-menu-wake-pill');
+    if (pill) {
+      const isLive = this.isWakeWordEnabled() && !this._wakeNetworkBlocked && !this._wakeNeedsGesture;
+      pill.classList.toggle('on', isLive);
+      pill.textContent = this.getWakeStatusLabel();
     }
   },
 
