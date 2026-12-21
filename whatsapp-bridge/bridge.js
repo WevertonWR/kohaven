@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const pino = require('pino');
 const qrcode = require('qrcode-terminal');
+const QRCode = require('qrcode');
 const {
   default: makeWASocket,
   useMultiFileAuthState,
@@ -139,10 +140,21 @@ async function startBridge() {
 
   sock.ev.on('creds.update', saveCreds);
 
-  sock.ev.on('connection.update', (update) => {
+  sock.ev.on('connection.update', async (update) => {
     const { connection, lastDisconnect, qr } = update;
     if (qr) {
-      console.log('\n[Bridge] Escaneie este QR Code no seu WhatsApp (Aparelhos Conectados):\n');
+      const localPng = path.join(__dirname, 'qr.png');
+      const artifactPng = path.join(BRAIN_ROOT, '7aa9f538-6e30-47c5-90fd-5f589fc99618', 'whatsapp-qr.png');
+      try {
+        await QRCode.toFile(localPng, qr, { width: 440, margin: 3, color: { dark: '#000000', light: '#ffffff' } });
+        if (fs.existsSync(path.dirname(artifactPng))) {
+          fs.copyFileSync(localPng, artifactPng);
+        }
+        console.log('[Bridge] QR_PNG_READY:', localPng);
+      } catch (e) {
+        console.warn('[Bridge] Falha ao gerar QR PNG:', e.message);
+      }
+      console.log('\n[Bridge] Escaneie o QR Code no seu WhatsApp (Aparelhos Conectados):\n');
       qrcode.generate(qr, { small: true });
     }
     if (connection === 'open') {
@@ -157,14 +169,21 @@ async function startBridge() {
 
   const groupNameCache = new Map();
   const processedIds = new Set();
+  const sentByBridgeIds = new Set();
+
+  const sendReply = async (jid, content, quoted) => {
+    const res = await sock.sendMessage(jid, content, quoted ? { quoted } : undefined);
+    if (res?.key?.id) sentByBridgeIds.add(res.key.id);
+    return res;
+  };
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     for (const msg of messages) {
       try {
-        if (!msg?.message || msg.key?.fromMe) continue;
+        if (!msg?.message) continue;
         const msgId = msg.key?.id;
-        if (!msgId || processedIds.has(msgId)) continue;
+        if (!msgId || processedIds.has(msgId) || sentByBridgeIds.has(msgId)) continue;
         processedIds.add(msgId);
 
         const remoteJid = msg.key?.remoteJid || '';
@@ -185,8 +204,8 @@ async function startBridge() {
           continue;
         }
 
-        // Filtro opcional de remetentes autorizados
-        if (cfg.allowedSenders.length > 0) {
+        // Filtro de remetentes: aceita sempre o próprio dono (fromMe), ou números em allowedSenders
+        if (!msg.key?.fromMe && cfg.allowedSenders.length > 0) {
           const senderNum = String(msg.key?.participant || '').split('@')[0].replace(/\D/g, '');
           if (!cfg.allowedSenders.includes(senderNum)) continue;
         }
@@ -196,28 +215,33 @@ async function startBridge() {
           msg.message.extendedTextMessage?.text ||
           '';
 
+        // Ignora mensagens de status enviadas pela própria ponte
+        if (/^(⚙️|🎙️|📝|✅|❌)\s/.test(commandText.trim())) continue;
+
+        console.log(`[Bridge] Comando no grupo "${cfg.groupName}": ${commandText || '[áudio]'}`);
+
         // Suporte a áudio do WhatsApp (.ogg)
         if (!commandText && msg.message.audioMessage) {
-          await sock.sendMessage(remoteJid, { text: '🎙️ Ouvindo áudio...' }, { quoted: msg });
+          await sendReply(remoteJid, { text: '🎙️ Ouvindo áudio...' }, msg);
           const audioBuf = await downloadMediaMessage(msg, 'buffer', {});
           commandText = await transcribeAudioWithGroq(audioBuf, cfg.groqApiKey);
           if (commandText) {
-            await sock.sendMessage(remoteJid, { text: `📝 Entendi: "${commandText}"\n⚙️ Executando no Antigravity...` });
+            await sendReply(remoteJid, { text: `📝 Entendi: "${commandText}"\n⚙️ Executando no Antigravity...` });
           }
         } else if (commandText) {
-          await sock.sendMessage(remoteJid, { text: '⚙️ Recebido! Executando no Antigravity...' }, { quoted: msg });
+          await sendReply(remoteJid, { text: '⚙️ Recebido! Executando no Antigravity...' }, msg);
         }
 
         commandText = String(commandText || '').trim();
         if (!commandText) continue;
 
         const reply = await dispatchToAntigravity(commandText, cfg);
-        await sock.sendMessage(remoteJid, { text: `✅ ${reply}` }, { quoted: msg });
+        await sendReply(remoteJid, { text: `✅ ${reply}` }, msg);
       } catch (err) {
         console.error('[Bridge] Erro ao processar mensagem:', err);
         const remoteJid = msg?.key?.remoteJid;
         if (remoteJid) {
-          await sock.sendMessage(remoteJid, { text: `❌ Erro: ${err?.message || err}` }, { quoted: msg }).catch(() => {});
+          await sendReply(remoteJid, { text: `❌ Erro: ${err?.message || err}` }, msg).catch(() => {});
         }
       }
     }
