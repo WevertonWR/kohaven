@@ -9,6 +9,18 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.41',
+      date: '20 Dez 2026',
+      title: 'Haven Conselheiro, Regras no Cérebro & Visual Violet',
+      badge: 'Grande Update',
+      highlights: [
+        { ico: '🧠', title: 'Regras Permanentes & 0 Tokens', desc: 'Diga como quer ser chamado (ex: "me chama de Chefe") ou defina regras: o Haven salva no Cérebro e segue sem gastar créditos.' },
+        { ico: '⚖️', title: 'Conselheiro Sincero', desc: 'Não concorda mais com tudo no automático: questiona, investiga seus traços reais e aprofunda a conversa.' },
+        { ico: '🟣', title: 'Orb Siri limpa & saída por voz', desc: 'Bolinha flutuante sem borda preta, botão ✕ e comando de voz ("pode sair", "dispensar", "tchau") para fechar na hora.' },
+        { ico: '✨', title: 'Tela de Novidades Korhaven', desc: 'Visual renovado com a identidade roxa do Korhaven.' }
+      ]
+    },
+    {
       version: 'v7.40',
       date: '20 Dez 2026',
       title: 'Notificações com IA Ativas e Confiáveis',
@@ -121,18 +133,23 @@ const PWA = {
 
     overlay.innerHTML = `
       <div class="kh-whatsnew-modal" role="dialog" aria-modal="true" aria-label="Novidades do Korhaven">
-        <div class="kh-wn-head">
-          <div>
-            <div class="kh-wn-kicker">🚀 ${hasWaitingUpdate ? 'NOVA ATUALIZAÇÃO PRONTA' : (autoDetected ? 'KORHAVEN ATUALIZADO' : 'HISTÓRICO DE ATUALIZAÇÕES')}</div>
-            <h2 class="kh-wn-title">O que há de novo (${esc(current)})</h2>
-            <p class="kh-wn-sub">Confira as novas funções e melhorias aplicadas ao app.</p>
+        <div class="kh-wn-hero">
+          <div class="kh-wn-hero-left">
+            <div class="kh-wn-orb-mini">
+              <video src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+            </div>
+            <div>
+              <div class="kh-wn-kicker">✦ ${hasWaitingUpdate ? 'ATUALIZAÇÃO DISPONÍVEL' : (autoDetected ? 'KORHAVEN ATUALIZADO' : 'NOVIDADES DO KORHAVEN')}</div>
+              <h2 class="kh-wn-title">Korhaven ${esc(current)}</h2>
+              <p class="kh-wn-sub">Novas funções e melhorias no seu sistema.</p>
+            </div>
           </div>
           <button type="button" class="kh-wn-close" onclick="PWA.closeWhatsNewModal(true)" title="Fechar">×</button>
         </div>
         <div class="kh-wn-body">${releasesHtml}</div>
         <div class="kh-wn-foot">
-          ${hasWaitingUpdate ? `<button type="button" class="btn btn-primary" onclick="PWA.applyWaitingUpdate()">Atualizar agora</button>` : ''}
-          <button type="button" class="btn ${hasWaitingUpdate ? 'btn-secondary' : 'btn-primary'}" onclick="PWA.closeWhatsNewModal(true)">Entendi, continuar</button>
+          ${hasWaitingUpdate ? `<button type="button" class="kh-wn-btn-primary" onclick="PWA.applyWaitingUpdate()">Atualizar agora</button>` : ''}
+          <button type="button" class="${hasWaitingUpdate ? 'kh-wn-btn-secondary' : 'kh-wn-btn-primary'}" onclick="PWA.closeWhatsNewModal(true)">Entendi, continuar</button>
         </div>
       </div>
     `;

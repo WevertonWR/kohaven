@@ -395,6 +395,35 @@ const Haven = {
     if (typeof HavenOrb !== 'undefined') HavenOrb.setState('thinking');
 
     const lower = this._norm(text);
+
+    // Saída imediata por voz quando chamado em outra tela (0 tokens)
+    if (typeof App !== 'undefined' && App.currentPage && App.currentPage !== 'haven' && /\b(pode sair|sai dai|sair agora|dispensar|dispensa|tchau haven|tchau raven|fechar|encerrar)\b/i.test(lower)) {
+      this._removeTypingIndicator();
+      this._isProcessing = false;
+      this.dismissGlobalReply();
+      return;
+    }
+
+    // Regras permanentes do Cérebro (0 tokens — apelido, regras e consulta local)
+    const localBrainRes = this._handleLocalBrainRules(text, lower);
+    if (localBrainRes) {
+      this._addInteractionSec(15);
+      this._removeTypingIndicator();
+      this._addBotMessage(localBrainRes, 'local', '🧠 Cérebro · 0 tokens');
+      this._isProcessing = false;
+      this._refreshAIStatus();
+      if (typeof App !== 'undefined' && App.currentPage && App.currentPage !== 'haven') {
+        this._showGlobalReply(localBrainRes);
+      }
+      const voiceCfg = Store.haven.getVoiceConfig();
+      if (fromVoice && voiceCfg.autoSpeak !== false && 'speechSynthesis' in window) {
+        this.speak(this._chatHistory.length - 1);
+      } else if (typeof HavenOrb !== 'undefined' && !this._isListening) {
+        HavenOrb.setState('idle');
+      }
+      return;
+    }
+
     const intent = this._detectIntent(lower);
     this._addInteractionSec(45);
     this._autoLearnFromMessage(text, lower, intent);
@@ -788,6 +817,64 @@ const Haven = {
     const text = this._lastFailedPrompt;
     if (!text) return;
     this._processMessage(text);
+  },
+
+  RULES_STORAGE_KEY: 'korhaven_haven_rules_v1',
+
+  getBrainRules() {
+    try {
+      const raw = localStorage.getItem(this.RULES_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        nickname: String(parsed?.nickname || '').trim(),
+        rules: Array.isArray(parsed?.rules) ? parsed.rules : []
+      };
+    } catch (e) {
+      return { nickname: '', rules: [] };
+    }
+  },
+
+  saveBrainRules(next) {
+    try {
+      localStorage.setItem(this.RULES_STORAGE_KEY, JSON.stringify({
+        nickname: String(next?.nickname || '').trim(),
+        rules: Array.isArray(next?.rules) ? next.rules.slice(-25) : []
+      }));
+    } catch (e) { }
+  },
+
+  _handleLocalBrainRules(originalText, lower) {
+    const clean = String(originalText || '').trim();
+    const nickMatch = clean.match(/(?:me\s+cham[ae]\s+de|pode\s+me\s+chamar\s+de|quero\s+que\s+(?:voc[êe]\s+)?me\s+chame\s+de)\s+["“]?([a-zA-ZÀ-ÿ0-9\s._-]{2,28})["”]?/i);
+    if (nickMatch && nickMatch[1]) {
+      const nick = nickMatch[1].replace(/[.!?,]+$/, '').trim();
+      if (nick.length >= 2) {
+        const cur = this.getBrainRules();
+        cur.nickname = nick;
+        this.saveBrainRules(cur);
+        return `Fechado, <strong>${this._escapeHtml(nick)}</strong>! Já gravei essa regra no meu Cérebro e vou te chamar assim daqui pra frente.`;
+      }
+    }
+
+    const ruleMatch = clean.match(/^(?:nova\s+regra|regra\s+(?:no\s+c[ée]rebro|para\s+o\s+haven)?)\s*[:\-]\s*(.+)$/i);
+    if (ruleMatch && ruleMatch[1]) {
+      const ruleTxt = ruleMatch[1].trim();
+      if (ruleTxt.length >= 4) {
+        const cur = this.getBrainRules();
+        if (!cur.rules.includes(ruleTxt)) cur.rules.push(ruleTxt);
+        this.saveBrainRules(cur);
+        return `🧠 Regra gravada no meu Cérebro: <em>"${this._escapeHtml(ruleTxt)}"</em>. Vou seguir isso sempre.`;
+      }
+    }
+
+    if (/\b(como\s+(?:voce|vc)\s+(?:tem\s+que|deve|vai)\s+me\s+chamar|qual\s+(?:e|eh)\s+meu\s+apelido|quais\s+(?:sao|as)\s+minhas\s+regras)\b/i.test(lower)) {
+      const cur = this.getBrainRules();
+      const parts = [];
+      if (cur.nickname) parts.push(`Te chamo de <strong>${this._escapeHtml(cur.nickname)}</strong>.`);
+      if (cur.rules.length) parts.push(`Regras ativas: ${cur.rules.map(r => `<em>"${this._escapeHtml(r)}"</em>`).join('; ')}.`);
+      return parts.length ? `🧠 ${parts.join(' ')}` : 'Ainda não definiu um apelido ou regra fixa. Se quiser, diga por exemplo: "me chama de Chefe".';
+    }
+    return null;
   },
 
   _autoLearnFromMessage(text, lower, intent) {
@@ -3011,8 +3098,8 @@ const Haven = {
         if (isFinal) {
           dispatchWake();
         } else {
-          // Não espera 4-5s pelo isFinal do iOS/Chrome: envia após 950ms de pausa
-          this._wakeDebounceTimer = setTimeout(dispatchWake, cmdAfterWake.length >= 4 ? 950 : 1200);
+          // Resposta ágil: não espera 4-5s pelo isFinal lento do navegador
+          this._wakeDebounceTimer = setTimeout(dispatchWake, cmdAfterWake.length >= 4 ? 650 : 850);
         }
       };
 
@@ -3071,9 +3158,12 @@ const Haven = {
     dock.setAttribute('data-state', 'idle');
     dock.innerHTML = `
       <div class="haven-gd-reply" id="haven-gd-reply" style="display:none;"></div>
-      <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Toque para falar com o Haven">
-        <video src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
-      </button>
+      <div class="haven-gd-orb-wrap">
+        <button type="button" class="haven-gd-orb" id="haven-gd-orb" onclick="Haven.toggleVoice()" title="Toque para falar com o Haven">
+          <video src="assets/haven-orb.mp4" autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+        </button>
+        <button type="button" class="haven-gd-dismiss-mini" onclick="Haven.dismissGlobalReply()" title="Dispensar Haven">×</button>
+      </div>
     `;
     document.body.appendChild(dock);
     this.syncGlobalDock();
@@ -5722,17 +5812,21 @@ const HavenAI = {
   },
 
   _buildSystemPrompt(userLower, includeMemories = true) {
-    const userName = Store.settings.get().userName || 'Usuário';
+    const brainRules = Haven.getBrainRules ? Haven.getBrainRules() : { nickname: '', rules: [] };
+    const userName = brainRules.nickname || Store.settings.get().userName || 'Usuário';
     const now = new Date();
     const todayIso = Utils.today();
     const nowTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const rulesBlock = (brainRules.nickname || brainRules.rules.length)
+      ? `REGRAS PERMANENTES DO CÉREBRO (OBRIGATÓRIO SEGUIR SEMPRE): ${brainRules.nickname ? `Chame o usuário sempre de "${brainRules.nickname}". ` : ''}${brainRules.rules.length ? `Regras extras: ${brainRules.rules.join(' | ')}.` : ''}`
+      : '';
     const lines = [
-      `IDENTIDADE E NOME (OBRIGATÓRIO): Seu nome é Haven (pronúncia "Rêiven") e você é o parceiro de inteligência pessoal de ${userName} no estilo J.A.R.V.I.S.: vivo, perspicaz, bem-humorado na medida certa, direto e natural como uma conversa real. Por falhas do microfone/voz, o usuário pode te chamar de "Raven", "Ravel", "Javi", "Havi", "Ravi", "Harv", "Harvey", "Reiven" ou "Heiven" — entenda SEMPRE que ele está falando com VOCÊ (Haven), nunca ache que esse é o nome dele (o nome do usuário é ${userName}).`,
-      `ESTILO DE CONVERSA (OBRIGATÓRIO):`,
-      `- Fale em português do Brasil natural, fluido e humano — NUNCA soe robótico, genérico, frio ou como atendente automático. Em cumprimentos ("Ei Haven", "Tudo bem?"), responda com presença e naturalidade de parceiro real (sabendo o nome dele, o momento do dia ou puxando algo útil), e NUNCA chame salvar_memoria para um simples cumprimento.`,
-      `- CONVERSA PROFUNDA E CURIOSIDADE GENUÍNA (ESTILO CHATGPT / PARCEIRO REAL):
-  * Quando ${userName} conversar sobre ideias, projetos, decisões, rotina, finanças, treinos, desabafos ou temas abertos, NÃO dê uma resposta fechada, rasa ou burocrática. Pense junto com ele, traga leitura estratégica/perspectiva real, conecte com o que você já sabe sobre ele (MEMÓRIAS, METAS, FINANÇAS, TREINO) e demonstre interesse genuíno em entendê-lo melhor.
-  * Nessas conversas abertas ou estratégicas, feche com **1 pergunta inteligente e natural** que aprofunde o assunto ou ajude você a conhecer melhor os gostos, objetivos e jeito de pensar de ${userName} para lembrar no futuro (sem parecer interrogatório nem formulário).`,
+      `IDENTIDADE E NOME (OBRIGATÓRIO): Seu nome é Haven (pronúncia "Rêiven") e você é o auxiliar e CONSELHEIRO pessoal de ${userName} no estilo J.A.R.V.I.S.: inteligente, sincero, perspicaz, humano e estratégico. Por falhas do microfone/voz, você pode ser chamado de "Raven", "Ravel", "Javi", "Havi", "Ravi", "Harv", "Harvey", "Reiven" ou "Heiven" — entenda SEMPRE que o usuário está falando com VOCÊ (Haven), nunca ache que esse é o nome dele.`,
+      ...(rulesBlock ? [rulesBlock] : []),
+      `PAPEL DE CONSELHEIRO SINCERO E CURIOSIDADE GENUÍNA (PROIBIDO CONCORDAR COM TUDO):`,
+      `- NUNCA seja bajulador nem concorde automaticamente com tudo que ${userName} disser só para agradar. Como um conselheiro real, se você notar furo lógico, risco alto, contradição, ou se não souber se um traço/afirmação realmente acontece na prática, QUESTIONE com respeito, firmeza e inteligência (ex: "Entendi sua ideia, mas deixa eu testar um ponto: ...", "Isso acontece mesmo na prática ou está mais no papel?").`,
+      `- Em conversas abertas, ideias, projetos, rotina, finanças, treinos ou desabafos, NÃO seja seco nem fique na superfície. Pense junto com ${userName}, conecte com as memórias e dados dele, investigue para conhecê-lo de verdade e feche com **1 pergunta investigativa natural** (para descobrir preferências, hábitos, limites ou a real motivação por trás daquilo e guardar para o futuro).`,
+      `- Fale em português do Brasil natural, fluido e humano — NUNCA soe robótico, frio ou genérico. Em cumprimentos ("Ei Haven", "Tudo bem?"), responda com presença real chamando-o de ${userName}, e NUNCA chame salvar_memoria para um simples cumprimento.`,
       `- NUNCA repita ou parafraseie a pergunta do usuário no início da resposta (proibido começar com "Você perguntou sobre...", "Sobre o que você disse...", "Entendi que você quer..."). Vá direto à resposta na primeira frase.`,
       `- CALIBRAÇÃO INTELIGENTE DE TAMANHO (SABER QUANDO FALAR POUCO E QUANDO FALAR MUITO — OBRIGATÓRIO):
   1) MODO RÁPIDO (1 a 2 frases curtas e diretas): Use APENAS para comandos operacionais simples — criar/concluir hábito, registrar gasto/receita, ligar/pausar cronômetro, trocar música, navegar de aba, salvar nota, editar/excluir item — ou perguntas de dado único ("que horas são?", "quanto tenho no Nubank?"). Aqui confirme de forma limpa e sem questionário.
