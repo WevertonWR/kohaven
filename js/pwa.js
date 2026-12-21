@@ -9,6 +9,15 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.58',
+      date: '20 Dez 2026',
+      title: 'Regra 8–9h Normal & Teto 14h/Dia (Admin)',
+      badge: 'Admin',
+      highlights: [
+        { ico: '⏱️', title: 'Distribuição realista das horas', desc: 'Dias normais entre 8h e 9h, dias de pico até o teto máximo de 14h/dia e partidas separadas.' }
+      ]
+    },
+    {
       version: 'v7.57',
       date: '20 Dez 2026',
       title: 'HUD Holográfico J.A.R.V.I.S. (Bento Grid + Reator Arc)',

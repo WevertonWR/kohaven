@@ -449,7 +449,7 @@ const Timer = {
   _autoRedistributeIfAdminSpike() {
     if (typeof App === 'undefined' || !App.isAdmin || !App.isAdmin()) return;
     try {
-      if (localStorage.getItem('korhaven_admin_314h_split_v1') === '1') return;
+      if (localStorage.getItem('korhaven_admin_314h_split_v2') === '1') return;
     } catch (e) { return; }
     const sessions = (typeof Store !== 'undefined' && Store.timer) ? Store.timer.getSessions() : [];
     const byDay = {};
@@ -458,8 +458,8 @@ const Timer = {
       byDay[d] = (byDay[d] || 0) + (Number(s.duration) || 0);
     });
     const maxDayMs = Math.max(0, ...Object.values(byDay));
-    // Só redistribui automaticamente se houver um pico irreal (>= 24h em um único dia, ex: 207h)
-    if (maxDayMs >= 24 * 3600000) {
+    // Redistribui automaticamente se houver qualquer dia acima do teto de 14h30
+    if (maxDayMs >= 14.5 * 3600000) {
       this.redistributeAdminHours(true);
     }
   },
@@ -475,7 +475,6 @@ const Timer = {
     const totalMs = sessions.reduce((acc, s) => acc + Math.max(0, Number(s.duration) || 0), 0);
     if (totalMs < 3600000) return false;
 
-    // Preserva proporção real de cada categoria
     const byCat = {};
     sessions.forEach(s => {
       const c = s.category || 'Trabalho';
@@ -483,22 +482,34 @@ const Timer = {
     });
     const catPool = Object.entries(byCat).filter(([, ms]) => ms > 0).sort((a, b) => b[1] - a[1]);
 
-    // Constrói calendário de 58 dias até hoje com padrão variado (dias cheios, médios, leves e pausas)
+    // Regra geral: dia normal ~8h-9h, dia de pico até teto máximo de 14h, com dias variados e pausas
+    const MAX_DAY_MS = 14 * 3600000;
     const today = new Date();
     today.setHours(12, 0, 0, 0);
-    const daySlots = [];
-    // Padrão não-uniforme determinístico+variado para nunca parecer repetitivo
-    const rhythm = [0.42, 1.15, 0.78, 0.0, 1.38, 0.63, 0.94, 0.28, 1.48, 0.85, 0.0, 1.12, 0.51, 1.29];
-    for (let offset = 57; offset >= 0; offset--) {
-      const d = new Date(today.getTime() - offset * 86400000);
-      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      const r = rhythm[(57 - offset + (offset % 5)) % rhythm.length];
-      const jitter = 0.75 + (((offset * 37) % 100) / 100) * 0.55;
-      const weight = r === 0 ? 0 : +(r * jitter).toFixed(3);
-      if (weight > 0) daySlots.push({ iso, weight });
-    }
 
-    const sumWeight = daySlots.reduce((s, d) => s + d.weight, 0);
+    // Padrão variado em horas alvo (0 = descanso, 5-6h leve, 8-9h normal, 11-13.8h pico)
+    const targetHoursPattern = [8.4, 9.1, 12.6, 7.8, 0, 8.7, 13.4, 8.2, 5.6, 9.3, 11.8, 0, 8.5, 13.9, 7.4, 8.9];
+    const dayTargets = [];
+    let remainingMs = totalMs;
+    let offset = 0;
+
+    while (remainingMs > 60000 && offset < 365) {
+      const pIdx = (offset * 3 + (offset % 5)) % targetHoursPattern.length;
+      const baseH = targetHoursPattern[pIdx];
+      if (baseH > 0) {
+        const d = new Date(today.getTime() - offset * 86400000);
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const jitterMin = ((offset * 29) % 46) - 22; // -22m a +23m
+        const targetMs = Math.min(MAX_DAY_MS, Math.max(2 * 3600000, Math.round(baseH * 3600000 + jitterMin * 60000)));
+        const takeMs = Math.min(remainingMs, targetMs);
+        dayTargets.push({ iso, ms: takeMs });
+        remainingMs -= takeMs;
+      }
+      offset++;
+    }
+    // Ordem cronológica (mais antigo -> hoje)
+    dayTargets.reverse();
+
     const newSessions = [];
     let catIdx = 0;
     let catRemaining = catPool[0][1];
@@ -523,30 +534,25 @@ const Timer = {
     };
 
     const windows = [
-      { startH: 8, startM: 15 },
-      { startH: 13, startM: 40 },
-      { startH: 19, startM: 10 }
+      { startH: 7, startM: 45 },
+      { startH: 13, startM: 15 },
+      { startH: 19, startM: 0 }
     ];
 
-    let allocated = 0;
-    daySlots.forEach((slot, idx) => {
-      const isLast = idx === daySlots.length - 1;
-      const dayTarget = isLast
-        ? Math.max(0, totalMs - allocated)
-        : Math.round((slot.weight / sumWeight) * totalMs);
-      allocated += dayTarget;
-      if (dayTarget < 60000) return;
+    dayTargets.forEach((slot, idx) => {
+      const dayMs = slot.ms;
+      if (dayMs < 60000) return;
 
-      // Divide cada dia em 2 ou 3 sessões separadas (manhã, tarde, noite) de tamanhos diferentes
-      const splitCount = dayTarget > 4.5 * 3600000 ? 3 : (dayTarget > 1.8 * 3600000 ? 2 : 1);
-      const splits = splitCount === 3 ? [0.36, 0.41, 0.23] : (splitCount === 2 ? [0.58, 0.42] : [1]);
+      // Divide cada dia em 2 ou 3 partidas distintas (manhã, tarde, noite)
+      const splitCount = dayMs > 9.5 * 3600000 ? 3 : (dayMs > 3.5 * 3600000 ? 2 : 1);
+      const splits = splitCount === 3 ? [0.35, 0.42, 0.23] : (splitCount === 2 ? [0.56, 0.44] : [1]);
       splits.forEach((ratio, sIdx) => {
         const partMs = sIdx === splits.length - 1
-          ? Math.max(0, dayTarget - splits.slice(0, sIdx).reduce((a, r) => a + Math.round(dayTarget * r), 0))
-          : Math.round(dayTarget * ratio);
+          ? Math.max(0, dayMs - splits.slice(0, sIdx).reduce((a, r) => a + Math.round(dayMs * r), 0))
+          : Math.round(dayMs * ratio);
         if (partMs < 60000) return;
         const chunks = consumeCategory(partMs);
-        let curMin = windows[sIdx % windows.length].startH * 60 + windows[sIdx % windows.length].startM + ((idx * 11 + sIdx * 17) % 35);
+        let curMin = windows[sIdx % windows.length].startH * 60 + windows[sIdx % windows.length].startM + ((idx * 13 + sIdx * 19) % 30);
         chunks.forEach((ch) => {
           const durMin = Math.max(1, Math.round(ch.duration / 60000));
           const sh = Math.floor(curMin / 60) % 24;
@@ -569,12 +575,12 @@ const Timer = {
     });
 
     Store._set('timer_sessions', newSessions);
-    try { localStorage.setItem('korhaven_admin_314h_split_v1', '1'); } catch (e) {}
+    try { localStorage.setItem('korhaven_admin_314h_split_v2', '1'); } catch (e) {}
     if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession()) {
       Cloud.pushNow({ skipPreCheck: true }).catch(() => {});
     }
     if (!silent) {
-      if (typeof Utils !== 'undefined') Utils.toast(`Total de ${(totalMs / 3600000).toFixed(1)}h distribuído em ${newSessions.length} sessões!`, 'success');
+      if (typeof Utils !== 'undefined') Utils.toast(`Total de ${(totalMs / 3600000).toFixed(1)}h distribuído (8–9h normal / teto 14h) em ${dayTargets.length} dias!`, 'success');
       if (typeof App !== 'undefined' && App.renderCurrentPage) App.renderCurrentPage();
     }
     return true;
