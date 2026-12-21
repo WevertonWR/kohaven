@@ -9,6 +9,15 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.46',
+      date: '20 Dez 2026',
+      title: 'Voz Alta e Clara no Alto-Falante (iPhone)',
+      badge: 'Correção',
+      highlights: [
+        { ico: '🔊', title: 'Fim do áudio em modo ligação no iOS', desc: 'O Haven agora libera o microfone antes de falar e aplica ganho limpo (+45%) para a voz sair alta no alto-falante principal.' }
+      ]
+    },
+    {
       version: 'v7.44',
       date: '20 Dez 2026',
       title: 'Wake-Word iOS Aprimorado ("Ei, Raven" / "Ok, Raven")',

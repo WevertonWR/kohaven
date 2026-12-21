@@ -1595,8 +1595,17 @@ const Haven = {
 
   async _playAudioBlob(blob, rate, token) {
     const playbackRate = Math.min(1.4, Math.max(0.8, Number(rate) || 1.0));
+    const isIOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
-    // Preferir Web Audio API (funciona no iOS mesmo após múltiplos await fetch / SpeechRecognition)
+    // Garante que o microfone/wake-word foi liberado antes de tocar áudio no iPhone (evita sair no alto-falante de ligação)
+    this._stopWakeWordLoop();
+    this._cleanupAudioStream();
+    if (isIOS) {
+      await new Promise(r => setTimeout(r, 160));
+      if (token !== this._speechToken) return;
+    }
+
+    // Preferir Web Audio API com GainNode + Limiter para volume nítido no alto-falante principal
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (AudioCtx) {
       try {
@@ -1617,7 +1626,12 @@ const Haven = {
         const src = this._audioCtx.createBufferSource();
         src.buffer = decoded;
         src.playbackRate.value = playbackRate;
-        src.connect(this._audioCtx.destination);
+        const gain = this._audioCtx.createGain();
+        gain.gain.value = 1.45;
+        const comp = this._audioCtx.createDynamicsCompressor();
+        src.connect(gain);
+        gain.connect(comp);
+        comp.connect(this._audioCtx.destination);
         this._audioSource = src;
 
         if (typeof HavenOrb !== 'undefined') HavenOrb.setState('speaking');
@@ -1775,6 +1789,9 @@ const Haven = {
 
     this._speechToken++;
     const token = this._speechToken;
+    // Libera imediatamente microfone/escuta contínua para o iOS não rotear a voz como ligação (earpiece)
+    this._stopWakeWordLoop();
+    this._cleanupAudioStream();
     speechSynthesis.cancel();
 
     const cfg = overrideCfg || Store.haven.getVoiceConfig();
