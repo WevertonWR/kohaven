@@ -125,6 +125,10 @@ function formatProgressUpdates(entries, afterStep, editedFiles) {
 
     if (entry?.type !== 'PLANNER_RESPONSE') continue;
     const calls = Array.isArray(entry?.tool_calls) ? entry.tool_calls : [];
+    const textNote = String(entry?.content || '').trim();
+    if (textNote && calls.length > 0) {
+      milestones.push(`💬 ${textNote.slice(0, 600)}`);
+    }
     for (const tc of calls) {
       const name = tc?.name || '';
       const args = tc?.args || {};
@@ -138,6 +142,12 @@ function formatProgressUpdates(entries, afterStep, editedFiles) {
         const base = path.basename(String(args.Path));
         editedFiles.add(base);
         milestones.push(`✏️ Alterando \`${base}\``);
+      } else if (name === 'read_file' && args.Path) {
+        milestones.push(`📖 Analisando \`${path.basename(String(args.Path))}\``);
+      } else if (name === 'search_web' && args.query) {
+        milestones.push(`🌐 Pesquisando: "${String(args.query).slice(0, 60)}"`);
+      } else if (name === 'invoke_subagent' && args.Role) {
+        milestones.push(`🤖 Acionando: ${args.Role}`);
       } else if (name === 'run_command' && args.toolSummary) {
         milestones.push(`🛠️ ${args.toolSummary}`);
       }
@@ -308,7 +318,8 @@ async function dispatchToAntigravity(promptText, cfg, onProgress) {
       history.map((h, i) => `(${i + 1}) Usuário: ${h.user}\nAntigravity: ${h.assistant}`).join('\n\n') +
       `\n\n[Mensagem atual do usuário via WhatsApp]\n`
     : '';
-  const fullPrompt = `${contextBlock}${promptText}`;
+  const whatsappStyleHint = `[Modo WhatsApp: o usuário está acompanhando pelo celular no grupo Kohaven comando. Responda sempre em português natural e direto, e em tarefas com vários passos vá comentando brevemente o que está encontrando/fazendo entre as etapas.]\n\n`;
+  const fullPrompt = `${whatsappStyleHint}${contextBlock}${promptText}`;
 
   const payload = {
     title: `WhatsApp: ${promptText.slice(0, 40)}`,
@@ -324,13 +335,13 @@ async function dispatchToAntigravity(promptText, cfg, onProgress) {
   lastBridgeConvId = convId;
 
   let lastStep = -1;
-  let lastNotifyAt = 0;
+  let lastNotifyAt = Date.now();
   let pendingNotes = [];
   const editedFiles = new Set();
 
   const deadline = Date.now() + 10 * 60 * 1000; // até 10 min por tarefa
   while (Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, 3000));
+    await new Promise(r => setTimeout(r, 2500));
     const cur = await callAntigravity('GetConversation', { conversationId: convId }, cfg);
     const conv = cur?.conversation || cur;
     const runState = conv?.state?.runState || '';
@@ -340,12 +351,15 @@ async function dispatchToAntigravity(promptText, cfg, onProgress) {
     lastStep = maxStep;
     if (milestones.length > 0) pendingNotes.push(...milestones);
 
-    if (onProgress && pendingNotes.length > 0 && (Date.now() - lastNotifyAt >= 12000 || runState === 'RUN_STATE_IDLE')) {
-      const unique = [...new Set(pendingNotes)].slice(-6);
-      pendingNotes = [];
-      lastNotifyAt = Date.now();
-      if (runState !== 'RUN_STATE_IDLE') {
+    if (onProgress && runState !== 'RUN_STATE_IDLE') {
+      if (pendingNotes.length > 0 && Date.now() - lastNotifyAt >= 5000) {
+        const unique = [...new Set(pendingNotes)].slice(-6);
+        pendingNotes = [];
+        lastNotifyAt = Date.now();
         await onProgress(unique.join('\n')).catch(() => {});
+      } else if (Date.now() - lastNotifyAt >= 20000) {
+        lastNotifyAt = Date.now();
+        await onProgress('⏳ Ainda trabalhando na sua tarefa...').catch(() => {});
       }
     }
 
@@ -512,7 +526,7 @@ async function startBridge() {
           '';
 
         // Ignora mensagens de status enviadas pela própria ponte
-        if (/^(⚙️|🎙️|📝|✅|❌|🖼️|📋|🔄|✏️|🛠️|📊|📦|ℹ️)\s/.test(commandText.trim())) continue;
+        if (/^(⚙️|🎙️|📝|✅|❌|🖼️|📋|🔄|✏️|🛠️|📊|📦|ℹ️|💬|📖|🌐|🤖|⏳)\s/.test(commandText.trim())) continue;
 
         // Comandos de barra (/progresso, /atualizacao, /ajuda) respondem direto sem abrir nova tarefa
         if (commandText.trim().startsWith('/')) {
