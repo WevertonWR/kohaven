@@ -3111,28 +3111,36 @@ const Haven = {
         }
 
         const wakeMatch = normRaw.match(/\b(?:ei\s+|oi\s+|ok\s+|okay\s+|hey\s+|fala\s+|eae\s+|salve\s+)?(?:haven|raven|ravem|revem|reven|reiven|reivem|raiven|raivem|haiven|heiven|eiven|havin|heaven|aven|ravel|harv|harvey|javi|havi|ravi|reive|rave|kevin|even|evem)\b[,:.!?]?\s*(.*)$/i);
-        if (!wakeMatch) return;
+        if (!wakeMatch && !this._wakeCapturing) return;
 
-        // Mostra a bolinha imediatamente ao reconhecer o chamado
+        // Mostra a bolinha imediatamente ao reconhecer o chamado (sem matar o _wakeRec!)
         if (!this._globalDockVisible) {
           this._globalDockVisible = true;
           this.syncGlobalDock();
           this._playWakeChime();
-          if (typeof HavenOrb !== 'undefined') HavenOrb.setState('listening');
         }
+        const dockEl = document.getElementById('haven-global-dock');
+        if (dockEl) dockEl.setAttribute('data-state', 'listening');
+        this._wakeCapturing = true;
 
-        const cmdAfterWake = (wakeMatch[1] || '').trim();
+        const cmdPart = wakeMatch ? (wakeMatch[1] || '').trim() : raw;
+        if (cmdPart) {
+          this._wakeCommandBuffer = cmdPart;
+        }
+        const fullCmd = (this._wakeCommandBuffer || '').trim();
         clearTimeout(this._wakeDebounceTimer);
         const dispatchWake = () => {
+          this._wakeCapturing = false;
+          this._wakeCommandBuffer = '';
           if (Date.now() < this._wakeCooldownUntil || this._isListening || this._isProcessing) return;
           this._wakeCooldownUntil = Date.now() + 2500;
           this._stopWakeWordLoop();
-          if (cmdAfterWake.length >= 4) {
-            if (/\b(pode sair|sai|sair|dispensar|dispensa|tchau|fechar|encerrar)\b/i.test(this._norm(cmdAfterWake))) {
+          if (fullCmd.length >= 4) {
+            if (/\b(pode sair|sai|sair|dispensar|dispensa|tchau|fechar|encerrar)\b/i.test(this._norm(fullCmd))) {
               this.dismissGlobalReply();
               return;
             }
-            const cleanCmd = this._normalizeVoiceTranscript(cmdAfterWake);
+            const cleanCmd = this._normalizeVoiceTranscript(fullCmd);
             this._addUserMessage(cleanCmd);
             this._processMessage(cleanCmd, true);
           } else {
@@ -3141,7 +3149,7 @@ const Haven = {
         };
 
         // Espera o usuário terminar de falar de verdade (sem interromper no meio da frase)
-        const waitMs = isFinal ? 950 : (cmdAfterWake.length >= 4 ? 1750 : 1400);
+        const waitMs = isFinal ? 950 : (fullCmd.length >= 4 ? 1750 : 1600);
         this._wakeDebounceTimer = setTimeout(dispatchWake, waitMs);
       };
 
@@ -3191,6 +3199,8 @@ const Haven = {
     clearTimeout(this._wakeDebounceTimer);
     this._wakeRestartTimer = null;
     this._wakeDebounceTimer = null;
+    this._wakeCapturing = false;
+    this._wakeCommandBuffer = '';
     this._wakeActive = false;
     if (this._wakeRec) {
       const r = this._wakeRec;
@@ -7863,7 +7873,7 @@ const HavenOrb = {
     const globalDock = document.getElementById('haven-global-dock');
     if (globalDock) globalDock.setAttribute('data-state', this._state);
     if (typeof Haven !== 'undefined' && Haven.syncGlobalDock) Haven.syncGlobalDock();
-    if (this._state === 'speaking' || this._state === 'listening') {
+    if (this._state === 'speaking' || (this._state === 'listening' && typeof Haven !== 'undefined' && Haven._isListening)) {
       if (typeof Haven !== 'undefined' && Haven._stopWakeWordLoop) Haven._stopWakeWordLoop();
     } else if (this._state === 'idle') {
       if (typeof Haven !== 'undefined' && Haven.isWakeWordEnabled && Haven.isWakeWordEnabled() && !Haven._isListening && !Haven._isProcessing) {

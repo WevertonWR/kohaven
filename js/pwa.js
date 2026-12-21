@@ -9,6 +9,15 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.51',
+      date: '20 Dez 2026',
+      title: 'Fix Definitivo do Wake-Word ("Ei, Raven" / "Ok, Raven")',
+      badge: 'Correção',
+      highlights: [
+        { ico: '🎯', title: 'Fim da interrupção interna do Wake-Word', desc: 'Corrigido o bug em que HavenOrb.setState("listening") desligava o próprio microfone contínuo no meio da frase ao ouvir "Ei, Raven".' }
+      ]
+    },
+    {
       version: 'v7.50',
       date: '20 Dez 2026',
       title: 'Banco de Logs Completo (App, Voz & Erros)',
