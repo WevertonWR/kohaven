@@ -146,6 +146,131 @@ function formatProgressUpdates(entries, afterStep, editedFiles) {
   return { maxStep, milestones };
 }
 
+let lastBridgeConvId = '';
+
+async function getLatestBridgeConversation(cfg) {
+  if (lastBridgeConvId) {
+    try {
+      const cur = await callAntigravity('GetConversation', { conversationId: lastBridgeConvId }, cfg);
+      const conv = cur?.conversation || cur;
+      if (conv?.id) return conv;
+    } catch (e) {}
+  }
+  const res = await callAntigravity('ListConversations', { pageSize: 15 }, cfg);
+  const list = Array.isArray(res?.conversations) ? res.conversations : [];
+  const bridgeConv = list.find((c) => Array.isArray(c?.metadata?.tags) && c.metadata.tags.includes('whatsapp-bridge'));
+  return bridgeConv || list[0] || null;
+}
+
+function inspectTranscriptProgress(convId) {
+  const entries = readTranscriptEntries(convId, false);
+  let latestSteps = null;
+  let latestFocus = '';
+  let lastAction = '';
+  const editedFiles = new Set();
+
+  for (const entry of entries) {
+    if (entry?.type !== 'PLANNER_RESPONSE') continue;
+    const calls = Array.isArray(entry?.tool_calls) ? entry.tool_calls : [];
+    for (const tc of calls) {
+      const name = tc?.name || '';
+      const args = tc?.args || {};
+      if (name === 'update_steps' && Array.isArray(args.steps)) {
+        latestSteps = args.steps;
+      } else if (name === 'update_focus' && args.focus) {
+        latestFocus = args.focus;
+      } else if ((name === 'edit_file' || name === 'write_file') && args.Path) {
+        const base = path.basename(String(args.Path));
+        editedFiles.add(base);
+        lastAction = `Alterou ${base}`;
+      } else if (name === 'run_command' && args.toolSummary) {
+        lastAction = args.toolSummary;
+      }
+    }
+  }
+  return { latestSteps, latestFocus, lastAction, editedFiles: [...editedFiles], totalSteps: entries.length };
+}
+
+function getRecentGitCommits(limit = 4) {
+  try {
+    const { execSync } = require('child_process');
+    const repoDir = path.resolve(__dirname, '..');
+    const gitExe = fs.existsSync('C:\\Users\\eg511\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Git.MinGit_Microsoft.Winget.Source_8wekyb3d8bbwe\\cmd\\git.exe')
+      ? '"C:\\Users\\eg511\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Git.MinGit_Microsoft.Winget.Source_8wekyb3d8bbwe\\cmd\\git.exe"'
+      : 'git';
+    return execSync(`${gitExe} log -n ${limit} --oneline`, { cwd: repoDir, encoding: 'utf8', timeout: 4000 }).trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+async function handleSlashCommand(rawText, cfg) {
+  const norm = String(rawText || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const cmd = norm.split(/\s+/)[0];
+
+  if (cmd === '/ajuda' || cmd === '/comandos' || cmd === '/help') {
+    return (
+      'ℹ️ *Comandos disponíveis no WhatsApp:*\n\n' +
+      '• */progresso* (ou `/status`) — Mostra se a tarefa atual está rodando ou concluída, foco atual, etapas e arquivos alterados.\n' +
+      '• */atualizacao* (ou `/atualizacoes`) — Mostra o resumo do que foi atualizado na última tarefa, arquivos alterados e commits recentes.\n' +
+      '• */ajuda* — Lista os comandos disponíveis.'
+    );
+  }
+
+  if (cmd === '/progresso' || cmd === '/status') {
+    const conv = await getLatestBridgeConversation(cfg);
+    if (!conv?.id) return '📊 Nenhuma tarefa encontrada no Antigravity ainda.';
+    const fresh = await callAntigravity('GetConversation', { conversationId: conv.id }, cfg).catch(() => conv);
+    const c = fresh?.conversation || fresh;
+    const runState = c?.state?.runState || '';
+    const isRunning = runState === 'RUN_STATE_RUNNING';
+    const stateLabel = isRunning ? '🔄 *Em execução*' : (runState === 'RUN_STATE_IDLE' ? '✅ *Concluída*' : `ℹ️ *${runState || 'Desconhecido'}*`);
+    const title = c?.annotations?.title || c?.state?.summary || conv.id;
+    const info = inspectTranscriptProgress(conv.id);
+
+    const parts = [
+      `📊 *Progresso da Tarefa*`,
+      `*Status:* ${stateLabel}`,
+      `*Tarefa:* ${String(title).slice(0, 90)}`
+    ];
+    if (info.latestFocus) parts.push(`*Foco atual:* ${info.latestFocus}`);
+    if (info.lastAction) parts.push(`*Última ação:* ${info.lastAction}`);
+    if (Array.isArray(info.latestSteps) && info.latestSteps.length > 0) {
+      const icon = { done: '✅', in_progress: '🔄', pending: '⏳', skipped: '⏭️', failed: '❌' };
+      parts.push(`*Etapas:*\n${info.latestSteps.map(s => `${icon[s.status] || '•'} ${s.title}`).join('\n')}`);
+    }
+    if (info.editedFiles.length > 0) {
+      parts.push(`*Arquivos mexidos:* ${info.editedFiles.join(', ')}`);
+    }
+    parts.push(`*Passos registrados:* ${info.totalSteps}`);
+    return parts.join('\n\n').slice(0, 3500);
+  }
+
+  if (cmd === '/atualizacao' || cmd === '/atualizacoes' || cmd === '/resumo') {
+    const conv = await getLatestBridgeConversation(cfg);
+    const parts = [`📦 *Atualizações Recentes*`];
+    if (conv?.id) {
+      const info = inspectTranscriptProgress(conv.id);
+      const reply = readLatestAssistantReply(conv.id);
+      if (info.editedFiles.length > 0) {
+        parts.push(`*Arquivos alterados na tarefa:*\n${info.editedFiles.map(f => `• ${f}`).join('\n')}`);
+      }
+      if (reply) {
+        parts.push(`*Resumo da última resposta:*\n${reply.slice(0, 1800)}`);
+      } else {
+        parts.push(`*Status:* Tarefa ainda em andamento ou sem resumo final.`);
+      }
+    }
+    const commits = getRecentGitCommits(4);
+    if (commits) {
+      parts.push(`*Últimos commits no Git:*\n${commits}`);
+    }
+    return parts.join('\n\n').slice(0, 3500);
+  }
+
+  return null;
+}
+
 async function dispatchToAntigravity(promptText, cfg, onProgress) {
   const payload = {
     title: `WhatsApp: ${promptText.slice(0, 40)}`,
@@ -158,6 +283,7 @@ async function dispatchToAntigravity(promptText, cfg, onProgress) {
   const created = await callAntigravity('CreateConversation', payload, cfg);
   const convId = created?.conversation?.id || created?.id;
   if (!convId) throw new Error('Falha ao criar conversa no Antigravity.');
+  lastBridgeConvId = convId;
 
   let lastStep = -1;
   let lastNotifyAt = 0;
@@ -347,7 +473,16 @@ async function startBridge() {
           '';
 
         // Ignora mensagens de status enviadas pela própria ponte
-        if (/^(⚙️|🎙️|📝|✅|❌|🖼️|📋|🔄|✏️|🛠️)\s/.test(commandText.trim())) continue;
+        if (/^(⚙️|🎙️|📝|✅|❌|🖼️|📋|🔄|✏️|🛠️|📊|📦|ℹ️)\s/.test(commandText.trim())) continue;
+
+        // Comandos de barra (/progresso, /atualizacao, /ajuda) respondem direto sem abrir nova tarefa
+        if (commandText.trim().startsWith('/')) {
+          const slashReply = await handleSlashCommand(commandText, cfg);
+          if (slashReply) {
+            await sendReply(remoteJid, { text: slashReply }, msg);
+            continue;
+          }
+        }
 
         // Suporte a imagem enviada no grupo (com ou sem legenda)
         if (inner.imageMessage) {
