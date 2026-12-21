@@ -4,21 +4,167 @@
 
 const PWA = {
   deferredPrompt: null,
+  LAST_SEEN_VERSION_KEY: 'korhaven_last_seen_version',
+  _pendingSwWorker: null,
+
+  RELEASE_NOTES: [
+    {
+      version: 'v7.38',
+      date: '20 Dez 2026',
+      title: 'Tela de Novidades e Atualizações',
+      badge: 'Novo',
+      highlights: [
+        { ico: '🚀', title: 'Novidades ao atualizar', desc: 'Sempre que o Korhaven atualizar para uma nova versão, esta tela abre mostrando tudo o que chegou de novo.' },
+        { ico: '🏷️', title: 'Histórico acessível', desc: 'Toque no selo da versão no seu Perfil a qualquer momento para rever as atualizações recentes.' }
+      ]
+    },
+    {
+      version: 'v7.37',
+      date: '20 Dez 2026',
+      title: 'Haven Flutuante Limpo & Resposta Rápida',
+      badge: 'Melhoria',
+      highlights: [
+        { ico: '🟣', title: 'Orb estilo Siri sem borda escura', desc: 'A bolinha do Haven aparece só quando você chama ("Ei, Haven") e fica limpa com brilho roxo.' },
+        { ico: '⚡', title: 'Resposta mais ágil por voz', desc: 'Reconhecimento do chamado com envio rápido em ~950ms sem travar no iPhone.' },
+        { ico: '🎙️', title: 'Pronúncias inteligentes', desc: 'Entende variações como "Raven", "Javi", "Havi" e "Ravel" como Haven, sem salvar cumprimentos na memória.' }
+      ]
+    },
+    {
+      version: 'v7.35',
+      date: '20 Dez 2026',
+      title: 'Finanças Reais no Cérebro do Haven',
+      badge: 'Correção',
+      highlights: [
+        { ico: '💰', title: 'Saldo, Investimentos e Caixinhas', desc: 'O Haven agora lê o saldo real das suas contas, patrimônio dos investimentos/caixinhas e valores pendentes das dívidas.' },
+        { ico: '📝', title: 'Anotações e Lembretes por voz', desc: 'Pedidos como "anota que preciso..." criam notas reais na aba Anotações.' }
+      ]
+    },
+    {
+      version: 'v7.30',
+      date: '20 Dez 2026',
+      title: 'Notícias com Imagens & Economia de Créditos',
+      badge: 'Novo',
+      highlights: [
+        { ico: '📰', title: 'Notícias diretas no chat (Mobile)', desc: 'No celular, clima, pesquisas e notícias aparecem direto no chat com imagens por tema e galeria ao clicar.' },
+        { ico: '🧠', title: 'Cérebro Econômico', desc: 'Cache local de respostas e pesquisas recentes para economizar créditos de IA.' }
+      ]
+    }
+  ],
+
+  getCurrentVersion() {
+    const el = document.getElementById('korhaven-version-badge');
+    return (el ? el.textContent.trim() : '') || (this.RELEASE_NOTES[0] && this.RELEASE_NOTES[0].version) || 'v7.38';
+  },
+
+  _checkWhatsNewOnBoot() {
+    const current = this.getCurrentVersion();
+    let lastSeen = '';
+    try { lastSeen = localStorage.getItem(this.LAST_SEEN_VERSION_KEY) || ''; } catch (e) { }
+    if (current && lastSeen !== current) {
+      setTimeout(() => this.openWhatsNewModal({ autoDetected: true }), 650);
+    }
+  },
+
+  openWhatsNewModal({ autoDetected = false, hasWaitingUpdate = false } = {}) {
+    this.closeWhatsNewModal(false);
+    const current = this.getCurrentVersion();
+    const esc = (s) => (typeof Utils !== 'undefined' && Utils.escapeHtml)
+      ? Utils.escapeHtml(String(s || ''))
+      : String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+    const overlay = document.createElement('div');
+    overlay.id = 'korhaven-whatsnew-overlay';
+    overlay.className = 'kh-whatsnew-overlay';
+    overlay.onclick = (e) => {
+      if (e.target === overlay) this.closeWhatsNewModal(true);
+    };
+
+    const releasesHtml = this.RELEASE_NOTES.map((rel, idx) => `
+      <div class="kh-wn-release ${idx === 0 ? 'is-latest' : ''}">
+        <div class="kh-wn-rel-head">
+          <div class="kh-wn-ver">
+            <span>${esc(rel.version)} · ${esc(rel.title)}</span>
+            ${rel.badge ? `<span class="kh-wn-badge">${esc(rel.badge)}</span>` : ''}
+          </div>
+          <span class="kh-wn-date">${esc(rel.date)}</span>
+        </div>
+        <ul class="kh-wn-list">
+          ${rel.highlights.map(h => `
+            <li class="kh-wn-item">
+              <span class="kh-wn-item-ico">${h.ico}</span>
+              <span><strong>${esc(h.title)}:</strong> ${esc(h.desc)}</span>
+            </li>
+          `).join('')}
+        </ul>
+      </div>
+    `).join('');
+
+    overlay.innerHTML = `
+      <div class="kh-whatsnew-modal" role="dialog" aria-modal="true" aria-label="Novidades do Korhaven">
+        <div class="kh-wn-head">
+          <div>
+            <div class="kh-wn-kicker">🚀 ${hasWaitingUpdate ? 'NOVA ATUALIZAÇÃO PRONTA' : (autoDetected ? 'KORHAVEN ATUALIZADO' : 'HISTÓRICO DE ATUALIZAÇÕES')}</div>
+            <h2 class="kh-wn-title">O que há de novo (${esc(current)})</h2>
+            <p class="kh-wn-sub">Confira as novas funções e melhorias aplicadas ao app.</p>
+          </div>
+          <button type="button" class="kh-wn-close" onclick="PWA.closeWhatsNewModal(true)" title="Fechar">×</button>
+        </div>
+        <div class="kh-wn-body">${releasesHtml}</div>
+        <div class="kh-wn-foot">
+          ${hasWaitingUpdate ? `<button type="button" class="btn btn-primary" onclick="PWA.applyWaitingUpdate()">Atualizar agora</button>` : ''}
+          <button type="button" class="btn ${hasWaitingUpdate ? 'btn-secondary' : 'btn-primary'}" onclick="PWA.closeWhatsNewModal(true)">Entendi, continuar</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+  },
+
+  closeWhatsNewModal(markSeen = true) {
+    const el = document.getElementById('korhaven-whatsnew-overlay');
+    if (el) el.remove();
+    if (markSeen) {
+      try { localStorage.setItem(this.LAST_SEEN_VERSION_KEY, this.getCurrentVersion()); } catch (e) { }
+    }
+  },
+
+  applyWaitingUpdate() {
+    this.closeWhatsNewModal(false);
+    if (this._pendingSwWorker) {
+      try { this._pendingSwWorker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { }
+    }
+    window.location.reload();
+  },
 
   init() {
-    // 1. Register Service Worker
+    // 1. Register Service Worker & detect updates
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker
           .register('./service-worker.js')
           .then((reg) => {
             console.log('[PWA] Service Worker registrado com sucesso:', reg.scope);
+            reg.addEventListener('updatefound', () => {
+              const nw = reg.installing;
+              if (!nw) return;
+              nw.addEventListener('statechange', () => {
+                if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                  this._pendingSwWorker = nw;
+                  if (typeof Utils !== 'undefined' && Utils.toast) {
+                    Utils.toast('Nova versão do Korhaven disponível! Veja as novidades.', 'info');
+                  }
+                  this.openWhatsNewModal({ hasWaitingUpdate: true });
+                }
+              });
+            });
           })
           .catch((err) => {
             console.warn('[PWA] Falha ao registrar Service Worker:', err);
           });
       });
     }
+
+    // Mostrar tela de novidades automaticamente ao abrir em uma nova versão
+    this._checkWhatsNewOnBoot();
 
     // 2. Capture install prompt (Chrome / Android / Edge)
     window.addEventListener('beforeinstallprompt', (e) => {
