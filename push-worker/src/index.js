@@ -464,6 +464,130 @@ async function synthesizeEdgeTTS(text, voice = 'pt-BR-AntonioNeural', ratePct = 
   });
 }
 
+function decodeXmlEntities(s) {
+  return String(s || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#(\d+);/g, (_, code) => {
+      const n = parseInt(code, 10);
+      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const n = parseInt(hex, 16);
+      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
+    })
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractBingTargetUrl(rawLink) {
+  const clean = decodeXmlEntities(rawLink);
+  try {
+    const parsed = new URL(clean);
+    const target = parsed.searchParams.get('url');
+    if (target && /^https?:\/\//i.test(target)) return target;
+  } catch (e) { }
+  return /^https?:\/\//i.test(clean) ? clean : '';
+}
+
+function normalizeBingNewsThumb(rawImg) {
+  const clean = decodeXmlEntities(rawImg).trim();
+  if (!clean) return '';
+  try {
+    const u = new URL(clean.replace(/^http:\/\//i, 'https://'));
+    if (!/(^|\.)bing\.(com|net)$/i.test(u.hostname)) return '';
+    if (!u.searchParams.has('w')) u.searchParams.set('w', '640');
+    if (!u.searchParams.has('h')) u.searchParams.set('h', '360');
+    if (!u.searchParams.has('c')) u.searchParams.set('c', '14');
+    return u.toString();
+  } catch (e) {
+    return '';
+  }
+}
+
+function safeHostLabel(urlStr) {
+  try {
+    return new URL(urlStr).hostname.replace(/^www\./i, '');
+  } catch (e) {
+    return '';
+  }
+}
+
+function normTitleKey(s) {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+async function fetchBingNewsRss(query, limit = 8) {
+  const isGeneral = !query || /^(brasil|manchetes|ultimas|últimas|gerais|hoje)$/i.test(query.trim());
+  const effectiveQ = isGeneral ? 'noticias brasil' : query.trim();
+  const rssUrl = `https://www.bing.com/news/search?q=${encodeURIComponent(effectiveQ)}&setlang=pt-BR&cc=BR&format=rss`;
+  const resp = await fetch(rssUrl, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Korhaven/1.0)' },
+    signal: AbortSignal.timeout(6000)
+  });
+  if (!resp.ok) return [];
+  const xml = await resp.text();
+  const out = [];
+  const seen = new Set();
+  const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+  let m;
+  while ((m = itemRe.exec(xml)) !== null && out.length < limit) {
+    const block = m[1];
+    const title = decodeXmlEntities((block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
+    if (!title) continue;
+    const key = normTitleKey(title);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const snippet = decodeXmlEntities((block.match(/<description>([\s\S]*?)<\/description>/i) || [])[1]);
+    const pubDate = decodeXmlEntities((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1]);
+    const rawLink = (block.match(/<link>([\s\S]*?)<\/link>/i) || [])[1] || '';
+    const link = extractBingTargetUrl(rawLink);
+    const sourceTag = decodeXmlEntities((block.match(/<News:Source>([\s\S]*?)<\/News:Source>/i) || [])[1]);
+    const source = sourceTag || safeHostLabel(link) || 'Notícia';
+    const rawImg = (block.match(/<News:Image>([\s\S]*?)<\/News:Image>/i) || [])[1] || '';
+    const thumb = normalizeBingNewsThumb(rawImg);
+    out.push({ title, snippet, pubDate, source, link, thumb });
+  }
+  return out;
+}
+
+async function fetchGoogleNewsRss(query, limit = 6) {
+  const isGeneral = !query || /^(brasil|manchetes|ultimas|últimas|gerais|hoje)$/i.test(query.trim());
+  const rssUrl = isGeneral
+    ? 'https://news.google.com/rss?hl=pt-BR&gl=BR&ceid=BR:pt-419'
+    : `https://news.google.com/rss/search?q=${encodeURIComponent(query.trim())}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+  const resp = await fetch(rssUrl, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Korhaven/1.0)' },
+    signal: AbortSignal.timeout(6000)
+  });
+  if (!resp.ok) return [];
+  const xml = await resp.text();
+  const out = [];
+  const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+  let m;
+  while ((m = itemRe.exec(xml)) !== null && out.length < limit) {
+    const block = m[1];
+    const title = decodeXmlEntities((block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
+    if (!title) continue;
+    const pubDate = decodeXmlEntities((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1]);
+    const link = decodeXmlEntities((block.match(/<link>([\s\S]*?)<\/link>/i) || [])[1]);
+    const source = decodeXmlEntities((block.match(/<source[^>]*>([\s\S]*?)<\/source>/i) || [])[1]) || 'Notícia';
+    out.push({ title, snippet: '', pubDate, source, link, thumb: '' });
+  }
+  return out;
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -549,7 +673,7 @@ export default {
       }
 
       // Todas as rotas operacionais exigem JWT válido do Supabase Auth
-      const protectedRoutes = ['/search', '/sync', '/test', '/logs', '/status', '/cron-debug'];
+      const protectedRoutes = ['/search', '/news', '/sync', '/test', '/logs', '/status', '/cron-debug'];
       let parsedPostBody = null;
       if (protectedRoutes.includes(url.pathname)) {
         let fallbackToken = '';
@@ -564,9 +688,9 @@ export default {
           return jsonResponse({ ok: false, error: 'Não autorizado. Faça login para acessar.' }, 401, request);
         }
 
-        if (request.method === 'GET' && url.pathname === '/search') {
-          const rl = await checkRateLimit(request, `search:${user.id}`, 30, 60);
-          if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /search.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
+        if (request.method === 'GET' && (url.pathname === '/search' || url.pathname === '/news')) {
+          const rl = await checkRateLimit(request, `${url.pathname.slice(1)}:${user.id}`, 30, 60);
+          if (rl.limited) return jsonResponse({ ok: false, error: `Rate limit excedido em ${url.pathname}.` }, 429, request, { 'Retry-After': String(rl.retryAfter) });
         } else if (request.method === 'POST' && url.pathname === '/sync') {
           const rl = await checkRateLimit(request, `sync:${user.id}`, 20, 60);
           if (rl.limited) return jsonResponse({ ok: false, error: 'Rate limit excedido em /sync.' }, 429, request, { 'Retry-After': String(rl.retryAfter) });
@@ -581,32 +705,28 @@ export default {
         authUser = user;
       }
 
+      if (request.method === 'GET' && url.pathname === '/news') {
+        const q = (url.searchParams.get('q') || 'Brasil').trim();
+        let news = await fetchBingNewsRss(q, 8).catch(() => []);
+        let feedSource = 'bing';
+        if (!news.length) {
+          news = await fetchGoogleNewsRss(q, 6).catch(() => []);
+          feedSource = 'google';
+        }
+        return jsonResponse({ ok: true, query: q, feedSource, news }, 200, request);
+      }
+
       if (request.method === 'GET' && url.pathname === '/search') {
         const q = (url.searchParams.get('q') || '').trim();
         if (!q) return jsonResponse({ ok: false, error: 'Parâmetro q obrigatório.' }, 400, request);
-        const decodeXml = (s) => String(s || '')
-          .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-          .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-          .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-          .replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 
-        const newsPromise = fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`, {
-          headers: { 'User-Agent': 'Mozilla/5.0' }
-        }).then(r => r.text()).then(xml => {
-          const out = [];
-          const itemRe = /<item>([\s\S]*?)<\/item>/gi;
-          let m;
-          while ((m = itemRe.exec(xml)) !== null && out.length < 6) {
-            const block = m[1];
-            const title = decodeXml((block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
-            const pubDate = decodeXml((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i) || [])[1]);
-            if (title) out.push({ title, pubDate });
-          }
-          return out;
-        }).catch(() => []);
+        const newsPromise = fetchBingNewsRss(q, 6)
+          .then(items => items.length ? items : fetchGoogleNewsRss(q, 6))
+          .catch(() => []);
 
         const ddgPromise = fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q)}`, {
-          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+          signal: AbortSignal.timeout(6000)
         }).then(r => r.text()).then(html => {
           const out = [];
           const titleRe = /class="result__a"[^>]*>([\s\S]*?)<\/a>/gi;
@@ -614,8 +734,8 @@ export default {
           const titles = [];
           const snips = [];
           let m;
-          while ((m = titleRe.exec(html)) !== null && titles.length < 5) titles.push(decodeXml(m[1]));
-          while ((m = snipRe.exec(html)) !== null && snips.length < 5) snips.push(decodeXml(m[1]));
+          while ((m = titleRe.exec(html)) !== null && titles.length < 5) titles.push(decodeXmlEntities(m[1]));
+          while ((m = snipRe.exec(html)) !== null && snips.length < 5) snips.push(decodeXmlEntities(m[1]));
           for (let i = 0; i < titles.length; i++) {
             out.push({ title: titles[i], snippet: snips[i] || '' });
           }

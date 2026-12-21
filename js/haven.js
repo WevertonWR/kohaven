@@ -240,6 +240,16 @@ const Haven = {
     );
   },
 
+  _sanitizeLegacyNewsHtml(html) {
+    if (typeof html !== 'string' || !html.includes('haven-lc-news-thumb') || !/wikimedia\.org|wikipedia\.org/i.test(html)) {
+      return html;
+    }
+    return html
+      .replace(/<img[^>]*class="haven-lc-news-thumb"[^>]*(?:wikimedia\.org|wikipedia\.org)[^>]*>/gi, '')
+      .replace(/data-thumb="https?:\/\/[^"]*(?:wikimedia\.org|wikipedia\.org)[^"]*"/gi, 'data-thumb=""')
+      .replace(/>Imagens\s*↗</g, '>Detalhes<');
+  },
+
   _renderChatMessages() {
     const history = Store.haven.getChatHistory().filter((m) => !this._isTutorialMessage(m));
     if (history.length === 0) {
@@ -266,7 +276,7 @@ const Haven = {
               <span class="haven-logo-pulse" style="width: 16px; height: 16px;"></span>
             </div>
             <div class="haven-chat-bubble haven-bubble-bot">
-              ${msg.content}
+              ${this._sanitizeLegacyNewsHtml(msg.content)}
               <div class="haven-msg-meta">
                 <span class="haven-src-badge ${isAI ? 'ai' : 'local'}">${srcLabel}</span>
                 <button class="haven-speak-btn" onclick="Haven.speak(${idx})" title="Ouvir resposta" aria-label="Ouvir resposta">
@@ -612,26 +622,108 @@ const Haven = {
     }
   },
 
+  _TOPIC_STOPWORDS: new Set([
+    'para', 'como', 'sobre', 'apos', 'entre', 'contra', 'pelo', 'pela', 'pelos', 'pelas',
+    'com', 'sem', 'que', 'dos', 'das', 'nos', 'nas', 'uma', 'uns', 'umas', 'mais', 'menos',
+    'muito', 'pode', 'podem', 'diz', 'fala', 'novo', 'nova', 'novos', 'novas', 'hoje', 'ontem',
+    'amanha', 'brasil', 'mundo', 'eua', 'acusacao', 'inedito', 'relacionada', 'culpa', 'morte',
+    'caso', 'dizem', 'afirma', 'afirmam', 'busca', 'prioriza', 'critica', 'aprova', 'cotadas',
+    'ocupar', 'cargos', 'tendencia', 'tendencias', 'marketing', 'digital', 'negocio', 'negocios',
+    'aponta', 'apontam', 'cinco', 'quatro', 'tres', 'duas', 'dois', 'segundo', 'pesquisa',
+    'estudo', 'relatorio', 'mercado', 'empresa', 'empresas', 'servico', 'servicos', 'estrategia',
+    'estrategias', 'resultado', 'resultados', 'consumidor', 'consumidores', 'dicas', 'saiba',
+    'veja', 'entenda', 'confira', 'porque', 'quando', 'onde', 'quem', 'tudo', 'melhor',
+    'melhores', 'maior', 'maiores', 'menor', 'menores', 'ultimo', 'ultima', 'ultimos', 'ultimas',
+    'ano', 'anos', 'mes', 'meses', 'dia', 'dias', 'noticia', 'noticias', 'guia', 'completo',
+    'what', 'when', 'where', 'with', 'from', 'that', 'this', 'about', 'into', 'over', 'after',
+    'before', 'more', 'most', 'best', 'news', 'report', 'trends', 'guide', 'brazil'
+  ]),
+
+  _GRAMMAR_STOPWORDS: new Set([
+    'para', 'como', 'sobre', 'apos', 'entre', 'contra', 'pelo', 'pela', 'pelos', 'pelas',
+    'com', 'sem', 'que', 'dos', 'das', 'nos', 'nas', 'uma', 'uns', 'umas', 'mais', 'menos',
+    'por', 'ate', 'seu', 'sua', 'seus', 'suas', 'num', 'numa', 'isso', 'essa', 'esse',
+    'este', 'esta', 'the', 'and', 'for', 'with', 'from', 'that', 'this', 'about', 'into'
+  ]),
+
+  _extractTopicTokens(text, strictGrammarOnly = false) {
+    const stop = strictGrammarOnly ? this._GRAMMAR_STOPWORDS : this._TOPIC_STOPWORDS;
+    const raw = String(text || '').replace(/["'“”‘’.,:;!?()[\]{}–—|/\\]+/g, ' ').split(/\s+/).filter(Boolean);
+    const out = [];
+    const seen = new Set();
+    for (const w of raw) {
+      const nw = this._norm(w).replace(/[^a-z0-9]/g, '');
+      if (!nw || seen.has(nw) || /^\d+$/.test(nw)) continue;
+      if (stop.has(nw)) continue;
+      const isShortAcronym = nw.length === 2 && /^[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]{2}$/.test(w);
+      if (nw.length >= 3 || isShortAcronym) {
+        seen.add(nw);
+        out.push(nw);
+      }
+    }
+    return out;
+  },
+
+  _matchesTopicRelevance(candidateText, queryText) {
+    const qTokens = this._extractTopicTokens(queryText, true);
+    if (!qTokens.length) return false;
+    const normCand = this._norm(candidateText || '').replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!normCand) return false;
+    const candWords = new Set(normCand.split(/\s+/).filter(Boolean));
+    let hits = 0;
+    for (const tok of qTokens) {
+      if (candWords.has(tok)) hits += 1;
+    }
+    if (qTokens.length === 1) return hits === 1;
+    if (qTokens.length === 2) return hits === 2;
+    return hits >= 2 && (hits / qTokens.length) >= 0.65;
+  },
+
+  _isSafeNewsThumb(url) {
+    const u = String(url || '').trim();
+    if (!/^https?:\/\//i.test(u)) return false;
+    if (/wikimedia\.org|wikipedia\.org/i.test(u)) return false;
+    return true;
+  },
+
+  _formatNewsDate(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const d = new Date(s.includes('T') || s.includes('GMT') || s.includes(',') ? s : s.replace(' ', 'T'));
+    if (Number.isNaN(d.getTime())) return s.slice(0, 16);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${dd}/${mm} ${hh}:${mi}`;
+  },
+
   _extractTopicSearchQuery(headline, overallTopic = '') {
     const clean = String(headline || '').replace(/\s+[-–|]\s+[^-–|]{2,45}$/, '').trim();
-    const stop = new Set(['para', 'como', 'sobre', 'apos', 'após', 'entre', 'contra', 'pelo', 'pela', 'pelos', 'pelas', 'com', 'sem', 'que', 'dos', 'das', 'nos', 'nas', 'uma', 'uns', 'umas', 'mais', 'menos', 'muito', 'pode', 'podem', 'diz', 'fala', 'novo', 'nova', 'novos', 'novas', 'hoje', 'brasil', 'mundo', 'eua', 'sobre', 'acusacao', 'acusação', 'inedito', 'inédito', 'relacionada', 'culpa', 'morte', 'caso', 'dizem', 'afirma', 'afirmam', 'busca', 'prioriza', 'critica', 'aprova', 'cotadas', 'ocupar', 'cargos']);
     const overallWords = new Set(this._norm(overallTopic).split(/\s+/).filter(w => w.length >= 3));
+    const segments = clean.split(/[:–—]/);
     const words = clean.replace(/["'“”‘’.,:;!?()]/g, ' ').split(/\s+/).filter(Boolean);
+    const postPunctStarts = new Set(
+      segments.slice(1).map(seg => this._norm(seg.trim().split(/\s+/)[0] || '')).filter(Boolean)
+    );
 
     const specificCaps = words.filter((w, i) => {
       const nw = this._norm(w);
-      return w.length >= 2 && /^[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]/.test(w) && !stop.has(nw) && !overallWords.has(nw) && (i > 0 || w.length >= 3);
+      if (w.length < 2 || /^\d+$/.test(nw)) return false;
+      if (this._TOPIC_STOPWORDS.has(nw) || overallWords.has(nw)) return false;
+      if (postPunctStarts.has(nw) && w !== w.toUpperCase()) return false;
+      return /^[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]/.test(w) && (i > 0 || w.length >= 3);
     });
     const specificTerms = words.filter(w => {
       const nw = this._norm(w);
-      return w.length >= 4 && !stop.has(nw) && !overallWords.has(nw);
+      return nw.length >= 4 && !/^\d+$/.test(nw) && !this._TOPIC_STOPWORDS.has(nw) && !overallWords.has(nw);
     });
 
     const primary = specificCaps.length
       ? specificCaps.slice(0, 2).join(' ')
-      : (specificTerms.slice(0, 3).join(' ') || clean.slice(0, 40));
+      : (specificTerms.slice(0, 3).join(' ') || '');
     const extraCtx = specificTerms.find(t => !this._norm(primary).includes(this._norm(t))) || '';
-    const secondary = [primary, extraCtx].filter(Boolean).join(' ').trim() || clean.slice(0, 45);
+    const secondary = [primary, extraCtx].filter(Boolean).join(' ').trim();
     return { primary, secondary, clean };
   },
 
@@ -643,25 +735,39 @@ const Haven = {
 
   async _fetchRelatedMedia(query, maxImages = 4, { preferScene = false } = {}) {
     const q = String(query || '').trim();
-    if (!q) return { images: [], summary: '' };
+    if (!q || this._extractTopicTokens(q).length === 0) return { images: [], summary: '' };
+    const isBadAsset = (url) => /(flag_of|coat_of_arms|map_of|icon_|stub_|disambig|wikimedia-logo|commons-logo|logo_|\.svg(\?|$)|\.pdf(\?|$))/i.test(String(url || ''));
+    const isDisambig = (title, extract) => /(desambigua|disambiguation|pode referir-se a|may refer to)/i.test(`${title || ''} ${extract || ''}`);
+
     try {
       const wikiImg = async (lang) => {
-        const d = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=4&prop=pageimages|extracts&exintro=1&explaintext=1&exsentences=3&piprop=thumbnail&pithumbsize=520&format=json&origin=*`)
+        const d = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=5&prop=pageimages|extracts&exintro=1&explaintext=1&exsentences=3&piprop=thumbnail&pithumbsize=520&format=json&origin=*`, {
+          signal: AbortSignal.timeout(5500)
+        })
           .then(r => r.json())
           .catch(() => null);
-        const pages = Object.values(d?.query?.pages || {});
-        const imgs = pages.map(p => p?.thumbnail?.source).filter(Boolean);
+        const pages = Object.values(d?.query?.pages || {})
+          .filter(p => p && !isDisambig(p.title, p.extract) && this._matchesTopicRelevance(p.title, q));
+        const imgs = pages
+          .map(p => p?.thumbnail?.source)
+          .filter(u => u && !isBadAsset(u));
         const summary = pages.find(p => p?.extract)?.extract || '';
         return { imgs, summary };
       };
-      const commonsTask = fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=8&prop=imageinfo&iiprop=url|mime&iiurlwidth=520&format=json&origin=*`)
+      const commonsTask = fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=10&prop=imageinfo&iiprop=url|mime&iiurlwidth=520&format=json&origin=*`, {
+        signal: AbortSignal.timeout(5500)
+      })
         .then(r => r.json())
         .then(d => Object.values(d?.query?.pages || {})
+          .filter(p => {
+            const cleanTitle = String(p?.title || '').replace(/^File:/i, '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ');
+            return this._matchesTopicRelevance(cleanTitle, q);
+          })
           .map(p => p?.imageinfo?.[0])
           .filter(info => {
-            if (!info || !/^image\/(jpeg|png|webp)/i.test(info.mime || '')) return false;
-            const u = (info.thumburl || info.url || '').toLowerCase();
-            return u && !/(flag_of|coat_of_arms|map_of|icon_|stub_)/.test(u);
+            if (!info || !/^image\/(jpeg|png|webp)$/i.test(info.mime || '')) return false;
+            const u = info.thumburl || info.url || '';
+            return u && !isBadAsset(u);
           })
           .map(info => info.thumburl || info.url))
         .catch(() => []);
@@ -684,72 +790,51 @@ const Haven = {
     }
   },
 
-  async openNewsDetail(cardEl) {
+  openNewsDetail(cardEl) {
     if (!cardEl) return;
     const title = cardEl.getAttribute('data-title') || '';
     const link = cardEl.getAttribute('data-link') || '#';
     const source = cardEl.getAttribute('data-source') || 'Notícia';
     const dateStr = cardEl.getAttribute('data-date') || '';
-    const thumb = cardEl.getAttribute('data-thumb') || '';
+    const rawThumb = cardEl.getAttribute('data-thumb') || '';
+    const thumb = this._isSafeNewsThumb(rawThumb) ? rawThumb : '';
+    const snippet = cardEl.getAttribute('data-snippet') || '';
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 900;
     const chatCard = cardEl.closest('.haven-chat-visual-card');
     const inlineSlot = chatCard ? chatCard.querySelector('.haven-inline-news-detail') : null;
 
-    const renderTarget = (html) => {
-      if (isMobile && inlineSlot) {
-        inlineSlot.innerHTML = html;
-        inlineSlot.style.display = 'block';
-        inlineSlot.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      } else {
-        const savedList = this._lastStageProjection;
-        this.projectStage(html, `DETALHE · ${source.toUpperCase()}`);
-        if (savedList && !String(savedList.label || '').startsWith('DETALHE ·')) {
-          this._prevNewsStageProjection = savedList;
-        }
-      }
-    };
+    const backSvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`;
+    const closeSvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+    const extSvg = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
 
-    renderTarget(`
+    const detailHtml = `
       <div class="haven-news-detail-bar">
-        ${!isMobile ? `<button type="button" class="haven-news-detail-btn" onclick="event.stopPropagation(); if (Haven._prevNewsStageProjection) Haven.projectStage(Haven._prevNewsStageProjection.html, Haven._prevNewsStageProjection.label);">← Voltar</button>` : `<button type="button" class="haven-news-detail-btn" onclick="event.stopPropagation(); this.closest('.haven-inline-news-detail').style.display='none';">✖ Fechar</button>`}
-        <a class="haven-news-detail-btn" href="${this._escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Abrir matéria original ↗</a>
-      </div>
-      <div class="haven-lc-news-title" style="font-size:0.95rem;margin-bottom:6px;">${this._escapeHtml(title)}</div>
-      <div class="haven-lc-news-meta">Buscando imagens e contexto relacionado...</div>
-    `);
-
-    const topicQ = this._extractTopicSearchQuery(title);
-    const mediaPrimary = await this._fetchRelatedMedia(topicQ.primary, 4, { preferScene: true });
-    let combinedImgs = [...mediaPrimary.images];
-    let summaryTxt = mediaPrimary.summary;
-    if (combinedImgs.length < 3 && topicQ.secondary && topicQ.secondary !== topicQ.primary) {
-      const mediaSec = await this._fetchRelatedMedia(topicQ.secondary, 4, { preferScene: true });
-      combinedImgs = [...combinedImgs, ...mediaSec.images];
-      if (!summaryTxt) summaryTxt = mediaSec.summary;
-    }
-    const seenKeys = new Set();
-    const allImgs = [thumb, ...combinedImgs].filter(u => {
-      if (!u) return false;
-      const k = this._imgDedupeKey(u);
-      if (seenKeys.has(k)) return false;
-      seenKeys.add(k);
-      return true;
-    }).slice(0, 4);
-
-    renderTarget(`
-      <div class="haven-news-detail-bar">
-        ${!isMobile ? `<button type="button" class="haven-news-detail-btn" onclick="event.stopPropagation(); if (Haven._prevNewsStageProjection) Haven.projectStage(Haven._prevNewsStageProjection.html, Haven._prevNewsStageProjection.label);">← Voltar às notícias</button>` : `<button type="button" class="haven-news-detail-btn" onclick="event.stopPropagation(); this.closest('.haven-inline-news-detail').style.display='none';">✖ Fechar</button>`}
-        <a class="haven-news-detail-btn" href="${this._escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Abrir matéria original ↗</a>
+        ${!isMobile
+          ? `<button type="button" class="haven-news-detail-btn" onclick="event.stopPropagation(); if (Haven._prevNewsStageProjection) Haven.projectStage(Haven._prevNewsStageProjection.html, Haven._prevNewsStageProjection.label);">${backSvg}<span>Voltar às notícias</span></button>`
+          : `<button type="button" class="haven-news-detail-btn" onclick="event.stopPropagation(); this.closest('.haven-inline-news-detail').style.display='none';">${closeSvg}<span>Fechar</span></button>`}
+        ${link && link !== '#'
+          ? `<a class="haven-news-detail-btn" href="${this._escapeHtml(link)}" target="_blank" rel="noopener noreferrer"><span>Abrir matéria original</span>${extSvg}</a>`
+          : ''}
       </div>
       <div class="haven-lc-news-title" style="font-size:0.95rem;margin-bottom:4px;">${this._escapeHtml(title)}</div>
-      <div class="haven-lc-news-meta" style="margin-bottom:8px;">${this._escapeHtml(source)}${dateStr ? ` · ${this._escapeHtml(dateStr)}` : ''}</div>
-      ${allImgs.length ? `
-        <div class="haven-news-gallery">
-          ${allImgs.map(u => `<a href="${this._escapeHtml(u)}" target="_blank" rel="noopener noreferrer"><img src="${this._escapeHtml(u)}" alt="" loading="lazy" onerror="this.style.display='none'"></a>`).join('')}
-        </div>
-      ` : '<div class="haven-lc-news-meta" style="margin:6px 0;">Sem imagens adicionais disponíveis para este tópico.</div>'}
-      ${summaryTxt ? `<p style="font-size:0.8rem;line-height:1.45;color:#cbd5e1;margin:8px 0 0;">${this._escapeHtml(summaryTxt)}</p>` : ''}
-    `);
+      <div class="haven-lc-news-meta" style="margin-bottom:8px;"><span>${this._escapeHtml(source)}${dateStr ? ` · ${this._escapeHtml(dateStr)}` : ''}</span></div>
+      ${thumb ? `<img class="haven-news-detail-hero" src="${this._escapeHtml(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+      ${snippet
+        ? `<p style="font-size:0.81rem;line-height:1.5;color:#cbd5e1;margin:8px 0 0;">${this._escapeHtml(snippet)}</p>`
+        : `<p style="font-size:0.78rem;line-height:1.45;color:#94a3b8;margin:8px 0 0;">Toque em "Abrir matéria original" para ler o conteúdo completo diretamente no veículo.</p>`}
+    `;
+
+    if (isMobile && inlineSlot) {
+      inlineSlot.innerHTML = detailHtml;
+      inlineSlot.style.display = 'block';
+      inlineSlot.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else {
+      const savedList = this._lastStageProjection;
+      this.projectStage(detailHtml, `DETALHE · ${source.toUpperCase()}`);
+      if (savedList && !String(savedList.label || '').startsWith('DETALHE ·')) {
+        this._prevNewsStageProjection = savedList;
+      }
+    }
   },
 
   clearStageProjection() {
@@ -5402,7 +5487,7 @@ const HavenAI = {
     }
   },
 
-  _BRAIN_CACHE_KEY: 'korhaven_haven_brain_cache_v1',
+  _BRAIN_CACHE_KEY: 'korhaven_haven_brain_cache_v2',
 
   _getBrainCache() {
     try {
@@ -6624,48 +6709,65 @@ const HavenAI = {
           result: { ...cachedNews.payload, do_cerebro: true },
           badgeHtml: cachedNews.stageHtml
             ? `<div class="haven-chat-visual-card">${cachedNews.stageHtml}<div class="haven-inline-news-detail" style="display:none;"></div></div>`
-            : `<div class="haven-ai-action-chip">🧠 Notícias do Cérebro: ${Haven._escapeHtml(assunto)}</div>`
+            : `<div class="haven-ai-action-chip">Notícias do Cérebro: ${Haven._escapeHtml(assunto)}</div>`
         };
       }
       try {
-        const isGeneralBrazil = !assunto || /^(brasil|manchetes|ultimas|últimas|gerais|hoje)$/i.test(assunto);
-        const rssUrl = isGeneralBrazil
-          ? 'https://news.google.com/rss?hl=pt-BR&gl=BR&ceid=BR:pt-419'
-          : `https://news.google.com/rss/search?q=${encodeURIComponent(assunto)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-        const resp = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
-        const data = await resp.json();
-        const rawItems = (data?.items || []).slice(0, 6).map(it => ({
-          titulo: (it.title || '').trim(),
-          data: it.pubDate || '',
-          fonte: it.author || '',
-          link: it.link || '',
-          thumb: it.thumbnail || it.enclosure?.link || ''
-        }));
-        if (!rawItems.length) {
+        let items = [];
+        const workerUrl = (typeof Store !== 'undefined' && Store.pwa && Store.pwa.getConfig)
+          ? String(Store.pwa.getConfig().workerUrl || '').replace(/\/+$/, '')
+          : '';
+        if (workerUrl) {
+          const workerHeaders = (typeof Cloud !== 'undefined' && Cloud.authHeaders)
+            ? await Cloud.authHeaders().catch(() => ({}))
+            : {};
+          const wRes = await fetch(`${workerUrl}/news?q=${encodeURIComponent(assunto)}`, {
+            headers: workerHeaders,
+            signal: AbortSignal.timeout(7500)
+          }).then(r => r.ok ? r.json() : null).catch(() => null);
+          if (Array.isArray(wRes?.news) && wRes.news.length) {
+            items = wRes.news.slice(0, 6).map(it => ({
+              titulo: String(it.title || '').trim(),
+              resumo: String(it.snippet || '').trim(),
+              data: Haven._formatNewsDate(it.pubDate || ''),
+              fonte: String(it.source || 'Notícia').trim(),
+              link: String(it.link || '').trim(),
+              thumb: Haven._isSafeNewsThumb(it.thumb) ? String(it.thumb).trim() : ''
+            })).filter(it => it.titulo);
+          }
+        }
+
+        if (!items.length) {
+          const isGeneralBrazil = !assunto || /^(brasil|manchetes|ultimas|últimas|gerais|hoje)$/i.test(assunto);
+          const rssUrl = isGeneralBrazil
+            ? 'https://news.google.com/rss?hl=pt-BR&gl=BR&ceid=BR:pt-419'
+            : `https://news.google.com/rss/search?q=${encodeURIComponent(assunto)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+          const resp = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`, {
+            signal: AbortSignal.timeout(7000)
+          });
+          const data = await resp.json();
+          items = (data?.items || []).slice(0, 6).map(it => {
+            const rawThumb = it.thumbnail || it.enclosure?.link || '';
+            const rawTitle = String(it.title || '').trim();
+            const splitSrc = rawTitle.match(/\s+[-–]\s+([^-–]{2,40})$/);
+            const cleanTitle = splitSrc ? rawTitle.slice(0, splitSrc.index).trim() : rawTitle;
+            const inferredSource = String(it.author || (splitSrc ? splitSrc[1] : '') || 'Notícia').trim();
+            return {
+              titulo: cleanTitle || rawTitle,
+              resumo: '',
+              data: Haven._formatNewsDate(it.pubDate || ''),
+              fonte: inferredSource,
+              link: String(it.link || '').trim(),
+              thumb: Haven._isSafeNewsThumb(rawThumb) ? rawThumb : ''
+            };
+          }).filter(it => it.titulo);
+        }
+
+        if (!items.length) {
           return { result: { ok: false, error: `Nenhuma notícia encontrada para "${assunto}".` } };
         }
-        const enrichedPools = await Promise.all(rawItems.map(async (it) => {
-          if (it.thumb) return { it, candidates: [it.thumb] };
-          const qObj = Haven._extractTopicSearchQuery(it.titulo, assunto);
-          const [relPrim, relSec] = await Promise.all([
-            Haven._fetchRelatedMedia(qObj.primary, 4, { preferScene: true }),
-            qObj.secondary !== qObj.primary ? Haven._fetchRelatedMedia(qObj.secondary, 3, { preferScene: true }) : Promise.resolve({ images: [] })
-          ]);
-          return { it, candidates: [...relPrim.images, ...relSec.images] };
-        }));
-        const usedImgKeys = new Set();
-        const items = enrichedPools.map(({ it, candidates }) => {
-          let chosen = '';
-          for (const url of candidates) {
-            const k = Haven._imgDedupeKey(url);
-            if (!usedImgKeys.has(k)) {
-              usedImgKeys.add(k);
-              chosen = url;
-              break;
-            }
-          }
-          return { ...it, thumb: chosen };
-        });
+
+        const arrowSvg = `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>`;
         const newsStageHtml = `
           <div class="haven-lc-news-grid">
             ${items.map(n => `
@@ -6673,26 +6775,39 @@ const HavenAI = {
                 data-title="${Haven._escapeHtml(n.titulo)}"
                 data-link="${Haven._escapeHtml(n.link || '#')}"
                 data-source="${Haven._escapeHtml(n.fonte || 'Notícia')}"
-                data-date="${Haven._escapeHtml(String(n.data || '').slice(0, 16))}"
+                data-date="${Haven._escapeHtml(n.data || '')}"
                 data-thumb="${Haven._escapeHtml(n.thumb || '')}"
+                data-snippet="${Haven._escapeHtml(n.resumo || '')}"
                 onclick="Haven.openNewsDetail(this)">
-                ${n.thumb ? `<img class="haven-lc-news-thumb" src="${Haven._escapeHtml(n.thumb)}" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
+                ${n.thumb ? `<img class="haven-lc-news-thumb" src="${Haven._escapeHtml(n.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
                 <div class="haven-lc-news-title">${Haven._escapeHtml(n.titulo)}</div>
+                ${n.resumo ? `<div class="haven-lc-news-snippet">${Haven._escapeHtml(n.resumo)}</div>` : ''}
                 <div class="haven-lc-news-meta">
-                  <span>${Haven._escapeHtml(n.fonte || 'Notícia')}${n.data ? ` · ${Haven._escapeHtml(String(n.data).slice(0, 16))}` : ''}</span>
-                  <span style="color:#38bdf8;font-weight:700;">Imagens ↗</span>
+                  <span>${Haven._escapeHtml(n.fonte || 'Notícia')}${n.data ? ` · ${Haven._escapeHtml(n.data)}` : ''}</span>
+                  <span class="haven-lc-news-action">Detalhes${arrowSvg}</span>
                 </div>
               </button>
             `).join('')}
           </div>
         `;
         Haven.projectStage(newsStageHtml, `NOTÍCIAS · ${assunto.toUpperCase()}`);
-        const newsPayload = { ok: true, assunto, noticias: items.map(({ titulo, data: dStr, fonte }) => ({ titulo, data: dStr, fonte })) };
+        const newsPayload = {
+          ok: true,
+          assunto,
+          nota_precisao: 'Baseie sua resposta exatamente nos títulos e resumos abaixo. Não invente dados, números ou tópicos que não estejam no resumo retornado.',
+          noticias: items.map(({ titulo, resumo, data: dStr, fonte, link }) => ({
+            titulo,
+            resumo: resumo || undefined,
+            data: dStr,
+            fonte,
+            link: link || undefined
+          }))
+        };
         this._saveBrainCache({
           key: assunto,
           type: 'news',
           query: assunto,
-          summary: items.slice(0, 3).map(i => i.titulo).join(' | '),
+          summary: items.slice(0, 3).map(i => i.titulo + (i.resumo ? ` — ${i.resumo.slice(0, 90)}` : '')).join(' | '),
           payload: newsPayload,
           stageHtml: newsStageHtml,
           stageTitle: `NOTÍCIAS · ${assunto.toUpperCase()}`,
@@ -6716,31 +6831,44 @@ const HavenAI = {
         return {
           result: { ...cachedWeb.payload, do_cerebro: true },
           badgeHtml: cachedWeb.stageHtml
-            ? `<div class="haven-chat-visual-card">${cachedWeb.stageHtml}</div>`
-            : `<div class="haven-ai-action-chip">🧠 Pesquisa do Cérebro: "${Haven._escapeHtml(consulta)}"</div>`
+            ? `<div class="haven-chat-visual-card">${cachedWeb.stageHtml}<div class="haven-inline-news-detail" style="display:none;"></div></div>`
+            : `<div class="haven-ai-action-chip">Pesquisa do Cérebro: "${Haven._escapeHtml(consulta)}"</div>`
         };
       }
       try {
-        const keyWords = Haven._norm(consulta).split(/\s+/).filter(w => w.length >= 4);
-        const isRelevant = (title, body) => {
-          if (!keyWords.length) return true;
-          const hay = Haven._norm(`${title || ''} ${body || ''}`);
-          return keyWords.some(w => hay.includes(w));
+        const isRelevant = (title, body = '') => {
+          if (Haven._matchesTopicRelevance(title, consulta)) return true;
+          const qTokens = Haven._extractTopicTokens(consulta);
+          if (qTokens.length >= 2) {
+            const normAll = Haven._norm(`${title || ''} ${body || ''}`).replace(/[^a-z0-9]+/g, ' ');
+            const words = new Set(normAll.split(/\s+/).filter(Boolean));
+            const hits = qTokens.filter(t => words.has(t)).length;
+            return hits >= 2 && (hits / qTokens.length) >= 0.7;
+          }
+          return false;
         };
 
         const fetchWiki = async (lang) => {
-          const d = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(consulta)}&srlimit=4&utf8=1&format=json&origin=*`)
+          const d = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(consulta)}&srlimit=4&utf8=1&format=json&origin=*`, {
+            signal: AbortSignal.timeout(5500)
+          })
             .then(r => r.json())
             .catch(() => null);
-          const hits = (d?.query?.search || []).filter(s => isRelevant(s.title, s.snippet));
+          const hits = (d?.query?.search || []).filter(s =>
+            !/desambigua|disambiguation/i.test(`${s.title || ''} ${s.snippet || ''}`) &&
+            Haven._matchesTopicRelevance(s.title, consulta)
+          );
           if (!hits.length) return [];
           const top = hits[0];
-          const ext = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=700&titles=${encodeURIComponent(top.title)}&format=json&origin=*`)
+          const ext = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=thumbnail&pithumbsize=700&titles=${encodeURIComponent(top.title)}&format=json&origin=*`, {
+            signal: AbortSignal.timeout(5500)
+          })
             .then(r => r.json())
             .catch(() => null);
           const page = Object.values(ext?.query?.pages || {})[0];
           const text = String(page?.extract || top.snippet || '').replace(/<[^>]+>/g, '').trim().slice(0, 900);
-          const image = page?.thumbnail?.source || '';
+          const rawImg = page?.thumbnail?.source || '';
+          const image = /(flag_of|coat_of_arms|map_of|icon_|stub_|disambig|\.svg(\?|$))/i.test(rawImg) ? '' : rawImg;
           return [{ titulo: top.title, resumo: text, image }];
         };
 
@@ -6749,11 +6877,13 @@ const HavenAI = {
           ? fetch('https://api.tavily.com/search', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(7500),
             body: JSON.stringify({
               api_key: tavilyKey,
               query: consulta,
               search_depth: 'basic',
               include_answer: true,
+              include_images: true,
               max_results: 5
             })
           }).then(r => r.ok ? r.json() : null).catch(() => null)
@@ -6763,28 +6893,39 @@ const HavenAI = {
           ? String(Store.pwa.getConfig().workerUrl || '').replace(/\/+$/, '')
           : '';
         const workerHeaders = (workerUrl && typeof Cloud !== 'undefined' && Cloud.authHeaders)
-          ? await Cloud.authHeaders()
+          ? await Cloud.authHeaders().catch(() => ({}))
           : {};
         const workerTask = workerUrl
-          ? fetch(`${workerUrl}/search?q=${encodeURIComponent(consulta)}`, { headers: workerHeaders }).then(r => r.ok ? r.json() : null).catch(() => null)
+          ? fetch(`${workerUrl}/search?q=${encodeURIComponent(consulta)}`, {
+            headers: workerHeaders,
+            signal: AbortSignal.timeout(7500)
+          }).then(r => r.ok ? r.json() : null).catch(() => null)
           : Promise.resolve(null);
 
-        const hnTask = fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(consulta)}&tags=story&hitsPerPage=4`)
+        const hnTask = fetch(`https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(consulta)}&tags=story&hitsPerPage=4`, {
+          signal: AbortSignal.timeout(5500)
+        })
           .then(r => r.json())
           .then(d => (d?.hits || []).filter(h => h.title && isRelevant(h.title, '')).map(h => ({ titulo: h.title, data: String(h.created_at || '').slice(0, 10) })))
           .catch(() => []);
 
         const needCurrency = /(dolar|dólar|euro|bitcoin|btc|cotacao|cotação|cambio|câmbio|moeda)/i.test(consulta);
         const currencyTask = needCurrency
-          ? fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL').then(r => r.json()).catch(() => null)
+          ? fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL', { signal: AbortSignal.timeout(5000) }).then(r => r.json()).catch(() => null)
           : Promise.resolve(null);
 
-        const gNewsTask = fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(`https://news.google.com/rss/search?q=${encodeURIComponent(consulta)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`)}`)
+        const gNewsTask = fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(`https://news.google.com/rss/search?q=${encodeURIComponent(consulta)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`)}`, {
+          signal: AbortSignal.timeout(6500)
+        })
           .then(r => r.json())
           .then(d => (d?.items || []).slice(0, 6).map(it => ({
-            title: (it.title || '').trim(),
+            title: String(it.title || '').trim(),
             url: it.link || '',
-            content: `${it.author || 'Notícia'} · ${String(it.pubDate || '').slice(0, 10)}`
+            source: String(it.author || 'Notícia').trim(),
+            pubDate: Haven._formatNewsDate(it.pubDate || ''),
+            snippet: '',
+            thumb: Haven._isSafeNewsThumb(it.thumbnail || it.enclosure?.link || '') ? (it.thumbnail || it.enclosure?.link || '') : '',
+            content: `${it.author || 'Notícia'} · ${Haven._formatNewsDate(it.pubDate || '')}`
           })))
           .catch(() => []);
 
@@ -6795,25 +6936,45 @@ const HavenAI = {
         ]);
 
         const mainWiki = wikiPt[0] || wikiEn[0] || null;
-        const allPhotos = [mainWiki?.image, ...(relMedia?.images || [])].filter((u, i, arr) => u && arr.indexOf(u) === i).slice(0, 4);
+        const tavilyImages = Array.isArray(tavilyRes?.images)
+          ? tavilyRes.images.map(im => typeof im === 'string' ? im : im?.url).filter(u => /^https?:\/\//i.test(u || ''))
+          : [];
+        const workerNews = Array.isArray(workerRes?.news)
+          ? workerRes.news.map(it => ({
+            title: String(it.title || '').trim(),
+            url: String(it.link || '').trim(),
+            source: String(it.source || 'Notícia').trim(),
+            pubDate: Haven._formatNewsDate(it.pubDate || ''),
+            snippet: String(it.snippet || '').trim(),
+            thumb: Haven._isSafeNewsThumb(it.thumb) ? String(it.thumb).trim() : '',
+            content: String(it.snippet || `${it.source || 'Notícia'} · ${Haven._formatNewsDate(it.pubDate || '')}`).trim()
+          })).filter(it => it.title)
+          : [];
+        const newsThumbs = workerNews.map(n => n.thumb).filter(Boolean);
+        const allPhotos = [...tavilyImages, ...newsThumbs, mainWiki?.image, ...(relMedia?.images || [])]
+          .filter((u, i, arr) => u && arr.indexOf(u) === i)
+          .slice(0, 4);
+
         const primaryWebHits = tavilyRes?.results?.length
           ? tavilyRes.results
           : (workerRes?.web?.length ? workerRes.web : []);
-        const combinedFeed = [...primaryWebHits, ...gNewsHits].filter((item, idx, arr) => {
+        const combinedFeed = [...workerNews, ...primaryWebHits, ...gNewsHits].filter((item, idx, arr) => {
           const t = String(item.title || item.titulo || '').trim().toLowerCase();
           return t && arr.findIndex(x => String(x.title || x.titulo || '').trim().toLowerCase() === t) === idx;
         }).slice(0, 6);
 
-        const synthText = String(tavilyRes?.answer || mainWiki?.resumo || relMedia?.summary || '').trim();
+        const synthText = String(tavilyRes?.answer || mainWiki?.resumo || relMedia?.summary || workerNews[0]?.snippet || '').trim();
         const topicTags = Haven._extractKeywords ? Haven._extractKeywords(consulta).slice(0, 5) : consulta.split(/\s+/).slice(0, 4);
+        const arrowSvg = `<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>`;
 
         let webStageHtml = '';
         if (mainWiki || combinedFeed.length || quotes || allPhotos.length || synthText) {
+          const heroImg = tavilyImages[0] || newsThumbs[0] || mainWiki?.image || '';
           webStageHtml = `
             <div class="jarvis-hud-grid">
               <section class="jarvis-hud-panel">
                 <div class="jarvis-hud-label"><span>01 · SÍNTESE & ANÁLISE</span><span>J.A.R.V.I.S.</span></div>
-                ${mainWiki?.image ? `<img class="haven-lc-hero-img" style="width:100%;height:140px;object-fit:cover;border-radius:10px;" src="${Haven._escapeHtml(mainWiki.image)}" alt="" loading="lazy">` : ''}
+                ${heroImg ? `<img class="haven-lc-hero-img" style="width:100%;height:140px;object-fit:cover;border-radius:10px;" src="${Haven._escapeHtml(heroImg)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
                 <h3 style="margin:0;font-size:0.95rem;color:#f8fafc;">${Haven._escapeHtml(mainWiki?.titulo || consulta.toUpperCase())}</h3>
                 <p style="margin:0;font-size:0.79rem;line-height:1.48;color:#cbd5e1;">${Haven._escapeHtml((synthText || `Análise em tempo real sobre ${consulta} com ${combinedFeed.length} fontes ativas.`).slice(0, 420))}${synthText.length > 420 ? '...' : ''}</p>
                 ${topicTags.length ? `<div class="jarvis-hud-tags">${topicTags.map(tg => `<span class="jarvis-hud-tag">#${Haven._escapeHtml(tg)}</span>`).join('')}</div>` : ''}
@@ -6835,7 +6996,7 @@ const HavenAI = {
                 ` : ''}
                 ${allPhotos.length ? `
                   <div class="haven-news-gallery" style="margin:0;">
-                    ${allPhotos.map(u => `<a href="${Haven._escapeHtml(u)}" target="_blank" rel="noopener noreferrer"><img src="${Haven._escapeHtml(u)}" alt="" loading="lazy" onerror="this.style.display='none'"></a>`).join('')}
+                    ${allPhotos.map(u => `<a href="${Haven._escapeHtml(u)}" target="_blank" rel="noopener noreferrer"><img src="${Haven._escapeHtml(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()"></a>`).join('')}
                   </div>
                 ` : ''}
               </section>
@@ -6847,14 +7008,15 @@ const HavenAI = {
                     <button type="button" class="haven-lc-news-card"
                       data-title="${Haven._escapeHtml(w.title || w.titulo || '')}"
                       data-link="${Haven._escapeHtml(w.url || '#')}"
-                      data-source="${Haven._escapeHtml(consulta)}"
-                      data-date=""
-                      data-thumb=""
+                      data-source="${Haven._escapeHtml(w.source || consulta)}"
+                      data-date="${Haven._escapeHtml(w.pubDate || '')}"
+                      data-thumb="${Haven._escapeHtml(w.thumb || '')}"
+                      data-snippet="${Haven._escapeHtml(w.snippet || w.content || w.resumo || '')}"
                       onclick="Haven.openNewsDetail(this)">
                       <div class="haven-lc-news-title">${Haven._escapeHtml(w.title || w.titulo || '')}</div>
                       <div class="haven-lc-news-meta">
                         <span>${Haven._escapeHtml(String(w.content || w.resumo || '').slice(0, 95))}</span>
-                        <span style="color:#38bdf8;font-weight:700;">Abrir ↗</span>
+                        <span class="haven-lc-news-action">Abrir${arrowSvg}</span>
                       </div>
                     </button>
                   `).join('')}
@@ -6868,11 +7030,14 @@ const HavenAI = {
         const webPayload = {
           ok: true,
           consulta,
+          nota_precisao: 'Baseie sua resposta apenas nas fontes, títulos e resumos abaixo. Não invente dados ausentes.',
           tavily_answer: tavilyRes?.answer || undefined,
           web: combinedFeed.length
-            ? combinedFeed.map(r => ({ titulo: r.title || r.titulo, resumo: String(r.content || r.resumo || '').slice(0, 320) }))
+            ? combinedFeed.map(r => ({ titulo: r.title || r.titulo, resumo: String(r.snippet || r.content || r.resumo || '').slice(0, 320), fonte: r.source || undefined }))
             : undefined,
-          noticias: workerRes?.news?.length ? workerRes.news : (gNewsHits.length ? gNewsHits : undefined),
+          noticias: workerNews.length
+            ? workerNews.map(({ title, snippet, source, pubDate, url }) => ({ titulo: title, resumo: snippet || undefined, fonte: source, data: pubDate, link: url || undefined }))
+            : (gNewsHits.length ? gNewsHits.map(({ title, source, pubDate, url }) => ({ titulo: title, fonte: source, data: pubDate, link: url || undefined })) : undefined),
           artigos_tech: hnRes.length ? hnRes : undefined,
           wikipedia_en: wikiEn.length ? wikiEn.map(({ titulo, resumo }) => ({ titulo, resumo })) : undefined,
           wikipedia_pt: wikiPt.length ? wikiPt.map(({ titulo, resumo }) => ({ titulo, resumo })) : undefined,
@@ -6893,8 +7058,8 @@ const HavenAI = {
         return {
           result: webPayload,
           badgeHtml: webStageHtml
-            ? `<div class="haven-chat-visual-card">${webStageHtml}</div>`
-            : `<div class="haven-ai-action-chip">🌐 Pesquisa web: "${Haven._escapeHtml(consulta)}"</div>`
+            ? `<div class="haven-chat-visual-card">${webStageHtml}<div class="haven-inline-news-detail" style="display:none;"></div></div>`
+            : `<div class="haven-ai-action-chip">Pesquisa web: "${Haven._escapeHtml(consulta)}"</div>`
         };
       } catch (err) {
         return { result: { ok: false, error: err?.message || 'Falha na pesquisa web.' } };

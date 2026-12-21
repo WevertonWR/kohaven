@@ -9,6 +9,17 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.60',
+      date: '21 Dez 2026',
+      title: 'Notícias & Imagens Reais no Haven',
+      badge: 'Correção',
+      highlights: [
+        { ico: '📰', title: 'Fim das imagens aleatórias da Wikipedia', desc: 'Os cards de notícias agora usam apenas miniaturas reais da própria matéria (via Bing News RSS no Worker) ou ficam limpos em tipografia quando não há foto oficial.' },
+        { ico: '🎯', title: 'Resumo real enviado para a IA', desc: 'O Haven recebe título, resumo, fonte e link direto de cada matéria, evitando contradições e alucinações sobre o conteúdo das notícias.' },
+        { ico: '🛡️', title: 'Filtro estrito na pesquisa web', desc: 'As buscas na Wikipedia e Wikimedia Commons agora exigem correspondência real no título/arquivo, bloqueando retratos e artigos sem relação.' }
+      ]
+    },
+    {
       version: 'v7.59',
       date: '21 Dez 2026',
       title: 'Fix Semana (Últimos 7 dias) & Foco em 2 Meses',
