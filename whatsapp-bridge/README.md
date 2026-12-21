@@ -19,3 +19,15 @@ Conecta seu WhatsApp pessoal via **QR Code** (Baileys) a um grupo específico pa
    npm.cmd start
    ```
    Escaneie o **QR Code** no terminal com seu WhatsApp (**Aparelhos Conectados**).
+
+## Fluxo de comandos no grupo
+
+Nenhuma mensagem (texto, imagem ou áudio) inicia tarefa sozinha — tudo entra na fila aguardando **`/executar`**:
+
+- `/executar` (ou `/executar instrução extra`) — Interpreta os áudios da fila (Groq Whisper), junta imagens, áudios e textos em sequência e dispara a tarefa no Antigravity.
+- `/fila` — Lista o que está aguardando `/executar`.
+- `/cancelar` — Descarta os itens da fila atual.
+- `/progresso` (ou `/status`) — Status da tarefa em execução/concluída.
+- `/atualizacao` — Resumo da última entrega e commits recentes.
+- `/novo` — Limpa o histórico recente da conversa no WhatsApp.
+- `/ajuda` — Lista todos os comandos.
