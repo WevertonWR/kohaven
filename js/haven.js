@@ -3046,8 +3046,9 @@ const Haven = {
     this.syncGlobalDock();
     const pill = document.getElementById('haven-menu-wake-pill');
     if (pill) {
-      pill.classList.toggle('on', next);
-      pill.textContent = next ? 'Ativo' : 'Off';
+      const isLive = next && !this._wakeNetworkBlocked && !this._wakeNeedsGesture;
+      pill.classList.toggle('on', isLive);
+      pill.textContent = !next ? 'Off' : (this._wakeNetworkBlocked ? 'Bloqueado (rede)' : (this._wakeNeedsGesture ? 'Toque p/ armar' : 'Ativo'));
     }
   },
 
@@ -3244,8 +3245,8 @@ const Haven = {
         document.addEventListener('touchstart', arm, { passive: true });
         document.addEventListener('pointerdown', arm, { passive: true });
         document.addEventListener('keydown', (ev) => {
-          // Atalho universal no Desktop: Alt + Espaço para chamar/dispensar o Haven em qualquer tela
-          if (ev && ev.altKey && ev.code === 'Space') {
+          // Atalho universal no Desktop: Ctrl + Shift + H (não conflita com o Alt+Espaço do Windows)
+          if (ev && ev.ctrlKey && ev.shiftKey && (ev.key === 'H' || ev.key === 'h')) {
             ev.preventDefault();
             if (typeof App !== 'undefined' && App.currentPage !== 'haven') {
               if (this._globalDockVisible && !this._isListening) {

@@ -9,6 +9,16 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.49',
+      date: '20 Dez 2026',
+      title: 'Atalho Ctrl+Shift+H & Status Real do Microfone',
+      badge: 'Correção',
+      highlights: [
+        { ico: '⌨️', title: 'Atalho Ctrl + Shift + H no Desktop', desc: 'Substitui o Alt+Espaço (que o Windows intercepta) mantendo o "Ei, Raven" / "Ok, Raven" ativo.' },
+        { ico: '🔎', title: 'Status real no menu ☰', desc: 'Mostra exatamente se a escuta contínua está ativa, aguardando toque ou bloqueada pela rede do navegador.' }
+      ]
+    },
+    {
       version: 'v7.48',
       date: '20 Dez 2026',
       title: 'Atalho Alt+Espaço & Diagnóstico de Voz Global',
