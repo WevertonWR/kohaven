@@ -1,0 +1,10 @@
+{
+  "groupName": "Korhaven Comando",
+  "groupJid": "",
+  "allowedSenders": [],
+  "groqApiKey": "",
+  "model": "pro",
+  "lsAddress": "",
+  "csrfToken": "",
+  "projectId": ""
+}

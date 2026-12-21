@@ -1,0 +1,15 @@
+{
+  "name": "korhaven-whatsapp-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ponte local entre WhatsApp pessoal (QR Code) e Antigravity para controlar o Korhaven por texto e áudio.",
+  "main": "bridge.js",
+  "scripts": {
+    "start": "node bridge.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.16",
+    "pino": "^9.6.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}

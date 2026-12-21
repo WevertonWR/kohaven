@@ -6,3 +6,6 @@ node_modules/
 .dev.vars
 .env
 .env.*
+whatsapp-bridge/node_modules/
+whatsapp-bridge/auth_info/
+whatsapp-bridge/config.json
