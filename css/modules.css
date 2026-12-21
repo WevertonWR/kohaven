@@ -2606,6 +2606,10 @@ body.haven-is-fullscreen .haven-shell {
   top: calc(100% + 10px);
   right: 0;
   width: 286px;
+  max-height: min(74vh, calc(100dvh - 110px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 10px;
   border-radius: 18px;
   background: rgba(15, 14, 26, 0.94);
