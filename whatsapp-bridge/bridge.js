@@ -17,11 +17,16 @@ const {
   downloadMediaMessage,
   fetchLatestBaileysVersion
 } = require('@whiskeysockets/baileys');
+const { execFileSync } = require('child_process');
 
 const CONFIG_PATH = path.join(__dirname, 'config.json');
 const AUTH_DIR = path.join(__dirname, 'auth_info');
 const QUEUE_PATH = path.join(__dirname, 'pending-queue.json');
+const CHECKPOINTS_PATH = path.join(__dirname, 'task-checkpoints.json');
+const REVERT_BACKUPS_DIR = path.join(__dirname, 'revert-backups');
 const PID_PATH = path.join(__dirname, 'bridge.pid');
+const REPO_DIR = path.resolve(__dirname, '..');
+const GIT_FALLBACK_EXE = 'C:\\Users\\eg511\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Git.MinGit_Microsoft.Winget.Source_8wekyb3d8bbwe\\cmd\\git.exe';
 const BRAIN_ROOT = path.join(process.env.USERPROFILE || process.env.HOME || '', '.gemini', 'antigravity', 'brain');
 
 function ensureSingleInstance() {
@@ -132,7 +137,7 @@ function readLatestAssistantReply(conversationId) {
   return '';
 }
 
-function formatProgressUpdates(entries, afterStep, editedFiles) {
+function formatProgressUpdates(entries, afterStep, editedFiles, editedFilePaths) {
   const milestones = [];
   let maxStep = afterStep;
   for (const entry of entries) {
@@ -156,8 +161,13 @@ function formatProgressUpdates(entries, afterStep, editedFiles) {
       } else if (name === 'update_focus' && args.focus) {
         milestones.push(`🔄 ${args.focus}`);
       } else if ((name === 'edit_file' || name === 'write_file') && args.Path) {
-        const base = path.basename(String(args.Path));
+        const rawPath = String(args.Path);
+        const base = path.basename(rawPath);
         editedFiles.add(base);
+        if (editedFilePaths && path.isAbsolute(rawPath)) {
+          const rel = path.relative(REPO_DIR, rawPath).replace(/\\/g, '/');
+          if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) editedFilePaths.add(rel);
+        }
         milestones.push(`✏️ Alterando \`${base}\``);
       } else if (name === 'read_file' && args.Path) {
         milestones.push(`📖 Analisando \`${path.basename(String(args.Path))}\``);
@@ -218,17 +228,504 @@ function inspectTranscriptProgress(convId) {
   return { latestSteps, latestFocus, lastAction, editedFiles: [...editedFiles], totalSteps: entries.length };
 }
 
-function getRecentGitCommits(limit = 4) {
+function resolveGitExe() {
+  return fs.existsSync(GIT_FALLBACK_EXE) ? GIT_FALLBACK_EXE : 'git';
+}
+
+function runGit(args, timeout = 15000) {
+  return execFileSync(resolveGitExe(), args, {
+    cwd: REPO_DIR,
+    encoding: 'utf8',
+    timeout,
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+}
+
+function tryRunGit(args, timeout = 10000) {
   try {
-    const { execSync } = require('child_process');
-    const repoDir = path.resolve(__dirname, '..');
-    const gitExe = fs.existsSync('C:\\Users\\eg511\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Git.MinGit_Microsoft.Winget.Source_8wekyb3d8bbwe\\cmd\\git.exe')
-      ? '"C:\\Users\\eg511\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Git.MinGit_Microsoft.Winget.Source_8wekyb3d8bbwe\\cmd\\git.exe"'
-      : 'git';
-    return execSync(`${gitExe} log -n ${limit} --oneline`, { cwd: repoDir, encoding: 'utf8', timeout: 4000 }).trim();
+    return { ok: true, out: runGit(args, timeout).trim(), err: '' };
   } catch (e) {
-    return '';
+    const stderr = e?.stderr ? String(e.stderr).trim() : '';
+    const stdout = e?.stdout ? String(e.stdout).trim() : '';
+    return { ok: false, out: stdout, err: stderr || e?.message || String(e) };
   }
+}
+
+function getRecentGitCommits(limit = 4) {
+  const res = tryRunGit(['log', '-n', String(limit), '--oneline'], 4000);
+  return res.ok ? res.out : '';
+}
+
+function getGitStatusMap() {
+  const map = {};
+  let raw = '';
+  try {
+    raw = runGit(['status', '--porcelain=v1', '-z'], 8000);
+  } catch (e) {
+    return map;
+  }
+  if (!raw) return map;
+  const parts = raw.split('\0').filter(Boolean);
+  for (let i = 0; i < parts.length; i++) {
+    const entry = parts[i];
+    if (entry.length < 4) continue;
+    const status = entry.slice(0, 2);
+    const filePath = entry.slice(3).replace(/\\/g, '/');
+    map[filePath] = status;
+    if (status[0] === 'R' || status[0] === 'C') i++;
+  }
+  return map;
+}
+
+function getUpstreamRef() {
+  const res = tryRunGit(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], 4000);
+  return res.ok ? res.out : '';
+}
+
+function getRefSha(ref) {
+  if (!ref) return '';
+  const res = tryRunGit(['rev-parse', '--verify', ref], 4000);
+  return res.ok ? res.out : '';
+}
+
+function isCommitOnUpstream(sha, upstreamRef) {
+  if (!sha || !upstreamRef) return false;
+  const res = tryRunGit(['merge-base', '--is-ancestor', sha, upstreamRef], 4000);
+  return res.ok;
+}
+
+function isMergeCommit(sha) {
+  const res = tryRunGit(['rev-list', '--parents', '-n', '1', sha], 4000);
+  if (!res.ok) return false;
+  return res.out.trim().split(/\s+/).length > 2;
+}
+
+function getCommitsBetween(beforeHead, afterHead) {
+  if (!beforeHead || !afterHead || beforeHead === afterHead) return [];
+  const res = tryRunGit(['log', '--reverse', '--format=%H|%h|%s', `${beforeHead}..${afterHead}`], 8000);
+  if (!res.ok || !res.out) return [];
+  return res.out.split('\n').filter(Boolean).map((line) => {
+    const [sha, short, ...rest] = line.split('|');
+    return { sha: sha.trim(), short: (short || sha.slice(0, 7)).trim(), subject: rest.join('|').trim() };
+  });
+}
+
+function getFilesInCommit(sha) {
+  const res = tryRunGit(['diff-tree', '--no-commit-id', '--name-only', '-r', '-m', '--first-parent', sha], 6000);
+  if (!res.ok || !res.out) return [];
+  return [...new Set(res.out.split('\n').map((s) => s.trim().replace(/\\/g, '/')).filter(Boolean))];
+}
+
+function loadCheckpoints() {
+  try {
+    if (!fs.existsSync(CHECKPOINTS_PATH)) return [];
+    const arr = JSON.parse(fs.readFileSync(CHECKPOINTS_PATH, 'utf8'));
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveCheckpoints(list) {
+  try {
+    const trimmed = Array.isArray(list) ? list.slice(-50) : [];
+    fs.writeFileSync(CHECKPOINTS_PATH, JSON.stringify(trimmed, null, 2));
+  } catch (e) {
+    console.warn('[Bridge] Falha ao salvar checkpoints:', e?.message || e);
+  }
+}
+
+function upsertCheckpoint(cp) {
+  const list = loadCheckpoints();
+  const idx = list.findIndex((x) => x.id === cp.id);
+  if (idx >= 0) list[idx] = cp;
+  else list.push(cp);
+  saveCheckpoints(list);
+}
+
+function capturePreTaskSnapshot(title, groupJid, initialMsgIds = []) {
+  const beforeHead = getRefSha('HEAD');
+  const beforeBranch = (tryRunGit(['rev-parse', '--abbrev-ref', 'HEAD'], 4000).out || 'main').trim();
+  const upstreamRef = getUpstreamRef();
+  return {
+    id: `cp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    ts: new Date().toISOString(),
+    groupJid: groupJid || '',
+    title: String(title || 'Tarefa via WhatsApp').slice(0, 120),
+    convId: '',
+    beforeHead,
+    afterHead: beforeHead,
+    beforeBranch,
+    upstreamRef,
+    beforeRemoteHead: getRefSha(upstreamRef),
+    afterRemoteHead: '',
+    beforeStatusMap: getGitStatusMap(),
+    commits: [],
+    uncommittedCreated: [],
+    uncommittedModified: [],
+    editedFiles: [],
+    messageIds: [...new Set(initialMsgIds.filter(Boolean))],
+    pushed: false,
+    isRevert: false,
+    reverted: false,
+    revertedAt: null,
+    revertCommit: null,
+    revertedByCheckpointId: null
+  };
+}
+
+function finalizeTaskCheckpoint(cp, editedFilePaths = [], extraMsgIds = []) {
+  if (!cp) return null;
+  const afterHead = getRefSha('HEAD');
+  const afterStatusMap = getGitStatusMap();
+  const upstreamRef = cp.upstreamRef || getUpstreamRef();
+  const afterRemoteHead = getRefSha(upstreamRef);
+  const commits = getCommitsBetween(cp.beforeHead, afterHead);
+
+  const commitFiles = new Set();
+  for (const c of commits) {
+    for (const f of getFilesInCommit(c.sha)) commitFiles.add(f);
+  }
+
+  const uncommittedCreated = [];
+  const uncommittedModified = [];
+  for (const [filePath, st] of Object.entries(afterStatusMap)) {
+    if (filePath.startsWith('whatsapp-bridge/task-checkpoints.json') || filePath.startsWith('whatsapp-bridge/revert-backups')) continue;
+    const prevSt = cp.beforeStatusMap?.[filePath];
+    if (prevSt === st) continue;
+    if (st === '??' && !prevSt) uncommittedCreated.push(filePath);
+    else if (!prevSt) uncommittedModified.push(filePath);
+  }
+
+  const allFiles = new Set([...commitFiles, ...uncommittedCreated, ...uncommittedModified, ...editedFilePaths]);
+  const pushed = Boolean(
+    upstreamRef &&
+    commits.length > 0 &&
+    (isCommitOnUpstream(commits[commits.length - 1].sha, upstreamRef) ||
+      (cp.beforeRemoteHead && afterRemoteHead && cp.beforeRemoteHead !== afterRemoteHead))
+  );
+
+  cp.afterHead = afterHead;
+  cp.upstreamRef = upstreamRef;
+  cp.afterRemoteHead = afterRemoteHead;
+  cp.commits = commits;
+  cp.uncommittedCreated = [...new Set(uncommittedCreated)];
+  cp.uncommittedModified = [...new Set(uncommittedModified)];
+  cp.editedFiles = [...allFiles];
+  cp.pushed = pushed;
+  cp.messageIds = [...new Set([...(cp.messageIds || []), ...extraMsgIds.filter(Boolean)])];
+  upsertCheckpoint(cp);
+  return cp;
+}
+
+function hasCheckpointChanges(cp) {
+  return Boolean(
+    cp && (
+      (Array.isArray(cp.commits) && cp.commits.length > 0) ||
+      (Array.isArray(cp.uncommittedCreated) && cp.uncommittedCreated.length > 0) ||
+      (Array.isArray(cp.uncommittedModified) && cp.uncommittedModified.length > 0)
+    )
+  );
+}
+
+function findCheckpointByMessageId(msgId) {
+  if (!msgId) return null;
+  const list = loadCheckpoints();
+  for (let i = list.length - 1; i >= 0; i--) {
+    const cp = list[i];
+    if (Array.isArray(cp.messageIds) && cp.messageIds.includes(msgId)) return cp;
+  }
+  return null;
+}
+
+function getListableCheckpoints(groupJid = '') {
+  const list = loadCheckpoints().filter((cp) => (!groupJid || !cp.groupJid || cp.groupJid === groupJid));
+  const withChanges = list.filter(hasCheckpointChanges);
+  return (withChanges.length > 0 ? withChanges : list).slice().reverse();
+}
+
+function extractExplicitCommitHashes(text) {
+  const raw = String(text || '');
+  if (!raw || /Últimos commits no Git:/i.test(raw)) return [];
+  const matches = new Set();
+  const re = /\bcommits?\s+[`*_~]*([0-9a-f]{7,40})[`*_~]*(?:\s*(?:,|e|and)\s*[`*_~]*([0-9a-f]{7,40})[`*_~]*)*/gi;
+  let m;
+  while ((m = re.exec(raw)) !== null) {
+    const seg = m[0];
+    const hashRe = /\b[0-9a-f]{7,40}\b/gi;
+    let hm;
+    while ((hm = hashRe.exec(seg)) !== null) matches.add(hm[0].toLowerCase());
+  }
+  return [...matches].filter((h) => tryRunGit(['cat-file', '-e', `${h}^{commit}`], 4000).ok);
+}
+
+function formatCheckpointList(groupJid = '') {
+  const items = getListableCheckpoints(groupJid).slice(0, 8);
+  if (items.length === 0) {
+    return (
+      '📭 Ainda não há checkpoints salvos para reverter.\n\n' +
+      'A partir de agora, toda tarefa executada com */executar* ganha um checkpoint automático.\n' +
+      'Você pode marcar a mensagem da alteração e enviar */reverter*.'
+    );
+  }
+  const lines = items.map((cp, idx) => {
+    const num = idx + 1;
+    const status = cp.reverted ? '↩️ revertida' : (cp.isRevert ? '🔁 reversão' : '✅ ativa');
+    const cCount = Array.isArray(cp.commits) ? cp.commits.length : 0;
+    const uCount = (cp.uncommittedCreated?.length || 0) + (cp.uncommittedModified?.length || 0);
+    const what = [];
+    if (cCount > 0) what.push(`${cCount} commit${cCount > 1 ? 's' : ''}`);
+    if (uCount > 0) what.push(`${uCount} arq. local`);
+    const meta = what.length > 0 ? what.join(' + ') : 'sem alterações';
+    const d = new Date(cp.ts);
+    const hhmm = isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} `;
+    return `*#${num}* ${hhmm}(${status} · ${meta})\n   ${String(cp.title || '').slice(0, 68)}`;
+  });
+  return (
+    `↩️ *Alterações disponíveis para /reverter:*\n\n${lines.join('\n\n')}\n\n` +
+    `*Como usar:*\n` +
+    `• Marque a mensagem da tarefa e envie */reverter*\n` +
+    `• Reversão parcial: marque e envie */reverter só o CSS*\n` +
+    `• Atalhos: */reverter ultimo* ou */reverter #1*`
+  );
+}
+
+function backupFileForRevert(backupRoot, relPath) {
+  const src = path.join(REPO_DIR, relPath);
+  if (!fs.existsSync(src)) return false;
+  const dst = path.join(backupRoot, relPath);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.cpSync(src, dst, { recursive: true });
+  return true;
+}
+
+function executeDeterministicRevert(target, options = {}) {
+  const { groupJid = '', triggerMsgId = '', explicitCommits = null, label = '' } = options;
+  const cp = target || null;
+  const commits = explicitCommits
+    ? explicitCommits.map((sha) => {
+        const res = tryRunGit(['log', '-n', '1', '--format=%H|%h|%s', sha], 4000);
+        if (!res.ok || !res.out) return { sha, short: sha.slice(0, 7), subject: '' };
+        const [full, short, ...rest] = res.out.split('|');
+        return { sha: full.trim(), short: (short || full.slice(0, 7)).trim(), subject: rest.join('|').trim() };
+      })
+    : [...(cp?.commits || [])];
+
+  const uncommCreated = cp?.uncommittedCreated || [];
+  const uncommModified = cp?.uncommittedModified || [];
+  if (commits.length === 0 && uncommCreated.length === 0 && uncommModified.length === 0) {
+    return {
+      ok: false,
+      text: 'ℹ️ Essa tarefa não fez nenhuma alteração de arquivo ou commit no repositório — não há nada para reverter.'
+    };
+  }
+
+  if (cp?.reverted) {
+    const revShort = cp.revertCommit ? cp.revertCommit.slice(0, 7) : '';
+    return {
+      ok: false,
+      text: `ℹ️ Essa tarefa já foi revertida${revShort ? ` (commit \`${revShort}\`)` : ''}.\nPara refazer/reaplicar as alterações, marque a mensagem da reversão e envie */reverter*.`
+    };
+  }
+
+  const branch = (tryRunGit(['rev-parse', '--abbrev-ref', 'HEAD'], 4000).out || 'main').trim();
+  const upstreamRef = cp?.upstreamRef || getUpstreamRef();
+  const currentStatus = getGitStatusMap();
+
+  // Impede conflito silencioso se arquivos dos commits tiverem alterações locais não commitadas
+  const touchedByCommits = new Set();
+  for (const c of commits) {
+    for (const f of getFilesInCommit(c.sha)) touchedByCommits.add(f);
+  }
+  const blockingDirty = [];
+  for (const f of touchedByCommits) {
+    if (currentStatus[f] && !uncommModified.includes(f) && !uncommCreated.includes(f)) {
+      blockingDirty.push(f);
+    }
+  }
+  if (blockingDirty.length > 0) {
+    return {
+      ok: false,
+      text:
+        `⚠️ Não reverti para não sobrescrever alterações locais em andamento:\n` +
+        `${blockingDirty.slice(0, 8).map((f) => `• \`${f}\``).join('\n')}\n\n` +
+        `Salve/descarte essas edições ou marque a mensagem e explique o que desfazer: */reverter <detalhe>*.`
+    };
+  }
+
+  const backupId = `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const backupRoot = path.join(REVERT_BACKUPS_DIR, backupId);
+  const restoredLocal = [];
+  const removedLocal = [];
+
+  for (const rel of uncommModified) {
+    if (!currentStatus[rel]) continue;
+    try {
+      backupFileForRevert(backupRoot, rel);
+      const r = tryRunGit(['checkout', '--', rel], 8000);
+      if (r.ok) restoredLocal.push(rel);
+    } catch (e) {}
+  }
+
+  for (const rel of uncommCreated) {
+    const abs = path.join(REPO_DIR, rel);
+    if (!fs.existsSync(abs)) continue;
+    try {
+      backupFileForRevert(backupRoot, rel);
+      fs.rmSync(abs, { recursive: true, force: true });
+      removedLocal.push(rel);
+    } catch (e) {}
+  }
+
+  let revertCommitSha = '';
+  let wasPushed = false;
+  let pushNote = '';
+  const revertedShorts = [];
+  const shortTitle = String(label || cp?.title || commits.map((c) => c.short).join(', ')).replace(/\s+/g, ' ').slice(0, 60);
+
+  if (commits.length > 0) {
+    const shouldPush = Boolean(
+      upstreamRef && commits.some((c) => isCommitOnUpstream(c.sha, upstreamRef))
+    );
+    let orderedReverse = [...commits].reverse();
+    if (commits.length > 1) {
+      const sortRes = tryRunGit(['rev-list', '--no-walk', '--topo-order', ...commits.map((c) => c.sha)], 6000);
+      if (sortRes.ok && sortRes.out) {
+        const bySha = new Map(commits.map((c) => [c.sha, c]));
+        const sorted = sortRes.out.split('\n').map((s) => bySha.get(s.trim())).filter(Boolean);
+        if (sorted.length === commits.length) orderedReverse = sorted;
+      }
+    }
+    let failedCommit = null;
+    let failedErr = '';
+
+    for (const c of orderedReverse) {
+      const args = ['revert', '--no-commit'];
+      if (isMergeCommit(c.sha)) args.push('-m', '1');
+      args.push(c.sha);
+      const res = tryRunGit(args, 15000);
+      if (!res.ok) {
+        failedCommit = c;
+        failedErr = res.err;
+        break;
+      }
+      revertedShorts.push(c.short);
+    }
+
+    if (failedCommit) {
+      tryRunGit(['revert', '--abort'], 8000);
+      tryRunGit(['reset', '--merge'], 8000);
+      // Restaura backups locais se algo foi mexido antes da falha
+      if (fs.existsSync(backupRoot)) {
+        for (const rel of [...restoredLocal, ...removedLocal]) {
+          const bkp = path.join(backupRoot, rel);
+          if (fs.existsSync(bkp)) {
+            const dst = path.join(REPO_DIR, rel);
+            fs.mkdirSync(path.dirname(dst), { recursive: true });
+            fs.cpSync(bkp, dst, { recursive: true });
+          }
+        }
+      }
+      return {
+        ok: false,
+        text:
+          `⚠️ Deu conflito ao tentar reverter automaticamente o commit \`${failedCommit.short}\` (${String(failedCommit.subject || '').slice(0, 50)}) — provavelmente uma tarefa mais nova mexeu nas mesmas linhas.\n\n` +
+          `Nada foi alterado (o repositório segue limpo).\n` +
+          `Para desfazer só essa parte sem quebrar o resto, marque a mensagem e envie:\n*/reverter <descreva o que desfazer>*` +
+          (failedErr ? `\n\n_Detalhe:_ ${failedErr.slice(0, 140)}` : '')
+      };
+    }
+
+    const diffCached = tryRunGit(['diff', '--cached', '--quiet'], 6000);
+    if (!diffCached.ok) {
+      const commitRes = tryRunGit(
+        ['commit', '-m', `revert: desfaz alterações (${shortTitle})`],
+        12000
+      );
+      if (!commitRes.ok) {
+        tryRunGit(['reset', '--merge'], 8000);
+        return { ok: false, text: `❌ Falha ao criar commit de reversão: ${commitRes.err.slice(0, 180)}` };
+      }
+      revertCommitSha = getRefSha('HEAD');
+      if (shouldPush && revertCommitSha) {
+        const pushRes = tryRunGit(['push', 'origin', branch], 20000);
+        if (pushRes.ok) {
+          wasPushed = true;
+          pushNote = `\n🚀 Enviado para \`origin/${branch}\` (site/repositório atualizado).`;
+        } else {
+          pushNote = `\n⚠️ Revertido localmente, mas o \`git push\` falhou: ${pushRes.err.slice(0, 120)}`;
+        }
+      }
+    }
+  }
+
+  const touchedBridge = [...touchedByCommits, ...restoredLocal, ...removedLocal].some(
+    (f) => f === 'whatsapp-bridge/bridge.js'
+  );
+
+  // Marca o checkpoint original como revertido e cria um novo checkpoint de "reversão" (permite refazer marcando esta resposta!)
+  const redoCpId = `cp-rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  if (cp) {
+    cp.reverted = true;
+    cp.revertedAt = new Date().toISOString();
+    cp.revertCommit = revertCommitSha || null;
+    cp.revertedByCheckpointId = redoCpId;
+    upsertCheckpoint(cp);
+  }
+
+  const redoCp = {
+    id: redoCpId,
+    ts: new Date().toISOString(),
+    groupJid: groupJid || cp?.groupJid || '',
+    title: `Reversão de: ${shortTitle}`.slice(0, 120),
+    convId: '',
+    beforeHead: revertCommitSha ? getRefSha(`${revertCommitSha}^`) : getRefSha('HEAD'),
+    afterHead: revertCommitSha || getRefSha('HEAD'),
+    beforeBranch: branch,
+    upstreamRef,
+    beforeRemoteHead: '',
+    afterRemoteHead: wasPushed ? revertCommitSha : '',
+    beforeStatusMap: {},
+    commits: revertCommitSha
+      ? [{ sha: revertCommitSha, short: revertCommitSha.slice(0, 7), subject: `revert: desfaz alterações (${shortTitle})` }]
+      : [],
+    uncommittedCreated: [],
+    uncommittedModified: [],
+    editedFiles: [...new Set([...touchedByCommits, ...restoredLocal, ...removedLocal])],
+    messageIds: [triggerMsgId].filter(Boolean),
+    pushed: wasPushed,
+    isRevert: true,
+    reverted: false,
+    revertedAt: null,
+    revertCommit: null,
+    revertedByCheckpointId: null
+  };
+  if (revertCommitSha) upsertCheckpoint(redoCp);
+
+  const lines = [`↩️ *Alterações revertidas!*`, `*Alvo:* ${shortTitle}`];
+  if (revertedShorts.length > 0) {
+    lines.push(`*Commits desfeitos:* ${revertedShorts.map((s) => `\`${s}\``).join(', ')}`);
+  }
+  if (revertCommitSha) {
+    lines.push(`*Commit de reversão:* \`${revertCommitSha.slice(0, 7)}\``);
+  }
+  if (restoredLocal.length > 0 || removedLocal.length > 0) {
+    const localCount = restoredLocal.length + removedLocal.length;
+    lines.push(`*Arquivos locais restaurados/removidos:* ${localCount} (backup salvo em \`revert-backups/${backupId}\`)`);
+  }
+  if (touchedBridge) {
+    lines.push(`⚠️ Como \`bridge.js\` foi revertido, reinicie a ponte se quiser carregar a versão anterior.`);
+  }
+  if (pushNote) lines.push(pushNote.trim());
+  if (revertCommitSha) {
+    lines.push(`_Se mudar de ideia, marque esta mensagem e envie */reverter* para refazer._`);
+  }
+
+  return {
+    ok: true,
+    text: lines.join('\n'),
+    redoCheckpointId: revertCommitSha ? redoCpId : null
+  };
 }
 
 const CHAT_HISTORY_PATH = path.join(__dirname, 'chat-history.json');
@@ -335,6 +832,7 @@ async function handleSlashCommand(cmd, cfg) {
     return (
       'ℹ️ *Comandos disponíveis no WhatsApp:*\n\n' +
       '• */executar* — Começa a tarefa juntando tudo o que está na fila (textos, imagens e áudios interpretados na hora). Aceita texto extra: `/executar foco no mobile`.\n' +
+      '• */reverter* — Marque a mensagem de uma alteração e envie `/reverter` para desfazer os commits/arquivos dela. Aceita reversão parcial (`/reverter só o CSS`) e atalhos (`/reverter ultimo`, `/reverter lista`, `/reverter #1`).\n' +
       '• */fila* — Mostra os itens salvos aguardando `/executar`.\n' +
       '• */cancelar* (ou `/limparfila`, `/descartar`) — Descarta a fila atual para começar de novo.\n' +
       '• */progresso* (ou `/status`) — Mostra se a tarefa atual está rodando ou concluída, foco atual, etapas e arquivos alterados.\n' +
@@ -427,6 +925,7 @@ async function dispatchToAntigravity(promptText, cfg, onProgress, onStarted, tit
   let lastNotifyAt = Date.now();
   let pendingNotes = [];
   const editedFiles = new Set();
+  const editedFilePaths = new Set();
 
   const deadline = Date.now() + 10 * 60 * 1000; // até 10 min por tarefa
   while (Date.now() < deadline) {
@@ -436,7 +935,7 @@ async function dispatchToAntigravity(promptText, cfg, onProgress, onStarted, tit
     const runState = conv?.state?.runState || '';
 
     const entries = readTranscriptEntries(convId, false);
-    const { maxStep, milestones } = formatProgressUpdates(entries, lastStep, editedFiles);
+    const { maxStep, milestones } = formatProgressUpdates(entries, lastStep, editedFiles, editedFilePaths);
     lastStep = maxStep;
     if (milestones.length > 0) pendingNotes.push(...milestones);
 
@@ -456,10 +955,18 @@ async function dispatchToAntigravity(promptText, cfg, onProgress, onStarted, tit
       const reply = readLatestAssistantReply(convId) || conv?.state?.summary || 'Tarefa concluída no Antigravity.';
       saveChatTurn(promptText, reply);
       const filesFooter = editedFiles.size > 0 ? `\n\n📁 *Arquivos alterados:* ${[...editedFiles].join(', ')}` : '';
-      return `${reply}${filesFooter}`.slice(0, 3800);
+      return {
+        text: `${reply}${filesFooter}`.slice(0, 3800),
+        editedFilePaths: [...editedFilePaths],
+        convId
+      };
     }
   }
-  return 'A tarefa ainda está em execução no Antigravity (tempo limite de espera no WhatsApp atingido).';
+  return {
+    text: 'A tarefa ainda está em execução no Antigravity (tempo limite de espera no WhatsApp atingido).',
+    editedFilePaths: [...editedFilePaths],
+    convId
+  };
 }
 
 async function startBridge() {
@@ -572,18 +1079,32 @@ async function startBridge() {
   };
 
   const runBatch = async (batch) => {
-    const { remoteJid, quotedMsg, itemsToRun, fromAutoQueue } = batch;
+    const { remoteJid, quotedMsg, itemsToRun, fromAutoQueue, customPrompt, customTitle } = batch;
+    const linkedMsgIds = new Set();
+    for (const item of itemsToRun) {
+      if (item?.id && !item.ephemeral) linkedMsgIds.add(item.id);
+    }
+    if (quotedMsg?.key?.id) linkedMsgIds.add(quotedMsg.key.id);
+
+    const trackReply = async (content, quoted) => {
+      const r = await sendReply(remoteJid, content, quoted);
+      if (r?.key?.id) linkedMsgIds.add(r.key.id);
+      return r;
+    };
+
     activeTaskRunning = true;
     activeTaskInfo = {
-      summary: summarizeBatch(itemsToRun),
+      summary: customTitle || summarizeBatch(itemsToRun),
       startedAt: Date.now()
     };
+    let checkpoint = null;
     try {
       const audioCount = itemsToRun.filter((x) => x.kind === 'audio').length;
       const itemLabel = itemsToRun.length === 1 ? '1 item' : `${itemsToRun.length} itens`;
       const audioHint = audioCount > 0 ? ` Interpretando ${audioCount} áudio${audioCount > 1 ? 's' : ''}...` : '';
       const prefix = fromAutoQueue ? '🚀 Tarefa anterior finalizada! Iniciando agora a próxima da fila' : '🚀 Executando tarefa';
-      await sendReply(remoteJid, { text: `${prefix} (${itemLabel}).${audioHint}` }, quotedMsg);
+      const startLabel = customTitle ? `${prefix}: ${customTitle}` : `${prefix} (${itemLabel}).${audioHint}`;
+      await trackReply({ text: startLabel }, quotedMsg);
 
       const audioLines = [];
       let audioIndex = 0;
@@ -609,48 +1130,73 @@ async function startBridge() {
       }
 
       if (audioLines.length > 0) {
-        if (activeTaskInfo) activeTaskInfo.summary = summarizeBatch(itemsToRun);
-        await sendReply(remoteJid, { text: `📝 *Áudio(s) interpretado(s):*\n${audioLines.join('\n')}`.slice(0, 3500) });
+        if (activeTaskInfo && !customTitle) activeTaskInfo.summary = summarizeBatch(itemsToRun);
+        await trackReply({ text: `📝 *Áudio(s) interpretado(s):*\n${audioLines.join('\n')}`.slice(0, 3500) });
       }
 
-      const promptLines = [
-        '[Itens enviados em sequência antes de /executar — trate TUDO como uma única tarefa coesa. Quando houver prints/imagens acima de áudios ou textos explicativos, analise todas as imagens em conjunto e ligue cada ponto explicado nos áudios/textos aos prints correspondentes, como no chat do Antigravity.]'
-      ];
-      let titleHint = '';
-      itemsToRun.forEach((item, idx) => {
-        const n = idx + 1;
-        if (item.kind === 'image') {
-          const cap = item.text ? ` | Legenda: ${item.text}` : '';
-          promptLines.push(`[${n}] Imagem: ${item.path}${cap}`);
-          if (!titleHint && item.text) titleHint = item.text;
-        } else if (item.kind === 'audio') {
-          const dur = item.seconds ? ` (${formatDuration(item.seconds)})` : '';
-          if (item.transcript) {
-            promptLines.push(`[${n}] Áudio${dur} — transcrição: "${item.transcript}" (arquivo original para conferir se necessário: ${item.path})`);
-            if (!titleHint) titleHint = item.transcript;
+      let finalPrompt = customPrompt || '';
+      let titleHint = customTitle || '';
+      if (!finalPrompt) {
+        const promptLines = [
+          '[Itens enviados em sequência antes de /executar — trate TUDO como uma única tarefa coesa. Quando houver prints/imagens acima de áudios ou textos explicativos, analise todas as imagens em conjunto e ligue cada ponto explicado nos áudios/textos aos prints correspondentes, como no chat do Antigravity.]'
+        ];
+        itemsToRun.forEach((item, idx) => {
+          const n = idx + 1;
+          if (item.kind === 'image') {
+            const cap = item.text ? ` | Legenda: ${item.text}` : '';
+            promptLines.push(`[${n}] Imagem: ${item.path}${cap}`);
+            if (!titleHint && item.text) titleHint = item.text;
+          } else if (item.kind === 'audio') {
+            const dur = item.seconds ? ` (${formatDuration(item.seconds)})` : '';
+            if (item.transcript) {
+              promptLines.push(`[${n}] Áudio${dur} — transcrição: "${item.transcript}" (arquivo original para conferir se necessário: ${item.path})`);
+              if (!titleHint) titleHint = item.transcript;
+            } else {
+              promptLines.push(`[${n}] Áudio${dur} — leia/ouça diretamente o arquivo: ${item.path}${item.transcriptError ? ` (erro na transcrição automática: ${item.transcriptError})` : ''}`);
+            }
           } else {
-            promptLines.push(`[${n}] Áudio${dur} — leia/ouça diretamente o arquivo: ${item.path}${item.transcriptError ? ` (erro na transcrição automática: ${item.transcriptError})` : ''}`);
+            promptLines.push(`[${n}] Texto: ${item.text}`);
+            if (!titleHint && item.text) titleHint = item.text;
           }
-        } else {
-          promptLines.push(`[${n}] Texto: ${item.text}`);
-          if (!titleHint && item.text) titleHint = item.text;
-        }
-      });
+        });
+        finalPrompt = promptLines.join('\n');
+      }
 
-      const finalPrompt = promptLines.join('\n');
-      const reply = await dispatchToAntigravity(
+      const cpTitle = customTitle || summarizeBatch(itemsToRun);
+      checkpoint = capturePreTaskSnapshot(cpTitle, remoteJid, [...linkedMsgIds]);
+      upsertCheckpoint(checkpoint);
+
+      const result = await dispatchToAntigravity(
         finalPrompt,
         cfg,
         async (progressText) => {
-          await sendReply(remoteJid, { text: progressText });
+          await trackReply({ text: progressText });
         },
-        null,
+        (convId) => {
+          if (checkpoint) {
+            checkpoint.convId = convId;
+            checkpoint.messageIds = [...new Set([...(checkpoint.messageIds || []), ...linkedMsgIds])];
+            upsertCheckpoint(checkpoint);
+          }
+        },
         titleHint || 'Tarefa via WhatsApp'
       );
-      await sendReply(remoteJid, { text: `✅ ${reply}` }, quotedMsg);
+      const replyText = typeof result === 'string' ? result : result.text;
+      const editedPaths = typeof result === 'object' && Array.isArray(result.editedFilePaths) ? result.editedFilePaths : [];
+      const finalized = finalizeTaskCheckpoint(checkpoint, editedPaths, [...linkedMsgIds]);
+      const hasRevertibleChanges = hasCheckpointChanges(finalized);
+      const revertHint = hasRevertibleChanges
+        ? `\n\n_↩️ Para desfazer esta alteração, marque esta mensagem e envie */reverter*._`
+        : '';
+      const finalMsg = await trackReply({ text: `✅ ${replyText}${revertHint}`.slice(0, 3950) }, quotedMsg);
+      if (finalized && finalMsg?.key?.id) {
+        finalized.messageIds = [...new Set([...(finalized.messageIds || []), finalMsg.key.id])];
+        upsertCheckpoint(finalized);
+      }
     } catch (err) {
       console.error('[Bridge] Erro ao executar fila:', err);
-      await sendReply(remoteJid, { text: `❌ Erro na tarefa: ${err?.message || err}` }, quotedMsg).catch(() => {});
+      if (checkpoint) finalizeTaskCheckpoint(checkpoint, [], [...linkedMsgIds]);
+      await trackReply({ text: `❌ Erro na tarefa: ${err?.message || err}` }, quotedMsg).catch(() => {});
     } finally {
       activeTaskRunning = false;
       activeTaskInfo = null;
@@ -760,7 +1306,7 @@ async function startBridge() {
           '';
 
         // Ignora mensagens de status enviadas pela própria ponte
-        if (/^(⚙️|🎙️|📝|✅|❌|🖼️|📋|🔄|✏️|🛠️|📊|📦|ℹ️|💬|📖|🌐|🤖|⏳|📥|📭|🗑️|🚀|📌|❓|🧹)\s/.test(commandText.trim())) continue;
+        if (/^(⚙️|🎙️|📝|✅|❌|🖼️|📋|🔄|✏️|🛠️|📊|📦|ℹ️|💬|📖|🌐|🤖|⏳|📥|📭|🗑️|🚀|📌|❓|🧹|↩️|🔁|⚠️)\s/.test(commandText.trim())) continue;
 
         const shortId = String(msgId).slice(-6).replace(/[^a-zA-Z0-9]/g, '') || 'x';
 
@@ -835,6 +1381,154 @@ async function startBridge() {
             executeQueuedTask(remoteJid, msg, parsedCmd.rest).catch((err) => {
               console.error('[Bridge] Erro ao disparar tarefa via /executar:', err);
             });
+            continue;
+          }
+          if (parsedCmd.cmd === '/checkpoints' || parsedCmd.cmd === '/historico') {
+            await sendReply(remoteJid, { text: formatCheckpointList(remoteJid) }, msg);
+            continue;
+          }
+          if (parsedCmd.cmd === '/reverter' || parsedCmd.cmd === '/desfazer') {
+            const ctxInfo =
+              inner.extendedTextMessage?.contextInfo ||
+              inner.imageMessage?.contextInfo ||
+              inner.audioMessage?.contextInfo ||
+              null;
+            const quotedMsgId = ctxInfo?.stanzaId || '';
+            const quotedInner = unwrapMessage(ctxInfo?.quotedMessage);
+            const quotedText = String(
+              quotedInner?.conversation ||
+              quotedInner?.extendedTextMessage?.text ||
+              quotedInner?.imageMessage?.caption ||
+              ''
+            ).trim();
+            const rest = String(parsedCmd.rest || '').trim();
+            const restNorm = rest.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+            if (restNorm === 'lista' || restNorm === 'listar' || restNorm === 'historico') {
+              await sendReply(remoteJid, { text: formatCheckpointList(remoteJid) }, msg);
+              continue;
+            }
+
+            if (!quotedMsgId && !rest) {
+              await sendReply(remoteJid, { text: formatCheckpointList(remoteJid) }, msg);
+              continue;
+            }
+
+            const matchedByQuote = quotedMsgId ? findCheckpointByMessageId(quotedMsgId) : null;
+            const isLastShortcut = /^ultim[oa]$/i.test(restNorm);
+            const numMatch = rest.match(/^#?(\d{1,2})$/);
+            const bareHashMatch = rest.match(/^([0-9a-f]{7,40})$/i);
+
+            // Reversão parcial com instrução em linguagem natural (ex.: "/reverter só a parte do CSS")
+            if (rest && !isLastShortcut && !numMatch && !bareHashMatch) {
+              const ctxLines = [`[Pedido de REVERSÃO PARCIAL via WhatsApp: "${rest}"]`];
+              if (matchedByQuote) {
+                ctxLines.push(`Tarefa marcada: ${matchedByQuote.title}`);
+                if (matchedByQuote.commits?.length) {
+                  ctxLines.push(`Commits dessa tarefa: ${matchedByQuote.commits.map((c) => `${c.short} (${c.subject})`).join(' | ')}`);
+                }
+                if (matchedByQuote.editedFiles?.length) {
+                  ctxLines.push(`Arquivos dessa tarefa: ${matchedByQuote.editedFiles.join(', ')}`);
+                }
+                if (matchedByQuote.beforeHead) ctxLines.push(`HEAD antes: ${matchedByQuote.beforeHead.slice(0, 7)} | HEAD depois: ${(matchedByQuote.afterHead || '').slice(0, 7)}`);
+              }
+              if (quotedText) ctxLines.push(`Mensagem marcada:\n"${quotedText.slice(0, 900)}"`);
+              ctxLines.push('Instrução: reverta APENAS a parte solicitada pelo usuário acima, preservando todo o restante do projeto e sem desfazer alterações não relacionadas. Commit e push se o repositório estiver sincronizado com origin.');
+              const partialBatch = {
+                remoteJid,
+                quotedMsg: msg,
+                itemsToRun: [{ id: msgId, kind: 'text', ts: new Date().toISOString(), text: `/reverter ${rest}` }],
+                customPrompt: ctxLines.join('\n'),
+                customTitle: `Reversão parcial: ${rest.slice(0, 50)}`
+              };
+              if (activeTaskRunning) {
+                executionQueue.push(partialBatch);
+                await sendReply(
+                  remoteJid,
+                  { text: `⏳ Tarefa em execução agora. Coloquei a reversão parcial na fila automática (posição #${executionQueue.length}).` },
+                  msg
+                );
+              } else {
+                runBatch({ ...partialBatch, fromAutoQueue: false }).catch((err) => {
+                  console.error('[Bridge] Erro na reversão parcial:', err);
+                });
+              }
+              continue;
+            }
+
+            // Reversão determinística completa (instantânea via Git)
+            if (activeTaskRunning) {
+              await sendReply(
+                remoteJid,
+                { text: '⏳ Há uma tarefa em execução agora. Para evitar conflito no Git, aguarde ela terminar e envie */reverter* novamente.' },
+                msg
+              );
+              continue;
+            }
+
+            let targetCp = matchedByQuote;
+            let explicitCommits = null;
+            let explicitLabel = '';
+
+            if (!targetCp && isLastShortcut) {
+              targetCp = getListableCheckpoints(remoteJid).find((cp) => !cp.reverted && hasCheckpointChanges(cp)) || null;
+              if (!targetCp) {
+                await sendReply(remoteJid, { text: '📭 Nenhuma alteração ativa encontrada nos checkpoints para reverter.' }, msg);
+                continue;
+              }
+            } else if (!targetCp && numMatch) {
+              const idx = Number(numMatch[1]) - 1;
+              const list = getListableCheckpoints(remoteJid);
+              targetCp = list[idx] || null;
+              if (!targetCp) {
+                await sendReply(remoteJid, { text: `❓ Checkpoint #${numMatch[1]} não encontrado. Envie */reverter lista* para ver os números.` }, msg);
+                continue;
+              }
+            } else if (!targetCp && bareHashMatch) {
+              const sha = bareHashMatch[1].toLowerCase();
+              if (!tryRunGit(['cat-file', '-e', `${sha}^{commit}`], 4000).ok) {
+                await sendReply(remoteJid, { text: `❓ Commit \`${sha}\` não encontrado no repositório.` }, msg);
+                continue;
+              }
+              explicitCommits = [sha];
+              explicitLabel = `Commit ${sha.slice(0, 7)}`;
+            } else if (!targetCp && quotedMsgId) {
+              const hashes = extractExplicitCommitHashes(quotedText);
+              if (hashes.length >= 1 && hashes.length <= 5) {
+                explicitCommits = hashes;
+                explicitLabel = `Commits da mensagem marcada (${hashes.map((h) => h.slice(0, 7)).join(', ')})`;
+              } else {
+                await sendReply(
+                  remoteJid,
+                  {
+                    text:
+                      `⚠️ Não encontrei checkpoint automático para essa mensagem (ela pode ser anterior ao */reverter*).\n\n` +
+                      `Você pode:\n` +
+                      `• Enviar */reverter ultimo*\n` +
+                      `• Enviar */reverter lista* e escolher */reverter #N*\n` +
+                      `• Marcar a mensagem e explicar o que desfazer: */reverter <detalhe>*`
+                  },
+                  msg
+                );
+                continue;
+              }
+            }
+
+            const revertRes = executeDeterministicRevert(targetCp, {
+              groupJid: remoteJid,
+              triggerMsgId: msgId,
+              explicitCommits,
+              label: explicitLabel
+            });
+            const revReply = await sendReply(remoteJid, { text: revertRes.text }, msg);
+            if (revertRes.ok && revertRes.redoCheckpointId && revReply?.key?.id) {
+              const list = loadCheckpoints();
+              const redo = list.find((x) => x.id === revertRes.redoCheckpointId);
+              if (redo) {
+                redo.messageIds = [...new Set([...(redo.messageIds || []), revReply.key.id])];
+                upsertCheckpoint(redo);
+              }
+            }
             continue;
           }
           if (parsedCmd.cmd === '/fila') {

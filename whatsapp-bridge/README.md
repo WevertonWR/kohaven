@@ -25,6 +25,7 @@ Conecta seu WhatsApp pessoal via **QR Code** (Baileys) a um grupo específico pa
 Nenhuma mensagem (texto, imagem ou áudio) inicia tarefa sozinha — tudo entra na fila aguardando **`/executar`**:
 
 - `/executar` (ou `/executar instrução extra`) — Interpreta os áudios da fila (Groq Whisper), junta imagens, áudios e textos em sequência e dispara a tarefa no Antigravity.
+- `/reverter` — Marque a mensagem de uma alteração (áudio/texto/foto ou resposta do bot) e envie `/reverter` para desfazer os commits e arquivos daquela tarefa (com backup e suporte a refazer). Também aceita reversão parcial (`/reverter só o CSS`) e atalhos (`/reverter ultimo`, `/reverter lista`, `/reverter #1`, `/reverter <hash>`).
 - `/fila` — Lista o que está aguardando `/executar`.
 - `/cancelar` — Descarta os itens da fila atual.
 - `/progresso` (ou `/status`) — Status da tarefa em execução/concluída.

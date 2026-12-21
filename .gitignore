@@ -15,3 +15,5 @@ whatsapp-bridge/chat-history.json
 whatsapp-bridge/bridge.pid
 whatsapp-bridge/pending-queue.json
 whatsapp-bridge/bridge.log
+whatsapp-bridge/task-checkpoints.json
+whatsapp-bridge/revert-backups/
