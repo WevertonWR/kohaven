@@ -591,6 +591,14 @@ async function startBridge() {
   });
 }
 
+process.on('unhandledRejection', (err) => {
+  console.warn('[Bridge unhandledRejection]', err?.message || err);
+});
+
+process.on('uncaughtException', (err) => {
+  console.warn('[Bridge uncaughtException]', err?.message || err);
+});
+
 startBridge().catch((e) => {
   console.error('[Bridge Fatal]', e);
   process.exit(1);
