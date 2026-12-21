@@ -12,5 +12,6 @@ whatsapp-bridge/config.json
 whatsapp-bridge/qr.png
 whatsapp-bridge/inbox/
 whatsapp-bridge/chat-history.json
+whatsapp-bridge/bridge.pid
 whatsapp-bridge/pending-queue.json
 whatsapp-bridge/bridge.log

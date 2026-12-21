@@ -21,7 +21,23 @@ const {
 const CONFIG_PATH = path.join(__dirname, 'config.json');
 const AUTH_DIR = path.join(__dirname, 'auth_info');
 const QUEUE_PATH = path.join(__dirname, 'pending-queue.json');
+const PID_PATH = path.join(__dirname, 'bridge.pid');
 const BRAIN_ROOT = path.join(process.env.USERPROFILE || process.env.HOME || '', '.gemini', 'antigravity', 'brain');
+
+function ensureSingleInstance() {
+  try {
+    if (fs.existsSync(PID_PATH)) {
+      const oldPid = Number(fs.readFileSync(PID_PATH, 'utf8').trim());
+      if (oldPid && oldPid !== process.pid) {
+        try {
+          process.kill(oldPid, 'SIGTERM');
+          console.log(`[Bridge] Instância anterior encerrada (PID ${oldPid}).`);
+        } catch (e) {}
+      }
+    }
+    fs.writeFileSync(PID_PATH, String(process.pid));
+  } catch (e) {}
+}
 
 function loadConfig() {
   if (!fs.existsSync(CONFIG_PATH)) {
@@ -811,9 +827,15 @@ async function startBridge() {
           continue;
         }
 
-        // Texto comum sempre entra na fila aguardando /executar
+        // Texto comum sempre entra na fila aguardando /executar (ou frase direta de execução)
         commandText = String(commandText || '').trim();
         if (!commandText) continue;
+
+        const normText = commandText.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if ((pendingQueueByGroup.get(remoteJid) || []).length > 0 && /^(pode\s+)?execut(ar|e)(\s+a\s+tarefa)?[.!]?$/.test(normText)) {
+          await executeQueuedTask(remoteJid, msg, '');
+          continue;
+        }
 
         const count = enqueueItem(remoteJid, {
           id: msgId,
@@ -845,6 +867,7 @@ process.on('uncaughtException', (err) => {
   console.warn('[Bridge uncaughtException]', err?.message || err);
 });
 
+ensureSingleInstance();
 startBridge().catch((e) => {
   console.error('[Bridge Fatal]', e);
   process.exit(1);
