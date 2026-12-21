@@ -6779,78 +6779,106 @@ const HavenAI = {
           ? fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL,BTC-BRL').then(r => r.json()).catch(() => null)
           : Promise.resolve(null);
 
-        const [tavilyRes, workerRes, wikiPt, wikiEn, hnRes, quotes] = await Promise.all([
-          tavilyTask, workerTask, fetchWiki('pt'), fetchWiki('en'), hnTask, currencyTask
+        const gNewsTask = fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(`https://news.google.com/rss/search?q=${encodeURIComponent(consulta)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`)}`)
+          .then(r => r.json())
+          .then(d => (d?.items || []).slice(0, 6).map(it => ({
+            title: (it.title || '').trim(),
+            url: it.link || '',
+            content: `${it.author || 'Notícia'} · ${String(it.pubDate || '').slice(0, 10)}`
+          })))
+          .catch(() => []);
+
+        const mediaTask = Haven._fetchRelatedMedia(consulta, 4, { preferScene: true });
+
+        const [tavilyRes, workerRes, wikiPt, wikiEn, hnRes, quotes, gNewsHits, relMedia] = await Promise.all([
+          tavilyTask, workerTask, fetchWiki('pt'), fetchWiki('en'), hnTask, currencyTask, gNewsTask, mediaTask
         ]);
 
         const mainWiki = wikiPt[0] || wikiEn[0] || null;
-        const extraMedia = (!mainWiki?.image) ? await Haven._fetchRelatedMedia(consulta, 3) : { images: [] };
-        let webHits = tavilyRes?.results?.length
+        const allPhotos = [mainWiki?.image, ...(relMedia?.images || [])].filter((u, i, arr) => u && arr.indexOf(u) === i).slice(0, 4);
+        const primaryWebHits = tavilyRes?.results?.length
           ? tavilyRes.results
           : (workerRes?.web?.length ? workerRes.web : []);
-        if (!webHits.length && !mainWiki) {
-          const gNewsRss = `https://news.google.com/rss/search?q=${encodeURIComponent(consulta)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-          const gData = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(gNewsRss)}`).then(r => r.json()).catch(() => null);
-          webHits = (gData?.items || []).slice(0, 4).map(it => ({
-            title: it.title || '',
-            url: it.link || '',
-            content: `${it.author || 'Artigo'} · ${String(it.pubDate || '').slice(0, 10)}`
-          }));
-        }
+        const combinedFeed = [...primaryWebHits, ...gNewsHits].filter((item, idx, arr) => {
+          const t = String(item.title || item.titulo || '').trim().toLowerCase();
+          return t && arr.findIndex(x => String(x.title || x.titulo || '').trim().toLowerCase() === t) === idx;
+        }).slice(0, 6);
+
+        const synthText = String(tavilyRes?.answer || mainWiki?.resumo || relMedia?.summary || '').trim();
+        const topicTags = Haven._extractKeywords ? Haven._extractKeywords(consulta).slice(0, 5) : consulta.split(/\s+/).slice(0, 4);
+
         let webStageHtml = '';
-        if (mainWiki || webHits.length || quotes || extraMedia.images.length) {
+        if (mainWiki || combinedFeed.length || quotes || allPhotos.length || synthText) {
           webStageHtml = `
-            <div class="haven-lc-dossier">
-              ${extraMedia.images.length ? `
-                <div class="haven-news-gallery">
-                  ${extraMedia.images.map(u => `<a href="${Haven._escapeHtml(u)}" target="_blank" rel="noopener noreferrer"><img src="${Haven._escapeHtml(u)}" alt="" loading="lazy" onerror="this.style.display='none'"></a>`).join('')}
-                </div>
-              ` : ''}
-              ${mainWiki ? `
-                <div class="haven-lc-hero-row">
-                  ${mainWiki.image ? `<img class="haven-lc-hero-img" src="${Haven._escapeHtml(mainWiki.image)}" alt="${Haven._escapeHtml(mainWiki.titulo)}" loading="lazy">` : ''}
-                  <div class="haven-lc-hero-txt">
-                    <h3>${Haven._escapeHtml(mainWiki.titulo)}</h3>
-                    <p>${Haven._escapeHtml(String(mainWiki.resumo || '').slice(0, 380))}${String(mainWiki.resumo || '').length > 380 ? '...' : ''}</p>
+            <div class="jarvis-hud-grid">
+              <section class="jarvis-hud-panel">
+                <div class="jarvis-hud-label"><span>01 · SÍNTESE & ANÁLISE</span><span>J.A.R.V.I.S.</span></div>
+                ${mainWiki?.image ? `<img class="haven-lc-hero-img" style="width:100%;height:140px;object-fit:cover;border-radius:10px;" src="${Haven._escapeHtml(mainWiki.image)}" alt="" loading="lazy">` : ''}
+                <h3 style="margin:0;font-size:0.95rem;color:#f8fafc;">${Haven._escapeHtml(mainWiki?.titulo || consulta.toUpperCase())}</h3>
+                <p style="margin:0;font-size:0.79rem;line-height:1.48;color:#cbd5e1;">${Haven._escapeHtml((synthText || `Análise em tempo real sobre ${consulta} com ${combinedFeed.length} fontes ativas.`).slice(0, 420))}${synthText.length > 420 ? '...' : ''}</p>
+                ${topicTags.length ? `<div class="jarvis-hud-tags">${topicTags.map(tg => `<span class="jarvis-hud-tag">#${Haven._escapeHtml(tg)}</span>`).join('')}</div>` : ''}
+              </section>
+
+              <section class="jarvis-hud-panel">
+                <div class="jarvis-hud-label"><span>02 · NÚCLEO & MÍDIA</span><span>${allPhotos.length} IMGS</span></div>
+                <div class="jarvis-hud-reactor-wrap">
+                  <div class="jarvis-hud-reactor">
+                    <div class="jarvis-hud-reactor-core">${combinedFeed.length + (mainWiki ? 1 : 0)}<br>FONTES</div>
                   </div>
                 </div>
-              ` : ''}
-              ${quotes ? `
-                <div class="haven-lc-quotes-row">
-                  ${quotes.USDBRL ? `<div class="haven-lc-q"><span>Dólar</span><strong>R$ ${Number(quotes.USDBRL.bid).toFixed(2)}</strong></div>` : ''}
-                  ${quotes.EURBRL ? `<div class="haven-lc-q"><span>Euro</span><strong>R$ ${Number(quotes.EURBRL.bid).toFixed(2)}</strong></div>` : ''}
-                  ${quotes.BTCBRL ? `<div class="haven-lc-q"><span>Bitcoin</span><strong>R$ ${Math.round(Number(quotes.BTCBRL.bid)).toLocaleString('pt-BR')}</strong></div>` : ''}
-                </div>
-              ` : ''}
-              ${webHits.length ? `
-                <div class="haven-lc-news-grid">
-                  ${webHits.slice(0, 4).map(w => `
-                    <a class="haven-lc-news-card" href="${Haven._escapeHtml(w.url || '#')}" target="_blank" rel="noopener noreferrer">
+                ${quotes ? `
+                  <div class="haven-lc-quotes-row">
+                    ${quotes.USDBRL ? `<div class="haven-lc-q"><span>Dólar</span><strong>R$ ${Number(quotes.USDBRL.bid).toFixed(2)}</strong></div>` : ''}
+                    ${quotes.EURBRL ? `<div class="haven-lc-q"><span>Euro</span><strong>R$ ${Number(quotes.EURBRL.bid).toFixed(2)}</strong></div>` : ''}
+                    ${quotes.BTCBRL ? `<div class="haven-lc-q"><span>Bitcoin</span><strong>R$ ${Math.round(Number(quotes.BTCBRL.bid)).toLocaleString('pt-BR')}</strong></div>` : ''}
+                  </div>
+                ` : ''}
+                ${allPhotos.length ? `
+                  <div class="haven-news-gallery" style="margin:0;">
+                    ${allPhotos.map(u => `<a href="${Haven._escapeHtml(u)}" target="_blank" rel="noopener noreferrer"><img src="${Haven._escapeHtml(u)}" alt="" loading="lazy" onerror="this.style.display='none'"></a>`).join('')}
+                  </div>
+                ` : ''}
+              </section>
+
+              <section class="jarvis-hud-panel">
+                <div class="jarvis-hud-label"><span>03 · RADAR DE NOTÍCIAS</span><span>${combinedFeed.length} ITENS</span></div>
+                <div class="haven-lc-news-grid" style="grid-template-columns:1fr;">
+                  ${combinedFeed.map(w => `
+                    <button type="button" class="haven-lc-news-card"
+                      data-title="${Haven._escapeHtml(w.title || w.titulo || '')}"
+                      data-link="${Haven._escapeHtml(w.url || '#')}"
+                      data-source="${Haven._escapeHtml(consulta)}"
+                      data-date=""
+                      data-thumb=""
+                      onclick="Haven.openNewsDetail(this)">
                       <div class="haven-lc-news-title">${Haven._escapeHtml(w.title || w.titulo || '')}</div>
-                      <div class="haven-lc-news-meta">${Haven._escapeHtml(String(w.content || w.resumo || '').slice(0, 120))}</div>
-                    </a>
+                      <div class="haven-lc-news-meta">
+                        <span>${Haven._escapeHtml(String(w.content || w.resumo || '').slice(0, 95))}</span>
+                        <span style="color:#38bdf8;font-weight:700;">Abrir ↗</span>
+                      </div>
+                    </button>
                   `).join('')}
                 </div>
-              ` : ''}
+              </section>
             </div>
           `;
-          Haven.projectStage(webStageHtml, `DOSSIÊ · ${consulta.toUpperCase()}`);
+          Haven.projectStage(webStageHtml, `J.A.R.V.I.S. · ${consulta.toUpperCase()}`);
         }
 
         const webPayload = {
           ok: true,
           consulta,
           tavily_answer: tavilyRes?.answer || undefined,
-          web: tavilyRes?.results?.length
-            ? tavilyRes.results.map(r => ({ titulo: r.title, resumo: String(r.content || '').slice(0, 350) }))
-            : (workerRes?.web?.length ? workerRes.web : undefined),
-          noticias: workerRes?.news?.length ? workerRes.news : undefined,
+          web: combinedFeed.length
+            ? combinedFeed.map(r => ({ titulo: r.title || r.titulo, resumo: String(r.content || r.resumo || '').slice(0, 320) }))
+            : undefined,
+          noticias: workerRes?.news?.length ? workerRes.news : (gNewsHits.length ? gNewsHits : undefined),
           artigos_tech: hnRes.length ? hnRes : undefined,
           wikipedia_en: wikiEn.length ? wikiEn.map(({ titulo, resumo }) => ({ titulo, resumo })) : undefined,
           wikipedia_pt: wikiPt.length ? wikiPt.map(({ titulo, resumo }) => ({ titulo, resumo })) : undefined,
           cotacoes: quotes || undefined
         };
-        const webSummary = tavilyRes?.answer || mainWiki?.resumo || (webHits[0] ? (webHits[0].content || webHits[0].resumo || webHits[0].title) : consulta);
+        const webSummary = synthText || (combinedFeed[0] ? (combinedFeed[0].content || combinedFeed[0].title) : consulta);
         this._saveBrainCache({
           key: consulta,
           type: 'web',

@@ -9,6 +9,15 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.57',
+      date: '20 Dez 2026',
+      title: 'HUD Holográfico J.A.R.V.I.S. (Bento Grid + Reator Arc)',
+      badge: 'Visual Novo',
+      highlights: [
+        { ico: '⚛️', title: 'Painel Holográfico estilo J.A.R.V.I.S.', desc: 'A projeção ao vivo agora ocupa toda a área tática com 3 módulos ao redor do Reator Arc: Síntese, Galeria de Imagens e Radar de Notícias em tempo real.' }
+      ]
+    },
+    {
       version: 'v7.56',
       date: '20 Dez 2026',
       title: 'Distribuição Orgânica de Horas (Admin)',
