@@ -369,6 +369,7 @@ const Haven = {
     txt = txt.replace(/\b(?:rotmar|rotmart|hot\s*marte|hot\s*mart)\b/gi, 'Hotmart');
     txt = txt.replace(/\b(?:no\s*bank|nubenk)\b/gi, 'Nubank');
     txt = txt.replace(/\b(?:kivify|kiwifi)\b/gi, 'Kiwify');
+    txt = txt.replace(/\b(?:meta\s*edds?|metaeds|meta\s*edis|meta\s*ads)\b/gi, 'Meta Ads');
     txt = txt.replace(/\bestrava\b/gi, 'Strava');
     return txt.trim();
   },
@@ -5601,7 +5602,7 @@ const HavenAI = {
     if (/\b(anota|anotacao|anotar|lembra|lembrar|lembrete|salva|salvar|guarda|guardar|pendencia|recado|nao me deixa esquecer)\b/i.test(low) && !/\b(notic|clima|previs)\b/i.test(low)) {
       return pick(['criar_anotacao_diaria', 'salvar_memoria', 'buscar_memorias', 'criar_habito', 'criar_meta', 'navegar_aba']);
     }
-    if (!includeMemories || /\b(notic|clima|tempo|previs|dolar|euro|bitcoin|internet|web|quem e|o que e|quebr|ia |inteligencia)\b/i.test(low)) {
+    if (!includeMemories || /\b(como esta|como estao|atualmente|mercado|tendencia|trafego|meta ads|google ads|tiktok ads|infoproduto|marketing|notic|clima|tempo|previs|dolar|euro|bitcoin|internet|web|quem e|o que e|quebr|ia |inteligencia|pesquis)\b/i.test(low)) {
       const webTools = pick(['pesquisar_web', 'buscar_noticias', 'consultar_clima']);
       if (webTools.length > 0) return webTools;
     }
@@ -5614,7 +5615,7 @@ const HavenAI = {
     if (/(treino|academia|supino|agachamento|musculacao|ficha|corrida|corri|km|strava|pace|dieta|caloria|hipertrofia|emagrecer|halter|serie|descanso)/i.test(low)) {
       return pick(['montar_treino_coach', 'registrar_treino', 'registrar_corrida', 'sincronizar_strava', 'navegar_aba']);
     }
-    if (/(meta|objetiv|conquist|anotac|lembret|evoluc|cronometr|foco|midia|frase|aba|abrir)/i.test(low)) {
+    if (/\b(metas?|objetivos?|conquistas?|anotacoes?|anotacao|lembretes?|evolucao|cronometro|foco|midias?|frases?|aba|abrir)\b/i.test(low)) {
       return pick(['criar_meta', 'atualizar_meta', 'gerenciar_conquista', 'criar_anotacao_diaria', 'registrar_evolucao', 'controlar_cronometro', 'registrar_foco', 'salvar_midia', 'salvar_frase', 'navegar_aba']);
     }
     return pick(['pesquisar_web', 'buscar_noticias', 'consultar_clima', 'registrar_transacao', 'criar_habito', 'concluir_habito', 'criar_anotacao_diaria', 'salvar_memoria']);
@@ -6769,9 +6770,18 @@ const HavenAI = {
 
         const mainWiki = wikiPt[0] || wikiEn[0] || null;
         const extraMedia = (!mainWiki?.image) ? await Haven._fetchRelatedMedia(consulta, 3) : { images: [] };
-        const webHits = tavilyRes?.results?.length
+        let webHits = tavilyRes?.results?.length
           ? tavilyRes.results
           : (workerRes?.web?.length ? workerRes.web : []);
+        if (!webHits.length && !mainWiki) {
+          const gNewsRss = `https://news.google.com/rss/search?q=${encodeURIComponent(consulta)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+          const gData = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(gNewsRss)}`).then(r => r.json()).catch(() => null);
+          webHits = (gData?.items || []).slice(0, 4).map(it => ({
+            title: it.title || '',
+            url: it.link || '',
+            content: `${it.author || 'Artigo'} · ${String(it.pubDate || '').slice(0, 10)}`
+          }));
+        }
         let webStageHtml = '';
         if (mainWiki || webHits.length || quotes || extraMedia.images.length) {
           webStageHtml = `

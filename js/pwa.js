@@ -9,6 +9,15 @@ const PWA = {
 
   RELEASE_NOTES: [
     {
+      version: 'v7.53',
+      date: '20 Dez 2026',
+      title: 'Pesquisa de Mercado & Correção de Roteamento',
+      badge: 'Correção',
+      highlights: [
+        { ico: '🌐', title: 'Perguntas de mercado (Meta Ads, infoprodutos, etc.)', desc: 'Corrigido o bug que confundia "Meta Ads" com "Metas" e salvava em Mídias; agora busca na web e traz artigos reais.' }
+      ]
+    },
+    {
       version: 'v7.51',
       date: '20 Dez 2026',
       title: 'Fix Definitivo do Wake-Word ("Ei, Raven" / "Ok, Raven")',
