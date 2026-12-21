@@ -221,6 +221,9 @@ const Haven = {
     this._chatHistory = cleanedHistory;
     this._renderChatArea();
     this._scrollChatToBottom();
+    if (this.isWakeWordEnabled()) {
+      setTimeout(() => this._startWakeWordLoop(), 300);
+    }
   },
 
   // ============================================
@@ -299,6 +302,9 @@ const Haven = {
     Store.haven.saveChatHistory(this._chatHistory);
     this._renderChatArea();
     this._scrollChatToBottom();
+    if (this.isWakeWordEnabled()) {
+      setTimeout(() => this._startWakeWordLoop(), 300);
+    }
   },
 
   _addBotMessage(html, source = 'local', aiLabel = '') {
@@ -307,6 +313,9 @@ const Haven = {
     Store.haven.saveChatHistory(this._chatHistory);
     this._renderChatArea();
     this._scrollChatToBottom();
+    if (this.isWakeWordEnabled()) {
+      setTimeout(() => this._startWakeWordLoop(), 300);
+    }
   },
 
   _showTypingIndicator() {
@@ -5039,10 +5048,10 @@ const HavenAI = {
     const isDeepReasoning = /\b(analis|planej|estrateg|estratég|conselh|opiniao|opinião|compar|explic|por que|porque|como melhorar|diagnostic|diagnóstic|revisao|revisão|evolucao|evolução|investiment|resumo completo|me ajude a pensar|qual melhor|ideias|rotina completa|negocio|negócio|codigo|código|escreva|redija|discurso|filosof|psicolog|espiritual|mental|carreira|futuro|decisao|decisão|dilema)\b/i.test(low);
 
     if (isAppAction && !isDeepReasoning) {
-      return { order: ['groq', 'openrouter', 'gemini'], mode: 'action', statusText: 'Groq executando ação...' };
+      return { order: ['groq', 'openrouter', 'gemini'], mode: 'action', statusText: 'Haven executando...' };
     }
     // Todas as conversas, perguntas e análises → Meta Muse responde (com Groq de backup instantâneo caso dê limite)
-    return { order: ['openrouter', 'groq', 'gemini'], mode: 'muse', statusText: 'Meta Muse pensando...' };
+    return { order: ['openrouter', 'groq', 'gemini'], mode: 'muse', statusText: 'Haven pensando...' };
   },
 
   statusLabel() {
