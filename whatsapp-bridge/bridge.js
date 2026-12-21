@@ -134,8 +134,9 @@ async function startBridge() {
   const sock = makeWASocket({
     version,
     auth: state,
-    logger: pino({ level: 'silent' }),
-    printQRInTerminal: false
+    logger: pino({ level: 'warn' }),
+    printQRInTerminal: false,
+    syncFullHistory: false
   });
 
   sock.ev.on('creds.update', saveCreds);
@@ -159,6 +160,23 @@ async function startBridge() {
     }
     if (connection === 'open') {
       console.log('[Bridge] WhatsApp conectado! Escutando grupo:', cfg.groupJid || cfg.groupName || '(defina no config.json)');
+      try {
+        const groups = await sock.groupFetchAllParticipating();
+        const entries = Object.values(groups || {});
+        for (const g of entries) {
+          if (g.id && g.subject) groupNameCache.set(g.id, g.subject);
+        }
+        const matched = cfg.groupJid
+          ? entries.find(g => g.id === cfg.groupJid)
+          : entries.find(g => g.subject?.toLowerCase() === cfg.groupName.toLowerCase());
+        if (matched) {
+          console.log(`[Bridge] Grupo alvo confirmado: "${matched.subject}" (${matched.id})`);
+        } else {
+          console.warn(`[Bridge] Grupo "${cfg.groupJid || cfg.groupName}" não encontrado! Grupos disponíveis:`, entries.map(g => `${g.subject} [${g.id}]`).join(' | '));
+        }
+      } catch (e) {
+        console.warn('[Bridge] Erro ao listar grupos:', e?.message || e);
+      }
     } else if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
       const shouldReconnect = code !== DisconnectReason.loggedOut;
