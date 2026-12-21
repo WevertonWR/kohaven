@@ -525,6 +525,7 @@ async function startBridge() {
   const processedIds = new Set();
   const sentByBridgeIds = new Set();
   const pendingQueueByGroup = loadPendingQueueMap();
+  const executionQueue = [];
   let activeTaskRunning = false;
   const INBOX_DIR = path.join(__dirname, 'inbox');
   if (!fs.existsSync(INBOX_DIR)) fs.mkdirSync(INBOX_DIR, { recursive: true });
@@ -554,45 +555,15 @@ async function startBridge() {
     return list.length;
   };
 
-  const executeQueuedTask = async (remoteJid, quotedMsg, extraText = '') => {
-    if (activeTaskRunning) {
-      await sendReply(
-        remoteJid,
-        { text: '⏳ Já existe uma tarefa em execução. Acompanhe com */progresso* e envie */executar* novamente quando terminar (sua fila continua salva).' },
-        quotedMsg
-      );
-      return;
-    }
-
-    const queued = [...(pendingQueueByGroup.get(remoteJid) || [])];
-    const extraClean = String(extraText || '').trim();
-    const itemsToRun = [...queued];
-    if (extraClean) {
-      itemsToRun.push({
-        id: `exec-extra-${Date.now()}`,
-        kind: 'text',
-        ts: new Date().toISOString(),
-        text: extraClean,
-        ephemeral: true
-      });
-    }
-
-    if (itemsToRun.length === 0) {
-      await sendReply(
-        remoteJid,
-        { text: '📭 A fila está vazia. Envie texto, imagem ou áudio primeiro e depois mande */executar*.' },
-        quotedMsg
-      );
-      return;
-    }
-
+  const runBatch = async (batch) => {
+    const { remoteJid, quotedMsg, itemsToRun, fromAutoQueue } = batch;
     activeTaskRunning = true;
-    let startedInAntigravity = false;
     try {
       const audioCount = itemsToRun.filter((x) => x.kind === 'audio').length;
       const itemLabel = itemsToRun.length === 1 ? '1 item' : `${itemsToRun.length} itens`;
       const audioHint = audioCount > 0 ? ` Interpretando ${audioCount} áudio${audioCount > 1 ? 's' : ''}...` : '';
-      await sendReply(remoteJid, { text: `🚀 Executando tarefa com ${itemLabel} da fila.${audioHint}` }, quotedMsg);
+      const prefix = fromAutoQueue ? '🚀 Tarefa anterior finalizada! Iniciando agora a próxima da fila' : '🚀 Executando tarefa';
+      await sendReply(remoteJid, { text: `${prefix} (${itemLabel}).${audioHint}` }, quotedMsg);
 
       const audioLines = [];
       let audioIndex = 0;
@@ -609,7 +580,6 @@ async function startBridge() {
           const text = await transcribeAudioWithGroq(buf, cfg.groqApiKey, item.mimeType || 'audio/ogg', path.basename(item.path));
           item.transcript = text;
           delete item.transcriptError;
-          if (!item.ephemeral) savePendingQueueMap(pendingQueueByGroup);
           audioLines.push(`${audioIndex}. ${text ? `"${text}"` : '_(áudio sem fala detectada)_'}`);
         } catch (err) {
           item.transcriptError = err?.message || String(err);
@@ -647,33 +617,75 @@ async function startBridge() {
       });
 
       const finalPrompt = promptLines.join('\n');
-      const dispatchedIds = new Set(queued.map((x) => x.id));
-      const removeDispatchedFromQueue = () => {
-        startedInAntigravity = true;
-        const current = pendingQueueByGroup.get(remoteJid) || [];
-        const remaining = current.filter((x) => !dispatchedIds.has(x.id));
-        if (remaining.length > 0) pendingQueueByGroup.set(remoteJid, remaining);
-        else pendingQueueByGroup.delete(remoteJid);
-        savePendingQueueMap(pendingQueueByGroup);
-      };
-
       const reply = await dispatchToAntigravity(
         finalPrompt,
         cfg,
         async (progressText) => {
           await sendReply(remoteJid, { text: progressText });
         },
-        removeDispatchedFromQueue,
+        null,
         titleHint || 'Tarefa via WhatsApp'
       );
       await sendReply(remoteJid, { text: `✅ ${reply}` }, quotedMsg);
     } catch (err) {
       console.error('[Bridge] Erro ao executar fila:', err);
-      const keptMsg = startedInAntigravity ? '' : '\n\n📌 Sua fila foi mantida — você pode tentar */executar* novamente.';
-      await sendReply(remoteJid, { text: `❌ Erro: ${err?.message || err}${keptMsg}` }, quotedMsg).catch(() => {});
+      await sendReply(remoteJid, { text: `❌ Erro na tarefa: ${err?.message || err}` }, quotedMsg).catch(() => {});
     } finally {
       activeTaskRunning = false;
+      if (executionQueue.length > 0) {
+        const nextBatch = executionQueue.shift();
+        setTimeout(() => {
+          runBatch({ ...nextBatch, fromAutoQueue: true }).catch((e) => {
+            console.error('[Bridge] Erro ao iniciar próxima tarefa da fila:', e);
+          });
+        }, 1200);
+      }
     }
+  };
+
+  const executeQueuedTask = async (remoteJid, quotedMsg, extraText = '') => {
+    const queued = [...(pendingQueueByGroup.get(remoteJid) || [])];
+    const extraClean = String(extraText || '').trim();
+    const itemsToRun = [...queued];
+    if (extraClean) {
+      itemsToRun.push({
+        id: `exec-extra-${Date.now()}`,
+        kind: 'text',
+        ts: new Date().toISOString(),
+        text: extraClean,
+        ephemeral: true
+      });
+    }
+
+    if (itemsToRun.length === 0) {
+      await sendReply(
+        remoteJid,
+        { text: '📭 A fila está vazia. Envie texto, imagem ou áudio primeiro e depois mande */executar*.' },
+        quotedMsg
+      );
+      return;
+    }
+
+    // Separa os itens despachados da fila de rascunho para permitir novos envios sem misturar
+    const dispatchedIds = new Set(queued.map((x) => x.id));
+    const current = pendingQueueByGroup.get(remoteJid) || [];
+    const remaining = current.filter((x) => !dispatchedIds.has(x.id));
+    if (remaining.length > 0) pendingQueueByGroup.set(remoteJid, remaining);
+    else pendingQueueByGroup.delete(remoteJid);
+    savePendingQueueMap(pendingQueueByGroup);
+
+    if (activeTaskRunning) {
+      executionQueue.push({ remoteJid, quotedMsg, itemsToRun });
+      const pos = executionQueue.length;
+      await sendReply(
+        remoteJid,
+        { text: `⏳ Já há uma tarefa rodando agora.\nColoquei esta nova na *fila automática* (posição #${pos} — ${itemsToRun.length} ${itemsToRun.length === 1 ? 'item' : 'itens'}).\nAssim que a atual terminar, ela inicia sozinha e eu te aviso aqui!` },
+        quotedMsg
+      );
+      return;
+    }
+
+    await runBatch({ remoteJid, quotedMsg, itemsToRun, fromAutoQueue: false });
   };
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
@@ -800,8 +812,10 @@ async function startBridge() {
           }
           if (parsedCmd.cmd === '/fila') {
             const list = pendingQueueByGroup.get(remoteJid) || [];
-            const header = list.length === 0 ? '📭 *Fila vazia*' : `📌 *Fila aguardando /executar (${list.length}):*`;
-            await sendReply(remoteJid, { text: `${header}\n\n${formatQueueSummary(list)}` }, msg);
+            const header = list.length === 0 ? '📭 *Fila de rascunho vazia*' : `📌 *Itens aguardando /executar (${list.length}):*`;
+            const runningNote = activeTaskRunning ? '\n\n🔄 *1 tarefa em execução no momento.*' : '';
+            const autoNote = executionQueue.length > 0 ? `\n⏳ *Na fila automática (iniciam sozinhas ao terminar):* ${executionQueue.length}` : '';
+            await sendReply(remoteJid, { text: `${header}\n\n${formatQueueSummary(list)}${runningNote}${autoNote}` }, msg);
             continue;
           }
           if (parsedCmd.cmd === '/cancelar' || parsedCmd.cmd === '/limparfila' || parsedCmd.cmd === '/descartar') {
