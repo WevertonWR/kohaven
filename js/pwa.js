@@ -13,15 +13,15 @@ const PWA = {
   // Mantém apenas a atualização mais recente para não inflar o pacote nem consumir dados com versões antigas.
   // O histórico completo fica registrado fora do app (Obsidian / Git).
   LATEST_RELEASE: {
-    version: 'v7.66',
-    date: '21 de dez de 2026',
-    title: 'Tela de atualização única e mais detalhada',
-    summary: 'Esta tela agora carrega e exibe apenas a versão mais recente, com visual focado, menos consumo de dados e mais clareza sobre o que mudou.',
-    badge: 'Design & Performance',
+    version: 'v7.67',
+    date: '22 de dez de 2026',
+    title: 'Notificações Push em 2º plano restauradas',
+    summary: 'Corrigida a ausência das chaves VAPID no servidor de Push e adicionada renovação automática da assinatura quando a chave muda.',
+    badge: 'Push & Confiabilidade',
     stats: [
-      { label: 'Exibição', value: 'Só a atual' },
-      { label: 'Removidas', value: '28 antigas' },
-      { label: 'Mais leve', value: '-10,6 KB' }
+      { label: 'Push Server', value: 'VAPID ativo' },
+      { label: 'Auto-sync', value: 'Automático' },
+      { label: 'App fechado', value: 'Restaurado' }
     ],
     highlights: [
       {
@@ -1117,22 +1117,36 @@ Responda EXCLUSIVAMENTE um JSON válido:
       return null;
     }
     let sub = await reg.pushManager.getSubscription();
-    if (sub) return sub;
     try {
       const keyRes = await fetch(`${baseUrl}/vapid-public-key`);
-      if (!keyRes.ok) return null;
+      if (!keyRes.ok) return sub || null;
       const { publicKey } = await keyRes.json();
-      if (!publicKey) return null;
+      if (!publicKey) return sub || null;
+      const expectedKey = this._urlBase64ToUint8Array(publicKey);
+
+      if (sub) {
+        const currentRaw = sub.options && sub.options.applicationServerKey
+          ? new Uint8Array(sub.options.applicationServerKey)
+          : null;
+        const sameKey = currentRaw &&
+          currentRaw.length === expectedKey.length &&
+          currentRaw.every((b, i) => b === expectedKey[i]);
+        if (sameKey) return sub;
+        // Chave VAPID mudou no servidor: renova a inscrição automaticamente
+        await sub.unsubscribe().catch(() => { });
+        sub = null;
+      }
+
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: this._urlBase64ToUint8Array(publicKey)
+        applicationServerKey: expectedKey
       });
       return sub;
     } catch (e) {
       if (typeof KorhavenLogs !== 'undefined') {
         KorhavenLogs.error('push', `Falha ao criar inscrição Push: ${e.message || e}`);
       }
-      return null;
+      return sub || null;
     }
   },
 
