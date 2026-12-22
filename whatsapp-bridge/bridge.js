@@ -1202,7 +1202,10 @@ async function startBridge() {
     logger: bridgeLogger,
     printQRInTerminal: false,
     syncFullHistory: false,
-    markOnlineOnConnect: false
+    markOnlineOnConnect: false,
+    keepAliveIntervalMs: 25000,
+    connectTimeoutMs: 60000,
+    defaultQueryTimeoutMs: 60000
   });
 
   // Mantém a sessão marcada como offline/ausente (sendActiveReceipts=false) para não suprimir notificações push no celular
@@ -1735,6 +1738,10 @@ async function startBridge() {
   };
 
   sock.ev.on('messages.upsert', ({ messages, type }) => {
+    const first = messages?.[0];
+    if (first && (first.key?.remoteJid === cfg.groupJid || type === 'notify')) {
+      console.log(`[Bridge RAW upsert] type=${type} count=${messages?.length || 0} jid=${first?.key?.remoteJid || ''} fromMe=${Boolean(first?.key?.fromMe)} hasMsg=${Boolean(first?.message)}`);
+    }
     if (type !== 'notify' && type !== 'append') return;
     upsertChain = upsertChain.then(async () => {
       for (const msg of messages) {
