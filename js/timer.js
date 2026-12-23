@@ -594,11 +594,22 @@ const Timer = {
           <div class="kh-j-panel">
             <div class="kh-j-panel-head">
               <span class="kh-j-section-title">Linha do tempo (${allEvents.length})</span>
-              ${hasMoreEvents ? `
-                <button type="button" class="kh-j-link-btn" onclick="Timer.toggleJourneyEvents()">
-                  ${this._journeyShowAll ? 'Mostrar menos' : `Ver todos (${allEvents.length})`}
-                </button>
-              ` : ''}
+              <div style="display:flex; align-items:center; gap:8px;">
+                ${this._state !== 'stopped' ? `
+                  <button type="button" class="kh-j-link-btn" onclick="Timer.openSegmentsEditor('__active__')">
+                    ✏️ Editar pausas e reinícios
+                  </button>
+                ` : (journey.sessions && journey.sessions.length > 0 ? `
+                  <button type="button" class="kh-j-link-btn" onclick="Timer.openSegmentsEditor('${journey.sessions[journey.sessions.length - 1].id}')">
+                    ✏️ Editar pausas e reinícios
+                  </button>
+                ` : '')}
+                ${hasMoreEvents ? `
+                  <button type="button" class="kh-j-link-btn" onclick="Timer.toggleJourneyEvents()">
+                    ${this._journeyShowAll ? 'Mostrar menos' : `Ver todos (${allEvents.length})`}
+                  </button>
+                ` : ''}
+              </div>
             </div>
             <ol class="kh-j-events">
               ${eventsHtml}
@@ -1163,6 +1174,9 @@ const Timer = {
                       </div>
                     </div>
                     <div class="session-duration">${Utils.formatDuration(s.duration)}</div>
+                    <button class="btn btn-icon btn-ghost sm" onclick="Timer.openSegmentsEditor('${s.id}')" title="Editar pausas e reinícios">
+                      ${Utils.icons.edit || '✏️'}
+                    </button>
                     <button class="btn btn-icon btn-ghost sm session-delete" onclick="Timer.deleteSession('${s.id}')">
                       ${Utils.icons.trash}
                     </button>
@@ -1683,6 +1697,215 @@ const Timer = {
       if (typeof App !== 'undefined' && App.renderCurrentPage) App.renderCurrentPage();
     }
     return true;
+  },
+
+  openSegmentsEditor(targetId) {
+    const isLive = targetId === '__active__';
+    let title = 'Sessão atual';
+    let baseDate = Utils.today();
+    let segments = [];
+
+    if (isLive) {
+      if (this._state === 'stopped' || !this._startTime) {
+        if (typeof Utils !== 'undefined') Utils.toast('Inicie o cronômetro ou edite uma sessão no histórico.', 'info');
+        return;
+      }
+      title = this._sessionName || this._sessionCategory || 'Sessão em andamento';
+      const rawSegs = Array.isArray(this._segments) && this._segments.length
+        ? this._segments
+        : [{ type: 'focus', start: this._startTime, end: this._state === 'paused' ? (this._pausedAt || Date.now()) : null }];
+      segments = rawSegs.map(s => ({
+        type: s.type === 'pause' ? 'pause' : 'focus',
+        start: Number(s.start) || this._startTime,
+        end: s.end ? Number(s.end) : null
+      }));
+    } else {
+      const s = Store.timer.getSessions().find(x => x.id === targetId);
+      if (!s) return;
+      title = s.name || s.category || 'Sessão salva';
+      baseDate = s.date || Utils.today();
+      if (Array.isArray(s.segments) && s.segments.length > 0) {
+        segments = s.segments.map(seg => ({
+          type: seg.type === 'pause' ? 'pause' : 'focus',
+          start: Number(seg.start),
+          end: Number(seg.end)
+        }));
+      } else {
+        const parseHM = (hm, fallback) => {
+          const m = String(hm || '').match(/^(\d{1,2}):(\d{2})/);
+          if (!m) return fallback;
+          const [y, mo, d] = baseDate.split('-').map(Number);
+          return new Date(y, (mo || 1) - 1, d || 1, Number(m[1]), Number(m[2]), 0).getTime();
+        };
+        const stMs = parseHM(s.startTime, Date.now() - (s.duration || 60000));
+        const enMs = parseHM(s.endTime, stMs + (s.duration || 60000) + (s.pausedMs || 0));
+        segments = [{ type: 'focus', start: stMs, end: Math.max(stMs + 60000, enMs) }];
+      }
+    }
+
+    this._segEditTarget = { targetId, isLive, baseDate, segments };
+    this._renderSegmentsEditorModal(title);
+  },
+
+  _msToTimeInput(ms) {
+    if (!ms) return '';
+    const d = new Date(Number(ms));
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  },
+
+  _timeInputToMs(hm, baseDate) {
+    const m = String(hm || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    const [y, mo, d] = String(baseDate || Utils.today()).split('-').map(Number);
+    return new Date(y, (mo || 1) - 1, d || 1, Number(m[1]), Number(m[2]), 0).getTime();
+  },
+
+  _renderSegmentsEditorModal(title = 'Editar Pausas & Reinícios') {
+    const existing = document.getElementById('timer-segments-modal');
+    if (existing) existing.remove();
+    const ctx = this._segEditTarget;
+    if (!ctx) return;
+
+    const rowsHtml = ctx.segments.map((seg, idx) => `
+      <div class="seg-edit-row" data-idx="${idx}" style="display:grid; grid-template-columns: 120px 1fr 1fr 34px; gap:8px; align-items:center; margin-bottom:8px;">
+        <select class="form-input seg-type" style="padding:6px 8px; font-size:0.82rem;">
+          <option value="focus" ${seg.type === 'focus' ? 'selected' : ''}>🟢 Foco / Reinício</option>
+          <option value="pause" ${seg.type === 'pause' ? 'selected' : ''}>⏸️ Pausa</option>
+        </select>
+        <input type="time" class="form-input seg-start" value="${this._msToTimeInput(seg.start)}" style="padding:6px 8px; font-size:0.82rem;">
+        <input type="time" class="form-input seg-end" value="${seg.end ? this._msToTimeInput(seg.end) : ''}" placeholder="Agora" style="padding:6px 8px; font-size:0.82rem;">
+        <button type="button" class="btn btn-icon btn-ghost sm" onclick="Timer.removeSegmentRow(${idx})" title="Remover">🗑️</button>
+      </div>
+    `).join('');
+
+    const modal = document.createElement('div');
+    modal.id = 'timer-segments-modal';
+    modal.className = 'modal-overlay';
+    modal.innerHTML = `
+      <div class="modal-content" style="max-width: 560px;">
+        <div class="modal-header">
+          <h3 class="modal-title">⏱️ Pausas & Reinícios — ${Utils.escapeHtml ? Utils.escapeHtml(title) : title}</h3>
+          <button type="button" class="modal-close" onclick="Timer.closeSegmentsEditor()">✕</button>
+        </div>
+        <div class="modal-body" style="max-height: 60vh; overflow-y: auto;">
+          <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:12px;">
+            Marque os horários de cada bloco de <strong>Foco / Reinício</strong> e <strong>Pausa</strong>. ${ctx.isLive ? 'Deixe o último Fim em branco se ainda estiver ativo agora.' : ''}
+          </p>
+          <div id="seg-edit-list">${rowsHtml}</div>
+          <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary sm" onclick="Timer.addSegmentRow('pause')">+ Adicionar Pausa</button>
+            <button type="button" class="btn btn-secondary sm" onclick="Timer.addSegmentRow('focus')">+ Adicionar Reinício (Foco)</button>
+          </div>
+        </div>
+        <div class="modal-footer" style="justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-secondary sm" onclick="Timer.closeSegmentsEditor()">Cancelar</button>
+          <button type="button" class="btn btn-primary sm" onclick="Timer.saveSegmentsEditor()">💾 Salvar Alterações</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  },
+
+  _collectSegmentInputs() {
+    const ctx = this._segEditTarget;
+    if (!ctx) return [];
+    const rows = document.querySelectorAll('#seg-edit-list .seg-edit-row');
+    const out = [];
+    rows.forEach((row) => {
+      const type = row.querySelector('.seg-type')?.value === 'pause' ? 'pause' : 'focus';
+      const stVal = row.querySelector('.seg-start')?.value || '';
+      const enVal = row.querySelector('.seg-end')?.value || '';
+      const start = this._timeInputToMs(stVal, ctx.baseDate);
+      const end = enVal ? this._timeInputToMs(enVal, ctx.baseDate) : null;
+      if (start) out.push({ type, start, end });
+    });
+    return out;
+  },
+
+  addSegmentRow(type = 'pause') {
+    if (!this._segEditTarget) return;
+    const current = this._collectSegmentInputs();
+    const last = current[current.length - 1];
+    const baseStart = last ? (last.end || Date.now()) : Date.now() - 15 * 60000;
+    const baseEnd = baseStart + 15 * 60000;
+    current.push({ type: type === 'pause' ? 'pause' : 'focus', start: baseStart, end: baseEnd });
+    this._segEditTarget.segments = current;
+    this._renderSegmentsEditorModal();
+  },
+
+  removeSegmentRow(idx) {
+    if (!this._segEditTarget) return;
+    const current = this._collectSegmentInputs();
+    current.splice(idx, 1);
+    this._segEditTarget.segments = current;
+    this._renderSegmentsEditorModal();
+  },
+
+  closeSegmentsEditor() {
+    const modal = document.getElementById('timer-segments-modal');
+    if (modal) modal.remove();
+    this._segEditTarget = null;
+  },
+
+  saveSegmentsEditor() {
+    const ctx = this._segEditTarget;
+    if (!ctx) return;
+    const raw = this._collectSegmentInputs().sort((a, b) => a.start - b.start);
+    if (raw.length === 0) {
+      if (typeof Utils !== 'undefined') Utils.toast('Adicione pelo menos 1 bloco.', 'warning');
+      return;
+    }
+    const now = Date.now();
+    const normalized = raw.map((seg, i) => {
+      const isLastOpen = ctx.isLive && i === raw.length - 1 && !seg.end;
+      const end = isLastOpen ? null : Math.max(seg.start + 60000, Number(seg.end || now));
+      return { type: seg.type, start: seg.start, end };
+    });
+
+    const focusSegs = normalized.filter(s => s.type === 'focus');
+    const pauseSegs = normalized.filter(s => s.type === 'pause');
+    const focusMs = focusSegs.reduce((sum, s) => sum + ((s.end || now) - s.start), 0);
+    const pausedMs = pauseSegs.reduce((sum, s) => sum + ((s.end || now) - s.start), 0);
+
+    if (ctx.isLive) {
+      const lastSeg = normalized[normalized.length - 1];
+      this._startTime = normalized[0].start;
+      this._startIso = new Date(this._startTime).toISOString();
+      this._segments = normalized;
+      this._totalPaused = pausedMs;
+      if (!lastSeg.end && lastSeg.type === 'pause') {
+        this._state = 'paused';
+        this._pausedAt = lastSeg.start;
+        this._elapsed = focusMs;
+        this._stopLoop();
+      } else if (!lastSeg.end && lastSeg.type === 'focus') {
+        this._state = 'running';
+        this._pausedAt = 0;
+        this._elapsed = focusMs;
+        this._startLoop();
+      } else {
+        this._state = 'paused';
+        this._pausedAt = lastSeg.end;
+        this._elapsed = focusMs;
+        this._stopLoop();
+      }
+      this._persistActiveState(true);
+    } else {
+      const firstStart = normalized[0].start;
+      const lastEnd = normalized[normalized.length - 1].end || now;
+      Store.timer.updateSession(ctx.targetId, {
+        startTime: Utils.formatTime(new Date(firstStart).toISOString()),
+        endTime: Utils.formatTime(new Date(lastEnd).toISOString()),
+        duration: Math.max(1000, focusMs),
+        pausedMs,
+        pauseCount: pauseSegs.length,
+        segments: normalized
+      });
+    }
+
+    this.closeSegmentsEditor();
+    App.renderCurrentPage();
+    if (typeof Utils !== 'undefined') Utils.toast('Pausas e reinícios salvos ✅', 'success');
   },
 
   deleteSession(id) {

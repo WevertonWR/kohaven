@@ -160,6 +160,15 @@ const Store = {
       Store._set('timer_sessions', sessions);
     },
 
+    updateSession(id, patch) {
+      const sessions = this.getSessions();
+      const idx = sessions.findIndex(s => s.id === id);
+      if (idx === -1) return null;
+      sessions[idx] = { ...sessions[idx], ...patch, updatedAt: new Date().toISOString() };
+      Store._set('timer_sessions', sessions);
+      return sessions[idx];
+    },
+
     getCategories() {
       return Store._get('timer_categories') || [
         'Trabalho', 'Estudo', 'Projeto', 'Freelance', 'Leitura', 'Exercício', 'Outro'

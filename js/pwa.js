@@ -13,15 +13,15 @@ const PWA = {
   // Mantém apenas a atualização mais recente para não inflar o pacote nem consumir dados com versões antigas.
   // O histórico completo fica registrado fora do app (Obsidian / Git).
   LATEST_RELEASE: {
-    version: 'v7.69',
+    version: 'v7.70',
     date: '23 de dez de 2026',
-    title: 'Ajuste Admin no Cronômetro + Sync PC ↔ Celular',
-    summary: 'Modo Admin agora permite iniciar ou ajustar o cronômetro já com horas de foco e pausas acumuladas, além de botão direto de sincronização em tempo real entre PC e celular.',
-    badge: 'Cronômetro & Admin',
+    title: 'Editor de Pausas & Reinícios no Cronômetro',
+    summary: 'Agora você pode editar os horários de cada pausa e reinício diretamente na Jornada do Dia e no Histórico de Sessões.',
+    badge: 'Cronômetro & Jornada',
     stats: [
-      { label: 'Admin', value: 'Foco + Pausas' },
-      { label: 'Sync', value: 'PC ↔ Mobile' },
-      { label: 'Alerta 2h', value: 'Ativo' }
+      { label: 'Pausas', value: 'Editáveis' },
+      { label: 'Reinícios', value: 'Por horário' },
+      { label: 'Jornada', value: 'Sincronizada' }
     ],
     highlights: [
       {
