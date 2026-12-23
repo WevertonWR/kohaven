@@ -13,15 +13,15 @@ const PWA = {
   // Mantém apenas a atualização mais recente para não inflar o pacote nem consumir dados com versões antigas.
   // O histórico completo fica registrado fora do app (Obsidian / Git).
   LATEST_RELEASE: {
-    version: 'v7.67',
-    date: '22 de dez de 2026',
-    title: 'Notificações Push em 2º plano restauradas',
-    summary: 'Corrigida a ausência das chaves VAPID no servidor de Push e adicionada renovação automática da assinatura quando a chave muda.',
-    badge: 'Push & Confiabilidade',
+    version: 'v7.68',
+    date: '23 de dez de 2026',
+    title: 'Cronômetro sincronizado + alertas a cada 2h',
+    summary: 'Sincronização em tempo real do cronômetro entre desktop e celular (rodando, pausado ou parado) e notificação motivacional a cada 2 horas para não esquecer ligado.',
+    badge: 'Cronômetro & Push',
     stats: [
-      { label: 'Push Server', value: 'VAPID ativo' },
-      { label: 'Auto-sync', value: 'Automático' },
-      { label: 'App fechado', value: 'Restaurado' }
+      { label: 'Sync', value: 'PC ↔ Mobile' },
+      { label: 'Alerta 2h', value: 'App + Push' },
+      { label: 'Estado', value: 'Tempo real' }
     ],
     highlights: [
       {
@@ -1108,6 +1108,21 @@ Responda EXCLUSIVAMENTE um JSON válido:
         time
       });
     });
+
+    // Lembrete de cronômetro ativo a cada 2 horas (para incentivar e evitar esquecer ligado)
+    try {
+      const timerState = Store._get ? Store._get('timer_active_state') : null;
+      if (timerState && timerState.state === 'running' && Number(timerState.startTime || 0) > 0) {
+        reminders.push({
+          kind: 'timer_milestone',
+          state: 'running',
+          startTime: Number(timerState.startTime),
+          totalPaused: Number(timerState.totalPaused || 0),
+          sessionName: String(timerState.sessionName || ''),
+          category: String(timerState.sessionCategory || '')
+        });
+      }
+    } catch (e) { }
 
     return reminders;
   },

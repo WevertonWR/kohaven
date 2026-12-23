@@ -849,10 +849,12 @@ const Timer = {
 
   _persistActiveState(pushImmediate = false) {
     if (typeof Store === 'undefined' || !Store._set) return;
+    const now = Date.now();
     if (this._state === 'stopped') {
       Store._set('timer_active_state', {
         state: 'stopped',
-        stoppedAt: Date.now()
+        stoppedAt: now,
+        updatedAt: now
       });
     } else {
       Store._set('timer_active_state', {
@@ -866,11 +868,52 @@ const Timer = {
         sessionCategory: this._sessionCategory || '',
         sessionHabitId: this._sessionHabitId || null,
         presetMinutes: this._presetMinutes || 0,
-        segments: Array.isArray(this._segments) ? this._segments : []
+        segments: Array.isArray(this._segments) ? this._segments : [],
+        updatedAt: now
       });
     }
-    if (pushImmediate && typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && typeof Cloud.pushNow === 'function') {
-      Cloud.pushNow({ skipPreCheck: this._state === 'stopped' }).catch(() => {});
+    if (pushImmediate) {
+      if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && typeof Cloud.pushNow === 'function') {
+        Cloud.pushNow({ skipPreCheck: this._state === 'stopped' }).catch(() => {});
+      }
+      if (typeof PWA !== 'undefined' && typeof PWA.syncRemindersToWorker === 'function') {
+        PWA.syncRemindersToWorker(null, false).catch(() => {});
+      }
+    }
+  },
+
+  syncFromCloud(skipRender = false) {
+    if (typeof Store === 'undefined' || !Store._get) return;
+    const saved = Store._get('timer_active_state');
+    if (!saved || !saved.state || saved.state === 'stopped' || !saved.startTime) {
+      if (this._state !== 'stopped') {
+        this._stopLoop();
+        this._resetState();
+        if (!skipRender && typeof App !== 'undefined' && App.currentPage === 'timer') {
+          App.renderCurrentPage();
+        }
+      }
+      return;
+    }
+
+    const nextState = saved.state;
+    const nextStart = Number(saved.startTime);
+    const nextTotalPaused = Number(saved.totalPaused) || 0;
+    const nextPausedAt = Number(saved.pausedAt) || 0;
+    const changed =
+      this._state !== nextState ||
+      this._startTime !== nextStart ||
+      (this._totalPaused || 0) !== nextTotalPaused ||
+      (this._pausedAt || 0) !== nextPausedAt;
+
+    this._restoreActiveState();
+    if (this._state === 'running' && !this._rafId) {
+      this._startLoop();
+    } else if (this._state !== 'running') {
+      this._stopLoop();
+    }
+    if (changed && !skipRender && typeof App !== 'undefined' && App.currentPage === 'timer') {
+      App.renderCurrentPage();
     }
   },
 
@@ -923,7 +966,7 @@ const Timer = {
   },
 
   render() {
-    if (this._state === 'stopped') this._restoreActiveState();
+    this.syncFromCloud(true);
     this._autoRedistributeIfAdminSpike();
     const stats = Store.timer.getStats();
     const sessions = Store.timer.getSessions();
@@ -1562,9 +1605,37 @@ const Timer = {
   // ===========================================
   // Internal loop management
   // ===========================================
+  _check2HourMilestone(nowMs) {
+    if (this._state !== 'running' || !this._startTime) return;
+    const TWO_HOURS_MS = 2 * 3600000;
+    const block = Math.floor(this._elapsed / TWO_HOURS_MS);
+    if (block < 1) return;
+    const markerKey = `korhaven_timer_2h_${this._startTime}_b${block}`;
+    try {
+      if (localStorage.getItem(markerKey) === '1') return;
+      localStorage.setItem(markerKey, '1');
+    } catch (e) {}
+
+    const totalHours = block * 2;
+    const label = this._sessionName || this._sessionCategory || 'Foco';
+    const title = totalHours === 2
+      ? `⏱️ 2h de foco em ${label}!`
+      : `🔥 ${totalHours}h no cronômetro (${label})!`;
+    const body = totalHours === 2
+      ? 'Mandando muito bem! Continue firme — e se já terminou, lembre-se de salvar o cronômetro.'
+      : `Você já completou ${totalHours} horas seguidas. Excelente ritmo! Lembre-se de pausar ou salvar quando encerrar.`;
+
+    if (typeof PWA !== 'undefined' && typeof PWA.sendNotification === 'function') {
+      PWA.sendNotification(title, body, './#timer', null, `timer_2h_${this._startTime}_b${block}`);
+    } else if (typeof Utils !== 'undefined') {
+      Utils.toast(`${title} ${body}`, 'info');
+    }
+  },
+
   _startLoop() {
     this._stopLoop(); // Always clean up first
     this._journeyLastTick = Date.now();
+    this._milestoneLastCheck = 0;
     const tick = () => {
       if (this._state !== 'running') return;
       const nowMs = Date.now();
@@ -1572,6 +1643,10 @@ const Timer = {
       const clockEl = document.getElementById('timer-clock');
       if (clockEl) {
         clockEl.textContent = Utils.formatDuration(this._elapsed);
+      }
+      if (nowMs - this._milestoneLastCheck >= 15000) {
+        this._milestoneLastCheck = nowMs;
+        this._check2HourMilestone(nowMs);
       }
       if (nowMs - this._journeyLastTick >= 15000 && (!this._journeyDate || this._journeyDate === Utils.today())) {
         this._journeyLastTick = nowMs;

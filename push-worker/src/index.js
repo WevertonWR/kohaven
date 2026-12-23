@@ -922,7 +922,7 @@ export default {
         const { todayStr, timeStr, nowMinutes, dayOfWeek } = getLocalClock(row.timezone_offset ?? -180);
         const sentKeys = {};
         for (const [k, v] of Object.entries(row.sent_keys || {})) {
-          if (k.includes(`_${todayStr}_`)) sentKeys[k] = v;
+          if (k.includes(`_${todayStr}_`) || k.startsWith('timer_2h_')) sentKeys[k] = v;
         }
 
         devDebug.clock = `${todayStr} ${timeStr} (d=${dayOfWeek})`;
@@ -959,6 +959,39 @@ export default {
               env
             );
             devDebug.pushes.push({ kind: 'habit', code: habitKey, time: rem.time, status });
+            if (status === 404 || status === 410) {
+              await fetch(`${sb.url}/rest/v1/korhaven_push_devices?device_id=eq.${encodeURIComponent(row.device_id)}`, {
+                method: 'DELETE',
+                headers: getServiceHeaders(sb.serviceKey)
+              });
+              removed = true;
+              break;
+            }
+            sentKeys[sentKey] = true;
+            dirty = true;
+          } else if (rem.kind === 'timer_milestone') {
+            if (rem.state !== 'running' || !rem.startTime) continue;
+            const elapsedMs = Date.now() - Number(rem.startTime) - Number(rem.totalPaused || 0);
+            const block2h = Math.floor(elapsedMs / (2 * 3600000));
+            if (block2h < 1 || block2h > 12) continue;
+            const sentKey = `timer_2h_${rem.startTime}_b${block2h}`;
+            if (sentKeys[sentKey]) continue;
+
+            const totalHours = block2h * 2;
+            const label = rem.sessionName || rem.category || 'Foco';
+            const titleTxt = totalHours === 2
+              ? `⏱️ 2h de foco em ${label}!`
+              : `🔥 ${totalHours}h no cronômetro (${label})!`;
+            const bodyTxt = totalHours === 2
+              ? 'Mandando muito bem! Continue firme — e se já terminou, lembre-se de salvar o cronômetro.'
+              : `Você já completou ${totalHours} horas seguidas! Lembre-se de pausar ou salvar quando encerrar.`;
+
+            const status = await sendWebPush(
+              row.subscription,
+              { title: titleTxt, body: bodyTxt, url: '#timer', tag: sentKey },
+              env
+            );
+            devDebug.pushes.push({ kind: 'timer_milestone', hours: totalHours, status });
             if (status === 404 || status === 410) {
               await fetch(`${sb.url}/rest/v1/korhaven_push_devices?device_id=eq.${encodeURIComponent(row.device_id)}`, {
                 method: 'DELETE',
