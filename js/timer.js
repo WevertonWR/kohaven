@@ -1780,9 +1780,10 @@ const Timer = {
 
     const modal = document.createElement('div');
     modal.id = 'timer-segments-modal';
-    modal.className = 'modal-overlay';
+    modal.className = 'modal-overlay active';
+    modal.onclick = (e) => { if (e.target === modal) this.closeSegmentsEditor(); };
     modal.innerHTML = `
-      <div class="modal-content" style="max-width: 560px;">
+      <div class="modal" style="max-width: 560px;">
         <div class="modal-header">
           <h3 class="modal-title">⏱️ Pausas & Reinícios — ${Utils.escapeHtml ? Utils.escapeHtml(title) : title}</h3>
           <button type="button" class="modal-close" onclick="Timer.closeSegmentsEditor()">✕</button>

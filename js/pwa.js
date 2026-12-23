@@ -13,7 +13,7 @@ const PWA = {
   // Mantém apenas a atualização mais recente para não inflar o pacote nem consumir dados com versões antigas.
   // O histórico completo fica registrado fora do app (Obsidian / Git).
   LATEST_RELEASE: {
-    version: 'v7.70',
+    version: 'v7.71',
     date: '23 de dez de 2026',
     title: 'Editor de Pausas & Reinícios no Cronômetro',
     summary: 'Agora você pode editar os horários de cada pausa e reinício diretamente na Jornada do Dia e no Histórico de Sessões.',
