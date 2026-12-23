@@ -13,15 +13,15 @@ const PWA = {
   // Mantém apenas a atualização mais recente para não inflar o pacote nem consumir dados com versões antigas.
   // O histórico completo fica registrado fora do app (Obsidian / Git).
   LATEST_RELEASE: {
-    version: 'v7.68',
+    version: 'v7.69',
     date: '23 de dez de 2026',
-    title: 'Cronômetro sincronizado + alertas a cada 2h',
-    summary: 'Sincronização em tempo real do cronômetro entre desktop e celular (rodando, pausado ou parado) e notificação motivacional a cada 2 horas para não esquecer ligado.',
-    badge: 'Cronômetro & Push',
+    title: 'Ajuste Admin no Cronômetro + Sync PC ↔ Celular',
+    summary: 'Modo Admin agora permite iniciar ou ajustar o cronômetro já com horas de foco e pausas acumuladas, além de botão direto de sincronização em tempo real entre PC e celular.',
+    badge: 'Cronômetro & Admin',
     stats: [
+      { label: 'Admin', value: 'Foco + Pausas' },
       { label: 'Sync', value: 'PC ↔ Mobile' },
-      { label: 'Alerta 2h', value: 'App + Push' },
-      { label: 'Estado', value: 'Tempo real' }
+      { label: 'Alerta 2h', value: 'Ativo' }
     ],
     highlights: [
       {

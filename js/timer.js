@@ -968,6 +968,12 @@ const Timer = {
   render() {
     this.syncFromCloud(true);
     this._autoRedistributeIfAdminSpike();
+    if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession() && !this._cloudPullPending) {
+      this._cloudPullPending = true;
+      setTimeout(() => {
+        Cloud.pullIfNewer(true).finally(() => { this._cloudPullPending = false; });
+      }, 150);
+    }
     const stats = Store.timer.getStats();
     const sessions = Store.timer.getSessions();
     const categories = Store.timer.getCategories();
@@ -1067,6 +1073,17 @@ const Timer = {
                 Esqueceu de iniciar? Registrar tempo manual
               </button>
             </div>
+            <div style="margin-top: var(--space-3); display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="btn btn-ghost sm" onclick="Timer.syncNowFromCloud()" style="font-size: var(--font-xs); color: var(--text-muted); opacity: 0.85;">
+                🔄 Sincronizar PC ↔ Celular
+              </button>
+              ${typeof App !== 'undefined' && App.isAdmin && App.isAdmin() ? `
+                <button type="button" class="btn btn-ghost sm" onclick="Timer.toggleAdminAdjustPanel()" style="font-size: var(--font-xs); color: var(--accent-hover); border: 1px solid rgba(168,85,247,0.28); border-radius: 999px; padding: 4px 12px;">
+                  ⚙️ Admin: Iniciar com horas / Pausas
+                </button>
+              ` : ''}
+            </div>
+            ${typeof App !== 'undefined' && App.isAdmin && App.isAdmin() ? this._renderAdminAdjustPanel() : ''}
           </div>
         </div>
 
@@ -1228,6 +1245,141 @@ const Timer = {
     const trigger = document.getElementById('timer-category-trigger-text');
     if (trigger) trigger.textContent = name;
     this.toggleCategoryDropdown();
+  },
+
+  async syncNowFromCloud() {
+    if (typeof Cloud === 'undefined' || !Cloud.hasSession || !Cloud.hasSession()) {
+      if (typeof Utils !== 'undefined') Utils.toast('Faça login na nuvem para sincronizar.', 'warning');
+      return;
+    }
+    if (typeof Utils !== 'undefined') Utils.toast('Sincronizando cronômetro com a nuvem...', 'info');
+    try {
+      await Cloud.pullIfNewer(true);
+      this.syncFromCloud(false);
+      if (typeof Utils !== 'undefined') Utils.toast('Cronômetro sincronizado ✅', 'success');
+    } catch (e) {
+      if (typeof Utils !== 'undefined') Utils.toast('Falha ao sincronizar cronômetro.', 'error');
+    }
+  },
+
+  _renderAdminAdjustPanel() {
+    const curFocusMs = this._state !== 'stopped' ? Math.max(0, Number(this._elapsed || 0)) : 0;
+    const curPauseMs = this._state !== 'stopped' ? Math.max(0, Number(this._totalPaused || 0)) : 0;
+    const fH = Math.floor(curFocusMs / 3600000);
+    const fM = Math.floor((curFocusMs % 3600000) / 60000);
+    const pH = Math.floor(curPauseMs / 3600000);
+    const pM = Math.floor((curPauseMs % 3600000) / 60000);
+    const open = !!this._adminAdjustOpen;
+    return `
+      <div id="timer-admin-adjust-panel" style="display: ${open ? 'block' : 'none'}; max-width: 520px; margin: 14px auto 0; padding: 14px 16px; border-radius: 14px; background: rgba(168,85,247,0.08); border: 1px solid rgba(168,85,247,0.28); text-align: left;">
+        <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-hover); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;">
+          <span>⚙️ Ajuste Admin (Iniciar já com horas & pausas)</span>
+          <button type="button" onclick="Timer.toggleAdminAdjustPanel(false)" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:0.9rem;">✕</button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px;">
+          <div>
+            <label style="display:block; font-size:0.72rem; color:var(--text-muted); margin-bottom:4px;">Foco já decorrido (h / min)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" id="admin-timer-focus-h" class="form-input" min="0" max="48" value="${fH}" placeholder="h" style="padding: 6px 8px; font-size: 0.85rem;">
+              <input type="number" id="admin-timer-focus-m" class="form-input" min="0" max="59" value="${fM}" placeholder="min" style="padding: 6px 8px; font-size: 0.85rem;">
+            </div>
+          </div>
+          <div>
+            <label style="display:block; font-size:0.72rem; color:var(--text-muted); margin-bottom:4px;">Pausas acumuladas (h / min)</label>
+            <div style="display:flex; gap:6px;">
+              <input type="number" id="admin-timer-pause-h" class="form-input" min="0" max="24" value="${pH}" placeholder="h" style="padding: 6px 8px; font-size: 0.85rem;">
+              <input type="number" id="admin-timer-pause-m" class="form-input" min="0" max="59" value="${pM}" placeholder="min" style="padding: 6px 8px; font-size: 0.85rem;">
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-primary sm" onclick="Timer.applyAdminTime()">
+            ${this._state === 'stopped' ? '▶ Começar com esse tempo' : '💾 Aplicar ao cronômetro atual'}
+          </button>
+        </div>
+      </div>
+    `;
+  },
+
+  toggleAdminAdjustPanel(forceState) {
+    if (typeof App === 'undefined' || !App.isAdmin || !App.isAdmin()) return;
+    this._adminAdjustOpen = typeof forceState === 'boolean' ? forceState : !this._adminAdjustOpen;
+    const panel = document.getElementById('timer-admin-adjust-panel');
+    if (panel) panel.style.display = this._adminAdjustOpen ? 'block' : 'none';
+  },
+
+  applyAdminTime() {
+    if (typeof App === 'undefined' || !App.isAdmin || !App.isAdmin()) {
+      if (typeof Utils !== 'undefined') Utils.toast('Disponível apenas no Modo Administrador.', 'warning');
+      return;
+    }
+    const fH = Math.max(0, Number(document.getElementById('admin-timer-focus-h')?.value || 0));
+    const fM = Math.max(0, Number(document.getElementById('admin-timer-focus-m')?.value || 0));
+    const pH = Math.max(0, Number(document.getElementById('admin-timer-pause-h')?.value || 0));
+    const pM = Math.max(0, Number(document.getElementById('admin-timer-pause-m')?.value || 0));
+
+    const focusMs = Math.round((fH * 60 + fM) * 60000);
+    const pauseMs = Math.round((pH * 60 + pM) * 60000);
+    const now = Date.now();
+
+    if (this._state === 'stopped') {
+      this._sessionName = document.getElementById('timer-session-name')?.value || this._sessionName || '';
+      this._totalPaused = pauseMs;
+      this._pausedAt = 0;
+      this._startTime = now - focusMs - pauseMs;
+      this._startIso = new Date(this._startTime).toISOString();
+      this._elapsed = focusMs;
+      this._segments = [];
+      if (pauseMs > 0) {
+        const focusBefore = Math.floor(focusMs / 2);
+        const focusAfter = focusMs - focusBefore;
+        const pStart = this._startTime + focusBefore;
+        const pEnd = pStart + pauseMs;
+        if (focusBefore > 0) this._segments.push({ type: 'focus', start: this._startTime, end: pStart });
+        this._segments.push({ type: 'pause', start: pStart, end: pEnd });
+        this._segments.push({ type: 'focus', start: pEnd, end: null });
+      } else {
+        this._segments.push({ type: 'focus', start: this._startTime, end: null });
+      }
+      this._state = 'running';
+      this._adminAdjustOpen = false;
+      this._persistActiveState(true);
+      this._startLoop();
+      App.renderCurrentPage();
+      if (typeof Utils !== 'undefined') {
+        Utils.toast(`Cronômetro iniciado com ${Utils.formatDuration(focusMs)} (pausas: ${Utils.formatDuration(pauseMs)}) ✅`, 'success');
+      }
+      return;
+    }
+
+    // Já estava rodando ou pausado: ajusta mantendo o estado atual
+    this._totalPaused = pauseMs;
+    if (this._state === 'paused') {
+      const refNow = this._pausedAt || now;
+      this._startTime = refNow - focusMs - pauseMs;
+      this._elapsed = focusMs;
+    } else {
+      this._startTime = now - focusMs - pauseMs;
+      this._elapsed = focusMs;
+    }
+    this._startIso = new Date(this._startTime).toISOString();
+    this._segments = [];
+    if (pauseMs > 0) {
+      const focusBefore = Math.floor(focusMs / 2);
+      const pStart = this._startTime + focusBefore;
+      const pEnd = pStart + pauseMs;
+      if (focusBefore > 0) this._segments.push({ type: 'focus', start: this._startTime, end: pStart });
+      this._segments.push({ type: 'pause', start: pStart, end: pEnd });
+      this._segments.push({ type: this._state === 'paused' ? 'pause' : 'focus', start: this._state === 'paused' ? (this._pausedAt || now) : pEnd, end: null });
+    } else {
+      this._segments.push({ type: 'focus', start: this._startTime, end: this._state === 'paused' ? (this._pausedAt || now) : null });
+    }
+    this._adminAdjustOpen = false;
+    this._persistActiveState(true);
+    App.renderCurrentPage();
+    if (typeof Utils !== 'undefined') {
+      Utils.toast(`Ajustado para ${Utils.formatDuration(focusMs)} (pausas: ${Utils.formatDuration(pauseMs)}) ✅`, 'success');
+    }
   },
 
   // ===========================================
