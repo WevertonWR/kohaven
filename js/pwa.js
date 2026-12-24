@@ -13,15 +13,15 @@ const PWA = {
   // Mantém apenas a atualização mais recente para não inflar o pacote nem consumir dados com versões antigas.
   // O histórico completo fica registrado fora do app (Obsidian / Git).
   LATEST_RELEASE: {
-    version: 'v7.71',
-    date: '23 de dez de 2026',
-    title: 'Editor de Pausas & Reinícios no Cronômetro',
-    summary: 'Agora você pode editar os horários de cada pausa e reinício diretamente na Jornada do Dia e no Histórico de Sessões.',
-    badge: 'Cronômetro & Jornada',
+    version: 'v7.72',
+    date: '24 de dez de 2026',
+    title: 'Avaliação Física MFit (7 Dobras + Perimetria) no Treino',
+    summary: 'Nova aba Avaliação em Treino com Pollock 7 Dobras, Perimetria completa, gráficos de composição corporal e integração automática com o Haven Coach IA para treino e dieta.',
+    badge: 'Treino & Biometria',
     stats: [
-      { label: 'Pausas', value: 'Editáveis' },
-      { label: 'Reinícios', value: 'Por horário' },
-      { label: 'Jornada', value: 'Sincronizada' }
+      { label: 'Pollock', value: '7 Dobras' },
+      { label: 'Perimetria', value: '11 medidas' },
+      { label: 'Haven IA', value: 'Integrado' }
     ],
     highlights: [
       {

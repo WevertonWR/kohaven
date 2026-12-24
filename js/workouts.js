@@ -503,6 +503,7 @@ const Workouts = {
   render() {
     const isGym = this.currentSubTab === 'gym';
     const isRun = this.currentSubTab === 'run';
+    const isAssessment = this.currentSubTab === 'assessment';
     const isCoach = this.currentSubTab === 'coach';
     const isMedals = this.currentSubTab === 'medals';
 
@@ -510,12 +511,13 @@ const Workouts = {
       <div class="page-header kh-medals-page-header" style="margin-bottom: var(--space-5);">
         <div>
           <h1 class="page-title">Treino & Performance</h1>
-          <p class="page-subtitle">Agenda semanal de academia, personal Haven IA por voz e corrida GPS estilo Strava</p>
+          <p class="page-subtitle">Agenda semanal de academia, avaliação física (Pollock 7 Dobras), personal Haven IA e corrida GPS</p>
         </div>
         <div class="kh-medals-header-actions">
-          <div class="kh-seg-wrap" style="grid-template-columns:repeat(4, auto);padding:3px;">
+          <div class="kh-seg-wrap" style="grid-template-columns:repeat(5, auto);padding:3px;">
             <button type="button" class="kh-seg-btn ${isGym ? 'active' : ''}" onclick="Workouts.setSubTab('gym')">Academia</button>
             <button type="button" class="kh-seg-btn ${isRun ? 'active' : ''}" onclick="Workouts.setSubTab('run')">Corrida & Strava</button>
+            <button type="button" class="kh-seg-btn ${isAssessment ? 'active' : ''}" onclick="Workouts.setSubTab('assessment')">Avaliação</button>
             <button type="button" class="kh-seg-btn ${isCoach ? 'active' : ''}" onclick="Workouts.setSubTab('coach')">Haven Coach IA</button>
             <button type="button" class="kh-seg-btn ${isMedals ? 'active' : ''}" onclick="Workouts.setSubTab('medals')">Medalhas (12)</button>
           </div>
@@ -523,10 +525,11 @@ const Workouts = {
           ${isGym ? `<button type="button" class="btn btn-secondary" onclick="Workouts.openExerciseModelsModal()">Modelos</button>` : ''}
           ${isGym ? `<button type="button" class="btn btn-primary" onclick="Workouts.openPlanModal()">+ Nova Ficha</button>` : ''}
           ${isRun ? `<button type="button" class="btn btn-primary" onclick="Workouts.openRunModal()">+ Registrar Corrida</button>` : ''}
+          ${isAssessment ? `<button type="button" class="btn btn-primary" onclick="Workouts.openAssessmentModal()">✏️ Editar / Nova Avaliação</button>` : ''}
         </div>
       </div>
 
-      ${isGym ? this._renderGym() : (isRun ? this._renderRun() : (isCoach ? this._renderCoachPage() : this._renderMedals()))}
+      ${isGym ? this._renderGym() : (isRun ? this._renderRun() : (isAssessment ? this._renderAssessment() : (isCoach ? this._renderCoachPage() : this._renderMedals())))}
     `;
   },
 
@@ -540,6 +543,8 @@ const Workouts = {
     } else if (this.currentSubTab === 'run') {
       this._initRunMap();
       this._initRunChart();
+    } else if (this.currentSubTab === 'assessment') {
+      this._initAssessmentCharts();
     }
   },
 
@@ -1876,6 +1881,477 @@ const Workouts = {
   },
 
   // ============================================
+  // 3B) AVALIAÇÃO FÍSICA (POLLOCK 7 DOBRAS + PERIMETRIA + GRÁFICOS)
+  // ============================================
+  _getDefaultMfitAssessment() {
+    return {
+      date: '2026-12-23',
+      nextDate: '2027-03-23',
+      weightKg: 121.65,
+      heightCm: 186,
+      age: 19,
+      targetBfPct: 14,
+      // Perimetria (cm)
+      ombros: 132.8,
+      torax: 114.4,
+      abdomen: 108.7,
+      cintura: 106,
+      quadril: 120,
+      bracoE: 35.2,
+      bracoD: 34.5,
+      coxaE: 64.2,
+      coxaD: 67.5,
+      pernaE: 42.4,
+      pernaD: 43.7,
+      // Antropometria — Pollock 1984 (7 Dobras, mm)
+      tricipital: 21,
+      subescapular: 26,
+      supraIliaca: 31,
+      peitoral: 30,
+      axilarMedia: 25,
+      abdominal: 64,
+      coxa: 26
+    };
+  },
+
+  _getAssessment() {
+    const prof = (typeof Store !== 'undefined' && Store.workouts?.getProfile) ? Store.workouts.getProfile() : {};
+    if (prof.assessment && typeof prof.assessment === 'object') {
+      return { ...this._getDefaultMfitAssessment(), ...prof.assessment };
+    }
+    return this._getDefaultMfitAssessment();
+  },
+
+  _computeAssessmentStats(a, sex = 'M') {
+    const w = Number(a.weightKg) || 0;
+    const hCm = Number(a.heightCm) || 0;
+    const hM = hCm / 100;
+    const age = Math.min(90, Math.max(12, Number(a.age) || 19));
+    const targetBf = Math.min(45, Math.max(5, Number(a.targetBfPct) || 14));
+
+    const folds = [
+      { key: 'abdominal', label: 'Abdominal', val: Number(a.abdominal) || 0 },
+      { key: 'supraIliaca', label: 'Supra-Ilíaca', val: Number(a.supraIliaca) || 0 },
+      { key: 'peitoral', label: 'Peitoral', val: Number(a.peitoral) || 0 },
+      { key: 'subescapular', label: 'Subescapular', val: Number(a.subescapular) || 0 },
+      { key: 'coxa', label: 'Coxa', val: Number(a.coxa) || 0 },
+      { key: 'axilarMedia', label: 'Axilar Média', val: Number(a.axilarMedia) || 0 },
+      { key: 'tricipital', label: 'Tricipital', val: Number(a.tricipital) || 0 }
+    ];
+    const somaDobras = Math.round(folds.reduce((s, f) => s + f.val, 0) * 10) / 10;
+
+    const perimKeys = ['ombros', 'torax', 'abdomen', 'cintura', 'quadril', 'bracoE', 'bracoD', 'coxaE', 'coxaD', 'pernaE', 'pernaD'];
+    const somaPerimetria = Math.round(perimKeys.reduce((s, k) => s + (Number(a[k]) || 0), 0) * 10) / 10;
+
+    // Pollock 1984 (7 Dobras) + Siri
+    let density = 1;
+    if (somaDobras > 0) {
+      density = sex === 'F'
+        ? 1.097 - 0.00046971 * somaDobras + 0.00000056 * somaDobras * somaDobras - 0.00012828 * age
+        : 1.112 - 0.00043499 * somaDobras + 0.00000055 * somaDobras * somaDobras - 0.00028826 * age;
+    }
+    const bfPct = somaDobras > 0 ? Math.max(3, Math.min(60, Math.round(((495 / density) - 450) * 100) / 100)) : 0;
+    const leanPct = bfPct > 0 ? Math.round((100 - bfPct) * 100) / 100 : 0;
+    const fatKg = w > 0 && bfPct > 0 ? Math.round((w * (bfPct / 100)) * 100) / 100 : 0;
+    const leanKg = w > 0 && bfPct > 0 ? Math.round((w - fatKg) * 100) / 100 : 0;
+
+    const idealWeightKg = leanKg > 0 ? Math.round((leanKg / (1 - targetBf / 100)) * 100) / 100 : 0;
+    const excessFatKg = w > 0 && idealWeightKg > 0 ? Math.max(0, Math.round((w - idealWeightKg) * 100) / 100) : 0;
+
+    const imc = w > 0 && hM > 0 ? Math.round((w / (hM * hM)) * 10) / 10 : 0;
+    let imcClass = '—';
+    if (imc > 0) {
+      if (imc < 18.5) imcClass = 'Abaixo do peso';
+      else if (imc < 25) imcClass = 'Peso normal';
+      else if (imc < 30) imcClass = 'Sobrepeso';
+      else if (imc < 35) imcClass = 'Obesidade I';
+      else if (imc < 40) imcClass = 'Obesidade II';
+      else imcClass = 'Obesidade III';
+    }
+
+    const cintura = Number(a.cintura) || 0;
+    const quadril = Number(a.quadril) || 0;
+    const rcq = cintura > 0 && quadril > 0 ? Math.round((cintura / quadril) * 100) / 100 : 0;
+    let rcqClass = '—';
+    if (rcq > 0) {
+      if (sex === 'F') rcqClass = rcq < 0.80 ? 'Baixo' : (rcq <= 0.85 ? 'Moderado' : 'Alto');
+      else rcqClass = rcq < 0.90 ? 'Baixo' : (rcq <= 0.95 ? 'Moderado' : 'Alto');
+    }
+
+    const sortedFolds = [...folds].sort((x, y) => y.val - x.val);
+    return {
+      w, hCm, age, targetBf,
+      somaDobras, somaPerimetria,
+      bfPct, leanPct, fatKg, leanKg,
+      idealWeightKg, excessFatKg,
+      imc, imcClass, rcq, rcqClass,
+      folds, sortedFolds
+    };
+  },
+
+  _buildAssessmentPromptSummary(profile = {}) {
+    const a = this._getAssessment();
+    const sex = profile.sex === 'F' ? 'F' : 'M';
+    const st = this._computeAssessmentStats(a, sex);
+    const topFolds = st.sortedFolds.slice(0, 3).map(f => `${f.label}: ${f.val}mm`).join(', ');
+    return [
+      `AVALIAÇÃO FÍSICA (Pollock 1984 — 7 Dobras, ${a.date || 'atual'}):`,
+      `- Peso: ${st.w} kg | Estatura: ${st.hCm} cm | Idade: ${st.age} anos | IMC: ${st.imc} (${st.imcClass}) | RCQ: ${st.rcq} (${st.rcqClass})`,
+      `- Composição Corporal: Gordura ${st.bfPct}% (${st.fatKg} kg) | Massa Magra ${st.leanPct}% (${st.leanKg} kg) | Meta % Gordura: ${st.targetBf}% (Peso-alvo: ${st.idealWeightKg} kg | Excesso a perder: ${st.excessFatKg} kg)`,
+      `- Maiores focos de gordura (7 dobras = ${st.somaDobras} mm): ${topFolds} (Tricipital ${a.tricipital}mm, Subescapular ${a.subescapular}mm, Supra-Ilíaca ${a.supraIliaca}mm, Peitoral ${a.peitoral}mm, Axilar Média ${a.axilarMedia}mm, Abdominal ${a.abdominal}mm, Coxa ${a.coxa}mm)`,
+      `- Perimetria (soma ${st.somaPerimetria} cm): Ombros ${a.ombros}cm, Tórax ${a.torax}cm, Abdômen ${a.abdomen}cm, Cintura ${a.cintura}cm, Quadril ${a.quadril}cm, Braço E/D ${a.bracoE}/${a.bracoD}cm, Coxa E/D ${a.coxaE}/${a.coxaD}cm, Perna E/D ${a.pernaE}/${a.pernaD}cm.`
+    ].join('\n');
+  },
+
+  _renderAssessment() {
+    const prof = (typeof Store !== 'undefined' && Store.workouts?.getProfile) ? Store.workouts.getProfile() : {};
+    const a = this._getAssessment();
+    const sex = prof.sex === 'F' ? 'F' : 'M';
+    const st = this._computeAssessmentStats(a, sex);
+    const fmtDate = (iso) => {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '—';
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    };
+
+    return `
+      <div class="animate-fadeIn" style="display:flex; flex-direction:column; gap:var(--space-6);">
+        <!-- Top KPIs -->
+        <div class="kh-telemetry-bar stagger">
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>% de Gordura</span>${Utils.icon('zap')}</div>
+            <div class="kh-telemetry-val" style="color: var(--accent-hover);">${st.bfPct.toFixed(2)}%</div>
+            <div class="kh-telemetry-sub">Massa Magra: ${st.leanPct.toFixed(2)}%</div>
+          </div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Massa Magra vs Gorda</span>${Utils.icon('activity')}</div>
+            <div class="kh-telemetry-val">${st.leanKg.toFixed(2)} kg</div>
+            <div class="kh-telemetry-sub">Gordura: ${st.fatKg.toFixed(2)} kg (${st.w} kg total)</div>
+          </div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>Excesso p/ Meta (${st.targetBf}%)</span>${Utils.icon('target')}</div>
+            <div class="kh-telemetry-val" style="color: #fbbf24;">-${st.excessFatKg.toFixed(2)} kg</div>
+            <div class="kh-telemetry-sub">Peso-alvo: ${st.idealWeightKg.toFixed(2)} kg</div>
+          </div>
+          <div class="kh-telemetry-cell">
+            <div class="kh-telemetry-label"><span>IMC & RCQ</span>${Utils.icon('barChart')}</div>
+            <div class="kh-telemetry-val">${st.imc} <span style="font-size:0.75rem;color:var(--text-muted);font-weight:600;">(${st.imcClass})</span></div>
+            <div class="kh-telemetry-sub">RCQ: ${st.rcq} • ${st.rcqClass}</div>
+          </div>
+        </div>
+
+        <!-- Gráficos estilo MFit (Tema Korhaven) -->
+        <div class="grid-3" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-5);">
+          <div class="card card-degrade-escuro">
+            <div class="card-header">
+              <h3 class="card-title">% de Gordura</h3>
+              <span class="badge badge-accent">Pollock 7 Dobras</span>
+            </div>
+            <div style="height:220px; position:relative;"><canvas id="wk-ass-bf-chart"></canvas></div>
+            <div style="display:flex; justify-content:space-around; margin-top:10px; font-size:0.82rem;">
+              <span>🟣 Massa Magra: <strong>${st.leanPct.toFixed(2)}%</strong></span>
+              <span>🔵 Gordura: <strong>${st.bfPct.toFixed(2)}%</strong></span>
+            </div>
+          </div>
+
+          <div class="card card-degrade-escuro">
+            <div class="card-header">
+              <h3 class="card-title">Massa Magra x Massa Gorda</h3>
+              <span class="badge badge-ghost">${st.w} kg</span>
+            </div>
+            <div style="height:220px; position:relative;"><canvas id="wk-ass-mass-chart"></canvas></div>
+            <div style="display:flex; justify-content:space-around; margin-top:10px; font-size:0.82rem;">
+              <span>Magra: <strong>${st.leanKg.toFixed(2)} kg</strong></span>
+              <span>Gorda: <strong>${st.fatKg.toFixed(2)} kg</strong></span>
+            </div>
+          </div>
+
+          <div class="card card-degrade-escuro">
+            <div class="card-header">
+              <h3 class="card-title">Onde focar (7 Dobras)</h3>
+              <span class="badge badge-ghost">${st.somaDobras} mm</span>
+            </div>
+            <div style="height:220px; position:relative;"><canvas id="wk-ass-folds-chart"></canvas></div>
+            <div style="margin-top:10px; font-size:0.78rem; color:var(--text-muted);">
+              Maior foco atual: <strong style="color:#fbbf24;">${st.sortedFolds[0].label} (${st.sortedFolds[0].val} mm)</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Insights + Ação para IA -->
+        <div class="card card-degrade-azul" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px;">
+          <div>
+            <div style="font-size:0.8rem; font-weight:700; color:var(--accent-hover); margin-bottom:4px;">DIAGNÓSTICO CORPORAL & SIMETRIA</div>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin:0;">
+              Foco principal de gordura: <strong>${st.sortedFolds[0].label} (${st.sortedFolds[0].val} mm)</strong>, seguido de <strong>${st.sortedFolds[1].label} (${st.sortedFolds[1].val} mm)</strong> e <strong>${st.sortedFolds[2].label} (${st.sortedFolds[2].val} mm)</strong>.
+              Simetria bilateral: Braço E ${a.bracoE} vs D ${a.bracoD} cm • Coxa E ${a.coxaE} vs D ${a.coxaD} cm • Perna E ${a.pernaE} vs D ${a.pernaD} cm.
+            </p>
+          </div>
+          <button type="button" class="btn kh-coach-cta-btn" onclick="Workouts.useAssessmentInCoach()">
+            ${Utils.icon('haven')} Montar Treino & Dieta c/ essa Avaliação
+          </button>
+        </div>
+
+        <!-- Tabelas completas (Dados Gerais + Perimetria + Antropometria 7 Dobras) -->
+        <div class="grid-2" style="gap: var(--space-5);">
+          <div class="card card-degrade-escuro">
+            <div class="card-header">
+              <h3 class="card-title">Perimetria (cm)</h3>
+              <span class="badge badge-ghost">Soma: ${st.somaPerimetria} cm</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr auto; gap:8px 16px; font-size:0.86rem;">
+              ${[
+                ['Ombros', `${a.ombros} cm`],
+                ['Tórax', `${a.torax} cm`],
+                ['Abdômen', `${a.abdomen} cm`],
+                ['Cintura', `${a.cintura} cm`],
+                ['Quadril', `${a.quadril} cm`],
+                ['Braço Esquerdo / Direito', `${a.bracoE} / ${a.bracoD} cm`],
+                ['Coxa Esquerda / Direita', `${a.coxaE} / ${a.coxaD} cm`],
+                ['Perna Esquerda / Direita', `${a.pernaE} / ${a.pernaD} cm`]
+              ].map(([k, v]) => `
+                <div style="color:var(--text-muted); padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">${k}</div>
+                <div style="font-weight:700; text-align:right; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">${v}</div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="card card-degrade-escuro">
+            <div class="card-header">
+              <h3 class="card-title">Antropometria & Resultados</h3>
+              <span class="badge badge-ghost">Avaliação: ${fmtDate(a.date)}</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr auto; gap:8px 16px; font-size:0.86rem;">
+              ${[
+                ['Tricipital', `${a.tricipital} mm`],
+                ['Subescapular', `${a.subescapular} mm`],
+                ['Supra-Ilíaca', `${a.supraIliaca} mm`],
+                ['Peitoral', `${a.peitoral} mm`],
+                ['Axilar Média', `${a.axilarMedia} mm`],
+                ['Abdominal', `${a.abdominal} mm`],
+                ['Coxa', `${a.coxa} mm`],
+                ['Soma Antropometria', `${st.somaDobras} mm`],
+                ['Estatura / Idade', `${a.heightCm} cm • ${a.age} anos`],
+                ['Próxima Avaliação / Meta', `${fmtDate(a.nextDate)} • ${st.targetBf}%`]
+              ].map(([k, v]) => `
+                <div style="color:var(--text-muted); padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">${k}</div>
+                <div style="font-weight:700; text-align:right; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.06);">${v}</div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  },
+
+  _initAssessmentCharts() {
+    if (typeof Chart === 'undefined') return;
+    const prof = (typeof Store !== 'undefined' && Store.workouts?.getProfile) ? Store.workouts.getProfile() : {};
+    const a = this._getAssessment();
+    const st = this._computeAssessmentStats(a, prof.sex === 'F' ? 'F' : 'M');
+
+    const bfCanvas = document.getElementById('wk-ass-bf-chart');
+    if (bfCanvas) {
+      new Chart(bfCanvas, {
+        type: 'doughnut',
+        data: {
+          labels: ['Massa Magra (%)', 'Gordura (%)'],
+          datasets: [{
+            data: [st.leanPct, st.bfPct],
+            backgroundColor: ['#a855f7', '#38bdf8'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    const massCanvas = document.getElementById('wk-ass-mass-chart');
+    if (massCanvas) {
+      new Chart(massCanvas, {
+        type: 'bar',
+        data: {
+          labels: ['Massa Magra', 'Massa Gorda'],
+          datasets: [{
+            data: [st.leanKg, st.fatKg],
+            backgroundColor: ['#a855f7', '#38bdf8'],
+            borderRadius: 10,
+            barThickness: 42
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#9ca3af' } },
+            x: { grid: { display: false }, ticks: { color: '#e5e7eb' } }
+          }
+        }
+      });
+    }
+
+    const foldsCanvas = document.getElementById('wk-ass-folds-chart');
+    if (foldsCanvas) {
+      new Chart(foldsCanvas, {
+        type: 'bar',
+        data: {
+          labels: st.sortedFolds.map(f => f.label),
+          datasets: [{
+            data: st.sortedFolds.map(f => f.val),
+            backgroundColor: st.sortedFolds.map((f, idx) => idx === 0 ? '#f59e0b' : 'rgba(168, 85, 247, 0.78)'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#9ca3af' } },
+            y: { grid: { display: false }, ticks: { color: '#e5e7eb', font: { size: 11 } } }
+          }
+        }
+      });
+    }
+  },
+
+  useAssessmentInCoach() {
+    const a = this._getAssessment();
+    const prof = Store.workouts.getProfile();
+    const st = this._computeAssessmentStats(a, prof.sex === 'F' ? 'F' : 'M');
+    Store.workouts.saveProfile({
+      weightKg: st.w,
+      heightCm: st.hCm,
+      age: st.age,
+      bodyFatPct: st.bfPct,
+      assessment: a
+    });
+    this.setSubTab('coach');
+    Utils.toast('Avaliação física aplicada ao Haven Coach IA ✅', 'success');
+  },
+
+  openAssessmentModal() {
+    const existing = document.getElementById('wk-assessment-modal');
+    if (existing) existing.remove();
+    const a = this._getAssessment();
+    const field = (id, label, val, step = '0.1', type = 'number') => `
+      <div>
+        <label style="display:block;font-size:0.72rem;color:var(--text-muted);margin-bottom:3px;">${label}</label>
+        <input type="${type}" id="ass-${id}" class="form-input" value="${val ?? ''}" ${type === 'number' ? `step="${step}"` : ''} style="padding:6px 8px;font-size:0.84rem;">
+      </div>
+    `;
+
+    const modal = document.createElement('div');
+    modal.id = 'wk-assessment-modal';
+    modal.className = 'modal-overlay active';
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    modal.innerHTML = `
+      <div class="modal" style="max-width: 680px;">
+        <div class="modal-header">
+          <h3 class="modal-title">📏 Avaliação Física (Pollock 7 Dobras & Perimetria)</h3>
+          <button type="button" class="modal-close" onclick="document.getElementById('wk-assessment-modal')?.remove()">✕</button>
+        </div>
+        <div class="modal-body" style="max-height:68vh; overflow-y:auto; display:flex; flex-direction:column; gap:16px;">
+          <div>
+            <div style="font-size:0.78rem;font-weight:700;color:var(--accent-hover);margin-bottom:8px;">DADOS GERAIS</div>
+            <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px;">
+              ${field('date', 'Data da Avaliação', a.date, '', 'date')}
+              ${field('nextDate', 'Próxima Avaliação', a.nextDate, '', 'date')}
+              ${field('targetBfPct', '% Gordura Meta', a.targetBfPct, '0.1')}
+              ${field('weightKg', 'Peso (kg)', a.weightKg, '0.01')}
+              ${field('heightCm', 'Estatura (cm)', a.heightCm, '1')}
+              ${field('age', 'Idade', a.age, '1')}
+            </div>
+          </div>
+          <div>
+            <div style="font-size:0.78rem;font-weight:700;color:var(--accent-hover);margin-bottom:8px;">PERIMETRIA (cm)</div>
+            <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px;">
+              ${field('ombros', 'Ombros', a.ombros)}
+              ${field('torax', 'Tórax', a.torax)}
+              ${field('abdomen', 'Abdômen', a.abdomen)}
+              ${field('cintura', 'Cintura', a.cintura)}
+              ${field('quadril', 'Quadril', a.quadril)}
+              ${field('bracoE', 'Braço Esq.', a.bracoE)}
+              ${field('bracoD', 'Braço Dir.', a.bracoD)}
+              ${field('coxaE', 'Coxa Esq.', a.coxaE)}
+              ${field('coxaD', 'Coxa Dir.', a.coxaD)}
+              ${field('pernaE', 'Perna Esq.', a.pernaE)}
+              ${field('pernaD', 'Perna Dir.', a.pernaD)}
+            </div>
+          </div>
+          <div>
+            <div style="font-size:0.78rem;font-weight:700;color:var(--accent-hover);margin-bottom:8px;">ANTROPOMETRIA — 7 DOBRAS (mm)</div>
+            <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px;">
+              ${field('tricipital', 'Tricipital', a.tricipital, '1')}
+              ${field('subescapular', 'Subescapular', a.subescapular, '1')}
+              ${field('supraIliaca', 'Supra-Ilíaca', a.supraIliaca, '1')}
+              ${field('peitoral', 'Peitoral', a.peitoral, '1')}
+              ${field('axilarMedia', 'Axilar Média', a.axilarMedia, '1')}
+              ${field('abdominal', 'Abdominal', a.abdominal, '1')}
+              ${field('coxa', 'Coxa', a.coxa, '1')}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer" style="justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-secondary sm" onclick="document.getElementById('wk-assessment-modal')?.remove()">Cancelar</button>
+          <button type="button" class="btn btn-primary sm" onclick="Workouts.saveAssessmentModal()">💾 Salvar Avaliação</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  },
+
+  saveAssessmentModal() {
+    const num = (id) => parseFloat(document.getElementById(`ass-${id}`)?.value || 0) || 0;
+    const str = (id) => String(document.getElementById(`ass-${id}`)?.value || '').trim();
+    const next = {
+      date: str('date') || Utils.today(),
+      nextDate: str('nextDate') || '',
+      targetBfPct: num('targetBfPct') || 14,
+      weightKg: num('weightKg'),
+      heightCm: num('heightCm'),
+      age: num('age'),
+      ombros: num('ombros'),
+      torax: num('torax'),
+      abdomen: num('abdomen'),
+      cintura: num('cintura'),
+      quadril: num('quadril'),
+      bracoE: num('bracoE'),
+      bracoD: num('bracoD'),
+      coxaE: num('coxaE'),
+      coxaD: num('coxaD'),
+      pernaE: num('pernaE'),
+      pernaD: num('pernaD'),
+      tricipital: num('tricipital'),
+      subescapular: num('subescapular'),
+      supraIliaca: num('supraIliaca'),
+      peitoral: num('peitoral'),
+      axilarMedia: num('axilarMedia'),
+      abdominal: num('abdominal'),
+      coxa: num('coxa')
+    };
+    const prof = Store.workouts.getProfile();
+    const st = this._computeAssessmentStats(next, prof.sex === 'F' ? 'F' : 'M');
+    Store.workouts.saveProfile({
+      assessment: next,
+      weightKg: st.w || prof.weightKg,
+      heightCm: st.hCm || prof.heightCm,
+      age: st.age || prof.age,
+      bodyFatPct: st.bfPct || prof.bodyFatPct
+    });
+    document.getElementById('wk-assessment-modal')?.remove();
+    Utils.toast(`Avaliação salva: ${st.bfPct.toFixed(2)}% gordura (${st.leanKg.toFixed(1)} kg magra) ✅`, 'success');
+    App.renderCurrentPage();
+  },
+
+  // ============================================
   // 4) HAVEN COACH IA (FOTO CORPORAL + BIOMETRIA + CONVERSA)
   // ============================================
   _coachState: {
@@ -2717,6 +3193,7 @@ Dados do usuário:
 - Testosterona/Perfil hormonal: ${profile.testosterone || 'não informado'}
 - Frequência: ${profile.daysPerWeek || 4}x na semana
 - Preferências/observações: ${profile.notes || 'nenhuma'}
+${this._buildAssessmentPromptSummary(profile)}
 ${prevPlanJson ? `\nPlano atual para ajustar: ${prevPlanJson}` : ''}
 
 Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
@@ -2897,6 +3374,7 @@ Dados clínicos do paciente:
 - Perfil hormonal: ${isFem ? (profile.hormoneNotes || 'não informado (considerar saúde feminina, ferro, cálcio e sensibilidade energética)') : (profile.testosterone || 'não informado')}
 - Esportes semanais: Academia ${met.gymDays}x/sem (~${met.gymKcal} kcal/sessão), Extras: ${actsDesc}
 - Objetivo: ${profile.goal || 'Definição / Hipertrofia'} | Preferências/observações: ${profile.notes || 'alimentos acessíveis do dia a dia brasileiro'}
+${this._buildAssessmentPromptSummary(profile)}
 
 Regras Nutricionais (PROIBIDO dar suposições vagas — entregue alimentos exatos + como preparar):
 1. Calcule o déficit calórico seguro para preservar massa magra (nunca dieta extrema abaixo de ${isFem ? 1300 : 1600} kcal).
@@ -3399,6 +3877,7 @@ DADOS BIOMÉTRICOS E GASTO CALÓRICO CALCULADO DO ATLETA:
 - Preferências/Observações: ${profile.notes || 'nenhuma'}
 - Análise corporal prévia: ${profile.bodyAnalysis || 'nenhuma'}
 - Foto corporal anexada: ${this._coachState.photoDataUrl ? 'SIM' : 'NÃO'}
+${this._buildAssessmentPromptSummary(profile)}
 
 MEMÓRIA ESPORTIVA DE LONGO PRAZO:
 ${memories.length ? memories.map(m => `- ${m.text || m.fact || ''}`).filter(Boolean).join('\n') : '- Nenhuma memória salva ainda.'}
