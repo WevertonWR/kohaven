@@ -3196,15 +3196,22 @@ Dados do usuário:
 ${this._buildAssessmentPromptSummary(profile)}
 ${prevPlanJson ? `\nPlano atual para ajustar: ${prevPlanJson}` : ''}
 
-Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
-1. Se houver foto corporal anexada, faça uma avaliação visual técnica respeitosa no campo "analysis".
-2. Monte exatamente ${profile.daysPerWeek || 4} fichas de treino distribuídas nos dias da semana (days usa 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sáb, 0=Dom).
-3. HIPERTROFIA REAL E TENSÃO MECÂNICA: mesmo em definição/emagrecimento, preserve massa muscular com treino sério de hipertrofia (6-10 ou 8-12 reps próximas da falha, 1-2 RIR). NUNCA transforme musculação em circuito leve de 15+ reps com descanso curto.
-4. TEMPO DE DESCANSO REAL (restSec em segundos):
-   - Exercícios COMPOSTOS / multiarticulares (Agachamento, Leg Press, Supino, Remada, Puxada, Desenvolvimento, Terra, Stiff, Barra Fixa, Paralelas): OBRIGATÓRIO usar entre 180 e 240 segundos (3 a 4 minutos) para recuperação completa de ATP-CP e progressão de carga!
+Regras Científicas de Divisão Anatômica, Hipertrofia & Descanso (OBRIGATÓRIO):
+1. DIVISÃO ANATÔMICA COERENTE (PROIBIDO MISTURAR SEM SENTIDO):
+   - NUNCA coloque Costas + Tríceps + Bíceps juntos no mesmo treino (exceto se for Full Body 2x ou Upper Body completo).
+   - Use divisões clássicas e eficientes conforme a frequência (${profile.daysPerWeek || 4}x):
+     * 3x/sem: Push (Peito + Ombro Anterior/Lateral + Tríceps) / Pull (Costas + Posterior de Ombro + Bíceps) / Legs (Quadríceps + Posterior + Glúteo + Panturrilha + Abdômen).
+     * 4x/sem: ABCD clássico (A: Peito + Tríceps; B: Costas + Bíceps; C: Pernas Completas + Panturrilha; D: Ombros + Abdômen/Braços) OU Upper/Lower 2x.
+     * 5x/sem: ABCDE (A: Peito; B: Costas; C: Pernas; D: Ombros + Trapézio; E: Bíceps + Tríceps + Abdômen) OU PPL + Upper/Lower.
+   - Ordem obrigatória em cada ficha: 2 a 3 exercícios COMPOSTOS multiarticulares primeiro, seguidos de 2 a 3 ISOLADORES/acessórios (total de 5 a 6 exercícios por ficha, sem excesso nem repetições inúteis).
+2. Se houver foto corporal anexada ou avaliação física, faça uma análise técnica objetiva no campo "analysis".
+3. Monte exatamente ${profile.daysPerWeek || 4} fichas de treino distribuídas nos dias da semana (days usa 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sáb, 0=Dom).
+4. HIPERTROFIA REAL E TENSÃO MECÂNICA: mesmo em definição/emagrecimento, preserve massa muscular com treino sério de hipertrofia (6-10 ou 8-12 reps próximas da falha, 1-2 RIR). NUNCA transforme musculação em circuito leve de 15+ reps com descanso curto.
+5. TEMPO DE DESCANSO REAL (restSec em segundos):
+   - Exercícios COMPOSTOS / multiarticulares (Agachamento, Leg Press, Supino, Remada, Puxada, Desenvolvimento, Terra, Stiff, Barra Fixa, Paralelas): OBRIGATÓRIO usar entre 180 e 240 segundos (3 a 4 minutos)!
    - Exercícios ISOLADORES / acessórios (Elevação Lateral, Tríceps, Bíceps, Extensora, Flexora, Panturrilha, Crucifixo): usar entre 120 e 180 segundos (2 a 3 minutos).
-   - NUNCA coloque 60s em exercícios de hipertrofia/força (60s só é permitido em cardio/esteira ou se o usuário pedir circuito explicitamente).
-5. Responda EXCLUSIVAMENTE um JSON válido (sem markdown, sem crases):
+   - NUNCA coloque 60s em exercícios de hipertrofia/força.
+6. Responda EXCLUSIVAMENTE um JSON válido (sem markdown, sem crases):
 {
   "analysis": "análise corporal/biométrica e estratégia de hipertrofia em 2 frases diretas",
   "estimatedKcalPerSession": 420,
@@ -3291,8 +3298,8 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
         try {
           const body = {
             model: om,
-            temperature: 0.35,
-            max_tokens: 3400,
+            temperature: 0.3,
+            max_tokens: 4500,
             messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
           };
           if (/muse/i.test(om)) body.reasoning = { effort: 'low' };
@@ -3321,8 +3328,8 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
             body: JSON.stringify({
               model: gm,
-              temperature: 0.35,
-              max_tokens: 1800,
+              temperature: 0.3,
+              max_tokens: 4096,
               ...(photo ? {} : { response_format: { type: 'json_object' } }),
               messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userContentOpenAI }]
             })
@@ -3357,12 +3364,14 @@ Regras Científicas de Hipertrofia & Descanso (OBRIGATÓRIO):
     const instrLower = String(userInstruction || '').toLowerCase();
     const daysMatch = instrLower.match(/\b(3|tr[êe]s|4|quatro|5|cinco|6|seis|7|sete)\s*dias?\b/);
     const wordToNum = { 'três': 3, 'tres': 3, 'quatro': 4, 'cinco': 5, 'seis': 6, 'sete': 7 };
-    let multiDaysCount = daysMatch ? (parseInt(daysMatch[1], 10) || wordToNum[daysMatch[1]] || 5) : 0;
-    if (!multiDaysCount && /(semana|varia[çc][ãa]o|variar|segunda.*sexta|segunda.*domingo|receitas?)/i.test(instrLower)) {
-      multiDaysCount = /(domingo|7)/i.test(instrLower) ? 7 : 5;
+    let multiDaysCount = daysMatch ? (parseInt(daysMatch[1], 10) || wordToNum[daysMatch[1]] || 7) : 0;
+    if (!multiDaysCount) {
+      // Sempre gera plano semanal regrado (7 dias) por padrão, a menos que o usuário peça explicitamente 1 dia
+      multiDaysCount = /\b(1|um)\s*dia\b/i.test(instrLower) ? 0 : 7;
     }
     const wants7Days = multiDaysCount > 0;
-    const dayLabels = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].slice(0, multiDaysCount || 5);
+    const dayLabels = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].slice(0, multiDaysCount || 7);
+    const waterLiters = profile.weightKg ? (Math.round((Number(profile.weightKg) * 0.035) * 10) / 10).toFixed(1) : '3.5';
     const sysPrompt = `Você é um NUTRICIONISTA CLÍNICO & ESPORTIVO especialista em composição corporal, déficit calórico seguro e metabolismo ${isFem ? 'FEMININO' : 'MASCULINO'}.
 Dados clínicos do paciente:
 - Sexo biológico: ${isFem ? 'FEMININO' : 'MASCULINO'} | Idade: ${met.age} anos
@@ -3370,17 +3379,17 @@ Dados clínicos do paciente:
 - % Gordura corporal: ${met.bfPct ? `${met.bfPct}% (Massa Magra estimada: ${met.leanMassKg} kg)` : 'não informado'}
 - TMB (${met.leanMassKg > 15 ? 'Katch-McArdle' : 'Mifflin-St Jeor'}): ${met.bmr || 'não calculada'} kcal/dia
 - Gasto Diário Total (TDEE c/ treinos): ${met.tdee || 'não calculado'} kcal/dia
-- Meta calórica calculada/sugerida: ${profile.caloriesTarget || met.recommendedTargetKcal || 2100} kcal/dia (Delta: ${met.recommendedDelta || -500} kcal/dia) | Proteína alvo sugerida: ~${met.recommendedProteinG} g/dia
+- Meta calórica calculada/sugerida: ${profile.caloriesTarget || met.recommendedTargetKcal || 2100} kcal/dia (Delta: ${met.recommendedDelta || -500} kcal/dia) | Proteína alvo sugerida: ~${met.recommendedProteinG} g/dia | Água: ${waterLiters} L/dia
 - Perfil hormonal: ${isFem ? (profile.hormoneNotes || 'não informado (considerar saúde feminina, ferro, cálcio e sensibilidade energética)') : (profile.testosterone || 'não informado')}
 - Esportes semanais: Academia ${met.gymDays}x/sem (~${met.gymKcal} kcal/sessão), Extras: ${actsDesc}
 - Objetivo: ${profile.goal || 'Definição / Hipertrofia'} | Preferências/observações: ${profile.notes || 'alimentos acessíveis do dia a dia brasileiro'}
 ${this._buildAssessmentPromptSummary(profile)}
 
-Regras Nutricionais (PROIBIDO dar suposições vagas — entregue alimentos exatos + como preparar):
-1. Calcule o déficit calórico seguro para preservar massa magra (nunca dieta extrema abaixo de ${isFem ? 1300 : 1600} kcal).
-2. ${isFem ? 'Para perfil feminino: priorize saciedade, aporte de ferro/cálcio/fibras, proteínas magras e distribuição equilibrada de carboidratos.' : 'Para perfil masculino: priorize proteína alta (~1.8-2.2g/kg de massa magra/peso alvo), gorduras essenciais para saúde hormonal e carboidratos nos horários de treino.'}
-3. Monte uma dieta REALISTA em português do Brasil com quantidades exatas em gramas/unidades E o campo "prep" em cada refeição explicando a receita/preparo prático (como fazer).
-${wants7Days ? `4. VARIAÇÃO DE ${multiDaysCount} DIAS (${dayLabels.join(', ')}): Gere exatamente ${multiDaysCount} dias variando proteínas (frango, patinho/acém magro, tilápia/peixe, ovos, lombo suíno), carboidratos (arroz, batata, mandioca, macarrão, aveia, tapioca) e receitas práticas entre os dias. Responda EXCLUSIVAMENTE um JSON válido:
+Regras Nutricionais de DIETA REGRADA (PROIBIDO dar suposições vagas):
+1. Calcule o déficit calórico seguro para preservar massa magra (nunca dieta extrema abaixo de ${isFem ? 1300 : 1600} kcal). Inclua a meta de água (${waterLiters} L/dia) no campo "strategy".
+2. ${isFem ? 'Para perfil feminino: priorize saciedade, aporte de ferro/cálcio/fibras, proteínas magras e distribuição equilibrada de carboidratos.' : 'Para perfil masculino: priorize proteína alta (~1.8-2.2g/kg de massa magra/peso alvo), gorduras essenciais e carboidratos concentrados ao redor do treino.'}
+3. CADA DIA DEVE TER EXATAMENTE 5 A 6 REFEIÇÕES COM HORÁRIO FIXO (ex: 07:30 Café da Manhã, 10:00 Lanche da Manhã, 13:00 Almoço, 16:30 Pré-Treino, 20:00 Jantar/Pós-Treino, 22:00 Ceia), com gramas exatas, opção de substituição no campo "note" (ex: "ou 140g de patinho") e preparo prático no campo "prep".
+${wants7Days ? `4. VARIAÇÃO DE ${multiDaysCount} DIAS (${dayLabels.join(', ')}): Gere exatamente ${multiDaysCount} dias variando proteínas (frango, patinho/acém magro, tilápia/peixe, ovos, lombo suíno, whey), carboidratos (arroz, batata, mandioca, macarrão, aveia, tapioca, frutas) e receitas práticas entre os dias. Responda EXCLUSIVAMENTE um JSON válido:
 {
   "targetCalories": 2300,
   "proteinG": 200,
@@ -3478,7 +3487,7 @@ ${wants7Days ? `4. VARIAÇÃO DE ${multiDaysCount} DIAS (${dayLabels.join(', ')}
           const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
-            body: JSON.stringify({ model: gm, temperature: 0.35, max_tokens: wants7Days ? 6500 : 2800, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] })
+            body: JSON.stringify({ model: gm, temperature: 0.3, max_tokens: wants7Days ? 7500 : 3200, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: userInstruction }] })
           });
           if (res.ok) {
             const d = await res.json();

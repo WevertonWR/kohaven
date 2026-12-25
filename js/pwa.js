@@ -13,15 +13,15 @@ const PWA = {
   // Mantém apenas a atualização mais recente para não inflar o pacote nem consumir dados com versões antigas.
   // O histórico completo fica registrado fora do app (Obsidian / Git).
   LATEST_RELEASE: {
-    version: 'v7.72',
+    version: 'v7.73',
     date: '24 de dez de 2026',
-    title: 'Avaliação Física MFit (7 Dobras + Perimetria) no Treino',
-    summary: 'Nova aba Avaliação em Treino com Pollock 7 Dobras, Perimetria completa, gráficos de composição corporal e integração automática com o Haven Coach IA para treino e dieta.',
-    badge: 'Treino & Biometria',
+    title: 'Treinos Coerentes + Dieta Regrada de 7 Dias',
+    summary: 'Corrigida a divisão anatômica dos treinos (fim de combinações sem sentido) e geração padrão de dieta regrada com 5–6 refeições por dia, substituições e 7 dias variados.',
+    badge: 'Haven Coach IA',
     stats: [
-      { label: 'Pollock', value: '7 Dobras' },
-      { label: 'Perimetria', value: '11 medidas' },
-      { label: 'Haven IA', value: 'Integrado' }
+      { label: 'Treino', value: 'Divisão real' },
+      { label: 'Dieta', value: '7 dias / 5-6 ref.' },
+      { label: 'Tokens', value: 'Sem cortes' }
     ],
     highlights: [
       {
