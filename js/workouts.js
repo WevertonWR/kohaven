@@ -525,7 +525,7 @@ const Workouts = {
           ${isGym ? `<button type="button" class="btn btn-secondary" onclick="Workouts.openExerciseModelsModal()">Modelos</button>` : ''}
           ${isGym ? `<button type="button" class="btn btn-primary" onclick="Workouts.openPlanModal()">+ Nova Ficha</button>` : ''}
           ${isRun ? `<button type="button" class="btn btn-primary" onclick="Workouts.openRunModal()">+ Registrar Corrida</button>` : ''}
-          ${isAssessment ? `<button type="button" class="btn btn-primary" onclick="Workouts.openAssessmentModal()">✏️ Editar / Nova Avaliação</button>` : ''}
+          ${isAssessment ? `<button type="button" class="btn btn-secondary" onclick="Workouts.openProgressUpdateModal()">📉 Registrar Evolução</button><button type="button" class="btn btn-primary" onclick="Workouts.openAssessmentModal()">✏️ Editar / Nova Avaliação</button>` : ''}
         </div>
       </div>
 
@@ -838,6 +838,30 @@ const Workouts = {
             `).join('') : `<div class="kh-empty-box" style="padding:28px 16px;"><p style="font-size:0.82rem;color:var(--text-muted);">Nenhum treino concluído ainda.</p></div>`}
           </div>
         </div>
+
+        ${Array.isArray(prof.assessmentLog) && prof.assessmentLog.length > 0 ? `
+          <div class="card card-degrade-escuro">
+            <div class="card-header">
+              <h3 class="card-title">📉 Histórico de Evolução Corporal</h3>
+              <span class="badge badge-ghost">${prof.assessmentLog.length} registro(s)</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${[...prof.assessmentLog].reverse().map(ev => `
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); font-size:0.84rem;">
+                  <div>
+                    <strong>${fmtDate(ev.date)}</strong>
+                    ${ev.note ? `<span style="color:var(--text-muted); margin-left:6px;">• ${this._esc(ev.note)}</span>` : ''}
+                  </div>
+                  <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                    <span>Peso: <strong>${Number(ev.weightKg).toFixed(2)} kg</strong></span>
+                    <span>Gordura: <strong style="color:var(--accent-hover);">${Number(ev.bfPct).toFixed(2)}%</strong> (${Number(ev.fatKg).toFixed(2)} kg)</span>
+                    <span>Magra: <strong>${Number(ev.leanKg).toFixed(2)} kg</strong></span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
     `;
   },
@@ -990,6 +1014,30 @@ const Workouts = {
             <button type="button" class="btn btn-primary" onclick="Workouts.finishActiveSession()">Finalizar & Salvar Treino</button>
           </div>
         </div>
+
+        ${Array.isArray(prof.assessmentLog) && prof.assessmentLog.length > 0 ? `
+          <div class="card card-degrade-escuro">
+            <div class="card-header">
+              <h3 class="card-title">📉 Histórico de Evolução Corporal</h3>
+              <span class="badge badge-ghost">${prof.assessmentLog.length} registro(s)</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${[...prof.assessmentLog].reverse().map(ev => `
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); font-size:0.84rem;">
+                  <div>
+                    <strong>${fmtDate(ev.date)}</strong>
+                    ${ev.note ? `<span style="color:var(--text-muted); margin-left:6px;">• ${this._esc(ev.note)}</span>` : ''}
+                  </div>
+                  <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                    <span>Peso: <strong>${Number(ev.weightKg).toFixed(2)} kg</strong></span>
+                    <span>Gordura: <strong style="color:var(--accent-hover);">${Number(ev.bfPct).toFixed(2)}%</strong> (${Number(ev.fatKg).toFixed(2)} kg)</span>
+                    <span>Magra: <strong>${Number(ev.leanKg).toFixed(2)} kg</strong></span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
     `;
   },
@@ -1491,6 +1539,30 @@ const Workouts = {
             `}
           </div>
         </div>
+
+        ${Array.isArray(prof.assessmentLog) && prof.assessmentLog.length > 0 ? `
+          <div class="card card-degrade-escuro">
+            <div class="card-header">
+              <h3 class="card-title">📉 Histórico de Evolução Corporal</h3>
+              <span class="badge badge-ghost">${prof.assessmentLog.length} registro(s)</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${[...prof.assessmentLog].reverse().map(ev => `
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); font-size:0.84rem;">
+                  <div>
+                    <strong>${fmtDate(ev.date)}</strong>
+                    ${ev.note ? `<span style="color:var(--text-muted); margin-left:6px;">• ${this._esc(ev.note)}</span>` : ''}
+                  </div>
+                  <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                    <span>Peso: <strong>${Number(ev.weightKg).toFixed(2)} kg</strong></span>
+                    <span>Gordura: <strong style="color:var(--accent-hover);">${Number(ev.bfPct).toFixed(2)}%</strong> (${Number(ev.fatKg).toFixed(2)} kg)</span>
+                    <span>Magra: <strong>${Number(ev.leanKg).toFixed(2)} kg</strong></span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
     `;
   },
@@ -1950,10 +2022,18 @@ const Workouts = {
         ? 1.097 - 0.00046971 * somaDobras + 0.00000056 * somaDobras * somaDobras - 0.00012828 * age
         : 1.112 - 0.00043499 * somaDobras + 0.00000055 * somaDobras * somaDobras - 0.00028826 * age;
     }
-    const bfPct = somaDobras > 0 ? Math.max(3, Math.min(60, Math.round(((495 / density) - 450) * 100) / 100)) : 0;
+    const bfPctFromFolds = somaDobras > 0 ? Math.max(3, Math.min(60, Math.round(((495 / density) - 450) * 100) / 100)) : 0;
+    const hasManualComp = Number(a.manualFatKg) > 0 && Number(a.manualLeanKg) > 0;
+    const fatKg = hasManualComp
+      ? Math.round(Number(a.manualFatKg) * 100) / 100
+      : (w > 0 && bfPctFromFolds > 0 ? Math.round((w * (bfPctFromFolds / 100)) * 100) / 100 : 0);
+    const leanKg = hasManualComp
+      ? Math.round(Number(a.manualLeanKg) * 100) / 100
+      : (w > 0 && bfPctFromFolds > 0 ? Math.round((w - fatKg) * 100) / 100 : 0);
+    const bfPct = hasManualComp && w > 0
+      ? Math.max(3, Math.min(60, Math.round(((fatKg / w) * 100) * 100) / 100))
+      : bfPctFromFolds;
     const leanPct = bfPct > 0 ? Math.round((100 - bfPct) * 100) / 100 : 0;
-    const fatKg = w > 0 && bfPct > 0 ? Math.round((w * (bfPct / 100)) * 100) / 100 : 0;
-    const leanKg = w > 0 && bfPct > 0 ? Math.round((w - fatKg) * 100) / 100 : 0;
 
     const idealWeightKg = leanKg > 0 ? Math.round((leanKg / (1 - targetBf / 100)) * 100) / 100 : 0;
     const excessFatKg = w > 0 && idealWeightKg > 0 ? Math.max(0, Math.round((w - idealWeightKg) * 100) / 100) : 0;
@@ -2140,6 +2220,30 @@ const Workouts = {
             </div>
           </div>
         </div>
+
+        ${Array.isArray(prof.assessmentLog) && prof.assessmentLog.length > 0 ? `
+          <div class="card card-degrade-escuro">
+            <div class="card-header">
+              <h3 class="card-title">📉 Histórico de Evolução Corporal</h3>
+              <span class="badge badge-ghost">${prof.assessmentLog.length} registro(s)</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${[...prof.assessmentLog].reverse().map(ev => `
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); font-size:0.84rem;">
+                  <div>
+                    <strong>${fmtDate(ev.date)}</strong>
+                    ${ev.note ? `<span style="color:var(--text-muted); margin-left:6px;">• ${this._esc(ev.note)}</span>` : ''}
+                  </div>
+                  <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                    <span>Peso: <strong>${Number(ev.weightKg).toFixed(2)} kg</strong></span>
+                    <span>Gordura: <strong style="color:var(--accent-hover);">${Number(ev.bfPct).toFixed(2)}%</strong> (${Number(ev.fatKg).toFixed(2)} kg)</span>
+                    <span>Magra: <strong>${Number(ev.leanKg).toFixed(2)} kg</strong></span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
     `;
   },
@@ -2235,6 +2339,118 @@ const Workouts = {
     });
     this.setSubTab('coach');
     Utils.toast('Avaliação física aplicada ao Haven Coach IA ✅', 'success');
+  },
+
+  openProgressUpdateModal() {
+    const existing = document.getElementById('wk-progress-modal');
+    if (existing) existing.remove();
+    const prof = Store.workouts.getProfile();
+    const a = this._getAssessment();
+    const st = this._computeAssessmentStats(a, prof.sex === 'F' ? 'F' : 'M');
+
+    const modal = document.createElement('div');
+    modal.id = 'wk-progress-modal';
+    modal.className = 'modal-overlay active';
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+    modal.innerHTML = `
+      <div class="modal" style="max-width: 480px;">
+        <div class="modal-header">
+          <h3 class="modal-title">📉 Registrar Evolução (Peso & Gordura)</h3>
+          <button type="button" class="modal-close" onclick="document.getElementById('wk-progress-modal')?.remove()">✕</button>
+        </div>
+        <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+          <p style="font-size:0.8rem; color:var(--text-muted); margin:0;">
+            Atual: <strong>${st.w.toFixed(2)} kg</strong> (${st.bfPct.toFixed(2)}% gordura • ${st.fatKg.toFixed(2)} kg gorda • ${st.leanKg.toFixed(2)} kg magra).
+          </p>
+          <div>
+            <label style="display:block;font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">Quanto perdeu de peso? (kg positivos p/ perda, ex: 2 ou negativo se ganhou)</label>
+            <input type="number" id="prog-lost-total" class="form-input" step="0.05" placeholder="Ex: 2" oninput="Workouts._previewProgressModal()">
+          </div>
+          <div>
+            <label style="display:block;font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">Desses kg perdidos, quanto foi Gordura? (opcional, ex: 1.5)</label>
+            <input type="number" id="prog-lost-fat" class="form-input" step="0.05" placeholder="Deixe vazio se foi 100% gordura" oninput="Workouts._previewProgressModal()">
+          </div>
+          <div>
+            <label style="display:block;font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">Observação (opcional)</label>
+            <input type="text" id="prog-note" class="form-input" placeholder="Ex: Pesagem em jejum após 2 semanas">
+          </div>
+          <div id="prog-preview-box" style="padding:10px 12px; border-radius:10px; background:rgba(168,85,247,0.08); border:1px solid rgba(168,85,247,0.25); font-size:0.82rem; color:var(--text-secondary);">
+            Digite quanto perdeu para ver os novos números.
+          </div>
+        </div>
+        <div class="modal-footer" style="justify-content:flex-end; gap:8px;">
+          <button type="button" class="btn btn-secondary sm" onclick="document.getElementById('wk-progress-modal')?.remove()">Cancelar</button>
+          <button type="button" class="btn btn-primary sm" onclick="Workouts.saveProgressUpdateModal()">💾 Atualizar Avaliação</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  },
+
+  _calcProgressDelta() {
+    const prof = Store.workouts.getProfile();
+    const a = this._getAssessment();
+    const st = this._computeAssessmentStats(a, prof.sex === 'F' ? 'F' : 'M');
+    const lostTotal = parseFloat(document.getElementById('prog-lost-total')?.value || 0) || 0;
+    const lostFatInput = document.getElementById('prog-lost-fat')?.value;
+    const lostFat = (lostFatInput !== '' && lostFatInput !== null && lostFatInput !== undefined)
+      ? (parseFloat(lostFatInput) || 0)
+      : lostTotal;
+    const lostLean = lostTotal - lostFat;
+    const newW = Math.max(35, Math.round((st.w - lostTotal) * 100) / 100);
+    const newFat = Math.max(2, Math.round((st.fatKg - lostFat) * 100) / 100);
+    const newLean = Math.max(20, Math.round((newW - newFat) * 100) / 100);
+    const newBf = newW > 0 ? Math.max(3, Math.min(60, Math.round(((newFat / newW) * 100) * 100) / 100)) : st.bfPct;
+    return { st, a, lostTotal, lostFat, lostLean, newW, newFat, newLean, newBf };
+  },
+
+  _previewProgressModal() {
+    const box = document.getElementById('prog-preview-box');
+    if (!box) return;
+    const d = this._calcProgressDelta();
+    box.innerHTML = `
+      Novo peso: <strong>${d.newW.toFixed(2)} kg</strong> •
+      Novo % Gordura: <strong style="color:var(--accent-hover);">${d.newBf.toFixed(2)}%</strong><br>
+      Massa Gorda: <strong>${d.newFat.toFixed(2)} kg</strong> •
+      Massa Magra: <strong>${d.newLean.toFixed(2)} kg</strong>
+    `;
+  },
+
+  saveProgressUpdateModal() {
+    const d = this._calcProgressDelta();
+    if (!d.lostTotal) {
+      Utils.toast('Informe quantos kg perdeu (ou ganhou).', 'warning');
+      return;
+    }
+    const note = String(document.getElementById('prog-note')?.value || '').trim() || `Variação: ${d.lostTotal > 0 ? '-' : '+'}${Math.abs(d.lostTotal).toFixed(2)} kg (${d.lostFat.toFixed(2)} kg gordura)`;
+    const prof = Store.workouts.getProfile();
+    const log = Array.isArray(prof.assessmentLog) ? [...prof.assessmentLog] : [];
+    log.push({
+      date: Utils.today(),
+      weightKg: d.newW,
+      bfPct: d.newBf,
+      fatKg: d.newFat,
+      leanKg: d.newLean,
+      note
+    });
+    const updatedAssessment = {
+      ...d.a,
+      date: Utils.today(),
+      weightKg: d.newW,
+      manualFatKg: d.newFat,
+      manualLeanKg: d.newLean
+    };
+    Store.workouts.saveProfile({
+      assessment: updatedAssessment,
+      assessmentLog: log,
+      weightKg: d.newW,
+      heightCm: d.a.heightCm || prof.heightCm,
+      age: d.a.age || prof.age,
+      bodyFatPct: d.newBf
+    });
+    document.getElementById('wk-progress-modal')?.remove();
+    Utils.toast(`Evolução salva: ${d.newW.toFixed(2)} kg (${d.newBf.toFixed(2)}% gordura) ✅`, 'success');
+    App.renderCurrentPage();
   },
 
   openAssessmentModal() {
@@ -2335,7 +2551,9 @@ const Workouts = {
       peitoral: num('peitoral'),
       axilarMedia: num('axilarMedia'),
       abdominal: num('abdominal'),
-      coxa: num('coxa')
+      coxa: num('coxa'),
+      manualFatKg: 0,
+      manualLeanKg: 0
     };
     const prof = Store.workouts.getProfile();
     const st = this._computeAssessmentStats(next, prof.sex === 'F' ? 'F' : 'M');
@@ -2589,22 +2807,32 @@ const Workouts = {
             </div>
 
             <div class="kh-lab-bio-row">
-              <div class="kh-lab-field">
-                <label>Altura (cm)</label>
-                <input type="number" id="wkc-height" class="kh-lab-num" placeholder="${isFem ? '165' : '190'}" value="${this._esc(prof.heightCm || '')}" oninput="Workouts._updateCoachImc()">
-              </div>
-              <div class="kh-lab-field">
-                <label>Peso (kg)</label>
-                <input type="number" id="wkc-weight" class="kh-lab-num" step="0.1" placeholder="${isFem ? '65' : '130'}" value="${this._esc(prof.weightKg || '')}" oninput="Workouts._updateCoachImc()">
-              </div>
-              <div class="kh-lab-field">
-                <label>Idade</label>
-                <input type="number" id="wkc-age" class="kh-lab-num" placeholder="28" value="${this._esc(prof.age || '')}" oninput="Workouts._updateCoachImc()">
-              </div>
-              <div class="kh-lab-field">
-                <label>% Gordura</label>
-                <input type="number" id="wkc-bf" class="kh-lab-num" step="0.5" placeholder="${isFem ? '24%' : '22%'}" value="${this._esc(prof.bodyFatPct || '')}" oninput="Workouts._updateCoachImc()">
-              </div>
+              ${(() => {
+                const ass = this._getAssessment();
+                const assSt = this._computeAssessmentStats(ass, isFem ? 'F' : 'M');
+                const effH = (prof.assessment && assSt.hCm) ? assSt.hCm : (prof.heightCm || assSt.hCm || '');
+                const effW = (prof.assessment && assSt.w) ? assSt.w : ((!prof.weightKg || Number(prof.weightKg) === 130) ? assSt.w : prof.weightKg);
+                const effAge = (prof.assessment && assSt.age) ? assSt.age : (prof.age || assSt.age || '');
+                const effBf = (prof.assessment && assSt.bfPct) ? assSt.bfPct : (prof.bodyFatPct || assSt.bfPct || '');
+                return `
+                  <div class="kh-lab-field">
+                    <label>Altura (cm)</label>
+                    <input type="number" id="wkc-height" class="kh-lab-num" placeholder="${isFem ? '165' : '186'}" value="${this._esc(effH)}" oninput="Workouts._updateCoachImc()">
+                  </div>
+                  <div class="kh-lab-field">
+                    <label>Peso (kg)</label>
+                    <input type="number" id="wkc-weight" class="kh-lab-num" step="0.1" placeholder="${isFem ? '65' : '121.65'}" value="${this._esc(effW)}" oninput="Workouts._updateCoachImc()">
+                  </div>
+                  <div class="kh-lab-field">
+                    <label>Idade</label>
+                    <input type="number" id="wkc-age" class="kh-lab-num" placeholder="19" value="${this._esc(effAge)}" oninput="Workouts._updateCoachImc()">
+                  </div>
+                  <div class="kh-lab-field">
+                    <label>% Gordura</label>
+                    <input type="number" id="wkc-bf" class="kh-lab-num" step="0.1" placeholder="${isFem ? '24%' : '27.4%'}" value="${this._esc(effBf)}" oninput="Workouts._updateCoachImc()">
+                  </div>
+                `;
+              })()}
             </div>
 
             <div class="kh-lab-bio-row" style="grid-template-columns: 1fr 1.3fr;">

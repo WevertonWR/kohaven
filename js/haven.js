@@ -6225,24 +6225,34 @@ const HavenAI = {
       lines.push(`ANOTAÇÕES ATIVAS: ${nList.join('; ')}`);
     }
 
-    // 11) Treino & Corrida (Academia + Strava + Biometria)
+    // 11) Treino & Corrida (Academia + Strava + Biometria + Avaliação Física)
     const wkProfile = (Store.workouts && Store.workouts.getProfile) ? Store.workouts.getProfile() : null;
     const wkPlans = Store.workouts ? Store.workouts.getPlans() : [];
     const wkSessions = Store.workouts ? Store.workouts.getSessions() : [];
     const wkRuns = Store.runs ? Store.runs.getAll() : [];
-    if ((wkProfile && (wkProfile.weightKg || wkProfile.heightCm || wkProfile.goal)) || wkPlans.length > 0 || wkSessions.length > 0 || wkRuns.length > 0) {
+    const hasAssessment = typeof Workouts !== 'undefined' && Workouts._getAssessment && Workouts._computeAssessmentStats;
+    const assObj = hasAssessment ? Workouts._getAssessment() : null;
+    const assStats = (hasAssessment && assObj) ? Workouts._computeAssessmentStats(assObj, wkProfile?.sex === 'F' ? 'F' : 'M') : null;
+    if ((wkProfile && (wkProfile.weightKg || wkProfile.heightCm || wkProfile.goal)) || assStats || wkPlans.length > 0 || wkSessions.length > 0 || wkRuns.length > 0) {
       const totalKm = wkRuns.reduce((s, r) => s + (Number(r.distanceKm) || 0), 0);
       const prs = Store.workouts ? Object.values(Store.workouts.getPRs()).slice(0, 4).map(p => `${p.name}: ${p.weight}kg`) : [];
       const lastRun = wkRuns.length ? [...wkRuns].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] : null;
-      const bioParts = wkProfile ? [
-        wkProfile.heightCm ? `${wkProfile.heightCm}cm` : '',
-        wkProfile.weightKg ? `${wkProfile.weightKg}kg` : '',
-        wkProfile.goal ? `Objetivo: ${wkProfile.goal}` : '',
-        wkProfile.focusMuscle ? `Foco: ${wkProfile.focusMuscle}` : '',
-        wkProfile.caloriesTarget ? `Meta kcal: ${wkProfile.caloriesTarget}` : '',
-        wkProfile.testosterone ? `Testo: ${wkProfile.testosterone}` : ''
-      ].filter(Boolean) : [];
+      const realH = assStats?.hCm || wkProfile?.heightCm || '';
+      const realW = assStats?.w || wkProfile?.weightKg || '';
+      const bioParts = [
+        realH ? `${realH}cm` : '',
+        realW ? `${realW}kg` : '',
+        assStats?.bfPct ? `Gordura: ${assStats.bfPct}% (${assStats.fatKg}kg gorda / ${assStats.leanKg}kg magra)` : '',
+        assStats?.excessFatKg ? `Excesso p/ meta ${assStats.targetBf}%: ${assStats.excessFatKg}kg` : '',
+        wkProfile?.goal ? `Objetivo: ${wkProfile.goal}` : '',
+        wkProfile?.focusMuscle ? `Foco: ${wkProfile.focusMuscle}` : '',
+        wkProfile?.caloriesTarget ? `Meta kcal: ${wkProfile.caloriesTarget}` : '',
+        wkProfile?.testosterone ? `Testo: ${wkProfile.testosterone}` : ''
+      ].filter(Boolean);
       lines.push(`TREINO & CORRIDA: ${bioParts.length ? `[Biometria: ${bioParts.join(', ')}] ` : ''}Academia ${wkSessions.length} treinos (${wkPlans.length} fichas${prs.length ? ', PRs: ' + prs.join(', ') : ''}) | Corrida ${wkRuns.length} registros, ${totalKm.toFixed(1)} km totais${lastRun ? ` (última: ${lastRun.distanceKm}km em ${lastRun.date})` : ''}${typeof StravaBridge !== 'undefined' && StravaBridge.isConnected() ? ' | Strava conectado' : ''}.`);
+      if (hasAssessment && Workouts._buildAssessmentPromptSummary) {
+        lines.push(Workouts._buildAssessmentPromptSummary(wkProfile || {}));
+      }
     }
 
     // 12) Spotify

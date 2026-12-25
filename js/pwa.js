@@ -13,15 +13,15 @@ const PWA = {
   // Mantém apenas a atualização mais recente para não inflar o pacote nem consumir dados com versões antigas.
   // O histórico completo fica registrado fora do app (Obsidian / Git).
   LATEST_RELEASE: {
-    version: 'v7.73',
+    version: 'v7.74',
     date: '24 de dez de 2026',
-    title: 'Treinos Coerentes + Dieta Regrada de 7 Dias',
-    summary: 'Corrigida a divisão anatômica dos treinos (fim de combinações sem sentido) e geração padrão de dieta regrada com 5–6 refeições por dia, substituições e 7 dias variados.',
-    badge: 'Haven Coach IA',
+    title: 'Evolução Corporal + Raven conectado à Avaliação',
+    summary: 'Novo registro de perda de peso/gordura na Avaliação Física (recalcula % de gordura, massa magra e excesso) e integração direta com o Raven principal.',
+    badge: 'Avaliação & Raven',
     stats: [
-      { label: 'Treino', value: 'Divisão real' },
-      { label: 'Dieta', value: '7 dias / 5-6 ref.' },
-      { label: 'Tokens', value: 'Sem cortes' }
+      { label: 'Evolução', value: 'Peso + Gordura' },
+      { label: 'Raven IA', value: '100% conectado' },
+      { label: 'Histórico', value: 'Automático' }
     ],
     highlights: [
       {
