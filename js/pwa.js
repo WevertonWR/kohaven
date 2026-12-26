@@ -13,15 +13,15 @@ const PWA = {
   // Mantém apenas a atualização mais recente para não inflar o pacote nem consumir dados com versões antigas.
   // O histórico completo fica registrado fora do app (Obsidian / Git).
   LATEST_RELEASE: {
-    version: 'v7.74',
-    date: '24 de dez de 2026',
-    title: 'Evolução Corporal + Raven conectado à Avaliação',
-    summary: 'Novo registro de perda de peso/gordura na Avaliação Física (recalcula % de gordura, massa magra e excesso) e integração direta com o Raven principal.',
-    badge: 'Avaliação & Raven',
+    version: 'v7.75',
+    date: '26 de dez de 2026',
+    title: 'Sync de Hábitos por Dia (PC ↔ Celular)',
+    summary: 'Corrigida a mesclagem de marcações de hábitos entre dispositivos para nunca perder dias concluídos ao trocar entre PC e celular, com envio imediato para a nuvem.',
+    badge: 'Hábitos & Sync',
     stats: [
-      { label: 'Evolução', value: 'Peso + Gordura' },
-      { label: 'Raven IA', value: '100% conectado' },
-      { label: 'Histórico', value: 'Automático' }
+      { label: 'Checks', value: 'Mesclados/dia' },
+      { label: 'Push Cloud', value: 'Imediato' },
+      { label: 'Perda', value: 'Zero' }
     ],
     highlights: [
       {

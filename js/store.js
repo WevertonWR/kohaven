@@ -920,6 +920,9 @@ const Store = {
       if (!habit.code) habit.code = this.generateCode(all);
       
       const isChecking = !habit.checks[date];
+      if (!habit.checkTimes) habit.checkTimes = {};
+      if (!habit.unchecks) habit.unchecks = {};
+      const nowMs = Date.now();
       
       if (isChecking) {
         if (habit.type === 'time' && habit.durationTarget && !skipSession) {
@@ -935,14 +938,21 @@ const Store = {
         } else {
           habit.checks[date] = true;
         }
+        habit.checkTimes[date] = nowMs;
+        delete habit.unchecks[date];
       } else {
         if (habit.type === 'time' && typeof habit.checks[date] === 'string' && !skipSession) {
           Store.timer.deleteSession(habit.checks[date]);
         }
         delete habit.checks[date];
+        delete habit.checkTimes[date];
+        habit.unchecks[date] = nowMs;
       }
       
       Store._set('habits', all);
+      if (typeof Cloud !== 'undefined' && Cloud.hasSession && Cloud.hasSession()) {
+        Cloud.pushNow({ keepalive: true }).catch(() => {});
+      }
       if (typeof PWA !== 'undefined') {
         if (isChecking && typeof PWA.dismissHabitNotifications === 'function') {
           PWA.dismissHabitNotifications(habit);

@@ -101,7 +101,7 @@ const Cloud = {
     Store._set('cloud_tombstones', all);
   },
 
-  _mergeArrayById(cloudArr, localArr, keyTombstones = {}) {
+  _mergeArrayById(cloudArr, localArr, keyTombstones = {}, keyName = '') {
     const tombs = keyTombstones || {};
     const keep = (item) => !(item && typeof item === 'object' && item.id && tombs[String(item.id)]);
     const cleanCloud = Array.isArray(cloudArr) ? cloudArr.filter(keep) : [];
@@ -115,8 +115,28 @@ const Cloud = {
     const extras = [];
     cleanLocal.forEach(item => {
       if (item && typeof item === 'object' && item.id) {
-        // Local dirty tem prioridade para o mesmo ID e preserva itens novos ainda não enviados
-        byId.set(String(item.id), item);
+        const idKey = String(item.id);
+        const cloudItem = byId.get(idKey);
+        if (keyName === 'habits' && cloudItem) {
+          const mergedChecks = { ...(cloudItem.checks || {}), ...(item.checks || {}) };
+          const mergedCheckTimes = { ...(cloudItem.checkTimes || {}), ...(item.checkTimes || {}) };
+          const mergedUnchecks = { ...(cloudItem.unchecks || {}), ...(item.unchecks || {}) };
+          Object.keys(mergedUnchecks).forEach(d => {
+            if (Number(mergedUnchecks[d] || 0) > Number(mergedCheckTimes[d] || 0)) {
+              delete mergedChecks[d];
+            }
+          });
+          byId.set(idKey, {
+            ...cloudItem,
+            ...item,
+            checks: mergedChecks,
+            checkTimes: mergedCheckTimes,
+            unchecks: mergedUnchecks
+          });
+        } else {
+          // Local dirty tem prioridade para o mesmo ID e preserva itens novos ainda não enviados
+          byId.set(idKey, item);
+        }
       } else {
         extras.push(item);
       }
@@ -595,7 +615,7 @@ const Cloud = {
           } else if (preserveDirty && dirtyKeys.has(key) && this.MERGEABLE_ARRAY_KEYS.includes(key) && Array.isArray(payload[key])) {
             // Mescla sem perda e sem ressuscitar itens excluídos (respeita tombstones!)
             const localArr = Store._get(key);
-            Store._set(key, this._mergeArrayById(payload[key], localArr, keyTombs));
+            Store._set(key, this._mergeArrayById(payload[key], localArr, keyTombs, key));
           } else if (preserveDirty && dirtyKeys.has(key) && dirtyAt > cloudUpdatedAt) {
             // Mantém alteração local mais recente que a nuvem
           } else if (this.MERGEABLE_ARRAY_KEYS.includes(key) && Array.isArray(payload[key])) {
@@ -612,6 +632,9 @@ const Cloud = {
     if (cloudUpdatedAt > 0) this._setLastCloudAt(cloudUpdatedAt);
     if (typeof Timer !== 'undefined' && typeof Timer.syncFromCloud === 'function') {
       try { Timer.syncFromCloud(); } catch (e) {}
+    }
+    if (typeof App !== 'undefined' && App.currentPage === 'habits' && typeof App.renderCurrentPage === 'function') {
+      try { App.renderCurrentPage(); } catch (e) {}
     }
     if (typeof PWA !== 'undefined') {
       if (typeof PWA.checkReminders === 'function') PWA.checkReminders();
